@@ -13,41 +13,169 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap"
       rel="stylesheet"
     />
-    <meta name="description" content="Fugluck — Battle opponents in real-time skill mini-games. Compete in free Coins matches and knockout tournaments in Neon Runner, Pixel Ninja Dash, Space Blaster, Cyber Hopper, Speed Trivia, and True / False Sprint." />
 
-    <title>Fugluck — Home</title>
+    <title>Fugluck — Competitive Browser Arcade & Skill Tournaments</title>
+    <meta
+      name="description"
+      content="Play 12 server-verified browser skill games on Fugluck. Practice solo, challenge friends, or enter free Coins 1v1 matches and knockout tournaments."
+    />
+    <meta name="robots" content="index, follow" />
+    <script>(function(){var h=window.location.hostname;if(h!=='fugluck.com'&&h!=='www.fugluck.com'){var m=document.querySelector('meta[name="robots"]');if(m)m.setAttribute('content','noindex, nofollow');}})();</script>
+    <link rel="canonical" href="https://fugluck.com/" />
+
     <!-- Favicon & Touch Icons -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="canonical" href="https://fugluck.com/" />
 
-    <!-- Open Graph / Facebook / Discord / Messaging -->
+    <!-- Open Graph / Social Sharing -->
     <meta property="og:site_name" content="Fugluck" />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://fugluck.com/" />
-    <meta property="og:title" content="Fugluck — Competitive Skill-Based Mini-Game Arena" />
-    <meta property="og:description" content="Battle opponents in real-time skill mini-games. Compete in free Coins matches and knockout tournaments in Neon Runner, Pixel Ninja Dash, Space Blaster, Cyber Hopper, Speed Trivia, and True / False Sprint." />
-    <meta property="og:image" content="https://fugluck.com/og-image.png" />
-    <meta property="og:image:type" content="image/png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Fugluck — Competitive Skill-Based Mini-Game Arena" />
+    <meta property="og:title" content="Fugluck — Competitive Browser Arcade & Skill Tournaments" />
+    <meta
+      property="og:description"
+      content="Play 12 server-verified browser skill games on Fugluck. Practice solo, challenge friends, or enter free Coins 1v1 matches and knockout tournaments."
+    />
 
     <!-- Twitter / X Card -->
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:card" content="summary" />
     <meta name="twitter:site" content="@Fugluck" />
-    <meta name="twitter:title" content="Fugluck — Competitive Skill-Based Mini-Game Arena" />
-    <meta name="twitter:description" content="Battle opponents in real-time skill mini-games. Compete in free Coins matches and knockout tournaments in Neon Runner, Pixel Ninja Dash, Space Blaster, Cyber Hopper, Speed Trivia, and True / False Sprint." />
-    <meta name="twitter:image" content="https://fugluck.com/og-image.png" />
-    <meta name="twitter:image:alt" content="Fugluck — Competitive Skill-Based Mini-Game Arena" />
+    <meta name="twitter:title" content="Fugluck — Competitive Browser Arcade & Skill Tournaments" />
+    <meta
+      name="twitter:description"
+      content="Play 12 server-verified browser skill games on Fugluck. Practice solo, challenge friends, or enter free Coins 1v1 matches and knockout tournaments."
+    />
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://fugluck.com/#website",
+            "name": "Fugluck",
+            "url": "https://fugluck.com/",
+            "inLanguage": "en",
+            "description": "Competitive browser arcade featuring 12 server-verified skill games, free Coins 1v1 matches, and knockout tournaments."
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://fugluck.com/#app",
+            "name": "Fugluck",
+            "url": "https://fugluck.com/",
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Web Browser",
+            "browserRequirements": "Requires JavaScript. Modern desktop or mobile browser.",
+            "inLanguage": "en",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "description": "Play 12 server-verified browser skill games: Space Blaster, Cyber Hopper, Stack Tower, Seeded 2048 Blitz, Neon Snake, Minesweeper Sprint, Brick Breaker, Blitz Chess, Connect 4, Checkers, LexiDuel, and PeakGuess."
+          }
+        ]
+      }
+    </script>
   </head>
-  <body>
-    <div id="root"></div>
+  <body style="margin:0;background:#070a10;color:#f3f6fc;font-family:'Inter',system-ui,sans-serif;">
+    <div id="root">
+      <div style="min-height:100vh;background:#070a10;color:#f3f6fc;">
+        <header style="border-bottom:1px solid #222d42;padding:16px 24px;">
+          <div style="max-width:1120px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">
+            <a href="/" style="color:#f3f6fc;text-decoration:none;font-family:'Space Grotesk',system-ui,sans-serif;font-weight:700;font-size:20px;letter-spacing:-0.02em;">Fugluck</a>
+            <nav aria-label="Primary" style="display:flex;flex-wrap:wrap;gap:16px;font-size:14px;">
+              <a href="/help" style="color:#10b981;text-decoration:none;">Help Center</a>
+              <a href="/faq" style="color:#10b981;text-decoration:none;">FAQ</a>
+              <a href="/about" style="color:#10b981;text-decoration:none;">About</a>
+              <a href="/rules" style="color:#10b981;text-decoration:none;">Rules</a>
+            </nav>
+          </div>
+        </header>
+        <main style="max-width:1120px;margin:0 auto;padding:32px 24px 48px;">
+          <h1 style="margin:0 0 12px;font-family:'Space Grotesk',system-ui,sans-serif;font-size:32px;line-height:1.18;letter-spacing:-0.02em;color:#f3f6fc;">Fugluck — Competitive Browser Arcade & Skill Tournaments</h1>
+          <p style="margin:0 0 28px;max-width:760px;font-size:15px;line-height:1.55;color:#cbd5e1;">
+            Play 12 server-verified browser skill games with solo practice, live 1v1 matchmaking, shareable friend links, and free virtual Coins knockout tournaments. No downloads and no real-money play.
+          </p>
+          <section aria-label="Skill Games">
+            <h2 style="margin:0 0 16px;font-family:'Space Grotesk',system-ui,sans-serif;font-size:20px;color:#f3f6fc;">Skill Games</h2>
+            <ul style="list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;">
+              <li style="background:#0e1420;border:1px solid #222d42;border-radius:12px;padding:14px 16px;">
+                <a href="/games/space-blaster/competitions" style="color:#10b981;font-weight:600;text-decoration:none;">Space Blaster</a>
+                <p style="margin:6px 0 0;font-size:14px;color:#cbd5e1;">Retro vector arcade space shooter</p>
+              </li>
+              <li style="background:#0e1420;border:1px solid #222d42;border-radius:12px;padding:14px 16px;">
+                <a href="/games/cyber-hopper/competitions" style="color:#10b981;font-weight:600;text-decoration:none;">Cyber Hopper</a>
+                <p style="margin:6px 0 0;font-size:14px;color:#cbd5e1;">Lane-crossing timing & evasion</p>
+              </li>
+              <li style="background:#0e1420;border:1px solid #222d42;border-radius:12px;padding:14px 16px;">
+                <a href="/games/stack-tower/competitions" style="color:#10b981;font-weight:600;text-decoration:none;">Stack Tower</a>
+                <p style="margin:6px 0 0;font-size:14px;color:#cbd5e1;">Precision neon block stacking with perfect-drop combos</p>
+              </li>
+              <li style="background:#0e1420;border:1px solid #222d42;border-radius:12px;padding:14px 16px;">
+                <a href="/games/2048-blitz/competitions" style="color:#10b981;font-weight:600;text-decoration:none;">Seeded 2048 Blitz</a>
+                <p style="margin:6px 0 0;font-size:14px;color:#cbd5e1;">120-second seeded 4x4 tile-merging blitz</p>
+              </li>
+              <li style="background:#0e1420;border:1px solid #222d42;border-radius:12px;padding:14px 16px;">
+                <a href="/games/neon-snake/competitions" style="color:#10b981;font-weight:600;text-decoration:none;">Neon Snake</a>
+                <p style="margin:6px 0 0;font-size:14px;color:#cbd5e1;">Deterministic neon arena snake with speed tiers & bonus orbs</p>
+              </li>
+              <li style="background:#0e1420;border:1px solid #222d42;border-radius:12px;padding:14px 16px;">
+                <a href="/games/minesweeper-sprint/competitions" style="color:#10b981;font-weight:600;text-decoration:none;">Minesweeper Sprint</a>
+                <p style="margin:6px 0 0;font-size:14px;color:#cbd5e1;">90-second seeded minefield sprint with fair safe starts</p>
+              </li>
+              <li style="background:#0e1420;border:1px solid #222d42;border-radius:12px;padding:14px 16px;">
+                <a href="/games/brick-breaker/competitions" style="color:#10b981;font-weight:600;text-decoration:none;">Brick Breaker</a>
+                <p style="margin:6px 0 0;font-size:14px;color:#cbd5e1;">Deterministic neon paddle & armored brick wave breaker</p>
+              </li>
+              <li style="background:#0e1420;border:1px solid #222d42;border-radius:12px;padding:14px 16px;">
+                <a href="/games/blitz-chess/competitions" style="color:#10b981;font-weight:600;text-decoration:none;">Blitz Chess</a>
+                <p style="margin:6px 0 0;font-size:14px;color:#cbd5e1;">3+0 blitz chess vs deterministic seeded tactical AI</p>
+              </li>
+              <li style="background:#0e1420;border:1px solid #222d42;border-radius:12px;padding:14px 16px;">
+                <a href="/games/connect-4/competitions" style="color:#10b981;font-weight:600;text-decoration:none;">Connect 4</a>
+                <p style="margin:6px 0 0;font-size:14px;color:#cbd5e1;">Classic 7x6 tabletop Connect 4 — live 1v1 PvP or seeded AI</p>
+              </li>
+              <li style="background:#0e1420;border:1px solid #222d42;border-radius:12px;padding:14px 16px;">
+                <a href="/games/checkers/competitions" style="color:#10b981;font-weight:600;text-decoration:none;">Checkers</a>
+                <p style="margin:6px 0 0;font-size:14px;color:#cbd5e1;">Classic 8x8 draughts with mandatory captures, multi-jumps & live PvP</p>
+              </li>
+              <li style="background:#0e1420;border:1px solid #222d42;border-radius:12px;padding:14px 16px;">
+                <a href="/games/lexiduel/competitions" style="color:#10b981;font-weight:600;text-decoration:none;">LexiDuel</a>
+                <p style="margin:6px 0 0;font-size:14px;color:#cbd5e1;">3-minute 1v1 seeded 5-letter word duel — server-authoritative skill play</p>
+              </li>
+              <li style="background:#0e1420;border:1px solid #222d42;border-radius:12px;padding:14px 16px;">
+                <a href="/games/peakguess/competitions" style="color:#10b981;font-weight:600;text-decoration:none;">PeakGuess</a>
+                <p style="margin:6px 0 0;font-size:14px;color:#cbd5e1;">5-round 1v1 global precision quiz — climb the summit with closest estimates</p>
+              </li>
+            </ul>
+          </section>
+        </main>
+        <footer style="border-top:1px solid #222d42;padding:24px;">
+          <nav aria-label="Information and Policies" style="max-width:1120px;margin:0 auto;display:flex;flex-wrap:wrap;gap:12px 20px;font-size:13px;color:#8b9bb4;">
+            <a href="/help" style="color:#10b981;text-decoration:none;">Help Center</a>
+            <a href="/faq" style="color:#10b981;text-decoration:none;">FAQ</a>
+            <a href="/about" style="color:#10b981;text-decoration:none;">About</a>
+            <a href="/how-it-works" style="color:#10b981;text-decoration:none;">How It Works</a>
+            <a href="/games-and-skill" style="color:#10b981;text-decoration:none;">Games & Skill</a>
+            <a href="/competition-model" style="color:#10b981;text-decoration:none;">Competition Model</a>
+            <a href="/entry-fees-prizes" style="color:#10b981;text-decoration:none;">Entry Fees & Prizes</a>
+            <a href="/coins" style="color:#10b981;text-decoration:none;">Coins</a>
+            <a href="/terms" style="color:#10b981;text-decoration:none;">Terms</a>
+            <a href="/privacy" style="color:#10b981;text-decoration:none;">Privacy</a>
+            <a href="/rules" style="color:#10b981;text-decoration:none;">Competition Rules</a>
+            <a href="/fair-play" style="color:#10b981;text-decoration:none;">Fair Play</a>
+            <a href="/legal" style="color:#10b981;text-decoration:none;">Legal Index</a>
+          </nav>
+        </footer>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-
-

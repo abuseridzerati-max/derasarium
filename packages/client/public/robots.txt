@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /
+
+Disallow: /api/
+Disallow: /reset-password
+Disallow: /verify-email
+Disallow: /game/
+Disallow: /invite/
+Disallow: /play/invite/
+Disallow: /admin
+Disallow: /profile
+Disallow: /wallet
+Disallow: /friends
+Disallow: /history
+Disallow: /login
+Disallow: /signup
+
+Sitemap: https://fugluck.com/sitemap.xml

@@ -1,5 +1,4 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { getGameTitle, type CompetitionTemplate, type GameModuleFactory, type InviteReceivedPayload, type MatchedPayload } from '@fugluck/shared'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 import AuthModal from './components/AuthModal'
@@ -18,6 +17,7 @@ import {
 } from './matchmaking/matchRouteState'
 import HomePage from './pages/HomePage'
 import { apiFetch, ApiError } from './lib/api'
+import { applyRouteSeoMetadata, resolveRouteSeoMetadata } from './lib/seo'
 
 const GameLoader = lazy(() => import('./game-loader/GameLoader'))
 const MatchLoader = lazy(() => import('./game-loader/MatchLoader'))
@@ -212,25 +212,7 @@ function getPathForView(view: View): string {
   }
 }
 
-function updateSocialMetaTags(title: string, path: string) {
-  const baseUrl = 'https://fugluck.com'
-  const fullUrl = `${baseUrl}${path}`
-
-  const ogTitle = document.querySelector('meta[property="og:title"]')
-  if (ogTitle) ogTitle.setAttribute('content', title)
-
-  const twitterTitle = document.querySelector('meta[name="twitter:title"]')
-  if (twitterTitle) twitterTitle.setAttribute('content', title)
-
-  const ogUrl = document.querySelector('meta[property="og:url"]')
-  if (ogUrl) ogUrl.setAttribute('content', fullUrl)
-
-  const canonical = document.querySelector('link[rel="canonical"]')
-  if (canonical) canonical.setAttribute('href', fullUrl)
-}
-
 function AppShell() {
-  const { t, i18n } = useTranslation()
   const { user } = useAuth()
   const [view, setViewState] = useState<View>(() => getViewFromPath(window.location.pathname, window.location.search))
   const [activeGame, setActiveGame] = useState<ActiveGame | null>(null)
@@ -293,55 +275,9 @@ function AppShell() {
     }
   }, [user, view])
 
-  function getTitleForView(targetView: View): string {
-    if (targetView.startsWith('game:')) {
-      return 'Fugluck — Match'
-    }
-    if (targetView.startsWith('game-competitions:')) {
-      const gameId = targetView.slice('game-competitions:'.length)
-      return `${getGameTitle(gameId)} — ${t('competition.title')} | Fugluck`
-    }
-    if (targetView.startsWith('policy:')) {
-      const slug = targetView.slice(7)
-      const formattedSlug = slug.split('-').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' ')
-      return `Fugluck — ${formattedSlug}`
-    }
-    switch (targetView) {
-      case 'history':
-        return t('meta.titleHistory')
-      case 'profile':
-        return t('meta.titleProfile')
-      case 'friends':
-        return t('meta.titleFriends')
-      case 'wallet':
-        return t('meta.titleWallet')
-      case 'login':
-        return t('meta.titleLogin')
-      case 'signup':
-        return t('meta.titleSignup')
-      case 'admin':
-        return t('meta.titleAdmin')
-      case 'verify-email':
-        return 'Fugluck — Verify Account'
-      case 'reset-password':
-        return 'Fugluck — Reset Password'
-      case 'help':
-        return 'Fugluck — Help Center & FAQ'
-      case 'faq':
-        return 'Fugluck — Frequently Asked Questions'
-      case 'not-found':
-        return t('meta.titleNotFound')
-      case 'home':
-      default:
-        return t('meta.titleHome')
-    }
-  }
-
   useEffect(() => {
-    const title = getTitleForView(view)
     const path = getPathForView(view)
-    document.title = title
-    updateSocialMetaTags(title, path)
+    applyRouteSeoMetadata(resolveRouteSeoMetadata(view))
     if (
       (path !== window.location.pathname && view.startsWith('policy:')) ||
       (view === 'home' && isLegacyGlobalCompetitionsPath(window.location.pathname)) ||
@@ -349,7 +285,7 @@ function AppShell() {
     ) {
       window.history.replaceState(null, '', path)
     }
-  }, [view, i18n.language, t])
+  }, [view])
 
   useEffect(() => {
     const handlePopState = () => {
@@ -360,15 +296,12 @@ function AppShell() {
           prev && prev.mode === 'match' && prev.matchMode?.kind !== 'competition' ? null : prev,
         )
       }
-      const title = getTitleForView(newView)
-      const path = getPathForView(newView)
-      document.title = title
-      updateSocialMetaTags(title, path)
+      applyRouteSeoMetadata(resolveRouteSeoMetadata(newView))
     }
 
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
-  }, [i18n.language, t])
+  }, [])
 
   function navigateTo(targetView: View, search?: string) {
     setViewState(targetView)
@@ -378,9 +311,7 @@ function AppShell() {
     if (currentUrl !== targetUrl) {
       window.history.pushState(null, '', targetUrl)
     }
-    const title = getTitleForView(targetView)
-    document.title = title
-    updateSocialMetaTags(title, basePath)
+    applyRouteSeoMetadata(resolveRouteSeoMetadata(targetView))
   }
 
   function navigateToGameCompetitions(gameId: string) {
