@@ -5,11 +5,35 @@ import { apiFetch, ApiError } from '../lib/api'
 const AUTH_STORAGE_KEY = 'fugluck_auth_user'
 const LEGACY_AUTH_STORAGE_KEY = 'arcadeclash_auth_user'
 
+export type SendRegistrationCodeResult = {
+  message: string
+  email: string
+  expiresInSeconds: number
+  resendCooldownSeconds: number
+  devCode?: string
+}
+
+export type VerifyRegistrationCodeResult = {
+  verified: boolean
+  email: string
+  verificationToken: string
+  expiresInSeconds: number
+}
+
 type AuthContextValue = {
   user: PublicUser | null
   loading: boolean
   error: string | null
-  signUp: (username: string, password: string, email?: string, acceptedPolicies?: SignupAcceptedPolicies) => Promise<{ user: PublicUser; verificationMessage?: string }>
+  clearError: () => void
+  sendRegistrationCode: (email: string) => Promise<SendRegistrationCodeResult>
+  verifyRegistrationCode: (email: string, code: string) => Promise<VerifyRegistrationCodeResult>
+  signUp: (
+    username: string,
+    password: string,
+    email: string,
+    acceptedPolicies?: SignupAcceptedPolicies,
+    verificationToken?: string,
+  ) => Promise<{ user: PublicUser; verificationMessage?: string }>
   logIn: (username: string, password: string) => Promise<void>
   logOut: () => Promise<void>
   refreshUser: () => Promise<void>
@@ -72,11 +96,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  function clearError() {
+    setError(null)
+  }
+
+  async function sendRegistrationCode(email: string): Promise<SendRegistrationCodeResult> {
+    setError(null)
+    try {
+      return await apiFetch<SendRegistrationCodeResult>('/api/auth/register/send-code', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      })
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Failed to send verification code')
+      throw e
+    }
+  }
+
+  async function verifyRegistrationCode(email: string, code: string): Promise<VerifyRegistrationCodeResult> {
+    setError(null)
+    try {
+      return await apiFetch<VerifyRegistrationCodeResult>('/api/auth/register/verify-code', {
+        method: 'POST',
+        body: JSON.stringify({ email, code }),
+      })
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Verification code failed')
+      throw e
+    }
+  }
+
   async function signUp(
     username: string,
     password: string,
-    email?: string,
+    email: string,
     acceptedPolicies?: SignupAcceptedPolicies,
+    verificationToken?: string,
   ) {
     setError(null)
     const policies = acceptedPolicies ?? {
@@ -86,7 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const res = await apiFetch<{ user: PublicUser; verificationMessage?: string }>('/api/auth/signup', {
         method: 'POST',
-        body: JSON.stringify({ username, password, email, acceptedPolicies: policies }),
+        body: JSON.stringify({ username, password, email, acceptedPolicies: policies, verificationToken }),
       })
       updateUser(res.user)
       return res
@@ -207,6 +262,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         loading,
         error,
+        clearError,
+        sendRegistrationCode,
+        verifyRegistrationCode,
         signUp,
         logIn,
         logOut,

@@ -19,10 +19,12 @@ export const API_URL = resolveApiUrl()
 
 export class ApiError extends Error {
   status: number
+  data?: Record<string, unknown>
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, data?: Record<string, unknown>) {
     super(message)
     this.status = status
+    this.data = data
   }
 }
 
@@ -41,8 +43,8 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   })
 
   if (!res.ok) {
-    const body = await res.json().catch(() => ({ error: res.statusText }))
-    throw new ApiError(body.error ?? 'Request failed', res.status)
+    const body = (await res.json().catch(() => ({ error: res.statusText }))) as Record<string, unknown>
+    throw new ApiError(typeof body.error === 'string' ? body.error : 'Request failed', res.status, body)
   }
 
   if (res.status === 204) return undefined as T

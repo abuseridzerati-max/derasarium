@@ -1,6 +1,13 @@
 export type { GameMode, GameOverPayload, GameModule, GameModuleFactory, GameRegistryItem } from "./gameModule";
 export { VIRTUAL_VIEWPORT, GAME_REGISTRY, getGameTitle } from "./gameModule";
 export type { PublicUser } from "./user";
+export type { PasswordPolicyResult, PasswordRequirementsStatus } from "./passwordPolicy";
+export {
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  evaluatePasswordRequirements,
+  validatePasswordPolicy,
+} from "./passwordPolicy";
 export type { RandomFn, SeededRandom } from "./rng";
 export { mulberry32, createSeededRandom } from "./rng";
 export type { FixedTimestepLoop, FixedTimestepLoopOptions } from "./fixedTimestepLoop";

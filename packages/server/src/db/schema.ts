@@ -27,6 +27,27 @@ export const emailVerificationTokens = pgTable("email_verification_tokens", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const emailVerificationOtps = pgTable(
+  "email_verification_otps",
+  {
+    id: text("id").primaryKey(),
+    email: varchar("email", { length: 255 }).notNull(),
+    codeHash: text("code_hash").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    maxAttempts: integer("max_attempts").notNull().default(5),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    resendAvailableAt: timestamp("resend_available_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    emailCreatedIdx: index("idx_email_verification_otps_email_created").on(t.email, t.createdAt),
+    expiresIdx: index("idx_email_verification_otps_expires").on(t.expiresAt),
+    attemptsCheck: check("email_verification_otps_attempts_check", sql`${t.attempts} >= 0`),
+    maxAttemptsCheck: check("email_verification_otps_max_attempts_check", sql`${t.maxAttempts} > 0`),
+  }),
+);
+
 export const passwordResetTokens = pgTable("password_reset_tokens", {
   id: text("id").primaryKey(),
   userId: text("user_id")
@@ -339,6 +360,8 @@ export const competitionParticipants = pgTable(
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type EmailVerificationToken = typeof emailVerificationTokens.$inferSelect;
+export type EmailVerificationOtp = typeof emailVerificationOtps.$inferSelect;
+export type NewEmailVerificationOtp = typeof emailVerificationOtps.$inferInsert;
 export type PasswordResetToken = typeof passwordResetTokens.$inferSelect;
 export type LedgerEntry = typeof ledgerEntries.$inferSelect;
 export type Friendship = typeof friendships.$inferSelect;

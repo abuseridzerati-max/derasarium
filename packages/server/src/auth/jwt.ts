@@ -97,6 +97,64 @@ export function verifyGuestTicket(token: unknown): string | null {
       /^guest_[a-f0-9-]{36}$/.test(payload.sub) ? payload.sub : null;
   } catch { return null; }
 }
+
+export const EMAIL_VERIFICATION_TOKEN_TTL_SECONDS = 15 * 60; // 15 minutes
+
+export type EmailVerificationTokenPayload = {
+  email: string;
+  jti: string;
+  exp: number;
+};
+
+// Short-lived proof that an email address passed 6-digit OTP verification prior
+// to completing registration. Scoped with a distinct purpose + audience so it
+// can never authenticate HTTP sessions or Socket.IO connections.
+export function signEmailVerificationToken(email: string): string {
+  const environment = getAppEnvironment();
+  const normalizedEmail = email.trim().toLowerCase();
+  return jwt.sign(
+    {
+      sub: normalizedEmail,
+      jti: randomUUID(),
+      purpose: "email_registration_verified",
+    },
+    JWT_SECRET,
+    {
+      expiresIn: EMAIL_VERIFICATION_TOKEN_TTL_SECONDS,
+      issuer: `fugluck:${environment}`,
+      audience: `fugluck:${environment}:email-verification`,
+    },
+  );
+}
+
+export function verifyEmailVerificationToken(token: unknown): EmailVerificationTokenPayload | null {
+  if (typeof token !== "string" || token.length === 0) return null;
+  try {
+    const environment = getAppEnvironment();
+    const payload = jwt.verify(token, JWT_SECRET, {
+      algorithms: ["HS256"],
+      issuer: `fugluck:${environment}`,
+      audience: `fugluck:${environment}:email-verification`,
+    }) as jwt.JwtPayload;
+    if (
+      payload.purpose !== "email_registration_verified" ||
+      typeof payload.sub !== "string" ||
+      payload.sub.length === 0 ||
+      typeof payload.jti !== "string" ||
+      payload.jti.length === 0 ||
+      typeof payload.exp !== "number"
+    ) {
+      return null;
+    }
+    return {
+      email: payload.sub.toLowerCase(),
+      jti: payload.jti,
+      exp: payload.exp,
+    };
+  } catch {
+    return null;
+  }
+}
 export const SESSION_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days, matches EXPIRES_IN
 
 export type SessionCookieOptions = {

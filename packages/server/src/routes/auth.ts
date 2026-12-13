@@ -1,22 +1,56 @@
-import { logger } from '../utils/safeLogger';
+import { logger } from "../utils/safeLogger";
 import { CURRENT_POLICY_VERSIONS, type PolicyType, type PublicUser } from "@fugluck/shared";
 import { createHash, randomUUID } from "node:crypto";
-import { and, desc, eq, or } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { Router } from "express";
 import { hashPassword, validatePasswordPolicy, verifyPassword } from "../auth/password";
-import { getClearCookieOptions, getSessionCookieOptions, SESSION_COOKIE_NAME, signSessionToken, signSocketTicket, verifySessionToken } from "../auth/jwt";
-import { disconnectUserSessions, revokeSession } from '../auth/session';
-import { signGuestTicket } from '../auth/jwt';
+import {
+  EMAIL_VERIFICATION_TOKEN_TTL_SECONDS,
+  getClearCookieOptions,
+  getSessionCookieOptions,
+  SESSION_COOKIE_NAME,
+  signEmailVerificationToken,
+  signGuestTicket,
+  signSessionToken,
+  signSocketTicket,
+  verifyEmailVerificationToken,
+  verifySessionToken,
+} from "../auth/jwt";
+import {
+  EMAIL_OTP_EXPIRY_MS,
+  EMAIL_OTP_MAX_ATTEMPTS,
+  EMAIL_OTP_PATTERN,
+  EMAIL_OTP_RESEND_COOLDOWN_MS,
+  generateSixDigitOtp,
+  hashEmailOtp,
+  isValidEmailAddress,
+  normalizeEmailAddress,
+  verifyEmailOtpHash,
+} from "../auth/emailOtp";
+import { disconnectUserSessions, revokeSession } from "../auth/session";
 import { attachSession, requireAuth } from "../auth/middleware";
+import { isHostedEnvironment } from "../config/deploymentIdentity";
+import { normalizeRateLimitIp } from "../config/trustedProxy";
 import { db } from "../db/client";
-import { passwordResetTokens, policyAcceptances, users, type User } from "../db/schema";
+import {
+  authSessionRevocations,
+  emailVerificationOtps,
+  emailVerificationTokens,
+  passwordResetTokens,
+  policyAcceptances,
+  users,
+  type User,
+} from "../db/schema";
 import { ensureSignupGrant } from "../wallet/ledger";
 import { sandboxAccountingAdapter } from "../accounting";
 import { createRateLimiterMiddleware } from "../utils/rateLimiter";
-import { sendPasswordResetEmail } from "../email/emailService";
+import {
+  isEmailDeliveryConfigured,
+  sendPasswordResetEmail,
+  sendVerificationOtpEmail,
+} from "../email/emailService";
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,20}$/;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function hashToken(rawToken: string): string {
   return createHash("sha256").update(rawToken).digest("hex");
@@ -62,6 +96,30 @@ const authLimiter = createRateLimiterMiddleware({
   message: "Too many authentication attempts. Please try again later.",
 });
 
+const registerSendCodeIpLimiter = createRateLimiterMiddleware({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 5,
+  message: "Too many verification code requests. Please wait 15 minutes.",
+});
+
+const registerSendCodeEmailLimiter = createRateLimiterMiddleware({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 5,
+  message: "Too many verification code requests for this email. Please wait 15 minutes.",
+  keyGenerator: (req) => {
+    const normalized = normalizeEmailAddress(req.body?.email);
+    return isValidEmailAddress(normalized)
+      ? `email:${normalized}`
+      : `ip:${normalizeRateLimitIp(req.ip || req.socket.remoteAddress)}`;
+  },
+});
+
+const registerVerifyCodeLimiter = createRateLimiterMiddleware({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 10,
+  message: "Too many verification attempts. Please wait 15 minutes.",
+});
+
 const resendLimiter = createRateLimiterMiddleware({
   windowMs: 15 * 60 * 1000,
   maxRequests: 3,
@@ -75,14 +133,14 @@ const forgotPasswordLimiter = createRateLimiterMiddleware({
 });
 
 export const authRouter = Router();
-authRouter.post('/guest-ticket', createRateLimiterMiddleware({windowMs:60_000,maxRequests:20}), (_req,res) => {
-  res.setHeader('Cache-Control','no-store');
-  res.json({token:signGuestTicket(),expiresInMs:SESSION_GUEST_LIFETIME_MS});
+authRouter.post("/guest-ticket", createRateLimiterMiddleware({ windowMs: 60_000, maxRequests: 20 }), (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ token: signGuestTicket(), expiresInMs: SESSION_GUEST_LIFETIME_MS });
 });
 const SESSION_GUEST_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 
-authRouter.post('/socket-ticket', attachSession, requireAuth, (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store');
+authRouter.post("/socket-ticket", attachSession, requireAuth, (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
   res.json({ token: signSocketTicket(_req.userId!, _req.sessionPayload) });
 });
 
@@ -138,9 +196,197 @@ authRouter.post("/policies/accept", attachSession, requireAuth, async (req, res)
   res.json({ success: true, id, policyType: typedPolicy, policyVersion });
 });
 
-authRouter.post("/signup", authLimiter, async (req, res) => {
-  const { username, password, email, acceptedPolicies } = req.body ?? {};
+authRouter.post(
+  "/register/send-code",
+  registerSendCodeIpLimiter,
+  registerSendCodeEmailLimiter,
+  async (req, res) => {
+    const normalizedEmail = normalizeEmailAddress(req.body?.email);
+    if (!isValidEmailAddress(normalizedEmail)) {
+      res.status(400).json({ error: "A valid email address is required." });
+      return;
+    }
 
+    const existingEmail = await db.query.users.findFirst({
+      where: sql`lower(${users.email}) = ${normalizedEmail}`,
+    });
+    if (existingEmail) {
+      res.status(409).json({ error: "An account with that email already exists." });
+      return;
+    }
+
+    const nowMs = Date.now();
+    const latestOtp = await db.query.emailVerificationOtps.findFirst({
+      where: and(
+        eq(emailVerificationOtps.email, normalizedEmail),
+        isNull(emailVerificationOtps.consumedAt),
+      ),
+      orderBy: [desc(emailVerificationOtps.createdAt)],
+    });
+
+    if (latestOtp && latestOtp.resendAvailableAt.getTime() > nowMs) {
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((latestOtp.resendAvailableAt.getTime() - nowMs) / 1000),
+      );
+      res.setHeader("Retry-After", String(retryAfterSeconds));
+      res.status(429).json({
+        error: `Please wait ${retryAfterSeconds} seconds before requesting another code.`,
+        retryAfterSeconds,
+      });
+      return;
+    }
+
+    const code = generateSixDigitOtp();
+    const codeHash = hashEmailOtp(normalizedEmail, code);
+    const otpId = `otp_${randomUUID()}`;
+    const expiresAt = new Date(nowMs + EMAIL_OTP_EXPIRY_MS);
+    const resendAvailableAt = new Date(nowMs + EMAIL_OTP_RESEND_COOLDOWN_MS);
+
+    await db.transaction(async (tx) => {
+      await tx
+        .delete(emailVerificationOtps)
+        .where(
+          and(
+            eq(emailVerificationOtps.email, normalizedEmail),
+            isNull(emailVerificationOtps.consumedAt),
+          ),
+        );
+      await tx.insert(emailVerificationOtps).values({
+        id: otpId,
+        email: normalizedEmail,
+        codeHash,
+        attempts: 0,
+        maxAttempts: EMAIL_OTP_MAX_ATTEMPTS,
+        expiresAt,
+        resendAvailableAt,
+      });
+    });
+
+    const delivery = await sendVerificationOtpEmail(
+      normalizedEmail,
+      code,
+      Math.round(EMAIL_OTP_EXPIRY_MS / 60_000),
+    );
+
+    if (!delivery.success) {
+      await db.delete(emailVerificationOtps).where(eq(emailVerificationOtps.id, otpId));
+      res.status(503).json({
+        error: "Unable to send verification code right now. Please try again shortly.",
+      });
+      return;
+    }
+
+    const responsePayload: Record<string, unknown> = {
+      message: "Verification code sent.",
+      email: normalizedEmail,
+      expiresInSeconds: Math.floor(EMAIL_OTP_EXPIRY_MS / 1000),
+      resendCooldownSeconds: Math.floor(EMAIL_OTP_RESEND_COOLDOWN_MS / 1000),
+    };
+
+    if (!isHostedEnvironment() && !isEmailDeliveryConfigured()) {
+      responsePayload.devCode = code;
+    }
+
+    res.json(responsePayload);
+  },
+);
+
+authRouter.post("/register/verify-code", registerVerifyCodeLimiter, async (req, res) => {
+  const normalizedEmail = normalizeEmailAddress(req.body?.email);
+  const code = typeof req.body?.code === "string" ? req.body.code.trim() : "";
+
+  if (!isValidEmailAddress(normalizedEmail)) {
+    res.status(400).json({ error: "A valid email address is required." });
+    return;
+  }
+
+  if (!EMAIL_OTP_PATTERN.test(code)) {
+    res.status(400).json({ error: "Enter the 6-digit verification code." });
+    return;
+  }
+
+  const otpRecord = await db.query.emailVerificationOtps.findFirst({
+    where: and(
+      eq(emailVerificationOtps.email, normalizedEmail),
+      isNull(emailVerificationOtps.consumedAt),
+    ),
+    orderBy: [desc(emailVerificationOtps.createdAt)],
+  });
+
+  if (!otpRecord) {
+    res.status(400).json({ error: "No active verification code found. Please request a new code." });
+    return;
+  }
+
+  const now = new Date();
+  if (now.getTime() > otpRecord.expiresAt.getTime()) {
+    await db.delete(emailVerificationOtps).where(eq(emailVerificationOtps.id, otpRecord.id));
+    res.status(400).json({ error: "Verification code has expired. Please request a new code." });
+    return;
+  }
+
+  if (otpRecord.attempts >= otpRecord.maxAttempts) {
+    res.status(400).json({
+      error: "Too many incorrect attempts. Please request a new code.",
+      attemptsRemaining: 0,
+    });
+    return;
+  }
+
+  if (!verifyEmailOtpHash(normalizedEmail, code, otpRecord.codeHash)) {
+    const [incremented] = await db
+      .update(emailVerificationOtps)
+      .set({ attempts: sql`${emailVerificationOtps.attempts} + 1` })
+      .where(and(eq(emailVerificationOtps.id, otpRecord.id), isNull(emailVerificationOtps.consumedAt)))
+      .returning({ attempts: emailVerificationOtps.attempts, maxAttempts: emailVerificationOtps.maxAttempts });
+
+    const attemptsRemaining = incremented
+      ? Math.max(0, incremented.maxAttempts - incremented.attempts)
+      : 0;
+
+    res.status(400).json({
+      error:
+        attemptsRemaining > 0
+          ? "Invalid verification code."
+          : "Too many incorrect attempts. Please request a new code.",
+      attemptsRemaining,
+    });
+    return;
+  }
+
+  const [consumed] = await db
+    .update(emailVerificationOtps)
+    .set({ consumedAt: now })
+    .where(
+      and(
+        eq(emailVerificationOtps.id, otpRecord.id),
+        isNull(emailVerificationOtps.consumedAt),
+        gt(emailVerificationOtps.expiresAt, now),
+        lt(emailVerificationOtps.attempts, emailVerificationOtps.maxAttempts),
+      ),
+    )
+    .returning({ id: emailVerificationOtps.id });
+
+  if (!consumed) {
+    res.status(400).json({ error: "Verification code has expired or already been used." });
+    return;
+  }
+
+  const verificationToken = signEmailVerificationToken(normalizedEmail);
+  res.json({
+    verified: true,
+    email: normalizedEmail,
+    verificationToken,
+    expiresInSeconds: EMAIL_VERIFICATION_TOKEN_TTL_SECONDS,
+  });
+});
+
+authRouter.post("/signup", authLimiter, async (req, res) => {
+  const { username, password, email, acceptedPolicies, verificationToken } = req.body ?? {};
+
+  // Validate all user-entered fields BEFORE consuming the email verification token
+  // so players who hit a taken username or policy error can fix it without re-verifying.
   if (typeof username !== "string" || !USERNAME_PATTERN.test(username)) {
     res.status(400).json({ error: "Username must be 3-20 characters: letters, numbers, underscores only." });
     return;
@@ -152,8 +398,8 @@ authRouter.post("/signup", authLimiter, async (req, res) => {
     return;
   }
 
-  const normalizedEmail = typeof email === "string" ? email.trim() : "";
-  if (normalizedEmail.length === 0 || normalizedEmail.length > 255 || !EMAIL_PATTERN.test(normalizedEmail)) {
+  const normalizedEmail = normalizeEmailAddress(email);
+  if (!isValidEmailAddress(normalizedEmail)) {
     res.status(400).json({ error: "A valid email address is required." });
     return;
   }
@@ -175,13 +421,32 @@ authRouter.post("/signup", authLimiter, async (req, res) => {
     return;
   }
 
+  const verifiedEmailToken = verifyEmailVerificationToken(verificationToken);
+  if (!verifiedEmailToken || verifiedEmailToken.email !== normalizedEmail) {
+    res.status(400).json({ error: "Please verify your email address before creating an account." });
+    return;
+  }
+
+  const tokenRevocationKey = `ev:${verifiedEmailToken.jti}`;
+  const alreadyConsumed = await db.query.authSessionRevocations.findFirst({
+    where: eq(authSessionRevocations.sessionId, tokenRevocationKey),
+  });
+  if (alreadyConsumed) {
+    res.status(400).json({
+      error: "This email verification session has already been used. Please verify your email again.",
+    });
+    return;
+  }
+
   const existing = await db.query.users.findFirst({ where: eq(users.username, username) });
   if (existing) {
     res.status(409).json({ error: "That username is already taken." });
     return;
   }
 
-  const existingEmail = await db.query.users.findFirst({ where: eq(users.email, normalizedEmail) });
+  const existingEmail = await db.query.users.findFirst({
+    where: sql`lower(${users.email}) = ${normalizedEmail}`,
+  });
   if (existingEmail) {
     res.status(409).json({ error: "An account with that email already exists." });
     return;
@@ -193,57 +458,134 @@ authRouter.post("/signup", authLimiter, async (req, res) => {
   const id = randomUUID();
   const now = new Date();
 
-  const [user] = await db
-    .insert(users)
-    .values({
-      id,
-      username,
-      email: normalizedEmail,
-      passwordHash,
-      isEmailVerified: true,
-      emailVerifiedAt: now,
-    })
-    .returning();
+  let createdUser: User | null = null;
+  try {
+    createdUser = await db.transaction(async (tx) => {
+      const [consumedToken] = await tx
+        .insert(authSessionRevocations)
+        .values({
+          sessionId: tokenRevocationKey,
+          expiresAt: new Date(verifiedEmailToken.exp * 1000),
+        })
+        .onConflictDoNothing()
+        .returning({ sessionId: authSessionRevocations.sessionId });
 
-  // Atomically record durable legal acceptance records for Terms and Privacy
-  await db.insert(policyAcceptances).values([
-    {
-      id: `pa_${randomUUID()}`,
-      userId: user.id,
-      policyType: "TERMS",
-      policyVersion: CURRENT_POLICY_VERSIONS.TERMS,
-      source: "registration",
-      ipAddress: clientIp,
-      userAgent,
-    },
-    {
-      id: `pa_${randomUUID()}`,
-      userId: user.id,
-      policyType: "PRIVACY",
-      policyVersion: CURRENT_POLICY_VERSIONS.PRIVACY,
-      source: "registration",
-      ipAddress: clientIp,
-      userAgent,
-    },
-  ]);
+      if (!consumedToken) {
+        return null;
+      }
 
-  setSessionCookie(res, user);
+      const [user] = await tx
+        .insert(users)
+        .values({
+          id,
+          username,
+          email: normalizedEmail,
+          passwordHash,
+          isEmailVerified: true,
+          emailVerifiedAt: now,
+        })
+        .returning();
+
+      // Atomically record durable legal acceptance records for Terms and Privacy
+      await tx.insert(policyAcceptances).values([
+        {
+          id: `pa_${randomUUID()}`,
+          userId: user.id,
+          policyType: "TERMS",
+          policyVersion: CURRENT_POLICY_VERSIONS.TERMS,
+          source: "registration",
+          ipAddress: clientIp,
+          userAgent,
+        },
+        {
+          id: `pa_${randomUUID()}`,
+          userId: user.id,
+          policyType: "PRIVACY",
+          policyVersion: CURRENT_POLICY_VERSIONS.PRIVACY,
+          source: "registration",
+          ipAddress: clientIp,
+          userAgent,
+        },
+      ]);
+
+      return user;
+    });
+  } catch (err: unknown) {
+    const pgErr = err as { code?: string; constraint?: string };
+    if (pgErr?.code === "23505") {
+      if (pgErr.constraint?.includes("username")) {
+        res.status(409).json({ error: "That username is already taken." });
+        return;
+      }
+      if (pgErr.constraint?.includes("email")) {
+        res.status(409).json({ error: "An account with that email already exists." });
+        return;
+      }
+    }
+    throw err;
+  }
+
+  if (!createdUser) {
+    res.status(400).json({
+      error: "This email verification session has already been used. Please verify your email again.",
+    });
+    return;
+  }
+
+  setSessionCookie(res, createdUser);
 
   res.status(201).json({
-    user: await toPublicUser(user),
+    user: await toPublicUser(createdUser),
   });
 });
 
-// Email verification is temporarily disabled for beta; keep legacy endpoints harmlessly inert.
-authRouter.post("/verify-email", authLimiter, (_req, res) => {
+// Legacy link-based email verification endpoint — atomically consumes a single-use token.
+authRouter.post("/verify-email", authLimiter, async (req, res) => {
+  const { token } = req.body ?? {};
+  if (typeof token !== "string" || token.trim().length === 0) {
+    res.status(400).json({ error: "Verification token is required." });
+    return;
+  }
+
+  const tokenHash = hashToken(token.trim());
+  const now = new Date();
+
+  const verifiedUser = await db.transaction(async (tx) => {
+    const [consumed] = await tx
+      .delete(emailVerificationTokens)
+      .where(
+        and(
+          eq(emailVerificationTokens.tokenHash, tokenHash),
+          gt(emailVerificationTokens.expiresAt, now),
+        ),
+      )
+      .returning();
+
+    if (!consumed) return null;
+
+    const [updated] = await tx
+      .update(users)
+      .set({ isEmailVerified: true, emailVerifiedAt: now })
+      .where(eq(users.id, consumed.userId))
+      .returning();
+
+    return updated ?? null;
+  });
+
+  if (!verifiedUser) {
+    res.status(400).json({ error: "Invalid or expired verification token." });
+    return;
+  }
+
   res.json({
-    message: "Email verification is not currently required.",
+    message: "Email verified successfully.",
+    user: await toPublicUser(verifiedUser),
   });
 });
 
 authRouter.post("/resend-verification", resendLimiter, (_req, res) => {
   res.json({
-    message: "Email verification is not currently required.",
+    message: "Email verification is completed during registration.",
   });
 });
 
@@ -252,7 +594,10 @@ authRouter.post("/forgot-password", forgotPasswordLimiter, async (req, res) => {
 
   let user = null;
   if (typeof email === "string" && email.trim().length > 0) {
-    user = await db.query.users.findFirst({ where: eq(users.email, email.trim()) });
+    const normalizedEmail = normalizeEmailAddress(email);
+    user = await db.query.users.findFirst({
+      where: sql`lower(${users.email}) = ${normalizedEmail}`,
+    });
   } else if (typeof username === "string" && username.trim().length > 0) {
     user = await db.query.users.findFirst({ where: eq(users.username, username.trim()) });
   }
@@ -331,14 +676,22 @@ authRouter.post("/reset-password", authLimiter, async (req, res) => {
 
   // Consume under a row lock before changing the password. Exactly one concurrent request wins.
   const changed = await db.transaction(async (tx) => {
-    const [consumed] = await tx.delete(passwordResetTokens)
-      .where(and(eq(passwordResetTokens.id, record.id), eq(passwordResetTokens.tokenHash, tokenHash))).returning();
+    const [consumed] = await tx
+      .delete(passwordResetTokens)
+      .where(and(eq(passwordResetTokens.id, record.id), eq(passwordResetTokens.tokenHash, tokenHash)))
+      .returning();
     if (!consumed || consumed.expiresAt.getTime() <= Date.now()) return false;
-    const [updated] = await tx.update(users).set({ passwordHash: newPasswordHash })
-      .where(and(eq(users.id, consumed.userId), eq(users.status, 'active'))).returning();
+    const [updated] = await tx
+      .update(users)
+      .set({ passwordHash: newPasswordHash })
+      .where(and(eq(users.id, consumed.userId), eq(users.status, "active")))
+      .returning();
     return Boolean(updated);
   });
-  if (!changed) { res.status(400).json({ error: 'Invalid or expired password reset link.' }); return; }
+  if (!changed) {
+    res.status(400).json({ error: "Invalid or expired password reset link." });
+    return;
+  }
   disconnectUserSessions(record.userId);
 
   // Clear any existing session cookie so user must authenticate with new password

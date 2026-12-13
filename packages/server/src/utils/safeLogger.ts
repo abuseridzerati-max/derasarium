@@ -23,6 +23,7 @@ const SENSITIVE_KEYS = new Set([
   "currentpassword", "newpassword", "resettoken", "rawtoken", "socketticket", "signature",
   "databaseurl", "serviceRoleKey".toLowerCase(), "jwtsecret", "webhooksecret", "clientsecret",
   "smtpPass".toLowerCase(), "stagingmockauthorization", "stagingmockproviderkey", "setcookie",
+  "otp", "verificationcode", "emailverificationtoken", "confirmpassword", "devcode",
 ]);
 
 export function redactLogText(value: string): string {
@@ -100,7 +101,12 @@ export function requestLoggerMiddleware(req: Request, res: Response, next: NextF
     const statusCode = res.statusCode;
 
     // Do not log request bodies for authentication or secret sensitive endpoints
-    const isSensitivePath = path.startsWith("/api/auth/login") || path.startsWith("/api/auth/signup") || path.startsWith("/api/admin/login");
+    const isSensitivePath =
+      path.startsWith("/api/auth/login") ||
+      path.startsWith("/api/auth/signup") ||
+      path.startsWith("/api/auth/register/") ||
+      path.startsWith("/api/auth/reset-password") ||
+      path.startsWith("/api/admin/login");
 
     const safeBody = isSensitivePath ? "[SENSITIVE_PATH_BODY_OMITTED]" : '[REQUEST_BODY_OMITTED]';
     const safeQuery = '[QUERY_VALUES_OMITTED]';

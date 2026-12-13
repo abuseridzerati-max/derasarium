@@ -1,11 +1,15 @@
-import { useEffect, useId, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { evaluatePasswordRequirements, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@fugluck/shared'
 import { useAuth } from '../auth/AuthContext'
-import { CoinIcon } from './icons'
+import { ApiError } from '../lib/api'
+import { CheckIcon, CoinIcon, EyeIcon, EyeOffIcon } from './icons'
 
 type AuthModalMode = 'login' | 'signup' | 'forgot-password'
+type SignupStep = 'email' | 'code' | 'account'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,20}$/
 
 type AuthModalProps = {
   initialMode: 'login' | 'signup'
@@ -14,15 +18,47 @@ type AuthModalProps = {
 
 export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
   const { t } = useTranslation()
-  const passwordFieldId=useId()
-  const { signUp, logIn, forgotPassword, error } = useAuth()
+  const loginPasswordId = useId()
+  const signupPasswordId = useId()
+  const signupConfirmId = useId()
+  const otpInputId = useId()
+
+  const {
+    sendRegistrationCode,
+    verifyRegistrationCode,
+    signUp,
+    logIn,
+    forgotPassword,
+    clearError,
+    error,
+  } = useAuth()
+
   const [mode, setMode] = useState<AuthModalMode>(initialMode)
+  const [signupStep, setSignupStep] = useState<SignupStep>('email')
+
+  // Login & Step 3 account fields
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [email, setEmail] = useState('')
-  const [recoveryIdentifier, setRecoveryIdentifier] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [agreeToTerms, setAgreeToTerms] = useState(false)
+
+  // Step 1 & 2 email verification state
+  const [email, setEmail] = useState('')
+  const [verifiedEmail, setVerifiedEmail] = useState('')
+  const [otpCode, setOtpCode] = useState('')
+  const [verificationToken, setVerificationToken] = useState('')
+  const [resendCooldown, setResendCooldown] = useState(0)
+  const [devCode, setDevCode] = useState<string | null>(null)
+  const [resending, setResending] = useState(false)
+
+  // Forgot password field
+  const [recoveryIdentifier, setRecoveryIdentifier] = useState('')
+
+  // Feedback state
   const [submitting, setSubmitting] = useState(false)
+  const [localError, setLocalError] = useState<string | null>(null)
   const [infoMessage, setInfoMessage] = useState<string | null>(null)
 
   useEffect(() => {
@@ -34,38 +70,185 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
     }
   }, [mode, t])
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault()
-    setSubmitting(true)
+  useEffect(() => {
+    if (resendCooldown <= 0) return
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [resendCooldown])
+
+  function switchMode(nextMode: AuthModalMode) {
+    setMode(nextMode)
+    clearError()
+    setLocalError(null)
     setInfoMessage(null)
+    setShowPassword(false)
+    setShowConfirmPassword(false)
+  }
+
+  function resetToEmailStep() {
+    clearError()
+    setLocalError(null)
+    setInfoMessage(null)
+    setSignupStep('email')
+    setOtpCode('')
+    setVerificationToken('')
+    setDevCode(null)
+  }
+
+  const trimmedEmail = email.trim().toLowerCase()
+  const isEmailValid = trimmedEmail.length > 0 && trimmedEmail.length <= 255 && EMAIL_PATTERN.test(trimmedEmail)
+  const isUsernameValid = USERNAME_PATTERN.test(username)
+  const passwordReq = evaluatePasswordRequirements(password)
+  const passwordsMatch = password.length > 0 && password === confirmPassword
+  const showConfirmMismatch = confirmPassword.length > 0 && !passwordsMatch
+  const canCreateAccount =
+    isUsernameValid && passwordReq.valid && passwordsMatch && agreeToTerms && verificationToken.length > 0
+
+  async function handleSendCode(e: FormEvent) {
+    e.preventDefault()
+    clearError()
+    setLocalError(null)
+    setInfoMessage(null)
+
+    if (!isEmailValid) {
+      setLocalError(t('auth.emailRequired'))
+      return
+    }
+
+    setSubmitting(true)
     try {
-      if (mode === 'signup') {
-        const trimmedEmail = email.trim()
-        if (!trimmedEmail || !EMAIL_PATTERN.test(trimmedEmail)) {
-          setInfoMessage(t('auth.emailRequired'))
-          setSubmitting(false)
-          return
-        }
-        if (!agreeToTerms) {
-          setInfoMessage('You must agree to the Terms of Service and Privacy Policy.')
-          setSubmitting(false)
-          return
-        }
-        await signUp(username, password, trimmedEmail)
-        onClose()
-      } else if (mode === 'login') {
-        await logIn(username, password)
-        onClose()
-      } else if (mode === 'forgot-password') {
-        const msg = await forgotPassword(recoveryIdentifier.trim())
-        setInfoMessage(msg || 'Password reset link sent if an account exists.')
+      const res = await sendRegistrationCode(trimmedEmail)
+      setVerifiedEmail(res.email)
+      setEmail(res.email)
+      setResendCooldown(res.resendCooldownSeconds)
+      setDevCode(res.devCode ?? null)
+      setOtpCode('')
+      setSignupStep('code')
+    } catch (err) {
+      if (err instanceof ApiError && typeof err.data?.retryAfterSeconds === 'number') {
+        setResendCooldown(err.data.retryAfterSeconds)
       }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleResendCode() {
+    if (resendCooldown > 0 || resending || !verifiedEmail) return
+    clearError()
+    setLocalError(null)
+    setInfoMessage(null)
+    setResending(true)
+    try {
+      const res = await sendRegistrationCode(verifiedEmail)
+      setResendCooldown(res.resendCooldownSeconds)
+      setDevCode(res.devCode ?? null)
+      setOtpCode('')
+      setInfoMessage('A new 6-digit code has been sent.')
+    } catch (err) {
+      if (err instanceof ApiError && typeof err.data?.retryAfterSeconds === 'number') {
+        setResendCooldown(err.data.retryAfterSeconds)
+      }
+    } finally {
+      setResending(false)
+    }
+  }
+
+  async function handleVerifyCode(e: FormEvent) {
+    e.preventDefault()
+    clearError()
+    setLocalError(null)
+    setInfoMessage(null)
+
+    const cleanedCode = otpCode.replace(/\D/g, '')
+    if (cleanedCode.length !== 6) {
+      setLocalError(t('auth.codeInvalid'))
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const res = await verifyRegistrationCode(verifiedEmail, cleanedCode)
+      setVerificationToken(res.verificationToken)
+      setVerifiedEmail(res.email)
+      setSignupStep('account')
     } catch {
       // error is surfaced via useAuth().error
     } finally {
       setSubmitting(false)
     }
   }
+
+  async function handleCompleteSignup(e: FormEvent) {
+    e.preventDefault()
+    clearError()
+    setLocalError(null)
+    setInfoMessage(null)
+
+    if (!isUsernameValid) {
+      setLocalError(t('auth.usernameHint'))
+      return
+    }
+    if (!passwordReq.valid) {
+      setLocalError(t('resetPassword.policyError'))
+      return
+    }
+    if (!passwordsMatch) {
+      setLocalError(t('auth.passwordsMismatch'))
+      return
+    }
+    if (!agreeToTerms) {
+      setLocalError('You must agree to the Terms of Service and Privacy Policy.')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      await signUp(username, password, verifiedEmail, undefined, verificationToken)
+      onClose()
+    } catch {
+      // error is surfaced via useAuth().error; keep verificationToken intact so user can fix username
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleLoginSubmit(e: FormEvent) {
+    e.preventDefault()
+    clearError()
+    setLocalError(null)
+    setInfoMessage(null)
+    setSubmitting(true)
+    try {
+      await logIn(username, password)
+      onClose()
+    } catch {
+      // error is surfaced via useAuth().error
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleForgotSubmit(e: FormEvent) {
+    e.preventDefault()
+    clearError()
+    setLocalError(null)
+    setInfoMessage(null)
+    if (!recoveryIdentifier.trim()) return
+    setSubmitting(true)
+    try {
+      const msg = await forgotPassword(recoveryIdentifier.trim())
+      setInfoMessage(msg || 'Password reset link sent if an account exists.')
+    } catch {
+      // error is surfaced via useAuth().error
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const displayedError = localError || error
 
   return (
     <div
@@ -75,15 +258,26 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
       className="ac-modal-backdrop ac-modal-backdrop--high"
       onClick={onClose}
     >
-      <div className="ac-panel ac-modal-panel" style={{ maxWidth: 380 }} onClick={(e) => e.stopPropagation()}>
+      <div className="ac-panel ac-modal-panel" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
         {mode === 'forgot-password' ? (
           <div>
-            <h2 style={{ margin: '0 0 var(--space-2)' }}>Reset Password</h2>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-2)' }}>
+              <h2 style={{ margin: 0 }}>Reset Password</h2>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={t('common.close', { defaultValue: 'Close' })}
+                className="ac-btn ac-btn--ghost"
+                style={{ padding: 0, minWidth: 44, minHeight: 44, flexShrink: 0 }}
+              >
+                ×
+              </button>
+            </div>
             <p className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', margin: '0 0 var(--space-4)' }}>
-              Enter your email or username and we'll send you a link to reset your password.
+              Enter your email or username and we will send you a link to reset your password.
             </p>
 
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+            <form onSubmit={handleForgotSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
                 <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
                   Email or Username
@@ -94,19 +288,19 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                   onChange={(e) => setRecoveryIdentifier(e.target.value)}
                   required
                   autoFocus
-                  style={inputStyle}
+                  className="ac-input"
                 />
               </label>
 
               {infoMessage && (
-                <p style={{ color: 'var(--color-success, #00ff88)', fontSize: 'var(--font-size-sm)', margin: 0 }}>
+                <p className="ac-field-success" role="status" style={{ fontSize: 'var(--font-size-sm)' }}>
                   {infoMessage}
                 </p>
               )}
 
-              {error && (
-                <p style={{ color: 'var(--color-danger, #ff4444)', fontSize: 'var(--font-size-sm)', margin: 0 }}>
-                  {error}
+              {displayedError && (
+                <p className="ac-field-error" role="alert" style={{ fontSize: 'var(--font-size-sm)' }}>
+                  {displayedError}
                 </p>
               )}
 
@@ -122,10 +316,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
 
             <button
               type="button"
-              onClick={() => {
-                setMode('login')
-                setInfoMessage(null)
-              }}
+              onClick={() => switchMode('login')}
               className="ac-link--secondary"
               style={{ background: 'none', border: 'none', cursor: 'pointer', marginTop: 'var(--space-4)', padding: 0 }}
             >
@@ -150,44 +341,70 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
             </div>
 
             {mode === 'signup' && (
-              <div className="ac-guest-coins-callout" style={{ marginBottom: 'var(--space-4)' }} role="note">
-                <div className="ac-guest-coins-callout__text">
-                  <CoinIcon size={15} />
-                  <span>{t('onboarding.guestCoinsCallout', { defaultValue: 'Sign up free — start with 1,000 COINS' })}</span>
+              <>
+                <div className="ac-guest-coins-callout" style={{ marginBottom: 'var(--space-4)' }} role="note">
+                  <div className="ac-guest-coins-callout__text">
+                    <CoinIcon size={15} />
+                    <span>{t('onboarding.guestCoinsCallout', { defaultValue: 'Sign up free — start with 1,000 COINS' })}</span>
+                  </div>
                 </div>
-              </div>
+
+                <ol className="ac-auth-steps" aria-label="Registration steps">
+                  <li
+                    className={`ac-auth-step ${
+                      signupStep === 'email' ? 'ac-auth-step--active' : 'ac-auth-step--done'
+                    }`}
+                  >
+                    <span className="ac-auth-step__num">{signupStep === 'email' ? '1' : '✓'}</span>
+                    <span>{t('auth.stepEmail')}</span>
+                  </li>
+                  <li
+                    className={`ac-auth-step ${
+                      signupStep === 'code'
+                        ? 'ac-auth-step--active'
+                        : signupStep === 'account'
+                          ? 'ac-auth-step--done'
+                          : ''
+                    }`}
+                  >
+                    <span className="ac-auth-step__num">{signupStep === 'account' ? '✓' : '2'}</span>
+                    <span>{t('auth.stepVerify')}</span>
+                  </li>
+                  <li className={`ac-auth-step ${signupStep === 'account' ? 'ac-auth-step--active' : ''}`}>
+                    <span className="ac-auth-step__num">3</span>
+                    <span>{t('auth.stepAccount')}</span>
+                  </li>
+                </ol>
+              </>
             )}
 
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
-                  {t('auth.username')}
-                </span>
-                <input
-                  name="username"
-                  autoComplete="username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  required
-                  minLength={3}
-                  maxLength={20}
-                  autoFocus
-                  style={inputStyle}
-                />
-              </label>
+            {mode === 'login' ? (
+              <form onSubmit={handleLoginSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+                  <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+                    {t('auth.username')}
+                  </span>
+                  <input
+                    name="username"
+                    autoComplete="username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    required
+                    minLength={3}
+                    maxLength={20}
+                    autoFocus
+                    className="ac-input"
+                  />
+                </label>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label htmlFor={passwordFieldId} className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
-                    {t('auth.password')}
-                  </label>
-                  {mode === 'login' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <label htmlFor={loginPasswordId} className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+                      {t('auth.password')}
+                    </label>
                     <button
                       type="button"
-                      onClick={() => {
-                        setMode('forgot-password')
-                        setInfoMessage(null)
-                      }}
+                      onClick={() => switchMode('forgot-password')}
                       className="ac-link--secondary"
                       style={{
                         background: 'none',
@@ -200,22 +417,43 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                     >
                       Forgot password?
                     </button>
-                  )}
+                  </div>
+                  <div className="ac-password-wrap">
+                    <input
+                      id={loginPasswordId}
+                      name="password"
+                      autoComplete="current-password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      minLength={PASSWORD_MIN_LENGTH}
+                      className="ac-input"
+                    />
+                    <button
+                      type="button"
+                      className="ac-password-toggle"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                      aria-pressed={showPassword}
+                    >
+                      {showPassword ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+                    </button>
+                  </div>
                 </div>
-                <input
-                  id={passwordFieldId}
-                  name="password"
-                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  minLength={8}
-                  style={inputStyle}
-                />
-              </div>
 
-              {mode === 'signup' && (
+                {displayedError && (
+                  <p className="ac-field-error" role="alert" style={{ fontSize: 'var(--font-size-sm)' }}>
+                    {displayedError}
+                  </p>
+                )}
+
+                <button type="submit" className="ac-btn ac-btn--primary" disabled={submitting}>
+                  {submitting ? t('common.pleaseWait') : t('auth.submitLogin')}
+                </button>
+              </form>
+            ) : signupStep === 'email' ? (
+              <form onSubmit={handleSendCode} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
                   <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
                     {t('auth.email')}
@@ -225,23 +463,271 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                     autoComplete="email"
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value)
+                      if (localError) setLocalError(null)
+                    }}
                     placeholder="name@example.com"
                     required
                     maxLength={255}
-                    style={inputStyle}
+                    autoFocus
+                    className={`ac-input ${email.length > 0 && !isEmailValid ? 'ac-input--error' : ''}`}
+                  />
+                  {email.length > 0 && !isEmailValid && (
+                    <span className="ac-field-error">{t('auth.emailRequired')}</span>
+                  )}
+                </label>
+
+                {displayedError && (
+                  <p className="ac-field-error" role="alert" style={{ fontSize: 'var(--font-size-sm)' }}>
+                    {displayedError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  className="ac-btn ac-btn--primary"
+                  disabled={submitting || !isEmailValid}
+                >
+                  {submitting ? t('auth.sendingCode') : t('auth.sendCode')}
+                </button>
+              </form>
+            ) : signupStep === 'code' ? (
+              <form onSubmit={handleVerifyCode} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+                <p className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', margin: 0 }}>
+                  {t('auth.codePrompt', { email: verifiedEmail })}
+                </p>
+
+                {devCode && (
+                  <div className="ac-auth-dev-hint" role="note">
+                    <span>
+                      {t('auth.devCodeLabel')}{' '}
+                      <span className="ac-auth-dev-hint__code">{devCode}</span>
+                    </span>
+                    <button
+                      type="button"
+                      className="ac-btn ac-btn--ghost ac-btn--sm"
+                      onClick={() => setOtpCode(devCode)}
+                    >
+                      Fill
+                    </button>
+                  </div>
+                )}
+
+                <label htmlFor={otpInputId} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+                  <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+                    {t('auth.codeLabel')}
+                  </span>
+                  <input
+                    id={otpInputId}
+                    name="otp"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    placeholder="000000"
+                    value={otpCode}
+                    onChange={(e) => {
+                      setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                      if (localError) setLocalError(null)
+                    }}
+                    required
+                    autoFocus
+                    className="ac-input ac-otp-input"
                   />
                 </label>
-              )}
 
-              {mode === 'signup' && (
-                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--space-2)', cursor: 'pointer', marginTop: 'var(--space-1)' }}>
+                {infoMessage && (
+                  <p className="ac-field-success" role="status" style={{ fontSize: 'var(--font-size-sm)' }}>
+                    {infoMessage}
+                  </p>
+                )}
+
+                {displayedError && (
+                  <p className="ac-field-error" role="alert" style={{ fontSize: 'var(--font-size-sm)' }}>
+                    {displayedError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  className="ac-btn ac-btn--primary"
+                  disabled={submitting || otpCode.length !== 6}
+                >
+                  {submitting ? t('auth.verifyingCode') : t('auth.verifyCode')}
+                </button>
+
+                <div className="ac-auth-resend-row">
+                  <button
+                    type="button"
+                    onClick={resetToEmailStep}
+                    className="ac-link--secondary"
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 'var(--font-size-xs)' }}
+                  >
+                    {t('auth.changeEmail')}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleResendCode()}
+                    disabled={resendCooldown > 0 || resending}
+                    className="ac-btn ac-btn--ghost ac-btn--sm"
+                  >
+                    {resending ? (
+                      t('auth.sendingCode')
+                    ) : resendCooldown > 0 ? (
+                      <span className="ac-auth-timer">
+                        {t('auth.resendCountdown', { seconds: resendCooldown })}
+                      </span>
+                    ) : (
+                      t('auth.resendCode')
+                    )}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleCompleteSignup} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+                <div className="ac-auth-verified-chip">
+                  <span className="ac-auth-verified-chip__email" title={verifiedEmail}>
+                    <CheckIcon size={14} />
+                    <span>{verifiedEmail}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={resetToEmailStep}
+                    className="ac-link--secondary"
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 'var(--font-size-xs)', flexShrink: 0 }}
+                  >
+                    {t('auth.changeEmail')}
+                  </button>
+                </div>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+                  <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+                    {t('auth.username')}
+                  </span>
+                  <input
+                    name="username"
+                    autoComplete="username"
+                    value={username}
+                    onChange={(e) => {
+                      setUsername(e.target.value)
+                      if (localError) setLocalError(null)
+                    }}
+                    required
+                    minLength={3}
+                    maxLength={20}
+                    autoFocus
+                    className={`ac-input ${username.length > 0 && !isUsernameValid ? 'ac-input--error' : ''}`}
+                  />
+                  <span className={username.length > 0 && !isUsernameValid ? 'ac-field-error' : 'ac-field-hint'}>
+                    {t('auth.usernameHint')}
+                  </span>
+                </label>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+                  <label htmlFor={signupPasswordId} className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+                    {t('auth.password')}
+                  </label>
+                  <div className="ac-password-wrap">
+                    <input
+                      id={signupPasswordId}
+                      name="password"
+                      autoComplete="new-password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value)
+                        if (localError) setLocalError(null)
+                      }}
+                      required
+                      minLength={PASSWORD_MIN_LENGTH}
+                      maxLength={PASSWORD_MAX_LENGTH}
+                      className="ac-input"
+                    />
+                    <button
+                      type="button"
+                      className="ac-password-toggle"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                      aria-pressed={showPassword}
+                    >
+                      {showPassword ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+                  <label htmlFor={signupConfirmId} className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+                    {t('auth.confirmPassword')}
+                  </label>
+                  <div className="ac-password-wrap">
+                    <input
+                      id={signupConfirmId}
+                      name="confirmPassword"
+                      autoComplete="new-password"
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      value={confirmPassword}
+                      onChange={(e) => {
+                        setConfirmPassword(e.target.value)
+                        if (localError) setLocalError(null)
+                      }}
+                      required
+                      className={`ac-input ${showConfirmMismatch ? 'ac-input--error' : ''}`}
+                    />
+                    <button
+                      type="button"
+                      className="ac-password-toggle"
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
+                      aria-label={showConfirmPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                      aria-pressed={showConfirmPassword}
+                    >
+                      {showConfirmPassword ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+                    </button>
+                  </div>
+                  {showConfirmMismatch && (
+                    <span className="ac-field-error">{t('auth.passwordsMismatch')}</span>
+                  )}
+                  {confirmPassword.length > 0 && passwordsMatch && (
+                    <span className="ac-field-success">{t('auth.passwordsMatch')}</span>
+                  )}
+                </div>
+
+                <div className="ac-auth-checklist" aria-label="Password requirements">
+                  <div className={`ac-auth-checklist__item ${passwordReq.minLength && passwordReq.maxLength ? 'ac-auth-checklist__item--met' : ''}`}>
+                    <span>{passwordReq.minLength && passwordReq.maxLength ? '✓' : '○'}</span>
+                    <span>{t('auth.ruleLength')}</span>
+                  </div>
+                  <div className={`ac-auth-checklist__item ${passwordReq.notCommon ? 'ac-auth-checklist__item--met' : ''}`}>
+                    <span>{passwordReq.notCommon ? '✓' : '○'}</span>
+                    <span>{t('auth.ruleNotCommon')}</span>
+                  </div>
+                  <div className={`ac-auth-checklist__item ${passwordReq.notSimplePattern ? 'ac-auth-checklist__item--met' : ''}`}>
+                    <span>{passwordReq.notSimplePattern ? '✓' : '○'}</span>
+                    <span>{t('auth.ruleNotSimple')}</span>
+                  </div>
+                  <div
+                    className={`ac-auth-checklist__item ${
+                      passwordsMatch
+                        ? 'ac-auth-checklist__item--met'
+                        : showConfirmMismatch
+                          ? 'ac-auth-checklist__item--error'
+                          : ''
+                    }`}
+                  >
+                    <span>{passwordsMatch ? '✓' : '○'}</span>
+                    <span>{t('auth.ruleMatch')}</span>
+                  </div>
+                </div>
+
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--space-2)', cursor: 'pointer' }}>
                   <input
                     type="checkbox"
                     checked={agreeToTerms}
                     onChange={(e) => setAgreeToTerms(e.target.checked)}
                     required
-                    style={{ marginTop: 3, accentColor: 'var(--color-primary, #00f0ff)', cursor: 'pointer' }}
+                    style={{ marginTop: 3, accentColor: 'var(--color-primary)', cursor: 'pointer' }}
                   />
                   <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)', lineHeight: 1.4 }}>
                     I agree to the{' '}
@@ -249,7 +735,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                       href="/terms"
                       target="_blank"
                       rel="noopener noreferrer"
-                      style={{ color: 'var(--color-accent, #2de2ff)', textDecoration: 'underline' }}
+                      style={{ color: 'var(--color-primary-hover)', textDecoration: 'underline' }}
                       onClick={(e) => e.stopPropagation()}
                     >
                       Terms of Service
@@ -259,50 +745,33 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                       href="/privacy"
                       target="_blank"
                       rel="noopener noreferrer"
-                      style={{ color: 'var(--color-accent, #2de2ff)', textDecoration: 'underline' }}
+                      style={{ color: 'var(--color-primary-hover)', textDecoration: 'underline' }}
                       onClick={(e) => e.stopPropagation()}
                     >
                       Privacy Policy
                     </a>.
                   </span>
                 </label>
-              )}
 
-              {infoMessage && (
-                <p style={{ color: 'var(--color-accent, #2de2ff)', fontSize: 'var(--font-size-sm)', margin: 0 }}>
-                  {infoMessage}
-                </p>
-              )}
+                {displayedError && (
+                  <p className="ac-field-error" role="alert" style={{ fontSize: 'var(--font-size-sm)' }}>
+                    {displayedError}
+                  </p>
+                )}
 
-              {error && (
-                <p style={{ color: 'var(--color-danger, #ff4444)', fontSize: 'var(--font-size-sm)', margin: 0 }}>
-                  {error}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                className="ac-btn ac-btn--primary"
-                disabled={submitting || (mode === 'signup' && (!agreeToTerms || !email.trim()))}
-                style={{
-                  opacity: submitting || (mode === 'signup' && (!agreeToTerms || !email.trim())) ? 0.45 : 1,
-                  cursor: submitting || (mode === 'signup' && (!agreeToTerms || !email.trim())) ? 'not-allowed' : 'pointer',
-                }}
-              >
-                {submitting
-                  ? t('common.pleaseWait')
-                  : mode === 'signup'
-                    ? t('auth.submitSignup')
-                    : t('auth.submitLogin')}
-              </button>
-            </form>
+                <button
+                  type="submit"
+                  className="ac-btn ac-btn--primary"
+                  disabled={submitting || !canCreateAccount}
+                >
+                  {submitting ? t('common.pleaseWait') : t('auth.submitSignup')}
+                </button>
+              </form>
+            )}
 
             <button
               type="button"
-              onClick={() => {
-                setMode(mode === 'signup' ? 'login' : 'signup')
-                setInfoMessage(null)
-              }}
+              onClick={() => switchMode(mode === 'signup' ? 'login' : 'signup')}
               className="ac-link--secondary"
               style={{ background: 'none', border: 'none', cursor: 'pointer', marginTop: 'var(--space-4)', padding: 0 }}
             >
@@ -313,16 +782,4 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
       </div>
     </div>
   )
-}
-
-const inputStyle: CSSProperties = {
-  background: 'var(--color-surface-raised)',
-  border: '1px solid var(--color-border)',
-  borderRadius: 'var(--radius-sm)',
-  padding: 'var(--space-3)',
-  color: 'var(--color-text)',
-  fontFamily: 'var(--font-sans)',
-  fontSize: 'var(--font-size-base)',
-  width: '100%',
-  boxSizing: 'border-box',
 }

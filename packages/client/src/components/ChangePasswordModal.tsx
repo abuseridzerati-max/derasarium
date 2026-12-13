@@ -1,5 +1,8 @@
-import { useState, type CSSProperties, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { evaluatePasswordRequirements, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@fugluck/shared'
 import { useAuth } from '../auth/AuthContext'
+import { EyeIcon, EyeOffIcon } from './icons'
 
 type ChangePasswordModalProps = {
   isOpen: boolean
@@ -7,27 +10,37 @@ type ChangePasswordModalProps = {
 }
 
 export default function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProps) {
+  const { t } = useTranslation()
+  const currentId = useId()
+  const nextId = useId()
+  const confirmId = useId()
+
   const { changePassword } = useAuth()
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [showCurrent, setShowCurrent] = useState(false)
+  const [showNew, setShowNew] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
   if (!isOpen) return null
 
-  const hasMinLength = newPassword.length >= 8
-  const hasLetter = /[a-zA-Z]/.test(newPassword)
-  const hasNumber = /[0-9]/.test(newPassword)
+  const passwordReq = evaluatePasswordRequirements(newPassword)
   const passwordsMatch = newPassword.length > 0 && newPassword === confirmPassword
+  const showConfirmMismatch = confirmPassword.length > 0 && !passwordsMatch
   const isDifferentFromCurrent = currentPassword.length > 0 && newPassword.length > 0 && currentPassword !== newPassword
-  const isPolicyValid = hasMinLength && hasLetter && hasNumber && passwordsMatch && currentPassword.length > 0
+  const isPolicyValid = passwordReq.valid && passwordsMatch && currentPassword.length > 0
 
   function handleClose() {
     setCurrentPassword('')
     setNewPassword('')
     setConfirmPassword('')
+    setShowCurrent(false)
+    setShowNew(false)
+    setShowConfirm(false)
     setError(null)
     setSuccessMessage(null)
     onClose()
@@ -47,8 +60,8 @@ export default function ChangePasswordModal({ isOpen, onClose }: ChangePasswordM
       setError('New password must be different from your current password.')
       return
     }
-    if (!hasMinLength || !hasLetter || !hasNumber) {
-      setError('New password must be at least 8 characters and include at least one letter and one number.')
+    if (!passwordReq.valid) {
+      setError(t('resetPassword.policyError'))
       return
     }
 
@@ -62,28 +75,29 @@ export default function ChangePasswordModal({ isOpen, onClose }: ChangePasswordM
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')
-    } catch (err: any) {
-      setError(err?.message || 'Failed to update password. Please check your current password and try again.')
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to update password. Please check your current password and try again.',
+      )
     } finally {
       setSubmitting(false)
     }
   }
 
   return (
-    <div
-      className="ac-modal-backdrop ac-modal-backdrop--high"
-      onClick={handleClose}
-    >
+    <div className="ac-modal-backdrop ac-modal-backdrop--high" onClick={handleClose}>
       <div
         className="ac-panel ac-modal-panel"
         style={{
           maxWidth: 420,
-          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.4)',
+          boxShadow: 'var(--shadow-elevate)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-2)', marginBottom: 'var(--space-4)' }}>
-          <h2 style={{ margin: 0, fontSize: 'var(--font-size-xl)', minWidth: 0 }}>🔒 Change Password</h2>
+          <h2 style={{ margin: 0, fontSize: 'var(--font-size-xl)', minWidth: 0 }}>Change Password</h2>
           <button
             type="button"
             onClick={handleClose}
@@ -96,14 +110,13 @@ export default function ChangePasswordModal({ isOpen, onClose }: ChangePasswordM
               flexShrink: 0,
             }}
           >
-            ✕
+            ×
           </button>
         </div>
 
         {successMessage ? (
           <div style={{ textAlign: 'center', padding: 'var(--space-2) 0' }}>
-            <div style={{ fontSize: 40, marginBottom: 'var(--space-3)' }}>✨</div>
-            <p style={{ color: 'var(--color-success, #00ff88)', margin: '0 0 var(--space-4)', fontWeight: 'bold' }}>
+            <p style={{ color: 'var(--color-success)', margin: '0 0 var(--space-3)', fontWeight: 'var(--font-weight-bold)' }}>
               {successMessage}
             </p>
             <p className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', margin: '0 0 var(--space-5)' }}>
@@ -120,83 +133,129 @@ export default function ChangePasswordModal({ isOpen, onClose }: ChangePasswordM
           </div>
         ) : (
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-              <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+              <label htmlFor={currentId} className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
                 Current Password
-              </span>
-              <input
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                required
-                autoFocus
-                style={inputStyle}
-                autoComplete="current-password"
-              />
-            </label>
+              </label>
+              <div className="ac-password-wrap">
+                <input
+                  id={currentId}
+                  type={showCurrent ? 'text' : 'password'}
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  required
+                  autoFocus
+                  className="ac-input"
+                  autoComplete="current-password"
+                />
+                <button
+                  type="button"
+                  className="ac-password-toggle"
+                  onClick={() => setShowCurrent((prev) => !prev)}
+                  aria-label={showCurrent ? t('auth.hidePassword') : t('auth.showPassword')}
+                  aria-pressed={showCurrent}
+                >
+                  {showCurrent ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+                </button>
+              </div>
+            </div>
 
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-              <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+              <label htmlFor={nextId} className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
                 New Password
-              </span>
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-                minLength={8}
-                style={inputStyle}
-                autoComplete="new-password"
-              />
-            </label>
+              </label>
+              <div className="ac-password-wrap">
+                <input
+                  id={nextId}
+                  type={showNew ? 'text' : 'password'}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                  minLength={PASSWORD_MIN_LENGTH}
+                  maxLength={PASSWORD_MAX_LENGTH}
+                  className="ac-input"
+                  autoComplete="new-password"
+                />
+                <button
+                  type="button"
+                  className="ac-password-toggle"
+                  onClick={() => setShowNew((prev) => !prev)}
+                  aria-label={showNew ? t('auth.hidePassword') : t('auth.showPassword')}
+                  aria-pressed={showNew}
+                >
+                  {showNew ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+                </button>
+              </div>
+            </div>
 
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-              <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+              <label htmlFor={confirmId} className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
                 Confirm New Password
-              </span>
-              <input
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-                style={inputStyle}
-                autoComplete="new-password"
-              />
-            </label>
+              </label>
+              <div className="ac-password-wrap">
+                <input
+                  id={confirmId}
+                  type={showConfirm ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                  className={`ac-input ${showConfirmMismatch ? 'ac-input--error' : ''}`}
+                  autoComplete="new-password"
+                />
+                <button
+                  type="button"
+                  className="ac-password-toggle"
+                  onClick={() => setShowConfirm((prev) => !prev)}
+                  aria-label={showConfirm ? t('auth.hidePassword') : t('auth.showPassword')}
+                  aria-pressed={showConfirm}
+                >
+                  {showConfirm ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+                </button>
+              </div>
+              {showConfirmMismatch && (
+                <span className="ac-field-error">{t('auth.passwordsMismatch')}</span>
+              )}
+            </div>
 
-            {/* Password Policy Requirements Checklist */}
-            <div
-              style={{
-                background: 'var(--color-surface-sunken, rgba(0,0,0,0.2))',
-                padding: 'var(--space-3)',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: 'var(--font-size-xs)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 4,
-              }}
-            >
-              <div style={{ color: hasMinLength ? 'var(--color-success, #00ff88)' : 'var(--color-text-muted)' }}>
-                {hasMinLength ? '✓' : '○'} At least 8 characters
+            <div className="ac-auth-checklist" aria-label="Password requirements">
+              <div className={`ac-auth-checklist__item ${passwordReq.minLength && passwordReq.maxLength ? 'ac-auth-checklist__item--met' : ''}`}>
+                <span>{passwordReq.minLength && passwordReq.maxLength ? '✓' : '○'}</span>
+                <span>{t('auth.ruleLength')}</span>
               </div>
-              <div style={{ color: hasLetter ? 'var(--color-success, #00ff88)' : 'var(--color-text-muted)' }}>
-                {hasLetter ? '✓' : '○'} Contains at least one letter
+              <div className={`ac-auth-checklist__item ${passwordReq.notCommon ? 'ac-auth-checklist__item--met' : ''}`}>
+                <span>{passwordReq.notCommon ? '✓' : '○'}</span>
+                <span>{t('auth.ruleNotCommon')}</span>
               </div>
-              <div style={{ color: hasNumber ? 'var(--color-success, #00ff88)' : 'var(--color-text-muted)' }}>
-                {hasNumber ? '✓' : '○'} Contains at least one number
+              <div className={`ac-auth-checklist__item ${passwordReq.notSimplePattern ? 'ac-auth-checklist__item--met' : ''}`}>
+                <span>{passwordReq.notSimplePattern ? '✓' : '○'}</span>
+                <span>{t('auth.ruleNotSimple')}</span>
               </div>
-              <div style={{ color: passwordsMatch ? 'var(--color-success, #00ff88)' : 'var(--color-text-muted)' }}>
-                {passwordsMatch ? '✓' : '○'} Passwords match
+              <div
+                className={`ac-auth-checklist__item ${
+                  passwordsMatch
+                    ? 'ac-auth-checklist__item--met'
+                    : showConfirmMismatch
+                      ? 'ac-auth-checklist__item--error'
+                      : ''
+                }`}
+              >
+                <span>{passwordsMatch ? '✓' : '○'}</span>
+                <span>{t('auth.ruleMatch')}</span>
               </div>
               {newPassword.length > 0 && currentPassword.length > 0 && (
-                <div style={{ color: isDifferentFromCurrent ? 'var(--color-success, #00ff88)' : 'var(--color-danger, #ff4444)' }}>
-                  {isDifferentFromCurrent ? '✓' : '○'} Different from current password
+                <div
+                  className={`ac-auth-checklist__item ${
+                    isDifferentFromCurrent ? 'ac-auth-checklist__item--met' : 'ac-auth-checklist__item--error'
+                  }`}
+                >
+                  <span>{isDifferentFromCurrent ? '✓' : '○'}</span>
+                  <span>Different from current password</span>
                 </div>
               )}
             </div>
 
             {error && (
-              <p style={{ color: 'var(--color-danger, #ff4444)', fontSize: 'var(--font-size-sm)', margin: 0 }}>
+              <p className="ac-field-error" role="alert" style={{ fontSize: 'var(--font-size-sm)' }}>
                 {error}
               </p>
             )}
@@ -217,7 +276,7 @@ export default function ChangePasswordModal({ isOpen, onClose }: ChangePasswordM
                 style={{ flex: 1 }}
                 disabled={submitting || !isPolicyValid || !isDifferentFromCurrent}
               >
-                {submitting ? 'Updating...' : 'Update Password'}
+                {submitting ? 'Updating…' : 'Update Password'}
               </button>
             </div>
           </form>
@@ -225,16 +284,4 @@ export default function ChangePasswordModal({ isOpen, onClose }: ChangePasswordM
       </div>
     </div>
   )
-}
-
-const inputStyle: CSSProperties = {
-  background: 'var(--color-surface-raised)',
-  border: '1px solid var(--color-border)',
-  borderRadius: 'var(--radius-sm)',
-  padding: 'var(--space-3)',
-  color: 'var(--color-text)',
-  fontFamily: 'var(--font-sans)',
-  fontSize: 'var(--font-size-base)',
-  width: '100%',
-  boxSizing: 'border-box',
 }

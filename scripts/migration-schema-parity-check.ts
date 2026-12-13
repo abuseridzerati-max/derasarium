@@ -41,9 +41,10 @@ async function applyMigrations(pool: Pool): Promise<void> {
     "0014_security_boundaries.sql",
     "0015_coin_tournaments.sql",
     "0016_restrict_currency_coins_gel.sql",
+    "0017_email_verification_otps.sql",
   ];
 
-  console.log("\nPhase 1: Applying migration chain (0000 -> 0016) to disposable database...\n");
+  console.log("\nPhase 1: Applying migration chain (0000 -> 0017) to disposable database...\n");
 
   const client = await pool.connect();
   try {
@@ -86,6 +87,7 @@ async function verifySchema(pool: Pool): Promise<void> {
   const expectedTables = [
     "users",
     "email_verification_tokens",
+    "email_verification_otps",
     "password_reset_tokens",
     "policy_acceptances",
     "admin_lockout_attempts",
@@ -150,6 +152,20 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("email_verification_tokens has token_hash column", emailCols.has("token_hash"));
   check("email_verification_tokens has expires_at column", emailCols.has("expires_at"));
   check("email_verification_tokens has created_at column", emailCols.has("created_at"));
+
+  const emailOtpCols = await pool.query(
+    `SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = 'email_verification_otps'`,
+  );
+  const otpCols = new Set(emailOtpCols.rows.map((r: any) => r.column_name));
+  check("email_verification_otps has id column", otpCols.has("id"));
+  check("email_verification_otps has email column", otpCols.has("email"));
+  check("email_verification_otps has code_hash column", otpCols.has("code_hash"));
+  check("email_verification_otps has attempts column", otpCols.has("attempts"));
+  check("email_verification_otps has max_attempts column", otpCols.has("max_attempts"));
+  check("email_verification_otps has expires_at column", otpCols.has("expires_at"));
+  check("email_verification_otps has resend_available_at column", otpCols.has("resend_available_at"));
+  check("email_verification_otps has consumed_at column", otpCols.has("consumed_at"));
+  check("email_verification_otps has created_at column", otpCols.has("created_at"));
 
   const resetTokenCols = await pool.query(
     `SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = 'password_reset_tokens'`,
@@ -420,6 +436,8 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("Check 'sandbox_settlements_status_check' exists", checkNames.has("sandbox_settlements.sandbox_settlements_status_check"));
   check("Check 'sandbox_settlements_entries_check' exists", checkNames.has("sandbox_settlements.sandbox_settlements_entries_check"));
   check("Check 'sandbox_settlements_prizes_check' exists", checkNames.has("sandbox_settlements.sandbox_settlements_prizes_check"));
+  check("Check 'email_verification_otps_attempts_check' exists", checkNames.has("email_verification_otps.email_verification_otps_attempts_check"));
+  check("Check 'email_verification_otps_max_attempts_check' exists", checkNames.has("email_verification_otps.email_verification_otps_max_attempts_check"));
 
   // 5. Verify Indexes
   const idxRes = await pool.query(`
@@ -454,6 +472,8 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("Index 'idx_sandbox_ledger_user' exists on sandbox_ledger_entries", indexes.has("sandbox_ledger_entries.idx_sandbox_ledger_user"));
   check("Unique index 'idx_sandbox_ledger_idempotency' exists on sandbox_ledger_entries", indexes.has("sandbox_ledger_entries.idx_sandbox_ledger_idempotency"));
   check("Unique index 'idx_sandbox_settlements_idempotency' exists on sandbox_settlements", indexes.has("sandbox_settlements.idx_sandbox_settlements_idempotency"));
+  check("Index 'idx_email_verification_otps_email_created' exists on email_verification_otps", indexes.has("email_verification_otps.idx_email_verification_otps_email_created"));
+  check("Index 'idx_email_verification_otps_expires' exists on email_verification_otps", indexes.has("email_verification_otps.idx_email_verification_otps_expires"));
 
   // 6. Verify Trigger & Function
   const triggerRes = await pool.query(`
@@ -520,6 +540,14 @@ async function verifySchema(pool: Pool): Promise<void> {
     ["evt_test_" + Date.now(), testUserId, "token_hash_" + Date.now()],
   );
   check("DML smoke: INSERT into email_verification_tokens succeeds", tokenInsert.rows.length === 1);
+
+  const otpSmokeEmail = `otp_smoke_${Date.now()}@example.com`;
+  const otpInsert = await pool.query(
+    `INSERT INTO email_verification_otps (id, email, code_hash, expires_at, resend_available_at)
+     VALUES ($1, $2, $3, NOW() + interval '10 minutes', NOW() + interval '60 seconds') RETURNING id`,
+    ["otp_test_" + Date.now(), otpSmokeEmail, "otp_hash_" + Date.now()],
+  );
+  check("DML smoke: INSERT into email_verification_otps succeeds", otpInsert.rows.length === 1);
 
   const resetInsert = await pool.query(
     `INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at)
@@ -859,6 +887,7 @@ async function verifySchema(pool: Pool): Promise<void> {
   await pool.query(`DELETE FROM competition_instances WHERE id = $1`, [instId]);
   await pool.query(`DELETE FROM competition_template_prizes WHERE template_id IN ($1, $2, $3, $4)`, [tmplStandardId, tmplPromoId, tmplFreerollId, tmplMultiId]);
   await pool.query(`DELETE FROM competition_templates WHERE id IN ($1, $2, $3, $4)`, [tmplStandardId, tmplPromoId, tmplFreerollId, tmplMultiId]);
+  await pool.query(`DELETE FROM email_verification_otps WHERE email = $1`, [otpSmokeEmail]);
   await pool.query(`DELETE FROM email_verification_tokens WHERE user_id IN ($1, $2)`, [testUserId, testOpponentId]);
   await pool.query(`DELETE FROM password_reset_tokens WHERE user_id IN ($1, $2)`, [testUserId, testOpponentId]);
   await pool.query(`DELETE FROM policy_acceptances WHERE user_id IN ($1, $2)`, [testUserId, testOpponentId]);

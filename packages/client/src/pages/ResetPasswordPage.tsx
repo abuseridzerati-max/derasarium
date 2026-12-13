@@ -1,6 +1,8 @@
-import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { evaluatePasswordRequirements, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@fugluck/shared'
 import { useAuth } from '../auth/AuthContext'
+import { EyeIcon, EyeOffIcon } from '../components/icons'
 
 type ResetPasswordPageProps = {
   onNavigateHome: () => void
@@ -9,10 +11,14 @@ type ResetPasswordPageProps = {
 
 export default function ResetPasswordPage({ onNavigateHome, onNavigateLogin }: ResetPasswordPageProps) {
   const { t } = useTranslation()
+  const newPasswordId = useId()
+  const confirmPasswordId = useId()
   const { resetPassword, forgotPassword } = useAuth()
   const [token, setToken] = useState<string | null>(null)
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
@@ -32,11 +38,10 @@ export default function ResetPasswordPage({ onNavigateHome, onNavigateLogin }: R
     }
   }, [])
 
-  const hasMinLength = password.length >= 8
-  const hasLetter = /[a-zA-Z]/.test(password)
-  const hasNumber = /[0-9]/.test(password)
+  const passwordReq = evaluatePasswordRequirements(password)
   const passwordsMatch = password.length > 0 && password === confirmPassword
-  const isPolicyValid = hasMinLength && hasLetter && hasNumber && passwordsMatch
+  const showConfirmMismatch = confirmPassword.length > 0 && !passwordsMatch
+  const isPolicyValid = passwordReq.valid && passwordsMatch
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -48,7 +53,7 @@ export default function ResetPasswordPage({ onNavigateHome, onNavigateLogin }: R
       setError(t('resetPassword.mismatch'))
       return
     }
-    if (!hasMinLength || !hasLetter || !hasNumber) {
+    if (!passwordReq.valid) {
       setError(t('resetPassword.policyError'))
       return
     }
@@ -58,8 +63,8 @@ export default function ResetPasswordPage({ onNavigateHome, onNavigateLogin }: R
     try {
       await resetPassword(token, password)
       setSuccess(true)
-    } catch (err: any) {
-      setError(err?.message || t('resetPassword.resetFailed'))
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t('resetPassword.resetFailed'))
     } finally {
       setSubmitting(false)
     }
@@ -70,11 +75,12 @@ export default function ResetPasswordPage({ onNavigateHome, onNavigateLogin }: R
     if (!requestEmail.trim()) return
     setRequesting(true)
     setRequestMessage(null)
+    setError(null)
     try {
       const msg = await forgotPassword(requestEmail.trim())
       setRequestMessage(msg || t('resetPassword.linkSent'))
-    } catch (err: any) {
-      setError(err?.message || t('resetPassword.requestFailed'))
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t('resetPassword.requestFailed'))
     } finally {
       setRequesting(false)
     }
@@ -87,7 +93,7 @@ export default function ResetPasswordPage({ onNavigateHome, onNavigateLogin }: R
         style={{
           width: '100%',
           maxWidth: 440,
-          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.4)',
+          boxShadow: 'var(--shadow-elevate)',
         }}
       >
         {success ? (
@@ -95,7 +101,7 @@ export default function ResetPasswordPage({ onNavigateHome, onNavigateLogin }: R
             <h1 style={{ fontSize: 'var(--font-size-2xl)', margin: '0 0 var(--space-3)' }}>
               {t('resetPassword.completeTitle')}
             </h1>
-            <p style={{ color: 'var(--color-success, #00ff88)', margin: 'var(--space-4) 0 var(--space-6)' }}>
+            <p style={{ color: 'var(--color-success)', margin: 'var(--space-4) 0 var(--space-6)' }}>
               {t('resetPassword.completeBody')}
             </p>
             <button
@@ -116,61 +122,93 @@ export default function ResetPasswordPage({ onNavigateHome, onNavigateLogin }: R
             </p>
 
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+                <label htmlFor={newPasswordId} className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
                   {t('resetPassword.newPassword')}
-                </span>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  autoFocus
-                  style={inputStyle}
-                />
-              </label>
+                </label>
+                <div className="ac-password-wrap">
+                  <input
+                    id={newPasswordId}
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    minLength={PASSWORD_MIN_LENGTH}
+                    maxLength={PASSWORD_MAX_LENGTH}
+                    autoFocus
+                    className="ac-input"
+                  />
+                  <button
+                    type="button"
+                    className="ac-password-toggle"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                    aria-pressed={showPassword}
+                  >
+                    {showPassword ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+                  </button>
+                </div>
+              </div>
 
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+                <label htmlFor={confirmPasswordId} className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
                   {t('resetPassword.confirmPassword')}
-                </span>
-                <input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                  style={inputStyle}
-                />
-              </label>
+                </label>
+                <div className="ac-password-wrap">
+                  <input
+                    id={confirmPasswordId}
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                    className={`ac-input ${showConfirmMismatch ? 'ac-input--error' : ''}`}
+                  />
+                  <button
+                    type="button"
+                    className="ac-password-toggle"
+                    onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    aria-label={showConfirmPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                    aria-pressed={showConfirmPassword}
+                  >
+                    {showConfirmPassword ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+                  </button>
+                </div>
+                {showConfirmMismatch && (
+                  <span className="ac-field-error">{t('resetPassword.mismatch')}</span>
+                )}
+              </div>
 
-              {/* Password Policy Hints */}
-              <div
-                style={{
-                  background: 'var(--color-surface-sunken, rgba(0,0,0,0.2))',
-                  padding: 'var(--space-3)',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: 'var(--font-size-xs)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 4,
-                }}
-              >
-                <div style={{ color: hasMinLength ? 'var(--color-success, #00ff88)' : 'var(--color-text-muted)' }}>
-                  {hasMinLength ? '✓' : '○'} {t('resetPassword.ruleLength')}
+              <div className="ac-auth-checklist" aria-label="Password requirements">
+                <div className={`ac-auth-checklist__item ${passwordReq.minLength && passwordReq.maxLength ? 'ac-auth-checklist__item--met' : ''}`}>
+                  <span>{passwordReq.minLength && passwordReq.maxLength ? '✓' : '○'}</span>
+                  <span>{t('resetPassword.ruleLength')}</span>
                 </div>
-                <div style={{ color: hasLetter ? 'var(--color-success, #00ff88)' : 'var(--color-text-muted)' }}>
-                  {hasLetter ? '✓' : '○'} {t('resetPassword.ruleLetter')}
+                <div className={`ac-auth-checklist__item ${passwordReq.notCommon ? 'ac-auth-checklist__item--met' : ''}`}>
+                  <span>{passwordReq.notCommon ? '✓' : '○'}</span>
+                  <span>{t('resetPassword.ruleNotCommon')}</span>
                 </div>
-                <div style={{ color: hasNumber ? 'var(--color-success, #00ff88)' : 'var(--color-text-muted)' }}>
-                  {hasNumber ? '✓' : '○'} {t('resetPassword.ruleNumber')}
+                <div className={`ac-auth-checklist__item ${passwordReq.notSimplePattern ? 'ac-auth-checklist__item--met' : ''}`}>
+                  <span>{passwordReq.notSimplePattern ? '✓' : '○'}</span>
+                  <span>{t('resetPassword.ruleNotSimple')}</span>
                 </div>
-                <div style={{ color: passwordsMatch ? 'var(--color-success, #00ff88)' : 'var(--color-text-muted)' }}>
-                  {passwordsMatch ? '✓' : '○'} {t('resetPassword.ruleMatch')}
+                <div
+                  className={`ac-auth-checklist__item ${
+                    passwordsMatch
+                      ? 'ac-auth-checklist__item--met'
+                      : showConfirmMismatch
+                        ? 'ac-auth-checklist__item--error'
+                        : ''
+                  }`}
+                >
+                  <span>{passwordsMatch ? '✓' : '○'}</span>
+                  <span>{t('resetPassword.ruleMatch')}</span>
                 </div>
               </div>
 
               {error && (
-                <p style={{ color: 'var(--color-danger, #ff4444)', fontSize: 'var(--font-size-sm)', margin: 0 }}>
+                <p className="ac-field-error" role="alert" style={{ fontSize: 'var(--font-size-sm)' }}>
                   {error}
                 </p>
               )}
@@ -215,7 +253,7 @@ export default function ResetPasswordPage({ onNavigateHome, onNavigateLogin }: R
                 onChange={(e) => setRequestEmail(e.target.value)}
                 required
                 autoFocus
-                style={inputStyle}
+                className="ac-input"
               />
               <button
                 type="submit"
@@ -228,13 +266,13 @@ export default function ResetPasswordPage({ onNavigateHome, onNavigateLogin }: R
             </form>
 
             {requestMessage && (
-              <p style={{ color: 'var(--color-success, #00ff88)', fontSize: 'var(--font-size-sm)', marginTop: 'var(--space-4)' }}>
+              <p className="ac-field-success" role="status" style={{ fontSize: 'var(--font-size-sm)', marginTop: 'var(--space-4)' }}>
                 {requestMessage}
               </p>
             )}
 
             {error && (
-              <p style={{ color: 'var(--color-danger, #ff4444)', fontSize: 'var(--font-size-sm)', marginTop: 'var(--space-4)' }}>
+              <p className="ac-field-error" role="alert" style={{ fontSize: 'var(--font-size-sm)', marginTop: 'var(--space-4)' }}>
                 {error}
               </p>
             )}
@@ -253,15 +291,4 @@ export default function ResetPasswordPage({ onNavigateHome, onNavigateLogin }: R
       </div>
     </div>
   )
-}
-
-const inputStyle: CSSProperties = {
-  background: 'var(--color-surface-raised)',
-  border: '1px solid var(--color-border)',
-  borderRadius: 'var(--radius-sm)',
-  padding: 'var(--space-3)',
-  color: 'var(--color-text)',
-  fontFamily: 'var(--font-sans)',
-  fontSize: 'var(--font-size-base)',
-  width: '100%',
 }

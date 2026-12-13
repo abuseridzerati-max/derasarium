@@ -5,16 +5,35 @@ import dotenv from "dotenv";
 dotenv.config({ path: "packages/server/.env" });
 
 import { createHash, randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { db } from "../packages/server/src/db/client";
-import { emailVerificationTokens, passwordResetTokens, users } from "../packages/server/src/db/schema";
+import {
+  emailVerificationOtps,
+  emailVerificationTokens,
+  passwordResetTokens,
+  users,
+} from "../packages/server/src/db/schema";
 import { hashPassword, validatePasswordPolicy, verifyPassword } from "../packages/server/src/auth/password";
-import { signSessionToken, verifySessionToken } from "../packages/server/src/auth/jwt";
+import {
+  signEmailVerificationToken,
+  signSessionToken,
+  verifyEmailVerificationToken,
+  verifySessionToken,
+} from "../packages/server/src/auth/jwt";
+import {
+  EMAIL_OTP_EXPIRY_MS,
+  EMAIL_OTP_MAX_ATTEMPTS,
+  EMAIL_OTP_RESEND_COOLDOWN_MS,
+  generateSixDigitOtp,
+  hashEmailOtp,
+  verifyEmailOtpHash,
+} from "../packages/server/src/auth/emailOtp";
 import {
   clearSentEmailsHistory,
   getSentEmailsHistory,
   sendPasswordResetEmail,
   sendVerificationEmail,
+  sendVerificationOtpEmail,
 } from "../packages/server/src/email/emailService";
 
 let passes = 0;
@@ -174,6 +193,69 @@ async function runAuthAccountLifecycleSuite(): Promise<void> {
 
   check("Old verification token invalidated upon resend", oldTokenLookup === undefined);
   check("Fresh verification token active after resend", freshTokenLookup !== undefined);
+
+  // -------------------------------------------------------------------------
+  // 4b. Pre-Signup 6-Digit OTP Lifecycle (Hash, Attempt Cap, Single-Use, Token)
+  // -------------------------------------------------------------------------
+  console.log("\nSection 4b: Pre-Signup 6-Digit Email OTP Lifecycle");
+  const otpEmail = `otp_${runId}@example.com`;
+  const otpCode = generateSixDigitOtp();
+  const otpHash = hashEmailOtp(otpEmail, otpCode);
+  const otpId = `otp_test_${runId}`;
+  const nowMs = Date.now();
+
+  const [otpRow] = await db
+    .insert(emailVerificationOtps)
+    .values({
+      id: otpId,
+      email: otpEmail,
+      codeHash: otpHash,
+      attempts: 0,
+      maxAttempts: EMAIL_OTP_MAX_ATTEMPTS,
+      expiresAt: new Date(nowMs + EMAIL_OTP_EXPIRY_MS),
+      resendAvailableAt: new Date(nowMs + EMAIL_OTP_RESEND_COOLDOWN_MS),
+    })
+    .returning();
+
+  check("Pre-signup OTP stored as HMAC hash (never plaintext)", otpRow.codeHash === otpHash && otpRow.codeHash !== otpCode);
+  check("Pre-signup OTP verifies via constant-time HMAC check", verifyEmailOtpHash(otpEmail, otpCode, otpRow.codeHash));
+
+  const otpEmailRes = await sendVerificationOtpEmail(otpEmail, otpCode, 10);
+  check("OTP email dispatches cleanly via dev/test fallback", otpEmailRes.success);
+  check("OTP email captured in local test history", getSentEmailsHistory().some((m) => m.type === "verification_otp" && m.to === otpEmail && m.rawToken === otpCode));
+
+  // Increment failed attempt counter
+  const [afterWrongAttempt] = await db
+    .update(emailVerificationOtps)
+    .set({ attempts: sql`${emailVerificationOtps.attempts} + 1` })
+    .where(eq(emailVerificationOtps.id, otpId))
+    .returning();
+  check("Failed OTP attempt increments DB counter", afterWrongAttempt.attempts === 1);
+
+  // Atomic single-use consume
+  const consumeNow = new Date();
+  const [firstConsume] = await db
+    .update(emailVerificationOtps)
+    .set({ consumedAt: consumeNow })
+    .where(
+      and(
+        eq(emailVerificationOtps.id, otpId),
+        isNull(emailVerificationOtps.consumedAt),
+        gt(emailVerificationOtps.expiresAt, consumeNow),
+        lt(emailVerificationOtps.attempts, emailVerificationOtps.maxAttempts),
+      ),
+    )
+    .returning({ id: emailVerificationOtps.id });
+  const [secondConsume] = await db
+    .update(emailVerificationOtps)
+    .set({ consumedAt: consumeNow })
+    .where(and(eq(emailVerificationOtps.id, otpId), isNull(emailVerificationOtps.consumedAt)))
+    .returning({ id: emailVerificationOtps.id });
+  check("Pre-signup OTP consumes atomically once", Boolean(firstConsume) && !secondConsume);
+
+  const signedRegToken = signEmailVerificationToken(otpEmail);
+  const verifiedRegToken = verifyEmailVerificationToken(signedRegToken);
+  check("Signed registration verification token matches verified email", verifiedRegToken?.email === otpEmail);
 
   // -------------------------------------------------------------------------
   // 5. Password Reset & Account Recovery Lifecycle
@@ -365,6 +447,7 @@ async function runAuthAccountLifecycleSuite(): Promise<void> {
   // 9. Clean up test rows
   // -------------------------------------------------------------------------
   console.log("\nCleaning up test fixtures...");
+  await db.delete(emailVerificationOtps).where(eq(emailVerificationOtps.email, otpEmail));
   await db.delete(emailVerificationTokens).where(eq(emailVerificationTokens.userId, unverifiedUserId));
   await db.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, userId));
   await db.delete(users).where(eq(users.id, userId));

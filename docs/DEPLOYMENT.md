@@ -9,7 +9,7 @@
 - **Vercel Production Auto-Deploy is OFF:** `packages/client/vercel.json` sets `"git": { "deploymentEnabled": { "main": false } }`. Pushing to `main` does **not** auto-deploy Production.
 - **Render Auto-Deploy is OFF:** `render.yaml` sets `autoDeploy: false`. Backend deploys are always intentional.
 - **Real Money Hard-Disabled:** All `REAL_MONEY_*` switches must remain `false` (or unset) until external legal, payment-provider, and Production-isolation gates in [`LEGAL_REVIEW_REQUIRED.md`](LEGAL_REVIEW_REQUIRED.md) are formally closed.
-- **Startup Migration Identity Guard:** The server refuses to start if `drizzle.__drizzle_migrations` does not match all **17** expected migrations (`0000_early_marrow` → `0016_restrict_currency_coins_gel`) by exact SHA-256 hash.
+- **Startup Migration Identity Guard:** The server refuses to start if `drizzle.__drizzle_migrations` does not match all **18** expected migrations (`0000_early_marrow` → `0017_email_verification_otps`) by exact SHA-256 hash.
 
 ---
 
@@ -37,7 +37,8 @@
 | `REAL_MONEY_DEPOSITS_ENABLED` | Safety | `false` | Hard-disabled in this release |
 | `REAL_MONEY_WITHDRAWALS_ENABLED` | Safety | `false` | Hard-disabled in this release |
 | `REAL_MONEY_COMPETITIONS_ENABLED` | Safety | `false` | Hard-disabled in this release |
-| `EMAIL_PROVIDER` | Optional | `logger` | `logger` (staging), `resend`, or `smtp` (required for Production) |
+| `EMAIL_PROVIDER` | Optional | `logger` | `logger` (local/CI offline fallback) or `resend` (auto-active when `RESEND_API_KEY` is set) |
+| `RESEND_API_KEY` | Optional (Secret) | *(empty in CI)* | Resend API key (`re_...`) used by the `resend` SDK for signup OTP & password reset emails |
 | `EMAIL_FROM` | Optional | `Fugluck Staging <no-reply@fugluck.com>` | Sender address for transactional emails |
 
 ### Frontend (`packages/client/.env.local` / Vercel)
@@ -52,7 +53,7 @@
 
 ## 3. Database Backup & Migration Checklist
 
-Before deploying any schema change (including `0015_coin_tournaments` and `0016_restrict_currency_coins_gel`) to staging or Production:
+Before deploying any schema change (including `0017_email_verification_otps`) to staging or Production:
 
 1. **Take a verified database backup** (provider snapshot + `pg_dump` verified against an isolated restore).
 2. **Confirm zero active authority runs or open reservations** via `/admin` → **Operations / Health**.
@@ -62,7 +63,7 @@ Before deploying any schema change (including `0015_coin_tournaments` and `0016_
    ```
 4. **Verify migration identity & health** immediately after deploy:
    - `GET /api/health` returns `ok: true`, `database: "connected"`, `migrations: "match"`, and `commercial.moneyEnabled: false`.
-   - `GET /api/admin/operations` confirms `expectedCount: 17`, `appliedCount: 17`, `expectedHead: "0016_restrict_currency_coins_gel"`.
+   - `GET /api/admin/operations` confirms `expectedCount: 18`, `appliedCount: 18`, `expectedHead: "0017_email_verification_otps"`.
 
 ---
 
