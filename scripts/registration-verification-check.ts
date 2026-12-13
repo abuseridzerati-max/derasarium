@@ -144,9 +144,15 @@ async function main() {
   console.log("\nTest 5: Immediate Account Readiness & Source Guard Audit");
 
   const authSource = fs.readFileSync(path.resolve("packages/server/src/routes/auth.ts"), "utf8");
+  const safeLoggerSource = fs.readFileSync(path.resolve("packages/server/src/utils/safeLogger.ts"), "utf8");
   const friendsSource = fs.readFileSync(path.resolve("packages/server/src/routes/friends.ts"), "utf8");
   const matchmakingSource = fs.readFileSync(path.resolve("packages/server/src/matchmaking/index.ts"), "utf8");
   const authModalSource = fs.readFileSync(path.resolve("packages/client/src/components/AuthModal.tsx"), "utf8");
+  const authContextSource = fs.readFileSync(path.resolve("packages/client/src/auth/AuthContext.tsx"), "utf8");
+  const tokensCssSource = fs.readFileSync(path.resolve("packages/client/src/styles/tokens.css"), "utf8");
+  const enLocale = JSON.parse(fs.readFileSync(path.resolve("packages/client/src/locales/en.json"), "utf8")) as {
+    auth: Record<string, string>;
+  };
 
   check("Server signup requires valid email format", authSource.includes("A valid email address is required."));
   check("Server signup sets isEmailVerified: true immediately", authSource.includes("isEmailVerified: true"));
@@ -156,6 +162,110 @@ async function main() {
   check("Matchmaking queue does not block wagering on isEmailVerified", !matchmakingSource.includes("isEmailVerified"));
   check("Client AuthModal removes Check Your Email verification gate", !authModalSource.includes("Check Your Email"));
   check("Client AuthModal includes Confirm Password and show/hide toggle", authModalSource.includes("confirmPassword") && authModalSource.includes("ac-password-toggle"));
+
+  // ---------------------------------------------------------------------------
+  // Test 6: 2-Step Signup Precheck Ordering, Safe Logging & Client Flow Audit
+  // ---------------------------------------------------------------------------
+  console.log("\nTest 6: 2-Step Signup Precheck Ordering, Safe Logging & Client Flow Audit");
+
+  const sendCodeStart = authSource.indexOf('"/register/send-code"');
+  const verifyCodeStart = authSource.indexOf('"/register/verify-code"');
+  const sendCodeSlice =
+    sendCodeStart >= 0 && verifyCodeStart > sendCodeStart
+      ? authSource.slice(sendCodeStart, verifyCodeStart)
+      : "";
+
+  const firstOtpWriteBoundary = Math.min(
+    ...[
+      sendCodeSlice.indexOf("resendAvailableAt"),
+      sendCodeSlice.indexOf("db.transaction"),
+      sendCodeSlice.indexOf("sendVerificationOtpEmail"),
+    ].filter((idx) => idx >= 0),
+  );
+
+  check(
+    "Server /register/send-code validates username, password, policies, and uniqueness before cooldown/DB write/Resend",
+    sendCodeSlice.length > 0 &&
+      Number.isFinite(firstOtpWriteBoundary) &&
+      firstOtpWriteBoundary > 0 &&
+      sendCodeSlice.indexOf("USERNAME_PATTERN") >= 0 &&
+      sendCodeSlice.indexOf("USERNAME_PATTERN") < firstOtpWriteBoundary &&
+      sendCodeSlice.indexOf("That username is already taken.") >= 0 &&
+      sendCodeSlice.indexOf("That username is already taken.") < firstOtpWriteBoundary &&
+      sendCodeSlice.indexOf("validatePasswordPolicy") >= 0 &&
+      sendCodeSlice.indexOf("validatePasswordPolicy") < firstOtpWriteBoundary &&
+      sendCodeSlice.indexOf("CURRENT_POLICY_VERSIONS.TERMS") >= 0 &&
+      sendCodeSlice.indexOf("CURRENT_POLICY_VERSIONS.TERMS") < firstOtpWriteBoundary &&
+      sendCodeSlice.indexOf("CURRENT_POLICY_VERSIONS.PRIVACY") >= 0 &&
+      sendCodeSlice.indexOf("CURRENT_POLICY_VERSIONS.PRIVACY") < firstOtpWriteBoundary &&
+      sendCodeSlice.indexOf("An account with that email already exists.") >= 0 &&
+      sendCodeSlice.indexOf("An account with that email already exists.") < firstOtpWriteBoundary,
+  );
+
+  const signupStart = authSource.indexOf('"/signup"');
+  const signupSlice = signupStart >= 0 ? authSource.slice(signupStart) : "";
+  const signupUsernameCheckIdx = signupSlice.indexOf("That username is already taken.");
+  const signupTokenConsumeIdx = signupSlice.indexOf("tx\n        .insert(authSessionRevocations)");
+  check(
+    "Server /signup checks username uniqueness before consuming verification token (explicit slice)",
+    signupUsernameCheckIdx >= 0 &&
+      signupTokenConsumeIdx > signupUsernameCheckIdx &&
+      signupSlice.includes("isEmailVerified: true"),
+  );
+
+  check(
+    "safeLogger omits /api/auth/register/ bodies and redacts password, confirmpassword, otp, verificationtoken",
+    safeLoggerSource.includes('"/api/auth/register/"') &&
+      safeLoggerSource.includes('"password"') &&
+      safeLoggerSource.includes('"confirmpassword"') &&
+      safeLoggerSource.includes('"otp"') &&
+      safeLoggerSource.includes('"verificationtoken"'),
+  );
+
+  check(
+    "AuthModal defines 2-step SignupStep ('account' | 'verify') initialized to 'account' without 'email' step",
+    authModalSource.includes("type SignupStep = 'account' | 'verify'") &&
+      authModalSource.includes("useState<SignupStep>('account')") &&
+      !authModalSource.includes("auth.stepEmail") &&
+      !authModalSource.includes("signupStep === 'email'"),
+  );
+
+  check(
+    "AuthModal wires 2-step flow keys, policy versions, token preservation on signup error, and email-change invalidation",
+    authModalSource.includes("confirmPassword") &&
+      authModalSource.includes("ac-password-toggle") &&
+      authModalSource.includes("auth.continueSignup") &&
+      authModalSource.includes("auth.verifyAndCreateAccount") &&
+      authModalSource.includes("auth.editDetails") &&
+      authModalSource.includes("CURRENT_POLICY_VERSIONS") &&
+      authModalSource.includes("nextNormalized !== verifiedEmail") &&
+      authModalSource.includes("/verif/i.test") &&
+      !authModalSource.includes("Check Your Email"),
+  );
+
+  check(
+    "AuthContext sendRegistrationCode supports optional precheck payload",
+    authContextSource.includes("SendRegistrationCodePrecheck") &&
+      authContextSource.includes("precheck?.username") &&
+      authContextSource.includes("precheck?.password") &&
+      authContextSource.includes("precheck?.acceptedPolicies"),
+  );
+
+  const authStepsRuleMatch = tokensCssSource.match(/\.ac-auth-steps\s*\{[^}]*\}/);
+  check(
+    "tokens.css .ac-auth-steps uses 2-column repeat(2, minmax(0, 1fr)) grid",
+    Boolean(authStepsRuleMatch && authStepsRuleMatch[0].includes("repeat(2, minmax(0, 1fr))")),
+  );
+
+  check(
+    "en.json auth keys match 2-step signup copy",
+    enLocale.auth.confirmPassword === "Repeat Password" &&
+      enLocale.auth.continueSignup === "Continue" &&
+      enLocale.auth.verifyAndCreateAccount === "Verify & Create Account" &&
+      enLocale.auth.editDetails === "Edit details" &&
+      enLocale.auth.stepAccount === "Account" &&
+      enLocale.auth.stepVerify === "Verify",
+  );
 
   if (failures > 0) {
     console.log(`\n${failures} failure(s)`);

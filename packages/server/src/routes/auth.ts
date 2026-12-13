@@ -201,10 +201,53 @@ authRouter.post(
   registerSendCodeIpLimiter,
   registerSendCodeEmailLimiter,
   async (req, res) => {
-    const normalizedEmail = normalizeEmailAddress(req.body?.email);
+    const { email, username, password, acceptedPolicies } = req.body ?? {};
+
+    const normalizedEmail = normalizeEmailAddress(email);
     if (!isValidEmailAddress(normalizedEmail)) {
       res.status(400).json({ error: "A valid email address is required." });
       return;
+    }
+
+    if (username !== undefined) {
+      if (typeof username !== "string" || !USERNAME_PATTERN.test(username)) {
+        res.status(400).json({ error: "Username must be 3-20 characters: letters, numbers, underscores only." });
+        return;
+      }
+    }
+
+    if (password !== undefined) {
+      const passwordPolicy = validatePasswordPolicy(password);
+      if (!passwordPolicy.valid) {
+        res.status(400).json({ error: passwordPolicy.error });
+        return;
+      }
+    }
+
+    if (acceptedPolicies !== undefined) {
+      if (
+        !acceptedPolicies ||
+        typeof acceptedPolicies !== "object" ||
+        acceptedPolicies.termsVersion !== CURRENT_POLICY_VERSIONS.TERMS ||
+        acceptedPolicies.privacyVersion !== CURRENT_POLICY_VERSIONS.PRIVACY
+      ) {
+        res.status(400).json({
+          error: "You must agree to the current Terms of Service and acknowledge the Privacy Policy.",
+          requiredVersions: {
+            terms: CURRENT_POLICY_VERSIONS.TERMS,
+            privacy: CURRENT_POLICY_VERSIONS.PRIVACY,
+          },
+        });
+        return;
+      }
+    }
+
+    if (username !== undefined) {
+      const existingUsername = await db.query.users.findFirst({ where: eq(users.username, username) });
+      if (existingUsername) {
+        res.status(409).json({ error: "That username is already taken." });
+        return;
+      }
     }
 
     const existingEmail = await db.query.users.findFirst({
