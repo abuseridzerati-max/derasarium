@@ -11,7 +11,8 @@ import type {
   PeakGuessEndedPayload,
   PeakGuessErrorPayload,
   PeakGuessStatePayload,
-  RematchOfferedPayload,
+  RematchMeta,
+  RematchStartedPayload,
   ServerToClientEvents,
   SubmitScorePayload,
   TurnMatchEndedPayload,
@@ -21,6 +22,14 @@ import type {
 import { io, type Socket } from 'socket.io-client'
 import { API_URL } from '../lib/api'
 import { getGuestProof } from '../lib/guestId'
+import {
+  reduceRematchState,
+  REMATCH_OFFER_TTL_MS,
+  type RematchReducerEvent,
+  type RematchState,
+} from './rematchState'
+
+export type { RematchState }
 
 export type MatchmakingConnectionState = 'connecting' | 'queued' | 'matched' | 'reconnecting' | 'closed'
 
@@ -48,11 +57,10 @@ export type QueueEndedNotice = {
   message?: string
 }
 
-export type RematchState =
-  | { kind: 'idle' }
-  | { kind: 'waiting' }
-  | { kind: 'offered'; fromUsername: string }
-  | { kind: 'unavailable'; reason: string }
+export type RematchStartedInfo = Pick<
+  RematchStartedPayload,
+  'previousMatchId' | 'matchId' | 'yourSeat' | 'sidesSwapped'
+>
 
 export type UseMatchSocketResult = {
   connectionState: MatchmakingConnectionState
@@ -63,6 +71,7 @@ export type UseMatchSocketResult = {
   waitingLabel: string | null
   guestLinkCode: string | null
   rematchState: RematchState
+  rematchStartedInfo: RematchStartedInfo | null
   competitionWaiting: CompetitionWaitingState | null
   turnMatchState: TurnMatchStatePayload | null
   turnMatchEnded: TurnMatchEndedPayload | null
@@ -89,8 +98,11 @@ export type UseMatchSocketResult = {
   // Gaps entry. No-ops if there's no active match yet (nothing to report
   // against).
   reportVisibilityHidden: (matchId: string) => void
-  requestRematch: () => void
+  offerRematch: () => void
+  acceptRematch: () => void
   declineRematch: () => void
+  cancelRematch: () => void
+  requestRematch: () => void
   disconnect: () => void
 }
 
@@ -103,7 +115,11 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
   tRef.current = t
   const socketRef = useRef<Socket<ServerToClientEvents, ClientToServerEvents> | null>(null)
   const intentionalDisconnectRef = useRef(false)
+  const currentMatchIdRef = useRef<string | null>(mode.kind === 'match' ? mode.matchId : null)
   const resolutionMatchIdRef = useRef<string | null>(null)
+  const hasOfferedForCurrentMatchRef = useRef(false)
+  const rematchMetaRef = useRef<RematchMeta | null>(null)
+  const rematchStateRef = useRef<RematchState>({ kind: 'idle' })
   const hasMatchRef = useRef(false)
   const readyAckedMatchIdRef = useRef<string | null>(null)
   const [connectionState, setConnectionState] = useState<MatchmakingConnectionState>('connecting')
@@ -114,6 +130,7 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
   const [waitingLabel, setWaitingLabel] = useState<string | null>(null)
   const [guestLinkCode, setGuestLinkCode] = useState<string | null>(null)
   const [rematchState, setRematchState] = useState<RematchState>({ kind: 'idle' })
+  const [rematchStartedInfo, setRematchStartedInfo] = useState<RematchStartedInfo | null>(null)
   const [competitionWaiting, setCompetitionWaiting] = useState<CompetitionWaitingState | null>(null)
   const [turnMatchState, setTurnMatchState] = useState<TurnMatchStatePayload | null>(() =>
     mode.kind === 'match' ? (mode.initialTurnState ?? null) : null,
@@ -127,6 +144,20 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
   const [peakguessState, setPeakguessState] = useState<PeakGuessStatePayload | null>(null)
   const [peakguessEnded, setPeakguessEnded] = useState<PeakGuessEndedPayload | null>(null)
   const [peakguessError, setPeakguessError] = useState<PeakGuessErrorPayload | null>(null)
+
+  const dispatchRematch = useCallback((event: RematchReducerEvent) => {
+    setRematchState((prev) => {
+      const next = reduceRematchState(prev, event, {
+        nowMs: Date.now(),
+        currentMatchId: resolutionMatchIdRef.current ?? currentMatchIdRef.current,
+        hasOffered: hasOfferedForCurrentMatchRef.current,
+        meta: rematchMetaRef.current,
+        cancelledLabel: tRef.current('game.matchCancelledTitle', { defaultValue: 'Match Cancelled' }),
+      })
+      rematchStateRef.current = next
+      return next
+    })
+  }, [])
 
   useEffect(() => {
     const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(API_URL, {
@@ -167,6 +198,38 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
         // one exists. Do not join a fresh queue while restoring that match.
         setWaitingLabel('Restoring your active match…')
       }
+    }
+
+    function applyMatched(payload: MatchedPayload, preserveRematchInfo: boolean) {
+      hasMatchRef.current = true
+      currentMatchIdRef.current = payload.matchId
+      resolutionMatchIdRef.current = null
+      hasOfferedForCurrentMatchRef.current = false
+      rematchMetaRef.current = null
+      teardownInviteListeners()
+      if (mode.kind === 'queue' && readyAckedMatchIdRef.current !== payload.matchId) {
+        readyAckedMatchIdRef.current = payload.matchId
+        socket.emit('match:ready', { matchId: payload.matchId })
+      }
+      setError(null)
+      setGuestLinkCode(null)
+      setConnectionState('matched')
+      setWaitingLabel(null)
+      dispatchRematch({ type: 'matched' })
+      if (!preserveRematchInfo) {
+        setRematchStartedInfo(null)
+      }
+      setResolution(null)
+      setTurnMatchState(null)
+      setTurnMatchEnded(null)
+      setTurnMatchError(null)
+      setLexiduelState(null)
+      setLexiduelEnded(null)
+      setLexiduelError(null)
+      setPeakguessState(null)
+      setPeakguessEnded(null)
+      setPeakguessError(null)
+      setMatch(payload)
     }
 
     socket.on('connect', () => {
@@ -241,14 +304,18 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
 
     socket.on('competition:matched', (payload) => {
       hasMatchRef.current = true
+      currentMatchIdRef.current = payload.matchId
+      resolutionMatchIdRef.current = null
+      hasOfferedForCurrentMatchRef.current = false
+      rematchMetaRef.current = null
       teardownInviteListeners()
       setError(null)
       setGuestLinkCode(null)
       setConnectionState('matched')
       setWaitingLabel(null)
-      setRematchState({ kind: 'idle' })
+      dispatchRematch({ type: 'matched' })
+      setRematchStartedInfo(null)
       setResolution(null)
-      resolutionMatchIdRef.current = null
       setMatch({
         matchId: payload.matchId,
         gameId: payload.gameId,
@@ -286,99 +353,133 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     socket.on('inviteError', onInviteError)
 
     socket.on('matched', (payload) => {
-      hasMatchRef.current = true
-      teardownInviteListeners()
-      if (mode.kind === 'queue' && readyAckedMatchIdRef.current !== payload.matchId) {
-        readyAckedMatchIdRef.current = payload.matchId
-        socket.emit('match:ready', { matchId: payload.matchId })
+      applyMatched(payload, false)
+    })
+
+    socket.on('rematch:started', (payload) => {
+      setRematchStartedInfo({
+        previousMatchId: payload.previousMatchId,
+        matchId: payload.matchId,
+        yourSeat: payload.yourSeat,
+        sidesSwapped: payload.sidesSwapped,
+      })
+      if (currentMatchIdRef.current !== payload.matchId) {
+        applyMatched(
+          {
+            matchId: payload.matchId,
+            gameId: payload.gameId,
+            seed: payload.seed,
+            opponentUsername: payload.opponentUsername,
+          },
+          true,
+        )
       }
-      setError(null)
-      setGuestLinkCode(null)
-      setConnectionState('matched')
-      setWaitingLabel(null)
-      setRematchState({ kind: 'idle' })
-      setResolution(null)
-      setTurnMatchState(null)
-      setTurnMatchEnded(null)
-      setTurnMatchError(null)
-      setLexiduelState(null)
-      setLexiduelEnded(null)
-      setLexiduelError(null)
-      setPeakguessState(null)
-      setPeakguessEnded(null)
-      setPeakguessError(null)
-      resolutionMatchIdRef.current = null
-      setMatch(payload)
     })
 
     socket.on('turn_match:state', (payload) => {
+      if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
       setTurnMatchError(null)
       setTurnMatchState(payload)
     })
 
     socket.on('turn_match:ended', (payload) => {
+      if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
       setTurnMatchEnded(payload)
       setTurnMatchState(payload.finalState)
     })
 
     socket.on('turn_match:error', (payload) => {
+      if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
       setTurnMatchError(payload)
     })
 
     socket.on('lexiduel:state', (payload) => {
+      if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
       setLexiduelError(null)
       setLexiduelState(payload)
     })
 
     socket.on('lexiduel:ended', (payload) => {
+      if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
       setLexiduelEnded(payload)
       setLexiduelState(payload.finalState)
     })
 
     socket.on('lexiduel:error', (payload) => {
+      if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
       setLexiduelError(payload)
       setLexiduelErrorNonce((n) => n + 1)
     })
 
     socket.on('peakguess:state', (payload) => {
+      if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
       setPeakguessError(null)
       setPeakguessState(payload)
     })
 
     socket.on('peakguess:ended', (payload) => {
+      if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
       setPeakguessEnded(payload)
       setPeakguessState(payload.finalState)
     })
 
     socket.on('peakguess:error', (payload) => {
+      if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
       setPeakguessError(payload)
     })
 
     socket.on('matchResolved', (payload) => {
+      if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
+      currentMatchIdRef.current = payload.matchId
       resolutionMatchIdRef.current = payload.matchId
+      hasOfferedForCurrentMatchRef.current = false
+      rematchMetaRef.current = payload.rematchMeta ?? null
       const unavailableReason =
         payload.outcome === 'void'
           ? tRef.current('game.matchCancelledTitle', { defaultValue: 'Match Cancelled' })
-          : 'Opponent left.'
-      setRematchState(payload.canRematch ? { kind: 'idle' } : { kind: 'unavailable', reason: unavailableReason })
+          : tRef.current('rematch.opponentDisconnectedNotice', { defaultValue: 'Opponent left.' })
+      dispatchRematch({ type: 'matchResolved', payload, unavailableReason })
       setResolution(payload)
     })
 
-    socket.on('rematchOffered', (payload: RematchOfferedPayload) => {
-      setRematchState({ kind: 'offered', fromUsername: payload.fromUsername })
+    // Listen exclusively to canonical rematch:* events so legacy aliases never double-fire.
+    socket.on('rematch:waiting', (payload) => {
+      if (resolutionMatchIdRef.current && payload.matchId !== resolutionMatchIdRef.current) return
+      hasOfferedForCurrentMatchRef.current = true
+      dispatchRematch({ type: 'rematch:waiting', payload })
     })
 
-    socket.on('rematchWaiting', () => {
-      setRematchState({ kind: 'waiting' })
+    socket.on('rematch:offered', (payload) => {
+      if (resolutionMatchIdRef.current && payload.matchId !== resolutionMatchIdRef.current) return
+      dispatchRematch({ type: 'rematch:offered', payload })
     })
 
-    socket.on('rematchUnavailable', (payload) => {
-      setRematchState({ kind: 'unavailable', reason: payload.reason })
+    socket.on('rematch:declined', (payload) => {
+      if (resolutionMatchIdRef.current && payload.matchId !== resolutionMatchIdRef.current) return
+      dispatchRematch({ type: 'rematch:declined', payload })
+    })
+
+    socket.on('rematch:expired', (payload) => {
+      if (resolutionMatchIdRef.current && payload.matchId !== resolutionMatchIdRef.current) return
+      dispatchRematch({ type: 'rematch:expired', payload })
+    })
+
+    socket.on('rematch:canceled', (payload) => {
+      if (resolutionMatchIdRef.current && payload.matchId !== resolutionMatchIdRef.current) return
+      dispatchRematch({ type: 'rematch:canceled', payload })
+    })
+
+    socket.on('rematch:unavailable', (payload) => {
+      if (resolutionMatchIdRef.current && payload.matchId && payload.matchId !== resolutionMatchIdRef.current) return
+      dispatchRematch({ type: 'rematch:unavailable', payload })
     })
 
     socket.on('queueError', (payload) => {
       if (resolutionMatchIdRef.current) {
-        setRematchState({ kind: 'unavailable', reason: payload.message })
+        dispatchRematch({
+          type: 'rematch:unavailable',
+          payload: { matchId: resolutionMatchIdRef.current, reason: payload.message },
+        })
         return
       }
       if (!hasMatchRef.current && mode.kind === 'queue') {
@@ -434,15 +535,17 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     // Reconnect can emit `matched` immediately during the server connection
     // callback. Attach every listener before opening the transport so that
     // authoritative resume payload cannot be missed.
-    void getGuestProof().then(guestTicket => {
-      if (intentionalDisconnectRef.current) return;
-      socket.auth={...(socket.auth as Record<string,unknown>),guestTicket,readyAck:true};
-      socket.connect();
-    }).catch(() => {
-      if (intentionalDisconnectRef.current) return;
-      setError('Could not establish a guest connection. Please retry.');
-      setConnectionState('closed');
-    });
+    void getGuestProof()
+      .then((guestTicket) => {
+        if (intentionalDisconnectRef.current) return
+        socket.auth = { ...(socket.auth as Record<string, unknown>), guestTicket, readyAck: true }
+        socket.connect()
+      })
+      .catch(() => {
+        if (intentionalDisconnectRef.current) return
+        setError('Could not establish a guest connection. Please retry.')
+        setConnectionState('closed')
+      })
 
     return () => {
       intentionalDisconnectRef.current = true
@@ -504,19 +607,52 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     socketRef.current?.emit('visibilityHidden', { matchId })
   }, [])
 
-  const requestRematch = useCallback(() => {
+  const acceptRematch = useCallback(() => {
     const matchId = resolutionMatchIdRef.current
     if (!matchId) return
-    setRematchState({ kind: 'waiting' })
-    socketRef.current?.emit('requestRematch', { matchId })
+    const current = rematchStateRef.current
+    const offerId = current.kind === 'offered' ? current.offerId : undefined
+    socketRef.current?.emit('rematch:accept', { matchId, offerId })
   }, [])
+
+  const offerRematch = useCallback(() => {
+    const matchId = resolutionMatchIdRef.current
+    if (!matchId) return
+    if (rematchStateRef.current.kind === 'offered') {
+      acceptRematch()
+      return
+    }
+    if (hasOfferedForCurrentMatchRef.current) return
+    hasOfferedForCurrentMatchRef.current = true
+    dispatchRematch({ type: 'local:waiting', matchId, ttlMs: REMATCH_OFFER_TTL_MS })
+    socketRef.current?.emit('rematch:offer', { matchId })
+  }, [acceptRematch, dispatchRematch])
 
   const declineRematch = useCallback(() => {
     const matchId = resolutionMatchIdRef.current
     if (!matchId) return
-    socketRef.current?.emit('declineRematch', { matchId })
-    setRematchState({ kind: 'unavailable', reason: 'Rematch declined.' })
-  }, [])
+    const current = rematchStateRef.current
+    const offerId = current.kind === 'offered' ? current.offerId : undefined
+    socketRef.current?.emit('rematch:decline', { matchId, offerId })
+    dispatchRematch({
+      type: 'local:declined',
+      matchId,
+      reason: tRef.current('rematch.declinedNotice', { defaultValue: 'Rematch declined.' }),
+    })
+  }, [dispatchRematch])
+
+  const cancelRematch = useCallback(() => {
+    const matchId = resolutionMatchIdRef.current
+    if (!matchId) return
+    const current = rematchStateRef.current
+    if (current.kind !== 'waiting') return
+    socketRef.current?.emit('rematch:cancel', { matchId, offerId: current.offerId })
+    dispatchRematch({
+      type: 'local:canceled',
+      matchId,
+      reason: tRef.current('rematch.selfCanceledNotice', { defaultValue: 'Rematch offer canceled.' }),
+    })
+  }, [dispatchRematch])
 
   const cancelCompetition = useCallback(() => {
     if (competitionWaiting?.instanceId) {
@@ -538,8 +674,11 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
       socket.emit('competition:cancel', { instanceId: competitionWaiting.instanceId })
     }
     const matchId = resolutionMatchIdRef.current
-    if (matchId) {
-      socket.emit('declineRematch', { matchId })
+    const currentRematch = rematchStateRef.current
+    if (matchId && currentRematch.kind === 'offered') {
+      socket.emit('rematch:decline', { matchId, offerId: currentRematch.offerId })
+    } else if (matchId && currentRematch.kind === 'waiting') {
+      socket.emit('rematch:cancel', { matchId, offerId: currentRematch.offerId })
     }
     socket.disconnect()
   }, [mode.kind, competitionWaiting?.instanceId, competitionWaiting?.isLocked])
@@ -553,6 +692,7 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     waitingLabel,
     guestLinkCode,
     rematchState,
+    rematchStartedInfo,
     competitionWaiting,
     turnMatchState,
     turnMatchEnded,
@@ -576,8 +716,11 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     forfeitPeakGuess,
     syncPeakGuess,
     reportVisibilityHidden,
-    requestRematch,
+    offerRematch,
+    acceptRematch,
     declineRematch,
+    cancelRematch,
+    requestRematch: offerRematch,
     disconnect,
   }
 }

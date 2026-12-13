@@ -353,6 +353,58 @@ async function main() {
     );
   }
 
+  // -------------------------------------------------------------------------
+  // T33: Final reveal hold preservation, rematch state buffering, and MatchPage rematch marker update
+  // -------------------------------------------------------------------------
+  console.log("\nT33: Final reveal hold preservation & MatchPage rematch marker replacement");
+  {
+    const rematchMod = await import("../packages/client/src/matchmaking/rematchState.ts");
+    const holdsDuringOffer = rematchMod.shouldHoldFinalReveal({
+      prevPhaseKind: "playing",
+      gameId: "blitz-chess",
+      resolution: { outcome: "win" },
+    });
+    const skipsOnVoid = rematchMod.shouldHoldFinalReveal({
+      prevPhaseKind: "playing",
+      gameId: "blitz-chess",
+      resolution: { outcome: "void", abortCode: "no_show" },
+    });
+    const bufferedOffer = rematchMod.reduceRematchState(
+      { kind: "idle" },
+      {
+        type: "rematch:offered",
+        payload: {
+          matchId: "match-t33-1",
+          offerId: "offer-t33",
+          fromUsername: "Bob",
+          remainingMs: 15_000,
+          ttlMs: 15_000,
+          yourNextSeat: "p2",
+        },
+      },
+      { nowMs: 50_000, currentMatchId: "match-t33-1", hasOffered: false },
+    );
+    check(
+      "T33a: shouldHoldFinalReveal preserves 3s reveal hold for direct-PvP even while rematch:offered buffers",
+      holdsDuringOffer && !skipsOnVoid && bufferedOffer.kind === "offered" && bufferedOffer.expiresAtMs === 65_000,
+    );
+
+    const storage = createMemoryStorage();
+    const write = mod?.writeActiveMatchMarker as ((s: StorageLike, m: any) => void) | undefined;
+    const clear = mod?.clearActiveMatchMarker as ((s: StorageLike) => void) | undefined;
+    const read = mod?.readActiveMatchMarker as ((s: StorageLike, ok: (id: string) => boolean) => any) | undefined;
+
+    write?.(storage, { id: "blitz-chess", title: "Blitz Chess", matchId: "match-t33-1" });
+    clear?.(storage);
+    write?.(storage, { id: "blitz-chess", title: "Blitz Chess", matchId: "match-t33-2" });
+    const restoredAfterRematch = read ? read(storage, isValidGame) : null;
+    check(
+      "T33b: MatchPage onMatched replaces cleared Match 1 marker with Rematch Match 2 marker",
+      Boolean(restoredAfterRematch && restoredAfterRematch.matchId === "match-t33-2" && restoredAfterRematch.id === "blitz-chess"),
+      `restored=${JSON.stringify(restoredAfterRematch)}`,
+    );
+  }
+
   console.log(`\nStage 3/4 Client Flow: ${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 }

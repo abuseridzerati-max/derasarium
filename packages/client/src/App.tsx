@@ -522,7 +522,7 @@ function AppShell() {
   return (
     <InviteProvider
       onAcceptInvite={handleAcceptInvite}
-      enabled={!restoringActiveMatch && (!activeGame || activeGame.mode === 'practice')}
+      enabled={!restoringActiveMatch && !view.startsWith('game:') && (!activeGame || activeGame.mode === 'practice')}
     >
       <Suspense fallback={<div className="ac-fullscreen-center" style={{ color: 'var(--color-text-muted)' }}>Loading…</div>}>
       {queueNotice && !activeGame && (

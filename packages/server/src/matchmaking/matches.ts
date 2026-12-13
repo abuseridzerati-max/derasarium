@@ -17,6 +17,12 @@ import { generateSeed, removeFromQueue, type QueueEntry } from "./queue";
 import { lexiduelPvpRuntime, type LexiDuelMatchCompletion } from "./lexiduelPvp";
 import { peakguessPvpRuntime, type PeakGuessMatchCompletion } from "./peakguessPvp";
 import { turnBasedPvpRuntime } from "./turnBasedPvp";
+import {
+  REMATCH_POST_MATCH_WINDOW_MS,
+  rematchManager,
+  type RematchLaunchOutcome,
+  type RematchLaunchParams,
+} from "./rematch";
 
 let historyTableEnsured = false;
 export async function ensureMatchesHistoryTable() {
@@ -335,9 +341,7 @@ export function clearAllActiveMatchTimers(): void {
     clearTimeout(timer);
   }
   disconnectTimers.clear();
-  for (const window of rematchByMatchId.values()) {
-    clearTimeout(window.timer);
-  }
+  rematchManager.clearAll();
 }
 
 export function markMatchPlayerPresent(matchId: string, userId: string): boolean {
@@ -550,12 +554,33 @@ async function emitResolved(
       // @ts-expect-error custom event emission for live balance update
       p2.socket.emit("balanceUpdate", { balances: balances.p2Balances });
     }
-    const canRematch = Boolean(
-      !abortInfo && !disconnectedPlayer && match.currency === "COINS" && p1.socket.connected && p2.socket.connected,
+    const isRematchEligible = Boolean(
+      match.mode !== "Tournament" &&
+        match.mode !== "Competition" &&
+        !abortInfo &&
+        !disconnectedPlayer &&
+        outcome.a !== "void" &&
+        outcome.b !== "void" &&
+        finalStatus !== "ABORTED" &&
+        finalStatus !== "VOIDED" &&
+        finalStatus !== "INTERRUPTED" &&
+        match.currency === "COINS" &&
+        p1.userId !== p2.userId &&
+        p1.socket.connected &&
+        p2.socket.connected,
     );
-    if (canRematch) {
-      openRematchWindow(match);
-    }
+    const openedRematch = isRematchEligible
+      ? rematchManager.openWindow({
+          matchId: match.id,
+          gameId: match.gameId,
+          mode: match.mode,
+          currency: match.currency,
+          stake: match.stake,
+          p1: { userId: p1.userId, username: p1.username, socket: p1.socket },
+          p2: { userId: p2.userId, username: p2.username, socket: p2.socket },
+        })
+      : null;
+    const canRematch = Boolean(openedRematch);
     if (p1.socket.connected) {
       p1.socket.emit("matchResolved", {
         matchId: match.id,
@@ -563,6 +588,20 @@ async function emitResolved(
         you: r1,
         opponent: r2,
         canRematch,
+        ...(openedRematch
+          ? {
+              rematchMeta: {
+                gameId: openedRematch.gameId,
+                currency: openedRematch.currency,
+                stake: openedRematch.stake,
+                yourSeat: "p1" as const,
+                yourNextSeat: "p2" as const,
+                windowExpiresAt: openedRematch.windowExpiresAt,
+                windowTtlMs: openedRematch.windowTtlMs,
+                serverTimeMs: openedRematch.serverTimeMs,
+              },
+            }
+          : {}),
         ...(abortInfo ? { reason: abortInfo.reason, abortCode: abortInfo.abortCode } : {}),
       });
     }
@@ -573,6 +612,20 @@ async function emitResolved(
         you: r2,
         opponent: r1,
         canRematch,
+        ...(openedRematch
+          ? {
+              rematchMeta: {
+                gameId: openedRematch.gameId,
+                currency: openedRematch.currency,
+                stake: openedRematch.stake,
+                yourSeat: "p2" as const,
+                yourNextSeat: "p1" as const,
+                windowExpiresAt: openedRematch.windowExpiresAt,
+                windowTtlMs: openedRematch.windowTtlMs,
+                serverTimeMs: openedRematch.serverTimeMs,
+              },
+            }
+          : {}),
         ...(abortInfo ? { reason: abortInfo.reason, abortCode: abortInfo.abortCode } : {}),
       });
     }
@@ -618,6 +671,7 @@ export function getMatchIdForSocket(socket: MatchmakingSocket): string | undefin
 export type CreateMatchOutcome = {
   matchId: string | null;
   insufficientUserIds?: string[];
+  errorMessage?: string;
 };
 
 async function createMatchInternal(
@@ -627,12 +681,15 @@ async function createMatchInternal(
   seed: number,
   requestedMatchId?: string,
   mode: LiveMatchMode = "PvP",
-  options?: { presenceGated?: boolean },
+  options?: { presenceGated?: boolean; suppressQueueErrorOnFailure?: boolean },
 ): Promise<CreateMatchOutcome> {
   if (a.currency !== "COINS" || b.currency !== "COINS" || a.currency !== b.currency || a.stake !== b.stake) {
-    a.socket.emit("queueError", { message: "Only matching casual Coins settings are supported." });
-    b.socket.emit("queueError", { message: "Only matching casual Coins settings are supported." });
-    return { matchId: null };
+    const message = "Only matching casual Coins settings are supported.";
+    if (!options?.suppressQueueErrorOnFailure) {
+      a.socket.emit("queueError", { message });
+      b.socket.emit("queueError", { message });
+    }
+    return { matchId: null, errorMessage: message };
   }
 
   // Idempotent retry: an already-active match with the same requestedMatchId is a no-op.
@@ -801,19 +858,23 @@ async function createMatchInternal(
       }
 
       const insufficientMessage = "You do not have enough COINS for this wager.";
-      if (insufficientUserIds.includes(a.userId) && a.socket.connected) {
-        a.socket.emit("queueError", { message: insufficientMessage });
+      if (!options?.suppressQueueErrorOnFailure) {
+        if (insufficientUserIds.includes(a.userId) && a.socket.connected) {
+          a.socket.emit("queueError", { message: insufficientMessage });
+        }
+        if (insufficientUserIds.includes(b.userId) && b.socket.connected) {
+          b.socket.emit("queueError", { message: insufficientMessage });
+        }
       }
-      if (insufficientUserIds.includes(b.userId) && b.socket.connected) {
-        b.socket.emit("queueError", { message: insufficientMessage });
-      }
-      return { matchId: null, insufficientUserIds };
+      return { matchId: null, insufficientUserIds, errorMessage: insufficientMessage };
     }
 
     const message = "Could not reserve both wagers. No match was started.";
-    a.socket.emit("queueError", { message });
-    b.socket.emit("queueError", { message });
-    return { matchId: null };
+    if (!options?.suppressQueueErrorOnFailure) {
+      a.socket.emit("queueError", { message });
+      b.socket.emit("queueError", { message });
+    }
+    return { matchId: null, errorMessage: message };
   } finally {
     inFlightMatchUsers.delete(a.userId);
     inFlightMatchUsers.delete(b.userId);
@@ -951,7 +1012,7 @@ async function executeDisconnectForfeit(match: MatchState, disconnected: MatchPl
 export async function handleDisconnect(socket: MatchmakingSocket, graceMs?: number): Promise<void> {
   const effectiveGraceMs = graceMs ?? effectiveReconnectGraceMs();
   removeFromQueue(socket);
-  cancelRematchForSocket(socket, "Opponent left.");
+  rematchManager.handleDisconnect(socket);
 
   const matchId = socketToMatch.get(socket);
   if (!matchId) return;
@@ -983,7 +1044,7 @@ export async function handleDisconnect(socket: MatchmakingSocket, graceMs?: numb
 
 // Re-attaches a reconnected socket to an active match if within the grace window.
 export function handleReconnect(userId: string, newSocket: MatchmakingSocket): boolean {
-  rebindRematchSocket(userId, newSocket);
+  rematchManager.rebindSocket(userId, newSocket);
   for (const [matchId, match] of matches) {
     const player = playerForUserId(match, userId);
     if (player && !player.result) {
@@ -1168,159 +1229,43 @@ export async function recoverOrphanMatches(): Promise<number> {
   return recoveredCount;
 }
 
-export const REMATCH_WINDOW_MS = 90_000;
+export const REMATCH_WINDOW_MS = REMATCH_POST_MATCH_WINDOW_MS;
 
-type RematchPlayer = {
-  userId: string;
-  username: string;
-  socket: MatchmakingSocket;
-  wantsRematch: boolean;
-};
-
-type RematchWindow = {
-  originalMatchId: string;
-  gameId: string;
-  currency: "COINS";
-  stake: number;
-  players: [RematchPlayer, RematchPlayer];
-  timer: ReturnType<typeof setTimeout>;
-};
-
-const rematchByMatchId = new Map<string, RematchWindow>();
-const socketToRematch = new Map<MatchmakingSocket, string>();
-
-function rematchPlayerFor(window: RematchWindow, socket: MatchmakingSocket): RematchPlayer | null {
-  if (window.players[0].socket === socket) return window.players[0];
-  if (window.players[1].socket === socket) return window.players[1];
-  return null;
-}
-
-function rematchPlayerForUserId(window: RematchWindow, userId: string): RematchPlayer | null {
-  if (window.players[0].userId === userId) return window.players[0];
-  if (window.players[1].userId === userId) return window.players[1];
-  return null;
-}
-
-function closeRematchWindow(window: RematchWindow, reason?: string, exceptSocket?: MatchmakingSocket): void {
-  clearTimeout(window.timer);
-  rematchByMatchId.delete(window.originalMatchId);
-  for (const player of window.players) {
-    if (socketToRematch.get(player.socket) === window.originalMatchId) {
-      socketToRematch.delete(player.socket);
-    }
-    if (reason && player.socket.connected && player.socket !== exceptSocket) {
-      player.socket.emit("rematchUnavailable", { matchId: window.originalMatchId, reason });
-    }
+export async function createMatchForRematch(params: RematchLaunchParams): Promise<RematchLaunchOutcome> {
+  if (isUserInActiveOrInFlightMatch(params.p1.userId) || isUserInActiveOrInFlightMatch(params.p2.userId)) {
+    return { matchId: null, errorMessage: "A player is already in another match." };
   }
-}
-
-function openRematchWindow(match: MatchState): void {
-  if (match.currency !== "COINS") return;
-  const existing = rematchByMatchId.get(match.id);
-  if (existing) closeRematchWindow(existing);
-
-  const [p1, p2] = match.players;
-  const timer = setTimeout(() => {
-    const active = rematchByMatchId.get(match.id);
-    if (active) closeRematchWindow(active, "Rematch offer expired.");
-  }, REMATCH_WINDOW_MS);
-  if (typeof timer === "object" && timer !== null && "unref" in timer) {
-    (timer as { unref: () => void }).unref();
-  }
-
-  const window: RematchWindow = {
-    originalMatchId: match.id,
-    gameId: match.gameId,
-    currency: match.currency,
-    stake: match.stake,
-    players: [
-      { userId: p1.userId, username: p1.username, socket: p1.socket, wantsRematch: false },
-      { userId: p2.userId, username: p2.username, socket: p2.socket, wantsRematch: false },
-    ],
-    timer,
+  const a: QueueEntry = {
+    socket: params.p1.socket,
+    userId: params.p1.userId,
+    username: params.p1.username,
+    currency: params.currency,
+    stake: params.stake,
   };
-  rematchByMatchId.set(match.id, window);
-  socketToRematch.set(p1.socket, match.id);
-  socketToRematch.set(p2.socket, match.id);
+  const b: QueueEntry = {
+    socket: params.p2.socket,
+    userId: params.p2.userId,
+    username: params.p2.username,
+    currency: params.currency,
+    stake: params.stake,
+  };
+  return createMatchInternal(params.gameId, a, b, params.seed, undefined, params.mode, {
+    presenceGated: false,
+    suppressQueueErrorOnFailure: true,
+  });
 }
 
-function rebindRematchSocket(userId: string, newSocket: MatchmakingSocket): void {
-  for (const window of rematchByMatchId.values()) {
-    const player = rematchPlayerForUserId(window, userId);
-    if (!player) continue;
-    if (socketToRematch.get(player.socket) === window.originalMatchId) {
-      socketToRematch.delete(player.socket);
-    }
-    player.socket = newSocket;
-    socketToRematch.set(newSocket, window.originalMatchId);
-  }
-}
-
-function cancelRematchForSocket(socket: MatchmakingSocket, reason: string): void {
-  const matchId = socketToRematch.get(socket);
-  if (!matchId) return;
-  const window = rematchByMatchId.get(matchId);
-  if (!window) {
-    socketToRematch.delete(socket);
-    return;
-  }
-  closeRematchWindow(window, reason);
-}
+rematchManager.configureDeps({
+  isUserBusy: isUserInActiveOrInFlightMatch,
+  removeFromQueue,
+  generateSeed,
+  launchMatch: createMatchForRematch,
+});
 
 export function handleRequestRematch(socket: MatchmakingSocket, payload: { matchId?: unknown }): void {
-  if (!payload || typeof payload.matchId !== "string") {
-    socket.emit("rematchUnavailable", { matchId: "", reason: "Invalid rematch request." });
-    return;
-  }
-
-  const window = rematchByMatchId.get(payload.matchId);
-  const player = window ? rematchPlayerFor(window, socket) : null;
-  if (!window || !player) {
-    socket.emit("rematchUnavailable", { matchId: payload.matchId, reason: "Rematch is no longer available." });
-    return;
-  }
-
-  player.wantsRematch = true;
-  const opponent = window.players[0] === player ? window.players[1] : window.players[0];
-
-  if (opponent.wantsRematch) {
-    if (!player.socket.connected || !opponent.socket.connected) {
-      closeRematchWindow(window, "Opponent left.");
-      return;
-    }
-    const gameId = window.gameId;
-    const a: QueueEntry = {
-      socket: window.players[0].socket,
-      userId: window.players[0].userId,
-      username: window.players[0].username,
-      currency: window.currency,
-      stake: window.stake,
-    };
-    const b: QueueEntry = {
-      socket: window.players[1].socket,
-      userId: window.players[1].userId,
-      username: window.players[1].username,
-      currency: window.currency,
-      stake: window.stake,
-    };
-    closeRematchWindow(window);
-    void createMatch(gameId, a, b, generateSeed());
-    return;
-  }
-
-  socket.emit("rematchWaiting", { matchId: window.originalMatchId });
-  if (opponent.socket.connected) {
-    opponent.socket.emit("rematchOffered", {
-      matchId: window.originalMatchId,
-      fromUsername: player.username,
-    });
-  }
+  rematchManager.handleLegacyRequestRematch(socket, payload);
 }
 
 export function handleDeclineRematch(socket: MatchmakingSocket, payload: { matchId?: unknown }): void {
-  const matchId = typeof payload?.matchId === "string" ? payload.matchId : socketToRematch.get(socket);
-  if (!matchId) return;
-  const window = rematchByMatchId.get(matchId);
-  if (!window || !rematchPlayerFor(window, socket)) return;
-  closeRematchWindow(window, "Opponent declined a rematch.", socket);
+  rematchManager.declineRematch(socket, payload);
 }

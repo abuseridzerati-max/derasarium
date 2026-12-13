@@ -68,6 +68,32 @@ export type MatchOutcome = "win" | "loss" | "draw" | "void";
 
 export type MatchAbortCode = "no_show" | "unready_disconnect" | "watchdog";
 
+export const REMATCH_POST_MATCH_WINDOW_MS = 30_000;
+export const REMATCH_OFFER_TTL_MS = 15_000;
+
+export type RematchUnavailableCode =
+  | "WINDOW_CLOSED"
+  | "ALREADY_OFFERED"
+  | "NOT_ELIGIBLE"
+  | "OPPONENT_LEFT"
+  | "DECLINED"
+  | "EXPIRED"
+  | "INSUFFICIENT_COINS"
+  | "BUSY"
+  | "RATE_LIMITED"
+  | "INVALID_REQUEST";
+
+export type RematchMeta = {
+  gameId: string;
+  currency: "COINS";
+  stake: number;
+  yourSeat: TurnMatchSeat;
+  yourNextSeat: TurnMatchSeat;
+  windowExpiresAt: number;
+  windowTtlMs: number;
+  serverTimeMs: number;
+};
+
 export type MatchResolvedPayload = {
   matchId: string;
   outcome: MatchOutcome;
@@ -76,6 +102,8 @@ export type MatchResolvedPayload = {
   // True when the opponent is still on the results screen and a rematch can
   // be offered. False after a disconnect resolution or if they already left.
   canRematch: boolean;
+  // Optional metadata for the 1v1 rematch window (seat preview, wager, window expiry).
+  rematchMeta?: RematchMeta;
   // Optional English explanation for cancelled/aborted/voided matches (backward compatible).
   reason?: string;
   // Structured abort reason code for client localization.
@@ -149,18 +177,67 @@ export type GuestLinkPendingPayload = {
   message: string;
 };
 
+export type RematchOfferRequestPayload = {
+  matchId: string;
+};
+
+export type RematchActionPayload = {
+  matchId: string;
+  offerId?: string;
+};
+
 export type RematchOfferedPayload = {
   matchId: string;
   fromUsername: string;
+  offerId?: string;
+  fromUserId?: string;
+  expiresAt?: number;
+  ttlMs?: number;
+  remainingMs?: number;
+  serverTimeMs?: number;
+  gameId?: string;
+  currency?: "COINS";
+  stake?: number;
+  yourNextSeat?: TurnMatchSeat;
 };
 
 export type RematchWaitingPayload = {
   matchId: string;
+  offerId?: string;
+  toUsername?: string;
+  expiresAt?: number;
+  ttlMs?: number;
+  remainingMs?: number;
+  serverTimeMs?: number;
+  currency?: "COINS";
+  stake?: number;
+  yourNextSeat?: TurnMatchSeat;
+};
+
+export type RematchEndedPayload = {
+  matchId: string;
+  offerId: string;
+  reason: string;
+  byUserId?: string;
+  byUsername?: string;
+};
+
+export type RematchStartedPayload = {
+  previousMatchId: string;
+  matchId: string;
+  gameId: string;
+  seed: number;
+  opponentUsername: string;
+  yourSeat: TurnMatchSeat;
+  sidesSwapped: boolean;
+  currency: "COINS";
+  stake: number;
 };
 
 export type RematchUnavailablePayload = {
   matchId: string;
   reason: string;
+  code?: RematchUnavailableCode;
 };
 
 export type JoinCompetitionPayload = {
@@ -288,6 +365,10 @@ export interface ClientToServerEvents {
   // Host explicitly cancelled the waiting screen — destroy the link immediately
   // rather than waiting out the reconnect grace window.
   cancelGuestLink: () => void;
+  "rematch:offer": (payload: RematchOfferRequestPayload) => void;
+  "rematch:accept": (payload: RematchActionPayload) => void;
+  "rematch:decline": (payload: RematchActionPayload) => void;
+  "rematch:cancel": (payload: RematchActionPayload) => void;
   requestRematch: (payload: { matchId: string }) => void;
   declineRematch: (payload: { matchId: string }) => void;
   "competition:join"?: (payload: JoinCompetitionPayload) => void;
@@ -323,6 +404,13 @@ export interface ServerToClientEvents {
   inviteSent: (payload: { inviteId: string; gameId: string; toUsername: string }) => void;
   guestLinkCreated: (payload: GuestLinkCreatedPayload) => void;
   guestLinkPending: (payload: GuestLinkPendingPayload) => void;
+  "rematch:waiting": (payload: RematchWaitingPayload) => void;
+  "rematch:offered": (payload: RematchOfferedPayload) => void;
+  "rematch:declined": (payload: RematchEndedPayload) => void;
+  "rematch:expired": (payload: RematchEndedPayload) => void;
+  "rematch:canceled": (payload: RematchEndedPayload) => void;
+  "rematch:started": (payload: RematchStartedPayload) => void;
+  "rematch:unavailable": (payload: RematchUnavailablePayload) => void;
   rematchOffered: (payload: RematchOfferedPayload) => void;
   rematchWaiting: (payload: RematchWaitingPayload) => void;
   rematchUnavailable: (payload: RematchUnavailablePayload) => void;

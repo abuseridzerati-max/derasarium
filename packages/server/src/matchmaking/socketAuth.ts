@@ -119,7 +119,7 @@ export function guardSocketSession(socket: MatchmakingSocket): void {
   interval.unref();
   socket.once('disconnect', () => { clearInterval(interval); forget(); });
   const protectedEvents = new Set(['joinQueue', 'competition:join', 'joinCompetition', 'competition:cancel',
-    'inviteFriend', 'respondInvite', 'requestRematch', 'authority:resume']);
+    'inviteFriend', 'respondInvite', 'requestRematch', 'rematch:offer', 'rematch:accept', 'authority:resume']);
   socket.use(([event], done) => {
     if (!protectedEvents.has(event)) { done(); return; }
     if (!checkSocketRateLimit(payload.sub, 'session-actions', 30, 10_000)) {

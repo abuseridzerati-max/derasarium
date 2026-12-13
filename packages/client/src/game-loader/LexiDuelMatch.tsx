@@ -69,6 +69,10 @@ export function LexiDuelMatch({
   }, [state, ended, locked])
 
   useEffect(() => {
+    setConfirmForfeit(false)
+  }, [match.matchId])
+
+  useEffect(() => {
     if (!confirmForfeit) return
     const timer = window.setTimeout(() => setConfirmForfeit(false), 4_000)
     return () => window.clearTimeout(timer)

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   isCertifiedGame,
@@ -17,6 +17,11 @@ import {
 import { useAuth } from '../auth/AuthContext'
 import { canNativeShare, copyTextToClipboard } from '../lib/clipboard'
 import { useMatchSocket, type MatchSocketMode, type QueueEndedNotice, type RematchState } from '../matchmaking/useMatchSocket'
+import {
+  formatRematchSeconds,
+  getNextSeatLabelKey,
+  shouldHoldFinalReveal,
+} from '../matchmaking/rematchState'
 import { selectResolvedBanner } from '../matchmaking/matchRouteState'
 import { apiFetch } from '../lib/api'
 import { AuthorityCompetition } from './AuthorityCompetition'
@@ -71,10 +76,6 @@ function isTerminal(phase: Phase): boolean {
   return phase.kind === 'resolved' || phase.kind === 'connection-error'
 }
 
-function isPvpRevealGame(gameId: string): boolean {
-  return TURN_BASED_PVP_GAMES.has(gameId) || gameId === LEXIDUEL_GAME_ID || gameId === PEAKGUESS_GAME_ID
-}
-
 export default function MatchLoader(props: MatchLoaderProps) {
   if (props.matchMode?.kind === 'competition') {
     if (isCertifiedGame(props.gameId)) {
@@ -101,6 +102,7 @@ function LegacyMatchLoader({
   onFindNewOpponent,
   onPlayPractice,
 }: MatchLoaderProps) {
+  const { t } = useTranslation()
   const {
     connectionState,
     match,
@@ -110,6 +112,7 @@ function LegacyMatchLoader({
     waitingLabel,
     guestLinkCode,
     rematchState,
+    rematchStartedInfo,
     competitionWaiting,
     turnMatchState,
     turnMatchEnded,
@@ -133,8 +136,10 @@ function LegacyMatchLoader({
     forfeitPeakGuess,
     syncPeakGuess,
     reportVisibilityHidden,
-    requestRematch,
+    offerRematch,
+    acceptRematch,
     declineRematch,
+    cancelRematch,
     disconnect,
   } = useMatchSocket(gameId, matchMode)
   const [phase, setPhase] = useState<Phase>({ kind: 'queued' })
@@ -176,12 +181,11 @@ function LegacyMatchLoader({
   const lastNotifiedMatchIdRef = useRef<string | null>(null)
   useEffect(() => {
     if (!match) return
-    if (lastNotifiedMatchIdRef.current !== match.matchId) {
-      lastNotifiedMatchIdRef.current = match.matchId
-      onMatched?.(match)
-    }
+    if (lastNotifiedMatchIdRef.current === match.matchId) return
+    lastNotifiedMatchIdRef.current = match.matchId
+    onMatched?.(match)
     setPhase((prev) =>
-      prev.kind === 'queued' || prev.kind === 'resolved'
+      prev.kind === 'queued' || prev.kind === 'resolved' || prev.kind === 'revealing'
         ? { kind: 'countdown', match, count: COUNTDOWN_START }
         : prev,
     )
@@ -241,12 +245,14 @@ function LegacyMatchLoader({
     setPhase((prev) => {
       if (isTerminal(prev) || prev.kind === 'revealing') return prev
       destroyModule()
-      const shouldHold =
+      if (
         prev.kind === 'playing' &&
-        isPvpRevealGame(gameId) &&
-        resolution.outcome !== 'void' &&
-        !resolution.abortCode
-      if (shouldHold) {
+        shouldHoldFinalReveal({
+          prevPhaseKind: prev.kind,
+          gameId,
+          resolution,
+        })
+      ) {
         return { kind: 'revealing', match: prev.match, resolution }
       }
       return { kind: 'resolved', resolution }
@@ -294,10 +300,10 @@ function LegacyMatchLoader({
     return () => destroyModule()
   }, [])
 
-  function handleLeave() {
+  const handleLeave = useCallback(() => {
     disconnect()
     onExit()
-  }
+  }, [disconnect, onExit])
 
   const modeLabel =
     matchMode.kind === 'queue'
@@ -312,25 +318,41 @@ function LegacyMatchLoader({
       ? 'Guest Match'
       : 'Friend Match'
 
-  // Keyboard shortcut listener for instant Rematch actions
+  // Keyboard shortcut listener for instant Rematch actions (single authoritative Escape handler for casual matches)
   useEffect(() => {
     if (phase.kind !== 'resolved') return
     const canRematch = phase.resolution.canRematch
 
     function handleKeyDown(e: KeyboardEvent) {
+      if (e.repeat) return
       if (e.code === 'Space' || e.code === 'KeyR' || e.code === 'Enter') {
+        if (e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea, select')) {
+          return
+        }
         e.preventDefault()
         if (rematchState.kind === 'offered') {
-          requestRematch()
-        } else if (rematchState.kind === 'idle' && canRematch) {
-          requestRematch()
-        } else if ((rematchState.kind === 'unavailable' || !canRematch) && onFindNewOpponent) {
+          acceptRematch()
+        } else if (
+          (rematchState.kind === 'idle' && canRematch) ||
+          (rematchState.kind === 'canceled' && rematchState.canOfferAgain && canRematch)
+        ) {
+          offerRematch()
+        } else if (
+          (rematchState.kind === 'unavailable' ||
+            rematchState.kind === 'declined' ||
+            rematchState.kind === 'expired' ||
+            (rematchState.kind === 'canceled' && !rematchState.canOfferAgain) ||
+            !canRematch) &&
+          onFindNewOpponent
+        ) {
           onFindNewOpponent()
         }
       } else if (e.code === 'Escape') {
         e.preventDefault()
         if (rematchState.kind === 'offered') {
           declineRematch()
+        } else if (rematchState.kind === 'waiting') {
+          cancelRematch()
         } else {
           handleLeave()
         }
@@ -339,7 +361,7 @@ function LegacyMatchLoader({
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [phase, rematchState, requestRematch, declineRematch, onFindNewOpponent])
+  }, [phase, rematchState, offerRematch, acceptRematch, declineRematch, cancelRematch, onFindNewOpponent, handleLeave])
 
   return (
     <div className="ac-game-shell">
@@ -366,6 +388,7 @@ function LegacyMatchLoader({
             state={turnMatchState}
             ended={turnMatchEnded}
             error={turnMatchError}
+            locked={phase.kind === 'revealing'}
             onSendMove={sendTurnMove}
             onResign={resignTurnMatch}
             onSync={syncTurnMatch}
@@ -593,6 +616,29 @@ function LegacyMatchLoader({
                 </>
               ) : (
                 <>
+                  {rematchStartedInfo?.matchId === phase.match.matchId && rematchStartedInfo.sidesSwapped && (
+                    <div
+                      className="ac-rematch-chips ac-rematch-chips--centered"
+                      style={{ marginBottom: 'var(--space-3)' }}
+                      data-testid="rematch-sides-swapped"
+                    >
+                      <span className="ac-rematch-chip ac-rematch-chip--emerald">
+                        {t('rematch.sidesSwappedBanner', { defaultValue: 'Rematch · Sides Swapped' })}
+                      </span>
+                      {(() => {
+                        const seatKey = getNextSeatLabelKey(gameId, rematchStartedInfo.yourSeat)
+                        if (!seatKey) return null
+                        return (
+                          <span className="ac-rematch-chip">
+                            {t('rematch.nextSideLabel', {
+                              side: t(seatKey),
+                              defaultValue: `Next: ${t(seatKey)}`,
+                            })}
+                          </span>
+                        )
+                      })()}
+                    </div>
+                  )}
                   <p className="ac-text-muted" style={{ margin: '0 0 var(--space-2)' }}>
                     Opponent found: {phase.match.opponentUsername}
                   </p>
@@ -624,11 +670,14 @@ function LegacyMatchLoader({
             resolution={phase.resolution}
             rematchState={rematchState}
             matchMode={matchMode}
+            gameId={gameId}
             gameTitle={gameTitle}
             lexiduelEnded={gameId === LEXIDUEL_GAME_ID ? lexiduelEnded : null}
             peakguessEnded={gameId === PEAKGUESS_GAME_ID ? peakguessEnded : null}
-            onRematch={requestRematch}
+            onOfferRematch={offerRematch}
+            onAcceptRematch={acceptRematch}
             onDeclineRematch={declineRematch}
+            onCancelRematch={cancelRematch}
             onFindNewOpponent={onFindNewOpponent}
             onPlayPractice={onPlayPractice}
             onLeave={handleLeave}
@@ -751,11 +800,14 @@ function ResolvedPanel({
   resolution,
   rematchState,
   matchMode,
+  gameId,
   gameTitle,
   lexiduelEnded,
   peakguessEnded,
-  onRematch,
+  onOfferRematch,
+  onAcceptRematch,
   onDeclineRematch,
+  onCancelRematch,
   onFindNewOpponent,
   onPlayPractice,
   onLeave,
@@ -763,11 +815,14 @@ function ResolvedPanel({
   resolution: MatchResolvedPayload
   rematchState: RematchState
   matchMode?: MatchSocketMode
+  gameId: string
   gameTitle?: string
   lexiduelEnded?: LexiDuelEndedPayload | null
   peakguessEnded?: PeakGuessEndedPayload | null
-  onRematch: () => void
+  onOfferRematch: () => void
+  onAcceptRematch: () => void
   onDeclineRematch: () => void
+  onCancelRematch: () => void
   onFindNewOpponent?: () => void
   onPlayPractice?: () => void
   onLeave: () => void
@@ -778,21 +833,23 @@ function ResolvedPanel({
   const [showRematchConfirm, setShowRematchConfirm] = useState(false)
   const [faucetLoading, setFaucetLoading] = useState(false)
 
+  const isCompetition = matchMode?.kind === 'competition'
+
   useEffect(() => {
+    if (!isCompetition && !showRematchConfirm) return
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         if (showRematchConfirm) {
           setShowRematchConfirm(false)
-        } else {
+        } else if (isCompetition) {
           onLeave()
         }
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [showRematchConfirm, onLeave])
+  }, [isCompetition, showRematchConfirm, onLeave])
 
-  const isCompetition = matchMode?.kind === 'competition'
   const template = isCompetition ? matchMode.template : undefined
   const entryFeeMinor = template?.entryFeeMinor ?? 500
   const prizeMinor = template?.prizes?.[0]?.amountMinor ?? 900
@@ -833,7 +890,7 @@ function ResolvedPanel({
     if (isCompetition) {
       setShowRematchConfirm(true)
     } else {
-      onRematch()
+      onOfferRematch()
     }
   }
 
@@ -1046,10 +1103,13 @@ function ResolvedPanel({
         )}
 
         <RematchControls
+          gameId={gameId}
           canRematch={resolution.canRematch}
           rematchState={rematchState}
-          onRematch={handleRematchClick}
+          onOfferRematch={handleRematchClick}
+          onAcceptRematch={onAcceptRematch}
           onDeclineRematch={onDeclineRematch}
+          onCancelRematch={onCancelRematch}
           onFindNewOpponent={onFindNewOpponent}
           onPlayPractice={onPlayPractice}
         />
@@ -1177,7 +1237,7 @@ function ResolvedPanel({
                   disabled={!isFree && ((user?.balances.sandboxGelMinor ?? 0) < entryFeeMinor)}
                   onClick={() => {
                     setShowRematchConfirm(false)
-                    onRematch()
+                    onOfferRematch()
                   }}
                   style={{ flex: 2, fontWeight: 'bold' }}
                 >
@@ -1192,56 +1252,119 @@ function ResolvedPanel({
   )
 }
 
+function RematchMetaChips({
+  gameId,
+  yourNextSeat,
+  stake,
+  centered = false,
+}: {
+  gameId: string
+  yourNextSeat?: 'p1' | 'p2'
+  stake?: number
+  centered?: boolean
+}) {
+  const { t } = useTranslation()
+  const seatKey = getNextSeatLabelKey(gameId, yourNextSeat)
+  const hasStakeInfo = typeof stake === 'number'
+  if (!seatKey && !hasStakeInfo) return null
+
+  return (
+    <div className={`ac-rematch-chips${centered ? ' ac-rematch-chips--centered' : ''}`}>
+      {seatKey && (
+        <span className="ac-rematch-chip">
+          {t('rematch.nextSideLabel', { side: t(seatKey) })}
+        </span>
+      )}
+      {hasStakeInfo && (
+        <span className={`ac-rematch-chip${stake > 0 ? ' ac-rematch-chip--coins' : ''}`}>
+          {stake > 0 ? t('rematch.wagerChip', { stake }) : t('rematch.freePlayChip')}
+        </span>
+      )}
+    </div>
+  )
+}
+
 function RematchControls({
+  gameId,
   canRematch,
   rematchState,
-  onRematch,
+  onOfferRematch,
+  onAcceptRematch,
   onDeclineRematch,
+  onCancelRematch,
   onFindNewOpponent,
   onPlayPractice,
 }: {
+  gameId: string
   canRematch: boolean
   rematchState: RematchState
-  onRematch: () => void
+  onOfferRematch: () => void
+  onAcceptRematch: () => void
   onDeclineRematch: () => void
+  onCancelRematch: () => void
   onFindNewOpponent?: () => void
   onPlayPractice?: () => void
 }) {
+  const { t } = useTranslation()
+  const [nowMs, setNowMs] = useState(() => Date.now())
+
+  const isTimed = rematchState.kind === 'offered' || rematchState.kind === 'waiting'
+  useEffect(() => {
+    if (!isTimed) return
+    setNowMs(Date.now())
+    const id = window.setInterval(() => {
+      setNowMs(Date.now())
+    }, 150)
+    return () => window.clearInterval(id)
+  }, [isTimed, rematchState.kind])
+
   if (rematchState.kind === 'offered') {
+    const remainingMs = Math.max(0, rematchState.expiresAtMs - nowMs)
+    const seconds = formatRematchSeconds(remainingMs)
+    const ratio = rematchState.ttlMs > 0 ? Math.max(0, Math.min(1, remainingMs / rematchState.ttlMs)) : 0
+    const isUrgent = seconds <= 5
+
     return (
-      <div
-        style={{
-          background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.25), rgba(251, 191, 36, 0.15))',
-          border: '1px solid var(--color-primary)',
-          borderRadius: 'var(--radius-md)',
-          padding: 'var(--space-4)',
-          marginBottom: 'var(--space-2)',
-        }}
-      >
-        <div style={{ fontWeight: 'bold', fontSize: 'var(--font-size-md)', color: 'var(--color-secondary)', marginBottom: 'var(--space-1)' }}>
-          ⚔️ Rematch Challenge!
+      <div className="ac-rematch-card ac-rematch-card--offered" role="region" aria-live="polite" data-testid="rematch-offered-card">
+        <div className="ac-rematch-head">
+          <h3 className="ac-rematch-title">{t('rematch.challengeTitle')}</h3>
+          <span
+            className={`ac-rematch-timer${isUrgent ? ' ac-rematch-timer--urgent' : ''}`}
+            data-testid="rematch-countdown"
+          >
+            {t('rematch.secondsLeft', { seconds })}
+          </span>
         </div>
-        <p className="ac-text-muted" style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>
-          <strong style={{ color: 'var(--color-text)' }}>{rematchState.fromUsername}</strong> challenged you to a rematch.
+        <p className="ac-rematch-subtitle">
+          {t('rematch.challengeSubtitle', { username: rematchState.fromUsername })}
         </p>
-        <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'center' }}>
+        <RematchMetaChips gameId={gameId} yourNextSeat={rematchState.yourNextSeat} stake={rematchState.stake} />
+        <div className="ac-rematch-track" aria-hidden="true">
+          <div
+            className={`ac-rematch-bar${isUrgent ? ' ac-rematch-bar--urgent' : ''}`}
+            style={{ transform: `scaleX(${ratio})` }}
+          />
+        </div>
+        <div className="ac-rematch-actions">
           <button
             type="button"
             className="ac-btn ac-btn--primary"
-            onClick={onRematch}
-            style={{ flex: 1, boxShadow: 'var(--glow-primary)', fontWeight: 'bold' }}
+            disabled={remainingMs === 0}
+            onClick={onAcceptRematch}
+            data-testid="rematch-accept-btn"
+            style={{ boxShadow: 'var(--glow-primary)', fontWeight: 'bold' }}
           >
-            Accept Rematch
-            <span style={{ opacity: 0.7, fontSize: 'var(--font-size-xs)', marginLeft: 'var(--space-1)' }}>[Space / R]</span>
+            {t('rematch.acceptBtn')}
+            <span style={{ opacity: 0.75, fontSize: 'var(--font-size-xs)', marginLeft: 'var(--space-1)' }}>[R]</span>
           </button>
           <button
             type="button"
             className="ac-btn ac-btn--ghost"
             onClick={onDeclineRematch}
-            style={{ flex: 1 }}
+            data-testid="rematch-decline-btn"
           >
-            Decline
-            <span style={{ opacity: 0.5, fontSize: 'var(--font-size-xs)', marginLeft: 'var(--space-1)' }}>[Esc]</span>
+            {t('rematch.declineBtn')}
+            <span style={{ opacity: 0.6, fontSize: 'var(--font-size-xs)', marginLeft: 'var(--space-1)' }}>[Esc]</span>
           </button>
         </div>
       </div>
@@ -1249,53 +1372,69 @@ function RematchControls({
   }
 
   if (rematchState.kind === 'waiting') {
+    const remainingMs = Math.max(0, rematchState.expiresAtMs - nowMs)
+    const seconds = formatRematchSeconds(remainingMs)
+    const ratio = rematchState.ttlMs > 0 ? Math.max(0, Math.min(1, remainingMs / rematchState.ttlMs)) : 0
+    const isUrgent = seconds <= 5
+
     return (
-      <div
-        style={{
-          background: 'var(--color-surface-raised)',
-          border: '1px solid var(--color-primary)',
-          borderRadius: 'var(--radius-md)',
-          padding: 'var(--space-4)',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 'var(--space-3)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-          <span style={{ animation: 'spin 1.5s linear infinite', display: 'inline-block' }}>⏳</span>
-          <span style={{ fontWeight: 'bold', fontSize: 'var(--font-size-sm)' }}>
-            Waiting for opponent to accept rematch…
+      <div className="ac-rematch-card ac-rematch-card--waiting" role="status" aria-live="polite" data-testid="rematch-waiting-card">
+        <div className="ac-rematch-head">
+          <div className="ac-rematch-title-wrap">
+            <span className="ac-rematch-pulse" aria-hidden="true" />
+            <h3 className="ac-rematch-title">{t('rematch.waitingTitle')}</h3>
+          </div>
+          <span
+            className={`ac-rematch-timer${isUrgent ? ' ac-rematch-timer--urgent' : ''}`}
+            data-testid="rematch-countdown"
+          >
+            {t('rematch.secondsLeft', { seconds })}
           </span>
         </div>
-        {onFindNewOpponent && (
+        <p className="ac-rematch-subtitle">
+          {rematchState.toUsername
+            ? t('rematch.waitingSubtitle', { username: rematchState.toUsername })
+            : t('rematch.waitingGeneric')}
+        </p>
+        <RematchMetaChips gameId={gameId} yourNextSeat={rematchState.yourNextSeat} stake={rematchState.stake} />
+        <div className="ac-rematch-track" aria-hidden="true">
+          <div
+            className={`ac-rematch-bar${isUrgent ? ' ac-rematch-bar--urgent' : ''}`}
+            style={{ transform: `scaleX(${ratio})` }}
+          />
+        </div>
+        <div className="ac-rematch-stack">
           <button
             type="button"
-            className="ac-btn ac-btn--secondary"
-            onClick={onFindNewOpponent}
-            style={{ width: '100%', fontSize: 'var(--font-size-sm)' }}
+            className="ac-btn ac-btn--ghost"
+            disabled={remainingMs === 0}
+            onClick={onCancelRematch}
+            data-testid="rematch-cancel-btn"
+            style={{ width: '100%' }}
           >
-            🎯 Find New Opponent Instead
+            {t('rematch.cancelBtn')}
+            <span style={{ opacity: 0.6, fontSize: 'var(--font-size-xs)', marginLeft: 'var(--space-1)' }}>[Esc]</span>
           </button>
-        )}
+          {onFindNewOpponent && (
+            <button
+              type="button"
+              className="ac-btn ac-btn--secondary"
+              onClick={onFindNewOpponent}
+              style={{ width: '100%', fontSize: 'var(--font-size-sm)' }}
+            >
+              {t('rematch.findNewInsteadBtn')}
+            </button>
+          )}
+        </div>
       </div>
     )
   }
 
-  if (rematchState.kind === 'unavailable') {
+  if (rematchState.kind === 'declined') {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-        <div
-          style={{
-            background: 'rgba(239, 68, 68, 0.1)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
-            borderRadius: 'var(--radius-sm)',
-            padding: 'var(--space-2) var(--space-3)',
-            fontSize: 'var(--font-size-xs)',
-            color: 'var(--color-danger)',
-          }}
-        >
-          {rematchState.reason || 'Opponent is not available for a rematch.'}
+      <div className="ac-rematch-stack" data-testid="rematch-declined-state">
+        <div className="ac-rematch-notice ac-rematch-notice--danger" role="status">
+          {t('rematch.declinedNotice')}
         </div>
         {onFindNewOpponent && (
           <button
@@ -1304,8 +1443,7 @@ function RematchControls({
             onClick={onFindNewOpponent}
             style={{ width: '100%', fontWeight: 'bold', boxShadow: 'var(--glow-primary)' }}
           >
-            🎯 Find New Opponent
-            <span style={{ opacity: 0.7, fontSize: 'var(--font-size-xs)', marginLeft: 'var(--space-1)' }}>[Space / R]</span>
+            {t('rematch.findNewBtn')}
           </button>
         )}
         {onPlayPractice && (
@@ -1315,27 +1453,18 @@ function RematchControls({
             onClick={onPlayPractice}
             style={{ width: '100%', fontSize: 'var(--font-size-sm)' }}
           >
-            🕹️ Solo Practice
+            {t('rematch.soloPracticeBtn')}
           </button>
         )}
       </div>
     )
   }
 
-  if (!canRematch) {
+  if (rematchState.kind === 'expired') {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-        <div
-          style={{
-            background: 'rgba(148, 163, 184, 0.1)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-sm)',
-            padding: 'var(--space-2) var(--space-3)',
-            fontSize: 'var(--font-size-xs)',
-            color: 'var(--color-text-muted)',
-          }}
-        >
-          Opponent disconnected from rematch window.
+      <div className="ac-rematch-stack" data-testid="rematch-expired-state">
+        <div className="ac-rematch-notice ac-rematch-notice--warning" role="status">
+          {t('rematch.expiredNotice')}
         </div>
         {onFindNewOpponent && (
           <button
@@ -1344,8 +1473,7 @@ function RematchControls({
             onClick={onFindNewOpponent}
             style={{ width: '100%', fontWeight: 'bold', boxShadow: 'var(--glow-primary)' }}
           >
-            🎯 Find New Opponent
-            <span style={{ opacity: 0.7, fontSize: 'var(--font-size-xs)', marginLeft: 'var(--space-1)' }}>[Space / R]</span>
+            {t('rematch.findNewBtn')}
           </button>
         )}
         {onPlayPractice && (
@@ -1355,7 +1483,137 @@ function RematchControls({
             onClick={onPlayPractice}
             style={{ width: '100%', fontSize: 'var(--font-size-sm)' }}
           >
-            🕹️ Solo Practice
+            {t('rematch.soloPracticeBtn')}
+          </button>
+        )}
+      </div>
+    )
+  }
+
+  if (rematchState.kind === 'canceled') {
+    const noticeText = rematchState.selfCanceled
+      ? t('rematch.selfCanceledNotice')
+      : t('rematch.opponentCanceledNotice')
+    return (
+      <div className="ac-rematch-stack" data-testid="rematch-canceled-state">
+        <div className="ac-rematch-notice" role="status">
+          {noticeText}
+        </div>
+        {rematchState.canOfferAgain && canRematch ? (
+          <>
+            <button
+              type="button"
+              className="ac-btn ac-btn--primary"
+              onClick={onOfferRematch}
+              data-testid="rematch-offer-btn"
+              style={{
+                width: '100%',
+                padding: 'var(--space-3) var(--space-5)',
+                fontSize: 'var(--font-size-md)',
+                fontWeight: 'bold',
+                boxShadow: 'var(--glow-primary)',
+              }}
+            >
+              {t('rematch.offerBtn')}
+              <span style={{ opacity: 0.75, fontSize: 'var(--font-size-xs)', marginLeft: 'var(--space-1)', fontWeight: 'normal' }}>
+                [R]
+              </span>
+            </button>
+            <RematchMetaChips
+              gameId={gameId}
+              yourNextSeat={rematchState.yourNextSeat}
+              stake={rematchState.stake}
+              centered
+            />
+            {onFindNewOpponent && (
+              <button
+                type="button"
+                className="ac-btn ac-btn--secondary"
+                onClick={onFindNewOpponent}
+                style={{ width: '100%', fontSize: 'var(--font-size-sm)' }}
+              >
+                {t('rematch.findNewBtn')}
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            {onFindNewOpponent && (
+              <button
+                type="button"
+                className="ac-btn ac-btn--primary"
+                onClick={onFindNewOpponent}
+                style={{ width: '100%', fontWeight: 'bold', boxShadow: 'var(--glow-primary)' }}
+              >
+                {t('rematch.findNewBtn')}
+              </button>
+            )}
+            {onPlayPractice && (
+              <button
+                type="button"
+                className="ac-btn ac-btn--secondary"
+                onClick={onPlayPractice}
+                style={{ width: '100%', fontSize: 'var(--font-size-sm)' }}
+              >
+                {t('rematch.soloPracticeBtn')}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    )
+  }
+
+  if (rematchState.kind === 'unavailable' || !canRematch) {
+    const code = rematchState.kind === 'unavailable' ? rematchState.code : undefined
+    const noticeClass =
+      code === 'INSUFFICIENT_COINS' || code === 'DECLINED' || code === 'BUSY'
+        ? 'ac-rematch-notice ac-rematch-notice--danger'
+        : code === 'WINDOW_CLOSED' || code === 'EXPIRED'
+          ? 'ac-rematch-notice ac-rematch-notice--warning'
+          : 'ac-rematch-notice'
+    let noticeText: string
+    if (rematchState.kind === 'unavailable') {
+      if (code === 'WINDOW_CLOSED') {
+        noticeText = t('rematch.windowExpiredNotice')
+      } else if (code === 'OPPONENT_LEFT') {
+        noticeText = t('rematch.opponentDisconnectedNotice')
+      } else if (code === 'NOT_ELIGIBLE') {
+        noticeText = t('rematch.voidCancelledNotice')
+      } else if (code === 'INSUFFICIENT_COINS') {
+        noticeText = rematchState.reason.toLowerCase().startsWith('opponent')
+          ? t('rematch.insufficientOpponent')
+          : t('rematch.insufficientSelf')
+      } else {
+        noticeText = rematchState.reason || t('rematch.windowExpiredNotice')
+      }
+    } else {
+      noticeText = t('rematch.opponentDisconnectedNotice')
+    }
+
+    return (
+      <div className="ac-rematch-stack" data-testid="rematch-unavailable-state">
+        <div className={noticeClass} role="status">
+          {noticeText}
+        </div>
+        {onFindNewOpponent && (
+          <button
+            type="button"
+            className="ac-btn ac-btn--primary"
+            onClick={onFindNewOpponent}
+            style={{ width: '100%', fontWeight: 'bold', boxShadow: 'var(--glow-primary)' }}
+          >
+            {t('rematch.findNewBtn')}
+          </button>
+        )}
+        {onPlayPractice && (
+          <button
+            type="button"
+            className="ac-btn ac-btn--secondary"
+            onClick={onPlayPractice}
+            style={{ width: '100%', fontSize: 'var(--font-size-sm)' }}
+          >
+            {t('rematch.soloPracticeBtn')}
           </button>
         )}
       </div>
@@ -1363,11 +1621,12 @@ function RematchControls({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+    <div className="ac-rematch-stack" data-testid="rematch-idle-state">
       <button
         type="button"
         className="ac-btn ac-btn--primary"
-        onClick={onRematch}
+        onClick={onOfferRematch}
+        data-testid="rematch-offer-btn"
         style={{
           width: '100%',
           padding: 'var(--space-3) var(--space-5)',
@@ -1376,11 +1635,18 @@ function RematchControls({
           boxShadow: 'var(--glow-primary)',
         }}
       >
-        ⚔️ Rematch Opponent
-        <span style={{ opacity: 0.7, fontSize: 'var(--font-size-xs)', marginLeft: 'var(--space-1)', fontWeight: 'normal' }}>
-          [Space / R]
+        {t('rematch.offerBtn')}
+        <span style={{ opacity: 0.75, fontSize: 'var(--font-size-xs)', marginLeft: 'var(--space-1)', fontWeight: 'normal' }}>
+          [R]
         </span>
       </button>
+
+      <RematchMetaChips
+        gameId={gameId}
+        yourNextSeat={rematchState.yourNextSeat}
+        stake={rematchState.stake}
+        centered
+      />
 
       {onFindNewOpponent && (
         <button
@@ -1389,7 +1655,7 @@ function RematchControls({
           onClick={onFindNewOpponent}
           style={{ width: '100%', fontSize: 'var(--font-size-sm)', fontWeight: 'bold' }}
         >
-          🎯 Find New Opponent
+          {t('rematch.findNewBtn')}
         </button>
       )}
     </div>

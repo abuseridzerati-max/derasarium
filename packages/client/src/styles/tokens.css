@@ -2244,3 +2244,210 @@ h1, h2, h3, h4 {
     transition: none;
   }
 }
+
+/* ---------- 1v1 Rematch Challenge Card ---------- */
+
+.ac-rematch-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ac-rematch-card {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  text-align: left;
+}
+
+.ac-rematch-card--offered {
+  background: var(--color-primary-subtle);
+  border-color: var(--color-primary);
+  box-shadow: var(--glow-primary);
+}
+
+.ac-rematch-card--waiting {
+  border-color: var(--color-primary-border);
+}
+
+.ac-rematch-card--warning {
+  background: var(--color-secondary-subtle);
+  border-color: var(--color-secondary-border);
+}
+
+.ac-rematch-card--danger {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.34);
+}
+
+.ac-rematch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.ac-rematch-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.ac-rematch-title {
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  margin: 0;
+}
+
+.ac-rematch-subtitle {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.ac-rematch-notice {
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  text-align: center;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.ac-rematch-notice--warning {
+  background: var(--color-secondary-subtle);
+  border-color: var(--color-secondary-border);
+  color: var(--color-secondary-hover);
+}
+
+.ac-rematch-notice--danger {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.34);
+  color: var(--color-danger);
+}
+
+.ac-rematch-timer {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-primary-hover);
+  flex-shrink: 0;
+}
+
+.ac-rematch-timer--urgent {
+  border-color: var(--color-secondary-border);
+  color: var(--color-secondary-hover);
+}
+
+.ac-rematch-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ac-rematch-chips--centered {
+  justify-content: center;
+}
+
+.ac-rematch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-text-secondary);
+}
+
+.ac-rematch-chip--coins {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  background: var(--color-secondary-subtle);
+  border-color: var(--color-secondary-border);
+  color: var(--color-secondary-hover);
+}
+
+.ac-rematch-chip--emerald {
+  background: var(--color-primary-subtle);
+  border-color: var(--color-primary-border);
+  color: var(--color-primary-hover);
+}
+
+@keyframes ac-rematch-pulse-ring {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+.ac-rematch-pulse {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-subtle);
+  flex-shrink: 0;
+  animation: ac-rematch-pulse-ring 1.4s ease-in-out infinite;
+}
+
+.ac-rematch-track {
+  width: 100%;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-subtle);
+  overflow: hidden;
+}
+
+.ac-rematch-bar {
+  height: 100%;
+  width: 100%;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  transform-origin: left center;
+  transition: transform 160ms linear, background-color var(--transition-fast);
+}
+
+.ac-rematch-bar--urgent {
+  background: var(--color-secondary);
+}
+
+.ac-rematch-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.ac-rematch-actions > button {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ac-rematch-pulse {
+    animation: none;
+  }
+
+  .ac-rematch-bar {
+    transition: none;
+  }
+}

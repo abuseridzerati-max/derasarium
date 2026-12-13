@@ -10,6 +10,7 @@
     "regression-runner-check.ts",
     "game-module-lifecycle-check.ts",
     "proxy-rate-limit-check.ts",
+    "rematch-challenge-check.ts",
     "repo-invariants-check.ts",
     "test-database-safety.ts",
     "test-database-safety-check.ts"

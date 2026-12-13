@@ -35,7 +35,13 @@ export type {
   QueueErrorPayload,
   QueueStateEntry,
   QueueStateUpdatePayload,
+  RematchActionPayload,
+  RematchEndedPayload,
+  RematchMeta,
   RematchOfferedPayload,
+  RematchOfferRequestPayload,
+  RematchStartedPayload,
+  RematchUnavailableCode,
   RematchUnavailablePayload,
   RematchWaitingPayload,
   RespondInvitePayload,
@@ -50,6 +56,7 @@ export type {
   TurnMatchStatePayload,
   VisibilityHiddenPayload,
 } from "./matchmaking";
+export { REMATCH_OFFER_TTL_MS, REMATCH_POST_MATCH_WINDOW_MS } from "./matchmaking";
 export type { Currency, WalletBalances } from "./wallet";
 export { SIGNUP_COIN_GRANT, MIN_COIN_WAGER, DEFAULT_COIN_ENTRY, COIN_STAKE_PRESETS } from "./wallet";
 export type { FriendEntry, FriendshipStatus } from "./friends";

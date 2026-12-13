@@ -47,6 +47,7 @@ import { socketAuthMiddleware, guardSocketSession, type MatchmakingSocket, type 
 import { lexiduelPvpRuntime } from "./lexiduelPvp";
 import { peakguessPvpRuntime } from "./peakguessPvp";
 import { turnBasedPvpRuntime } from "./turnBasedPvp";
+import { rematchManager } from "./rematch";
 
 import { checkSocketRateLimit } from "../utils/rateLimiter";
 import { socketIoCorsOptions, isOriginAllowed } from "../config/cors";
@@ -110,6 +111,10 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
 
   setOnQueueChange(() => {
     io.emit("queueStateUpdate", { entries: getPublicQueueState() });
+  });
+
+  rematchManager.configureDeps({
+    clearPendingInvites: clearPendingInvitesForMatchStart,
   });
 
   io.on("connection", (socket: MatchmakingSocket) => {
@@ -308,6 +313,42 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
     socket.on("cancelGuestLink", () => {
       if (!checkSocketRateLimit(socket.id, "cancelGuestLink", 10, 10_000)) return;
       handleCancelGuestLink(socket);
+    });
+
+    socket.on("rematch:offer", (payload) => {
+      if (!checkSocketRateLimit(socket.id, "rematch:offer", 6, 10_000)) {
+        const matchId = typeof payload?.matchId === "string" ? payload.matchId : "";
+        socket.emit("rematch:unavailable", {
+          matchId,
+          code: "RATE_LIMITED",
+          reason: "Too many rematch requests. Please wait a moment.",
+        });
+        return;
+      }
+      rematchManager.offerRematch(socket, payload);
+    });
+
+    socket.on("rematch:accept", (payload) => {
+      if (!checkSocketRateLimit(socket.id, "rematch:accept", 6, 10_000)) {
+        const matchId = typeof payload?.matchId === "string" ? payload.matchId : "";
+        socket.emit("rematch:unavailable", {
+          matchId,
+          code: "RATE_LIMITED",
+          reason: "Too many rematch requests. Please wait a moment.",
+        });
+        return;
+      }
+      rematchManager.acceptRematch(socket, payload);
+    });
+
+    socket.on("rematch:decline", (payload) => {
+      if (!checkSocketRateLimit(socket.id, "rematch:decline", 10, 10_000)) return;
+      rematchManager.declineRematch(socket, payload);
+    });
+
+    socket.on("rematch:cancel", (payload) => {
+      if (!checkSocketRateLimit(socket.id, "rematch:cancel", 10, 10_000)) return;
+      rematchManager.cancelRematch(socket, payload);
     });
 
     socket.on("requestRematch", (payload) => {

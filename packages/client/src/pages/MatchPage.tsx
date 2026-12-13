@@ -5,7 +5,12 @@ import MatchLoader from '../game-loader/MatchLoader'
 import { getClientGamePlugin } from '../games/registry'
 import { API_URL } from '../lib/api'
 import { getCachedGuestProof } from '../lib/guestId'
-import { selectFinishedMatchCopy, selectMatchPageState, type MatchPageViewState } from '../matchmaking/matchRouteState'
+import {
+  buildGameMatchPath,
+  selectFinishedMatchCopy,
+  selectMatchPageState,
+  type MatchPageViewState,
+} from '../matchmaking/matchRouteState'
 
 type MatchPageProps = {
   matchId: string
@@ -116,6 +121,18 @@ export default function MatchPage({
     return () => controller.abort()
   }, [loadMatch, reloadNonce])
 
+  const handleDirectMatched = useCallback(
+    (matched: { gameId: string; matchId: string }) => {
+      const nextTitle = getGameTitle(matched.gameId)
+      onActiveMatchLoaded({ gameId: matched.gameId, title: nextTitle, matchId: matched.matchId })
+      const targetPath = buildGameMatchPath(matched.matchId)
+      if (window.location.pathname !== targetPath) {
+        window.history.replaceState(null, '', targetPath)
+      }
+    },
+    [onActiveMatchLoaded],
+  )
+
   if (viewState.kind === 'active' && factory) {
     const match = viewState.match
     const title = getGameTitle(match.gameId)
@@ -130,6 +147,7 @@ export default function MatchPage({
           matchId: match.matchId,
           initialTurnState: match.turnMatchState,
         }}
+        onMatched={handleDirectMatched}
         onMatchResolved={onClearActiveMatch}
         onFindNewOpponent={() => {
           onClearActiveMatch()

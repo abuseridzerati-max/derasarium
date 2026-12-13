@@ -19,6 +19,7 @@ type TurnBasedPvpMatchProps = {
   state: TurnMatchStatePayload | null
   ended: TurnMatchEndedPayload | null
   error: TurnMatchErrorPayload | null
+  locked?: boolean
   onSendMove: (matchId: string, move: Record<string, unknown>) => void
   onResign: (matchId: string) => void
   onSync: (matchId: string) => void
@@ -33,6 +34,7 @@ export function TurnBasedPvpMatch({
   state,
   ended,
   error,
+  locked = false,
   onSendMove,
   onResign,
   onSync,
@@ -177,9 +179,9 @@ export function TurnBasedPvpMatch({
     if (!state) return
     latestStateRef.current = state
     syncedAtLocalMsRef.current = Date.now()
-    hydrateEngines(state, Boolean(state.ended || ended))
+    hydrateEngines(state, Boolean(state.ended || ended || locked))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, ended, isConnect4])
+  }, [state, ended, locked, isConnect4])
 
   // Keyboard support for Connect 4 PvP (Arrows + Space/Enter or 1-7)
   useEffect(() => {
@@ -187,7 +189,7 @@ export function TurnBasedPvpMatch({
     const handleKeyDown = (e: KeyboardEvent) => {
       const s = latestStateRef.current
       const engine = c4EngineRef.current
-      if (!s || !engine || s.ended || ended) return
+      if (!s || !engine || s.ended || ended || locked) return
       if (e.target instanceof HTMLElement && e.target.closest('button,input,textarea,select')) return
 
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
@@ -211,12 +213,19 @@ export function TurnBasedPvpMatch({
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isConnect4, ended, match.matchId, onSendMove])
+  }, [isConnect4, ended, locked, match.matchId, onSendMove])
 
   // Mount canvas + 60fps render loop (smoothly ticks active clock between server syncs)
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
+
+    pointerDragRef.current = null
+    chkDragRef.current = null
+    setConfirmResign(false)
+    if (latestStateRef.current && latestStateRef.current.matchId !== match.matchId) {
+      latestStateRef.current = null
+    }
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
     canvas.width = Math.round(VIRTUAL_VIEWPORT.width * dpr)
@@ -247,8 +256,8 @@ export function TurnBasedPvpMatch({
       chkEngineRef.current = null
     }
 
-    if (latestStateRef.current) {
-      hydrateEngines(latestStateRef.current, Boolean(latestStateRef.current.ended))
+    if (latestStateRef.current && latestStateRef.current.matchId === match.matchId) {
+      hydrateEngines(latestStateRef.current, Boolean(latestStateRef.current.ended || ended || locked))
     }
 
     let rafId = 0
@@ -303,9 +312,9 @@ export function TurnBasedPvpMatch({
       chkEngineRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [match.seed, isConnect4, isCheckers])
+  }, [match.matchId, match.seed, isConnect4, isCheckers])
 
-  const isEnded = Boolean(state?.ended || ended)
+  const isEnded = Boolean(state?.ended || ended || locked)
   const isMyTurn = Boolean(state && !isEnded && state.activeTurn === state.yourSeat)
   const orientation: 'w' | 'b' = state?.yourSeat === 'p2' ? 'b' : 'w'
 
@@ -628,14 +637,14 @@ export function TurnBasedPvpMatch({
                       : 'rgba(250, 204, 21, 0.2)'
                     : state.yourSeat === 'p1'
                       ? 'rgba(226, 232, 240, 0.14)'
-                      : 'rgba(236, 72, 153, 0.16)',
+                      : 'rgba(148, 163, 184, 0.16)',
                   border: isConnect4
                     ? state.yourSeat === 'p1'
                       ? '1px solid #ef4444'
                       : '1px solid #facc15'
                     : state.yourSeat === 'p1'
                       ? '1px solid #38bdf8'
-                      : '1px solid #ec4899',
+                      : '1px solid #94a3b8',
                   color: '#f8fafc',
                 }}
               >
