@@ -308,7 +308,7 @@
     "blitzChessControls": "Click or tap a White piece to highlight legal squares, then click or tap a destination square to move.",
     "connect4Controls": "Click or tap any column (or press 1–7 / Arrows + Space) to drop a disc and connect 4 in a row.",
     "checkersControls": "Click or drag a piece to move diagonally or jump opponent pieces. Captures and multi-jumps are mandatory.",
-    "lexiduelControls": "Type on your keyboard or tap the on-screen letters, then press Enter to submit each 5-letter guess within 90 seconds.",
+    "lexiduelControls": "Type on your keyboard or tap the on-screen letters, then press Enter to submit each 5-letter guess within 3 minutes.",
     "peakguessControls": "Drag the altitude slider, use quick-step buttons, or type your numeric estimate before each 15-second round locks.",
     "liveCanvas": "Live {{game}} competition",
     "leaveCompetition": "Leave Competition",
@@ -989,7 +989,7 @@
       "blitz-chess": "Click / Tap a piece, then a highlighted square · 3+0 Blitz live PvP or seeded AI",
       "connect-4": "Click / Tap a column, keys 1–7, or Arrows + Space · Connect 4 in a row to win",
       "checkers": "Click / Drag a piece to move or jump · Mandatory captures & multi-jumps · 3+0 Blitz",
-      "lexiduel": "Type or tap letters · 6 guesses · 90s server-seeded duel · Fewest guesses (then fastest solve) wins",
+      "lexiduel": "Type or tap letters · 6 guesses · 3 min server-seeded duel · Fewest guesses (then fastest solve) wins",
       "peakguess": "Slide, step, or type your numeric estimate · 5 rounds × 15s · Closest accuracy climbs to the summit"
     },
     "practiceTitle": "PRACTICE",
@@ -1133,9 +1133,9 @@
     },
     "lexiduel": {
       "title": "LexiDuel",
-      "description": "90-second 1v1 seeded 5-letter word duel — server-authoritative skill play",
+      "description": "3-minute 1v1 seeded 5-letter word duel — server-authoritative skill play",
       "controls": "Type on your keyboard or tap the on-screen letters, then press Enter to submit each 5-letter guess.",
-      "rules": "Both players race to solve the exact same server-seeded 5-letter word within 6 guesses and 90 seconds. Fewest guesses wins; ties break by fastest server-measured solve time, or highest unique letter score if neither solves."
+      "rules": "Both players race to solve the exact same server-seeded 5-letter word within 6 guesses and 3 minutes. Fewest guesses wins; ties break by fastest server-measured solve time, or highest unique letter score if neither solves."
     },
     "peakguess": {
       "title": "PeakGuess",

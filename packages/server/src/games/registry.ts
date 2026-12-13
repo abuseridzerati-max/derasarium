@@ -1135,7 +1135,7 @@ function createDirectPvpServerPlugin(
   };
 }
 
-const lexiduelServerPlugin = createDirectPvpServerPlugin("lexiduel", LEXIDUEL_AUTHORITY_VERSION, 90 * 60);
+const lexiduelServerPlugin = createDirectPvpServerPlugin("lexiduel", LEXIDUEL_AUTHORITY_VERSION, 180 * 60);
 const peakguessServerPlugin = createDirectPvpServerPlugin("peakguess", PEAKGUESS_AUTHORITY_VERSION, 90 * 60);
 
 /**

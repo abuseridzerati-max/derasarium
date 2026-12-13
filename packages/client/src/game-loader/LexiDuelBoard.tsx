@@ -212,194 +212,196 @@ export function LexiDuelBoard({
 
   return (
     <div className="ld-root" data-testid="lexiduel-board">
-      <div className={`ld-hud${opponent ? '' : ' ld-hud--solo'}`}>
-        <div className="ld-player-pill">
-          <span className="ld-player-name">{yourLabel}</span>
-          <span className={`ld-player-meta${status === 'solved' ? ' ld-player-meta--solved' : ''}`}>
-            {yourStatusText}
-          </span>
-        </div>
-
-        <div
-          className={`ld-timer${urgentClock ? ' ld-timer--urgent' : ''}`}
-          role="timer"
-          aria-live="off"
-          data-testid="lexiduel-timer"
-        >
-          {formatLexiClock(remainingMs)}
-        </div>
-
-        {opponent ? (
-          <div className="ld-player-pill ld-player-pill--right">
-            <span className="ld-player-name">{opponent.username}</span>
-            <span className={`ld-player-meta${opponent.status === 'solved' ? ' ld-player-meta--solved' : ''}`}>
-              {oppStatusText}
+      <div className="ld-shell">
+        <div className={`ld-hud${opponent ? '' : ' ld-hud--solo'}`}>
+          <div className="ld-player-pill">
+            <span className="ld-player-name">{yourLabel}</span>
+            <span className={`ld-player-meta${status === 'solved' ? ' ld-player-meta--solved' : ''}`}>
+              {yourStatusText}
             </span>
           </div>
-        ) : (
-          <div className="ld-player-pill ld-player-pill--right">
-            <span className="ld-player-name">{t('lexiduel.soloBadge', { defaultValue: 'Practice' })}</span>
-            <span className="ld-player-meta">{t('lexiduel.fiveLetters', { defaultValue: '5 Letters · 6 Tries' })}</span>
+
+          <div
+            className={`ld-timer${urgentClock ? ' ld-timer--urgent' : ''}`}
+            role="timer"
+            aria-live="off"
+            data-testid="lexiduel-timer"
+          >
+            {formatLexiClock(remainingMs)}
+          </div>
+
+          {opponent ? (
+            <div className="ld-player-pill ld-player-pill--right">
+              <span className="ld-player-name">{opponent.username}</span>
+              <span className={`ld-player-meta${opponent.status === 'solved' ? ' ld-player-meta--solved' : ''}`}>
+                {oppStatusText}
+              </span>
+            </div>
+          ) : (
+            <div className="ld-player-pill ld-player-pill--right">
+              <span className="ld-player-name">{t('lexiduel.soloBadge', { defaultValue: 'Practice' })}</span>
+              <span className="ld-player-meta">{t('lexiduel.fiveLetters', { defaultValue: '5 Letters · 6 Tries' })}</span>
+            </div>
+          )}
+        </div>
+
+        {opponent && (
+          <div className="ld-opp-mini" aria-label={t('lexiduel.opponentBoardAria', { defaultValue: 'Opponent progress' })}>
+            <span className="ld-opp-mini__label">{opponent.username}</span>
+            <div className="ld-opp-mini__rows">
+              {Array.from({ length: maxGuesses }).map((_, rowIdx) => {
+                const oppRow = opponent.rows[rowIdx]
+                return (
+                  <div key={rowIdx} className="ld-opp-mini__row">
+                    {Array.from({ length: wordLength }).map((__, colIdx) => {
+                      const tileState = oppRow?.feedback[colIdx]
+                      const dotClass = tileState ? `ld-opp-dot ld-opp-dot--${tileState}` : 'ld-opp-dot'
+                      return <span key={colIdx} className={dotClass} />
+                    })}
+                  </div>
+                )
+              })}
+            </div>
           </div>
         )}
-      </div>
 
-      {opponent && (
-        <div className="ld-opp-mini" aria-label={t('lexiduel.opponentBoardAria', { defaultValue: 'Opponent progress' })}>
-          <span className="ld-opp-mini__label">{opponent.username}:</span>
-          <div className="ld-opp-mini__rows">
+        <div className="ld-banner-slot" aria-live="polite">
+          {displayedError ? (
+            <div className="ld-toast ld-toast--error" role="alert" data-testid="lexiduel-error">
+              {displayedError}
+            </div>
+          ) : infoNotice ? (
+            <div className="ld-toast ld-toast--info" role="status" data-testid="lexiduel-status">
+              {infoNotice}
+            </div>
+          ) : (
+            <div className="ld-legend">
+              <span className="ld-legend__item">
+                <span className="ld-legend__swatch ld-legend__swatch--correct" />
+                {t('lexiduel.legendExact', { defaultValue: 'Exact spot' })}
+              </span>
+              <span className="ld-legend__item">
+                <span className="ld-legend__swatch ld-legend__swatch--present" />
+                {t('lexiduel.legendMisplaced', { defaultValue: 'In word' })}
+              </span>
+              <span className="ld-legend__item">
+                <span className="ld-legend__swatch ld-legend__swatch--absent" />
+                {t('lexiduel.legendAbsent', { defaultValue: 'Not in word' })}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="ld-board-wrap">
+          <div
+            className="ld-grid"
+            role="grid"
+            aria-label={t('lexiduel.gridAria', { defaultValue: 'LexiDuel guess board' })}
+          >
             {Array.from({ length: maxGuesses }).map((_, rowIdx) => {
-              const oppRow = opponent.rows[rowIdx]
+              const committed = guesses[rowIdx]
+              const isCurrent = rowIdx === activeRowIndex && !ended && status === 'playing'
+              const rowChars = committed ? Array.from(committed.guess) : isCurrent ? Array.from(draft) : []
+              const isSolvedRow = Boolean(committed && committed.feedback.every((f) => f === 'correct'))
+              const isFreshReveal = lastRevealedRow === rowIdx && Boolean(committed)
+
               return (
-                <div key={rowIdx} className="ld-opp-mini__row">
+                <div
+                  key={rowIdx}
+                  role="row"
+                  className={`ld-row${isCurrent && shaking ? ' ld-row--shake' : ''}`}
+                  data-row-index={rowIdx}
+                >
                   {Array.from({ length: wordLength }).map((__, colIdx) => {
-                    const tileState = oppRow?.feedback[colIdx]
-                    const dotClass = tileState ? `ld-opp-dot ld-opp-dot--${tileState}` : 'ld-opp-dot'
-                    return <span key={colIdx} className={dotClass} />
+                    const ch = rowChars[colIdx] ?? ''
+                    const state = committed?.feedback[colIdx]
+                    const isActiveCursor = isCurrent && colIdx === draft.length && colIdx < wordLength
+                    const classes = ['ld-tile']
+                    if (state) {
+                      classes.push(`ld-tile--${state}`)
+                      if (isSolvedRow) {
+                        classes.push('ld-tile--win')
+                      } else if (isFreshReveal) {
+                        classes.push('ld-tile--reveal')
+                      }
+                    } else if (ch) {
+                      classes.push('ld-tile--filled')
+                    } else if (isActiveCursor) {
+                      classes.push('ld-tile--active-cursor')
+                    }
+
+                    return (
+                      <div
+                        key={colIdx}
+                        role="gridcell"
+                        aria-label={
+                          ch ? `${ch}${state ? ` ${state}` : ''}` : t('lexiduel.emptyTile', { defaultValue: 'empty' })
+                        }
+                        className={classes.join(' ')}
+                        style={
+                          state && (isFreshReveal || isSolvedRow)
+                            ? { animationDelay: `${colIdx * 75}ms` }
+                            : undefined
+                        }
+                      >
+                        {ch}
+                      </div>
+                    )
                   })}
                 </div>
               )
             })}
           </div>
         </div>
-      )}
 
-      <div className="ld-banner-slot" aria-live="polite">
-        {displayedError ? (
-          <div className="ld-toast ld-toast--error" role="alert" data-testid="lexiduel-error">
-            {displayedError}
-          </div>
-        ) : infoNotice ? (
-          <div className="ld-toast ld-toast--info" role="status" data-testid="lexiduel-status">
-            {infoNotice}
-          </div>
-        ) : (
-          <div className="ld-legend">
-            <span className="ld-legend__item">
-              <span className="ld-legend__swatch ld-legend__swatch--correct" />
-              {t('lexiduel.legendExact', { defaultValue: 'Exact spot' })}
+        <div
+          className="ld-keyboard"
+          role="group"
+          aria-label={t('lexiduel.keyboardAria', { defaultValue: 'On-screen keyboard' })}
+        >
+          {KEYBOARD_ROWS.map((row, rIdx) => (
+            <div key={rIdx} className={`ld-kb-row ld-kb-row--${rIdx}`}>
+              {row.map((key) => {
+                const isWide = key === 'ENTER' || key === 'BACKSPACE'
+                const keyState = !isWide ? keyStates.get(key) : undefined
+                const classes = ['ld-key']
+                if (isWide) classes.push('ld-key--wide')
+                if (key === 'ENTER') classes.push('ld-key--submit')
+                if (keyState) classes.push(`ld-key--${keyState}`)
+
+                const label =
+                  key === 'ENTER'
+                    ? t('lexiduel.enterKey', { defaultValue: 'ENTER' })
+                    : key === 'BACKSPACE'
+                      ? '⌫'
+                      : key
+
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={!canType}
+                    className={classes.join(' ')}
+                    aria-label={key === 'BACKSPACE' ? 'Backspace' : key === 'ENTER' ? 'Submit guess' : key}
+                    onClick={() => handleVirtualKey(key)}
+                  >
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+        </div>
+
+        {footerRight && (
+          <div className="ld-footer-actions">
+            <span className="ld-footer-hint ac-text-muted">
+              {t('lexiduel.typeHint', { defaultValue: 'Type on keyboard or tap letters' })}
             </span>
-            <span className="ld-legend__item">
-              <span className="ld-legend__swatch ld-legend__swatch--present" />
-              {t('lexiduel.legendMisplaced', { defaultValue: 'In word' })}
-            </span>
-            <span className="ld-legend__item">
-              <span className="ld-legend__swatch ld-legend__swatch--absent" />
-              {t('lexiduel.legendAbsent', { defaultValue: 'Not in word' })}
-            </span>
+            <div className="ld-footer-controls">{footerRight}</div>
           </div>
         )}
       </div>
-
-      <div className="ld-board-wrap">
-        <div
-          className="ld-grid"
-          role="grid"
-          aria-label={t('lexiduel.gridAria', { defaultValue: 'LexiDuel guess board' })}
-        >
-          {Array.from({ length: maxGuesses }).map((_, rowIdx) => {
-            const committed = guesses[rowIdx]
-            const isCurrent = rowIdx === activeRowIndex && !ended && status === 'playing'
-            const rowChars = committed ? Array.from(committed.guess) : isCurrent ? Array.from(draft) : []
-            const isSolvedRow = Boolean(committed && committed.feedback.every((f) => f === 'correct'))
-            const isFreshReveal = lastRevealedRow === rowIdx && Boolean(committed)
-
-            return (
-              <div
-                key={rowIdx}
-                role="row"
-                className={`ld-row${isCurrent && shaking ? ' ld-row--shake' : ''}`}
-                data-row-index={rowIdx}
-              >
-                {Array.from({ length: wordLength }).map((__, colIdx) => {
-                  const ch = rowChars[colIdx] ?? ''
-                  const state = committed?.feedback[colIdx]
-                  const isActiveCursor = isCurrent && colIdx === draft.length && colIdx < wordLength
-                  const classes = ['ld-tile']
-                  if (state) {
-                    classes.push(`ld-tile--${state}`)
-                    if (isSolvedRow) {
-                      classes.push('ld-tile--win')
-                    } else if (isFreshReveal) {
-                      classes.push('ld-tile--reveal')
-                    }
-                  } else if (ch) {
-                    classes.push('ld-tile--filled')
-                  } else if (isActiveCursor) {
-                    classes.push('ld-tile--active-cursor')
-                  }
-
-                  return (
-                    <div
-                      key={colIdx}
-                      role="gridcell"
-                      aria-label={
-                        ch ? `${ch}${state ? ` ${state}` : ''}` : t('lexiduel.emptyTile', { defaultValue: 'empty' })
-                      }
-                      className={classes.join(' ')}
-                      style={
-                        state && (isFreshReveal || isSolvedRow)
-                          ? { animationDelay: `${colIdx * 75}ms` }
-                          : undefined
-                      }
-                    >
-                      {ch}
-                    </div>
-                  )
-                })}
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      <div
-        className="ld-keyboard"
-        role="group"
-        aria-label={t('lexiduel.keyboardAria', { defaultValue: 'On-screen keyboard' })}
-      >
-        {KEYBOARD_ROWS.map((row, rIdx) => (
-          <div key={rIdx} className="ld-kb-row">
-            {row.map((key) => {
-              const isWide = key === 'ENTER' || key === 'BACKSPACE'
-              const keyState = !isWide ? keyStates.get(key) : undefined
-              const classes = ['ld-key']
-              if (isWide) classes.push('ld-key--wide')
-              if (key === 'ENTER') classes.push('ld-key--submit')
-              if (keyState) classes.push(`ld-key--${keyState}`)
-
-              const label =
-                key === 'ENTER'
-                  ? t('lexiduel.enterKey', { defaultValue: 'ENTER' })
-                  : key === 'BACKSPACE'
-                    ? '⌫'
-                    : key
-
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  disabled={!canType}
-                  className={classes.join(' ')}
-                  aria-label={key === 'BACKSPACE' ? 'Backspace' : key === 'ENTER' ? 'Submit guess' : key}
-                  onClick={() => handleVirtualKey(key)}
-                >
-                  {label}
-                </button>
-              )
-            })}
-          </div>
-        ))}
-      </div>
-
-      {footerRight && (
-        <div className="ld-footer-actions">
-          <span className="ac-text-muted" style={{ fontSize: '0.74rem' }}>
-            {t('lexiduel.typeHint', { defaultValue: 'Type on keyboard or tap letters' })}
-          </span>
-          {footerRight}
-        </div>
-      )}
     </div>
   )
 }

@@ -4,6 +4,7 @@ import {
   getGameManifest,
   isCertifiedGame,
   LEXIDUEL_AUTHORITY_VERSION,
+  LEXIDUEL_DURATION_MS,
   type LexiDuelEndedPayload,
   type LexiDuelErrorPayload,
   type LexiDuelPracticeState,
@@ -172,14 +173,15 @@ async function run() {
     ) === null,
   );
 
-  // Monotonic encoded score parity
+  // Monotonic encoded score parity (3-minute match window)
+  check("LEXIDUEL_DURATION_MS is configured to 3 minutes (180,000 ms)", LEXIDUEL_DURATION_MS === 180_000);
   const sFast4 = encodeLexiDuelMatchScore({ solved: true, guessesUsed: 4, solveTimeMs: 5_000, letterScore: 10 });
-  const sSlow3 = encodeLexiDuelMatchScore({ solved: true, guessesUsed: 3, solveTimeMs: 89_500, letterScore: 10 });
+  const sSlow3 = encodeLexiDuelMatchScore({ solved: true, guessesUsed: 3, solveTimeMs: 179_500, letterScore: 10 });
   const sFast3 = encodeLexiDuelMatchScore({ solved: true, guessesUsed: 3, solveTimeMs: 15_000, letterScore: 10 });
   const sUnsolved = encodeLexiDuelMatchScore({ solved: false, guessesUsed: 6, solveTimeMs: null, letterScore: 9 });
   check(
-    "Encoded integer match score preserves strict ordering: 3-fast > 3-slow > 4-fast > unsolved",
-    sFast3 > sSlow3 && sSlow3 > sFast4 && sFast4 > sUnsolved,
+    "Encoded integer match score preserves strict ordering across 3-minute window: 3-fast > 3-slow > 4-fast > unsolved",
+    sFast3 > sSlow3 && sSlow3 > sFast4 && sFast4 > sUnsolved && sFast3 < 2_147_483_647,
   );
 
   // 6. Live 1v1 PvP runtime simulation & zero secret leakage check

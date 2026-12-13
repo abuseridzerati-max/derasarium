@@ -217,7 +217,7 @@ export const GAME_MANIFESTS: readonly GameManifest[] = [
   {
     id: "lexiduel",
     title: "LexiDuel",
-    tagline: "90-second 1v1 seeded 5-letter word duel — server-authoritative skill play",
+    tagline: "3-minute 1v1 seeded 5-letter word duel — server-authoritative skill play",
     genre: "word-trivia",
     certified: true,
     modes: ["practice", "casual", "tournament"],
@@ -227,7 +227,7 @@ export const GAME_MANIFESTS: readonly GameManifest[] = [
     authorityVersion: LEXIDUEL_AUTHORITY_VERSION,
     certificationScope: "LEVEL_3_CERTIFIED",
     matchConfig: {
-      defaultDurationSec: 90,
+      defaultDurationSec: 180,
       tieBreaker: "faster-completion",
       minPlayers: 2,
       maxPlayers: 2,

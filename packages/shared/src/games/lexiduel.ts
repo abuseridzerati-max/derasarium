@@ -1,7 +1,7 @@
 export const LEXIDUEL_GAME_ID = "lexiduel" as const;
 export const LEXIDUEL_WORD_LENGTH = 5;
 export const LEXIDUEL_MAX_GUESSES = 6;
-export const LEXIDUEL_DURATION_MS = 90_000;
+export const LEXIDUEL_DURATION_MS = 180_000;
 export const LEXIDUEL_DEFAULT_LOCALE = "en" as const;
 
 export type LexiDuelTileState = "correct" | "present" | "absent";

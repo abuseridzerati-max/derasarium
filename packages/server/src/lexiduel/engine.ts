@@ -118,9 +118,9 @@ export function resolveLexiDuelWinner(
 /**
  * Encodes a player's LexiDuel performance into a non-negative integer score whose
  * natural numeric ordering strictly agrees with `resolveLexiDuelWinner`:
- * - Solved in `g` guesses (1..6) at `solveTimeMs` (0..90_000):
- *     `(maxGuesses + 1 - g) * 100_000 + (durationMs - clamp(solveTimeMs))`
- *   Range: [100_000, 690_000]. Fewer guesses always outranks faster time.
+ * - Solved in `g` guesses (1..6) at `solveTimeMs` (0..180_000):
+ *     `(maxGuesses + 1 - g) * 1_000_000 + (durationMs - clamp(solveTimeMs))`
+ *   Range: [1_000_000, 6_180_000] (< 2_147_483_647 PG 32-bit int max). Fewer guesses always outranks faster time.
  * - Unsolved: `letterScore` (0..52), always strictly below any solved score.
  * - Forfeited: `0`.
  */
@@ -133,7 +133,7 @@ export function encodeLexiDuelMatchScore(
   if (input.solved) {
     const guesses = Math.max(1, Math.min(maxGuesses, input.guessesUsed));
     const clampedMs = Math.max(0, Math.min(durationMs, Math.round(input.solveTimeMs ?? durationMs)));
-    return (maxGuesses + 1 - guesses) * 100_000 + (durationMs - clampedMs);
+    return (maxGuesses + 1 - guesses) * 1_000_000 + (durationMs - clampedMs);
   }
   return Math.max(0, Math.round(input.letterScore));
 }
