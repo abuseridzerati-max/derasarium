@@ -48,7 +48,7 @@ export const DISMISSED_COMPETITION_KEY = 'fugluck_dismissed_competition'
 
 /** Competition renderer: never calls engine.update and never submits a final score. */
 export type CompetitionLobbyState = { instance:PlayerCompetition|null; status:string; canCancel:boolean; cancel:()=>void; retry:()=>void }
-export function AuthorityCompetition({ gameId = 'space-blaster', templateId, template, onExit, onComplete, renderLobby, onCancelled }: { gameId?: string; templateId: string; template?: CompetitionTemplate; onExit: () => void; onComplete?:()=>void; renderLobby?:(state:CompetitionLobbyState)=>ReactNode; onCancelled?:()=>void }) {
+export function AuthorityCompetition({ gameId = 'space-blaster', templateId, template, inviteCode, onExit, onComplete, renderLobby, onCancelled }: { gameId?: string; templateId: string; template?: CompetitionTemplate; inviteCode?: string; onExit: () => void; onComplete?:()=>void; renderLobby?:(state:CompetitionLobbyState)=>ReactNode; onCancelled?:()=>void }) {
   const { t, i18n } = useTranslation()
   const canvas = useRef<HTMLCanvasElement>(null)
   const connection = useRef<Socket<ServerToClientEvents, ClientToServerEvents> | null>(null)
@@ -107,6 +107,7 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
   const refresh = useRef(refreshUser); refresh.current=refreshUser
   const finish=useRef(onComplete);finish.current=onComplete
   const cancelled=useRef(onCancelled);cancelled.current=onCancelled
+  const inviteCodeRef=useRef(inviteCode);inviteCodeRef.current=inviteCode
   const triggerSend = useRef<(()=>void)|null>(null)
   const gameTitle = gameId === 'cyber-hopper' ? 'Cyber Hopper' : gameId === 'stack-tower' ? 'Stack Tower' : gameId === '2048-blitz' ? 'Seeded 2048 Blitz' : gameId === 'neon-snake' ? 'Neon Snake' : gameId === 'minesweeper-sprint' ? 'Minesweeper Sprint' : gameId === 'brick-breaker' ? 'Brick Breaker' : gameId === 'blitz-chess' ? 'Blitz Chess' : gameId === 'connect-4' ? 'Connect 4' : gameId === 'checkers' ? 'Checkers' : gameId === 'lexiduel' ? 'LexiDuel' : gameId === 'peakguess' ? 'PeakGuess' : 'Space Blaster'
   const syncBlasterControls = () => {
@@ -215,6 +216,7 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
     socket.on('connect',()=>{
       if(complete)return
       if(instanceId) socket.emit('authority:resume',{instanceId})
+      else if(inviteCodeRef.current) socket.emit('competition:join',{templateId,inviteCode:inviteCodeRef.current})
       else socket.emit('competition:join',{templateId})
     })
     socket.on('competition:joined',p=>{

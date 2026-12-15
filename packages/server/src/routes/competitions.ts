@@ -16,7 +16,14 @@ import { pool } from '../db/client';
 import { allowedMockUser, isMockTemplate, validMockAuthorization } from '../config/stagingMockCommercial';
 import { createRateLimiterMiddleware } from "../utils/rateLimiter";
 import { readCatalogRooms, readCoinTournamentCatalog, readMyCompetitions, readPlayerInstance, readTournamentCatalog } from '../competitions/playerReadModel';
-import { coinTournamentsEnabled, ensureCoinTournamentCatalog, ensureTournamentCatalog, isCoinTemplate, knockoutEnabled } from '../competitions/tournamentPersistence';
+import { coinTournamentsEnabled, ensureCoinTournamentCatalog, ensureTournamentCatalog, isCoinTemplate, isPrivateCoinTemplate, knockoutEnabled } from '../competitions/tournamentPersistence';
+import {
+  cancelPrivateTournamentByCode,
+  createPrivateTournament,
+  isPrivateTournamentInstance,
+  listMyPrivateTournaments,
+  readPrivateTournamentByCode,
+} from '../competitions/privateTournamentService';
 import { getBalances } from '../wallet/ledger';
 import type { RecentTournamentWinner, RecentWinnersResponse } from '@fugluck/shared';
 
@@ -24,6 +31,18 @@ const competitionsLimiter = createRateLimiterMiddleware({
   windowMs: 60 * 1000,
   maxRequests: 60,
   message: "Too many competition requests. Please wait a moment.",
+});
+
+const privateCreateLimiter = createRateLimiterMiddleware({
+  windowMs: 10 * 60 * 1000,
+  maxRequests: 10,
+  message: "Too many private tournaments created recently. Please wait a few minutes.",
+});
+
+const privateReadLimiter = createRateLimiterMiddleware({
+  windowMs: 60 * 1000,
+  maxRequests: 60,
+  message: "Too many invite lookups. Please wait a moment.",
 });
 
 export const competitionsRouter = Router();
@@ -63,7 +82,7 @@ competitionsRouter.get("/templates", attachSession, async (req, res) => {
     // listTemplates() to inspect disabled and legacy rows.
     const productIds=tournaments?await ensureTournamentCatalog():null;
     const templates = productIds?await readTournamentCatalog((await templateService.listTemplates(productIds)).filter(t=>t.enabled),req.userId):await templateService.listEnabledTemplates();
-    const publicTemplates=templates.filter(template=>!isMockTemplate(template.id));
+    const publicTemplates=templates.filter(template=>!isMockTemplate(template.id)&&!isPrivateCoinTemplate(template.id));
     const selected=gameId ? publicTemplates.filter((template) => template.gameId === gameId) : publicTemplates;
     res.setHeader('Cache-Control','no-store');
     res.json({ templates:selected, rooms:await readCatalogRooms(selected.map(t=>t.id),req.userId),
@@ -107,6 +126,7 @@ competitionsRouter.get("/recent-winners", async (req, res) => {
         AND ci.currency = 'COINS'
         AND ci.winner_user_id IS NOT NULL
         AND u.status = 'active'
+        AND NOT EXISTS (SELECT 1 FROM private_tournaments pt WHERE pt.instance_id = ci.id)
       ORDER BY COALESCE(ci.settled_at, ci.created_at) DESC
       LIMIT $1
       `,
@@ -152,6 +172,120 @@ competitionsRouter.get('/mine', attachSession, requireAuth, async (req,res) => {
   res.setHeader('Cache-Control','no-store');
   try {res.json({instances:await readMyCompetitions(req.userId!)});}
   catch {res.status(500).json({error:'Your competitions are temporarily unavailable. Please retry.'});}
+});
+
+// ---------------------------------------------------------------------------
+// Private Player-Created Coins Tournament Endpoints
+// ---------------------------------------------------------------------------
+
+/**
+ * POST /api/competitions/private
+ * Creates a private player-hosted Coins knockout tournament and auto-seats the host in Seat 0.
+ */
+competitionsRouter.post("/private", attachSession, requireAuth, privateCreateLimiter, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const result = await createPrivateTournament(req.userId!, req.body);
+    res.status(201).json(result);
+  } catch (err: any) {
+    const code = typeof err?.code === "string" ? err.code : "CREATE_FAILED";
+    if (code === "PRIVATE_TOURNAMENT_LIMIT_REACHED") {
+      res.status(429).json({ code, error: err.message });
+      return;
+    }
+    if (
+      [
+        "INVALID_PAYLOAD",
+        "CURRENCY_COINS_ONLY",
+        "GAME_NOT_CERTIFIED",
+        "INVALID_TOURNAMENT_CAPACITY",
+        "INVALID_ENTRY_FEE",
+        "INVALID_TITLE",
+        "INSUFFICIENT_FUNDS",
+        "INSUFFICIENT_BALANCE",
+      ].includes(code)
+    ) {
+      res.status(400).json({ code, error: err.message });
+      return;
+    }
+    if (["ACCOUNT_INACTIVE", "RISK_REVIEW_REQUIRED"].includes(code)) {
+      res.status(403).json({ code, error: err.message });
+      return;
+    }
+    if (code === "TOURNAMENT_DISABLED") {
+      res.status(503).json({ code, error: err.message });
+      return;
+    }
+    logger.error("[competitions] Failed to create private tournament:", err);
+    res.status(500).json({ error: "Could not create private tournament. Please try again." });
+  }
+});
+
+/**
+ * GET /api/competitions/private/mine
+ * Lists private tournaments hosted or joined by the authenticated player.
+ * Registered before /private/:code so 'mine' is never captured as an invite code.
+ */
+competitionsRouter.get("/private/mine", attachSession, requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const tournaments = await listMyPrivateTournaments(req.userId!);
+    res.json({ tournaments });
+  } catch (err) {
+    logger.error("[competitions] Failed to list player private tournaments:", err);
+    res.status(500).json({ error: "Could not load your private tournaments." });
+  }
+});
+
+/**
+ * GET /api/competitions/private/:code
+ * Returns safe public invite room metadata (public usernames only, zero PII/emails).
+ */
+competitionsRouter.get("/private/:code", attachSession, privateReadLimiter, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const tournament = await readPrivateTournamentByCode(String(req.params.code), req.userId);
+    if (!tournament) {
+      res.status(404).json({ code: "INVITE_NOT_FOUND", error: "Private tournament invite not found." });
+      return;
+    }
+    res.json({ tournament });
+  } catch (err) {
+    logger.error("[competitions] Failed to read private tournament invite:", err);
+    res.status(500).json({ error: "Could not load private tournament invite." });
+  }
+});
+
+/**
+ * POST /api/competitions/private/:code/cancel
+ * Allows host or joined participant to cancel an unfilled WAITING private room and refund 100% of Coins.
+ */
+competitionsRouter.post("/private/:code/cancel", attachSession, requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const outcome = await cancelPrivateTournamentByCode(String(req.params.code), req.userId!);
+    if (outcome.kind === "not_found") {
+      res.status(404).json({ code: "INVITE_NOT_FOUND", error: "Private tournament invite not found." });
+      return;
+    }
+    if (outcome.kind === "forbidden") {
+      res.status(403).json({ error: "Only the host or a seated participant can cancel this tournament." });
+      return;
+    }
+    if (outcome.kind === "not_cancellable") {
+      res.status(400).json({ error: "Tournament cannot be cancelled; it may already be locked or started." });
+      return;
+    }
+    res.json({
+      success: true,
+      instanceId: outcome.instanceId,
+      status: "CANCELLED",
+      availableCoins: outcome.availableCoins,
+    });
+  } catch (err) {
+    logger.error("[competitions] Failed to cancel private tournament:", err);
+    res.status(500).json({ error: "Could not cancel private tournament." });
+  }
 });
 
 /**
@@ -233,7 +367,12 @@ competitionsRouter.post("/instances/:id/cancel", attachSession, requireAuth, asy
  */
 competitionsRouter.get("/templates/:id", async (req, res) => {
   try {
-    const template = await templateService.getTemplate(String(req.params.id));
+    const templateId = String(req.params.id);
+    if (isPrivateCoinTemplate(templateId)) {
+      res.status(404).json({ error: "Competition template not found." });
+      return;
+    }
+    const template = await templateService.getTemplate(templateId);
     if (!template) {
       res.status(404).json({ error: "Competition template not found." });
       return;
@@ -252,10 +391,23 @@ competitionsRouter.get("/templates/:id", async (req, res) => {
 competitionsRouter.get("/instances/:id", attachSession, async (req, res) => {
   res.setHeader('Cache-Control','no-store');
   try {
-    const instance = await readPlayerInstance(String(req.params.id),req.userId);
+    const instanceId = String(req.params.id);
+    const privInfo = await isPrivateTournamentInstance(instanceId);
+    const instance = await readPlayerInstance(instanceId, req.userId);
     if (!instance) {
       res.status(404).json({ error: "Competition instance not found." });
       return;
+    }
+    if (privInfo.isPrivate) {
+      const isAllowed = Boolean(
+        req.userId &&
+          (privInfo.creatorUserId === req.userId ||
+            instance.participants.some((p: { userId: string }) => p.userId === req.userId)),
+      );
+      if (!isAllowed) {
+        res.status(404).json({ error: "Competition instance not found." });
+        return;
+      }
     }
     res.json({ instance });
   } catch (err: any) {

@@ -1,5 +1,17 @@
 import { createHmac, randomBytes } from 'node:crypto';
-import { DEFAULT_COIN_ENTRY, isCertifiedGame, TOURNAMENT_CAPACITIES, type TournamentCapacity, type TournamentConfig, type TournamentTerms, type CompetitionProduct, type SpecialCycle } from '@fugluck/shared';
+import {
+  DEFAULT_COIN_ENTRY,
+  isCertifiedGame,
+  PRIVATE_TOURNAMENT_MAX_ENTRY_COINS,
+  PRIVATE_TOURNAMENT_MIN_ENTRY_COINS,
+  PRIVATE_TOURNAMENT_WAITING_MS,
+  TOURNAMENT_CAPACITIES,
+  type TournamentCapacity,
+  type TournamentConfig,
+  type TournamentTerms,
+  type CompetitionProduct,
+  type SpecialCycle,
+} from '@fugluck/shared';
 import { getServerGamePlugin } from '../games/registry';
 
 export function defaultTournamentConfig(gameId: string): TournamentConfig {
@@ -59,6 +71,10 @@ export function seedBracket(entrants:string[],seed=randomBytes(32).toString('hex
 }
 export const COIN_TOURNAMENT_ENTRY_COINS = DEFAULT_COIN_ENTRY;
 export const COIN_TOURNAMENT_CONFIG_REVISION = 2;
+export const PRIVATE_COIN_TEMPLATE_PREFIX = 'tmpl_coin_priv_';
+export const isPrivateCoinTemplate = (templateId: string): boolean => templateId.startsWith(PRIVATE_COIN_TEMPLATE_PREFIX);
+export const isCoinTemplate = (templateId: string): boolean =>
+  templateId.startsWith('tmpl_coin_ko_') || isPrivateCoinTemplate(templateId);
 
 export function defaultCoinTournamentConfig(): TournamentConfig {
   return {
@@ -107,6 +123,50 @@ export function freezeCoinTournamentTerms(capacity: TournamentCapacity, revision
     rounding: 'WHOLE_COINS',
     currency: 'COINS',
     configRevision: revision,
+    config,
+  };
+}
+
+/** Freeze Private Coins knockout terms: 0–10,000 whole Coins entry, 0% rake, 100% of pot to champion. */
+export function freezePrivateCoinTournamentTerms(
+  capacity: TournamentCapacity,
+  entryFeeCoins: number,
+  waitingMs = PRIVATE_TOURNAMENT_WAITING_MS,
+): TournamentTerms {
+  if (
+    !TOURNAMENT_CAPACITIES.includes(capacity) ||
+    !Number.isSafeInteger(entryFeeCoins) ||
+    entryFeeCoins < PRIVATE_TOURNAMENT_MIN_ENTRY_COINS ||
+    entryFeeCoins > PRIVATE_TOURNAMENT_MAX_ENTRY_COINS ||
+    !Number.isSafeInteger(waitingMs) ||
+    waitingMs < 1000 ||
+    waitingMs > 86_400_000
+  ) {
+    throw Error('INVALID_COIN_TOURNAMENT_TERMS');
+  }
+  const config: TournamentConfig = {
+    ...defaultCoinTournamentConfig(),
+    referenceEntryMinor: entryFeeCoins,
+    platformRateBps: 0,
+    waitingMs,
+  };
+  const total = BigInt(capacity) * BigInt(entryFeeCoins);
+  if (total > 2147483647n) throw Error('TOURNAMENT_AMOUNT_OVERFLOW');
+  const pot = Number(total);
+  return {
+    product: 'STANDARD',
+    capacity,
+    referenceEntryMinor: entryFeeCoins,
+    entryMinor: entryFeeCoins,
+    referenceTotalMinor: pot,
+    scheduledEntryTotalMinor: pot,
+    prizeMinor: pot,
+    marginMinor: 0,
+    subsidyMinor: 0,
+    prizeRateBps: 10000,
+    rounding: 'WHOLE_COINS',
+    currency: 'COINS',
+    configRevision: COIN_TOURNAMENT_CONFIG_REVISION,
     config,
   };
 }

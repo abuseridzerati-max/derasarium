@@ -5,6 +5,8 @@ import { categoryColors } from '@fugluck/theme'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import CompetitionCatalog from '../components/CompetitionCatalog'
+import CreatePrivateTournamentModal from '../components/CreatePrivateTournamentModal'
+import AuthModal from '../components/AuthModal'
 import GameArtwork from '../components/GameArtwork'
 import LaunchModal from '../components/LaunchModal'
 import LeaderboardPanel from '../components/LeaderboardPanel'
@@ -28,6 +30,7 @@ export default function CompetitionsPage({
   onNavigateWallet,
   onNavigateHistory,
   onNavigatePolicy,
+  onOpenPrivateTournament,
 }: {
   gameId: string
   onPlayPractice: (id: string, title: string) => void
@@ -39,6 +42,7 @@ export default function CompetitionsPage({
   onNavigateWallet: () => void
   onNavigateHistory?: () => void
   onNavigatePolicy?: (path: string) => void
+  onOpenPrivateTournament?: (inviteCode: string) => void
 }) {
   const { t, i18n } = useTranslation()
   const { user, refreshUser } = useAuth()
@@ -47,12 +51,22 @@ export default function CompetitionsPage({
   const [mode, setMode] = useState<'COINS' | 'GEL'>('COINS')
   const activeMode: 'COINS' | 'GEL' = showSandboxGel ? mode : 'COINS'
   const [showPvpModal, setShowPvpModal] = useState(false)
+  const [showCreatePrivateModal, setShowCreatePrivateModal] = useState(false)
+  const [privateAuthPrompt, setPrivateAuthPrompt] = useState(false)
   const [funding, setFunding] = useState(false)
   const [fundingError, setFundingError] = useState(false)
 
   useEffect(() => {
     setShowPvpModal(false)
+    setShowCreatePrivateModal(false)
   }, [gameId])
+
+  useEffect(() => {
+    if (user && privateAuthPrompt) {
+      setPrivateAuthPrompt(false)
+      setShowCreatePrivateModal(true)
+    }
+  }, [user, privateAuthPrompt])
 
   const manifest = getGameManifest(gameId)
   const gameTitle = manifest?.title ?? getGameTitle(gameId)
@@ -175,21 +189,39 @@ export default function CompetitionsPage({
             <h2>{t('gameHub.tournamentsHeading', { game: gameTitle, defaultValue: `${gameTitle} Tournaments` })}</h2>
             <p>{t('gameHub.tournamentsSub', { game: gameTitle, defaultValue: `Server-verified knockout brackets exclusively for ${gameTitle}.` })}</p>
           </div>
-          {showSandboxGel && (
-            <div className="competition-filters" role="group" aria-label={t('competition.title')}>
-              {(['COINS', 'GEL'] as const).map((next) => (
-                <button
-                  key={next}
-                  type="button"
-                  aria-pressed={activeMode === next}
-                  className={`ac-pill${activeMode === next ? ' ac-pill--active' : ''}`}
-                  onClick={() => setMode(next)}
-                >
-                  {t(`competition.modes.${next}`)}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="competition-heading__right">
+            {activeMode === 'COINS' && (
+              <button
+                type="button"
+                className="ac-btn ac-btn--primary"
+                onClick={() => {
+                  if (!user) {
+                    setPrivateAuthPrompt(true)
+                    return
+                  }
+                  setShowCreatePrivateModal(true)
+                }}
+              >
+                <TrophyIcon size={14} />
+                <span>{t('competition.private.createBtn')}</span>
+              </button>
+            )}
+            {showSandboxGel && (
+              <div className="competition-filters" role="group" aria-label={t('competition.title')}>
+                {(['COINS', 'GEL'] as const).map((next) => (
+                  <button
+                    key={next}
+                    type="button"
+                    aria-pressed={activeMode === next}
+                    className={`ac-pill${activeMode === next ? ' ac-pill--active' : ''}`}
+                    onClick={() => setMode(next)}
+                  >
+                    {t(`competition.modes.${next}`)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </header>
 
         <RecentWinnersFeed limit={6} gameId={gameId} hideWhenEmpty />
@@ -235,6 +267,24 @@ export default function CompetitionsPage({
           onLaunchPractice={() => onPlayPractice(gameId, gameTitle)}
           onLaunchInviteLink={() => onLaunchGuestInvite(gameId, gameTitle)}
           onLaunchCoinsMatch={(stake) => onFindOpponent(gameId, gameTitle, stake, 'COINS')}
+        />
+      )}
+
+      {showCreatePrivateModal && (
+        <CreatePrivateTournamentModal
+          defaultGameId={gameId}
+          onClose={() => setShowCreatePrivateModal(false)}
+          onCreated={(inviteCode) => {
+            setShowCreatePrivateModal(false)
+            onOpenPrivateTournament?.(inviteCode)
+          }}
+        />
+      )}
+
+      {privateAuthPrompt && !user && (
+        <AuthModal
+          initialMode="login"
+          onClose={() => setPrivateAuthPrompt(false)}
         />
       )}
     </div>

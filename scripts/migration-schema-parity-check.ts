@@ -43,9 +43,10 @@ async function applyMigrations(pool: Pool): Promise<void> {
     "0016_restrict_currency_coins_gel.sql",
     "0017_email_verification_otps.sql",
     "0018_player_support_chat.sql",
+    "0019_private_tournaments.sql",
   ];
 
-  console.log("\nPhase 1: Applying migration chain (0000 -> 0018) to disposable database...\n");
+  console.log("\nPhase 1: Applying migration chain (0000 -> 0019) to disposable database...\n");
 
   const client = await pool.connect();
   try {
@@ -119,6 +120,7 @@ async function verifySchema(pool: Pool): Promise<void> {
     'competition_entry_intents','competition_qualification_events','competition_qualification_tracks','competition_qualification_tickets',
     'coin_tournament_reservations','coin_tournament_settlements',
     'support_threads','support_messages',
+    'private_tournaments',
   ];
 
   const tableRes = await pool.query(
@@ -387,6 +389,27 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("sandbox_settlements has idempotency_key", sandboxSettlementColSet.has("idempotency_key"));
   check("sandbox_settlements has settled_at", sandboxSettlementColSet.has("settled_at"));
 
+  const privTournCols = await pool.query(
+    `SELECT column_name FROM information_schema.columns WHERE table_name = 'private_tournaments'`,
+  );
+  const privColSet = new Set(privTournCols.rows.map((r: any) => r.column_name));
+  for (const col of [
+    "id",
+    "invite_code",
+    "creator_user_id",
+    "template_id",
+    "instance_id",
+    "game_id",
+    "title",
+    "participant_capacity",
+    "entry_fee_coins",
+    "prize_pool_coins",
+    "expires_at",
+    "created_at",
+  ]) {
+    check(`private_tournaments has ${col}`, privColSet.has(col));
+  }
+
   // 3. Verify Foreign Keys
   const fkRes = await pool.query(`
     SELECT conname, conrelid::regclass AS table_name, confrelid::regclass AS foreign_table_name
@@ -417,6 +440,9 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("support_threads FK to users", fks.has("support_threads->users"));
   check("support_messages FK to support_threads", fks.has("support_messages->support_threads"));
   check("support_messages FK to users", fks.has("support_messages->users"));
+  check("private_tournaments FK to users", fks.has("private_tournaments->users"));
+  check("private_tournaments FK to competition_templates", fks.has("private_tournaments->competition_templates"));
+  check("private_tournaments FK to competition_instances", fks.has("private_tournaments->competition_instances"));
 
   // 4. Verify Constraint Validation Status (All CHECK and FK constraints MUST be convalidated = true)
   const validationRes = await pool.query(`
@@ -435,7 +461,8 @@ async function verifySchema(pool: Pool): Promise<void> {
       'sandbox_ledger_entries',
       'sandbox_settlements',
       'support_threads',
-      'support_messages'
+      'support_messages',
+      'private_tournaments'
     )
       AND contype IN ('c', 'f')
   `);
@@ -481,6 +508,12 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("Check 'support_threads_last_message_by_check' exists", checkNames.has("support_threads.support_threads_last_message_by_check"));
   check("Check 'support_messages_sender_role_check' exists", checkNames.has("support_messages.support_messages_sender_role_check"));
   check("Check 'support_messages_body_check' exists", checkNames.has("support_messages.support_messages_body_check"));
+  check("Check 'private_tournaments_invite_code_check' exists", checkNames.has("private_tournaments.private_tournaments_invite_code_check"));
+  check("Check 'private_tournaments_title_check' exists", checkNames.has("private_tournaments.private_tournaments_title_check"));
+  check("Check 'private_tournaments_capacity_check' exists", checkNames.has("private_tournaments.private_tournaments_capacity_check"));
+  check("Check 'private_tournaments_entry_fee_check' exists", checkNames.has("private_tournaments.private_tournaments_entry_fee_check"));
+  check("Check 'private_tournaments_prize_pool_check' exists", checkNames.has("private_tournaments.private_tournaments_prize_pool_check"));
+  check("Check 'private_tournaments_expires_check' exists", checkNames.has("private_tournaments.private_tournaments_expires_check"));
 
   // 5. Verify Indexes
   const idxRes = await pool.query(`
@@ -523,6 +556,8 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("Index 'idx_support_threads_last_message' exists on support_threads", indexes.has("support_threads.idx_support_threads_last_message"));
   check("Index 'idx_support_messages_thread_created' exists on support_messages", indexes.has("support_messages.idx_support_messages_thread_created"));
   check("Index 'idx_support_messages_sender' exists on support_messages", indexes.has("support_messages.idx_support_messages_sender"));
+  check("Index 'idx_private_tournaments_creator_created' exists on private_tournaments", indexes.has("private_tournaments.idx_private_tournaments_creator_created"));
+  check("Index 'idx_private_tournaments_expires' exists on private_tournaments", indexes.has("private_tournaments.idx_private_tournaments_expires"));
 
   // 6. Verify Trigger & Function
   const triggerRes = await pool.query(`
@@ -940,7 +975,18 @@ async function verifySchema(pool: Pool): Promise<void> {
   );
   check("DML smoke: support_threads and support_messages rows inserted", true);
 
+  // 11g. Private tournaments smoke test
+  const privSmokeId = `pt_smoke_${ts}`;
+  const privSmokeCode = `SmokeCode_${String(ts).slice(-10)}`;
+  await pool.query(
+    `INSERT INTO private_tournaments (id, invite_code, creator_user_id, template_id, instance_id, game_id, title, participant_capacity, entry_fee_coins, prize_pool_coins, expires_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 4, 50, 200, NOW() + interval '30 minutes')`,
+    [privSmokeId, privSmokeCode, testUserId, tmplStandardId, instId, "space-blaster", "Smoke Private Cup"],
+  );
+  check("DML smoke: private_tournaments row inserted", true);
+
   // Clean up smoke rows in proper foreign key order
+  await pool.query(`DELETE FROM private_tournaments WHERE id = $1`, [privSmokeId]);
   await pool.query(`DELETE FROM support_messages WHERE thread_id = $1`, [supportThreadId]);
   await pool.query(`DELETE FROM support_threads WHERE id = $1`, [supportThreadId]);
   await pool.query(`DELETE FROM sandbox_settlements WHERE competition_instance_id = $1`, [instId]);

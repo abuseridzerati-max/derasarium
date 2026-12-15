@@ -62,7 +62,7 @@ export async function readCatalogRooms(templateIds: string[], viewerId?: string)
 export async function readPlayerInstance(id: string,viewerId?:string) {
   const instance = await instanceService.getPublicInstanceSummary(id)
   if (!instance) return null
-  const [decision, returned] = await Promise.all([
+  const [decision, returned, privRes] = await Promise.all([
     pool.query(`SELECT d.kind FROM competition_authority_decisions d JOIN competition_authority_runs r ON r.id=d.run_id
       WHERE r.instance_id=$1 AND d.applied_at IS NOT NULL LIMIT 1`, [id]),
     pool.query<{user_id:string}>(`SELECT user_id FROM sandbox_entry_reservations WHERE competition_instance_id=$1
@@ -70,9 +70,30 @@ export async function readPlayerInstance(id: string,viewerId?:string) {
       WHERE competition_instance_id=$1 AND kind='ENTRY' AND status IN ('RELEASED','REFUNDED')
       UNION SELECT user_id FROM coin_tournament_reservations WHERE competition_instance_id=$1
       AND status IN ('RELEASED','REFUNDED')`, [id]),
+    pool.query<{creator_user_id:string;invite_code:string;title:string;host_username:string;expires_at:Date}>(
+      `SELECT pt.creator_user_id, pt.invite_code, pt.title, u.username AS host_username, pt.expires_at
+       FROM private_tournaments pt JOIN users u ON u.id = pt.creator_user_id
+       WHERE pt.instance_id = $1 LIMIT 1`,
+      [id],
+    ),
   ])
+  const priv = privRes.rows[0]
+  const viewerAllowedPrivate = Boolean(
+    priv &&
+      viewerId &&
+      (priv.creator_user_id === viewerId ||
+        instance.participants.some((p: { userId: string }) => p.userId === viewerId)),
+  )
+  const privateTournament = viewerAllowedPrivate && priv
+    ? {
+        inviteCode: priv.invite_code,
+        title: priv.title,
+        hostUsername: priv.host_username,
+        expiresAt: new Date(priv.expires_at).toISOString(),
+      }
+    : undefined
   const tournament=instance.format==='TOURNAMENT_BRACKET'?await readTournamentInstance(id,viewerId):undefined;
-  return {...instance,...tournament?{tournament}:{}, resultKind:tournament?(instance.status==='SETTLED'?'WIN':instance.status==='VOIDED'?'VOID':null):decision.rows[0]?.kind ?? null,
+  return {...instance,...tournament?{tournament}:{},...privateTournament?{privateTournament}:{}, resultKind:tournament?(instance.status==='SETTLED'?'WIN':instance.status==='VOIDED'?'VOID':null):decision.rows[0]?.kind ?? null,
     participants:instance.participants.map((p:{userId:string}) => ({...p,
       entryReturned:instance.entryFeeMinor===0 || returned.rows.some(r=>r.user_id===p.userId)}))}
 }

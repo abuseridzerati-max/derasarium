@@ -2,12 +2,22 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Pool, type PoolClient } from 'pg';
 import { GAME_COMPETITION_CERTIFICATIONS, getCertifiedGameIds, isCertifiedGame, type TournamentConfig, type TournamentTerms, type SpecialCycle, type CompetitionProduct, type TournamentCapacity } from '@fugluck/shared';
 import { pool } from '../db/client';
-import { COIN_TOURNAMENT_CONFIG_REVISION, defaultTournamentConfig, freezeCoinTournamentTerms, freezeTournamentTerms, nextSpecialCycle, validateTournamentConfig } from './tournamentRules';
+import {
+  COIN_TOURNAMENT_CONFIG_REVISION,
+  PRIVATE_COIN_TEMPLATE_PREFIX,
+  defaultTournamentConfig,
+  freezeCoinTournamentTerms,
+  freezeTournamentTerms,
+  isCoinTemplate,
+  isPrivateCoinTemplate,
+  nextSpecialCycle,
+  validateTournamentConfig,
+} from './tournamentRules';
 import { getAppEnvironment } from '../config/environment';
 import { COMMERCIAL_SWITCHES } from '../config/commercialSafety';
 
 export const knockoutEnabled=()=>process.env.ENABLE_KNOCKOUT_TOURNAMENTS==='true'&&process.env.ENABLE_COMPETITION_AUTHORITY==='true'&&['test','development','staging'].includes(getAppEnvironment())&&!Object.values(COMMERCIAL_SWITCHES).some(k=>process.env[k]&&process.env[k]!=='false');
-export const isCoinTemplate=(templateId:string)=>templateId.startsWith('tmpl_coin_ko_');
+export { PRIVATE_COIN_TEMPLATE_PREFIX, isPrivateCoinTemplate, isCoinTemplate };
 export const coinTournamentsEnabled=()=>process.env.ENABLE_COMPETITION_AUTHORITY==='true'&&process.env.ENABLE_COIN_TOURNAMENTS!=='false';
 // Session locks cannot consume the pool needed to finish accounting transactions.
 const lockPool=new Pool({...pool.options,max:4,connectionTimeoutMillis:10000});

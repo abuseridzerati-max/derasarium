@@ -30,6 +30,7 @@ const MatchLoader = lazy(() => import('./game-loader/MatchLoader'))
 const MatchPage = lazy(() => import('./pages/MatchPage'))
 const AdminConsolePage = lazy(() => import('./admin/AdminConsolePage'))
 const CompetitionsPage = lazy(() => import('./pages/CompetitionsPage'))
+const PrivateTournamentPage = lazy(() => import('./pages/PrivateTournamentPage'))
 const HistoryPage = lazy(() => import('./pages/HistoryPage'))
 const FriendsPage = lazy(() => import('./pages/FriendsPage'))
 const HelpCenterPage = lazy(() => import('./pages/HelpCenterPage'))
@@ -82,6 +83,7 @@ type View =
   | 'home'
   | `game:${string}`
   | `game-competitions:${string}`
+  | `private-tournament:${string}`
   | 'history'
   | 'profile'
   | 'friends'
@@ -115,6 +117,7 @@ function parseInviteCode(pathname: string): string | null {
 
 function isLegacyGlobalCompetitionsPath(pathname: string): boolean {
   const cleanPath = pathname.replace(/\/+$/, '') || '/'
+  if (cleanPath.startsWith('/tournaments/invite/')) return false
   return (
     cleanPath === '/competitions' ||
     cleanPath === '/tournaments' ||
@@ -134,6 +137,11 @@ function getViewFromPath(pathname: string, search = ''): View {
   if (gameCompMatch) {
     const gameId = decodeURIComponent(gameCompMatch[1])
     return getClientGamePlugin(gameId) ? `game-competitions:${gameId}` : 'not-found'
+  }
+
+  const privateTournMatch = cleanPath.match(/^\/tournaments\/invite\/([A-Za-z0-9_-]+)$/)
+  if (privateTournMatch) {
+    return `private-tournament:${privateTournMatch[1]}`
   }
 
   const altGameCompMatch = cleanPath.match(/^\/(?:competitions|tournaments)\/([^/]+)$/)
@@ -182,6 +190,10 @@ function getPathForView(view: View): string {
   if (view.startsWith('game-competitions:')) {
     const gameId = view.slice('game-competitions:'.length)
     return `/games/${encodeURIComponent(gameId)}/competitions`
+  }
+  if (view.startsWith('private-tournament:')) {
+    const code = view.slice('private-tournament:'.length)
+    return `/tournaments/invite/${encodeURIComponent(code)}`
   }
   if (view.startsWith('policy:')) {
     return `/${view.slice(7)}`
@@ -584,6 +596,18 @@ function AppShell() {
           onNavigateWallet={() => navigateTo('wallet')}
           onNavigateHistory={() => navigateTo('history')}
           onNavigatePolicy={(path) => navigateTo(getViewFromPath(path))}
+          onOpenPrivateTournament={(code) => navigateTo(`private-tournament:${code}`)}
+        />
+      ) : view.startsWith('private-tournament:') ? (
+        <PrivateTournamentPage
+          inviteCode={view.slice('private-tournament:'.length)}
+          onNavigateHome={() => navigateTo('home')}
+          onNavigateProfile={() => navigateTo('profile')}
+          onNavigateFriends={() => navigateTo('friends')}
+          onNavigateWallet={() => navigateTo('wallet')}
+          onNavigateHistory={() => navigateTo('history')}
+          onNavigateGameCompetitions={navigateToGameCompetitions}
+          onNavigatePolicy={(path) => navigateTo(getViewFromPath(path))}
         />
       ) : view === 'history' ? (
         <HistoryPage
@@ -594,6 +618,7 @@ function AppShell() {
           onNavigateHistory={() => navigateTo('history')}
           onLaunchCompetition={handleLaunchCompetition}
           onNavigatePolicy={(path) => navigateTo(getViewFromPath(path))}
+          onOpenPrivateTournament={(code) => navigateTo(`private-tournament:${code}`)}
         />
       ) : view === 'profile' ? (
         <ProfilePage

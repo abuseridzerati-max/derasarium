@@ -130,6 +130,23 @@ export async function ensureUserSchema() {
       );
       CREATE INDEX IF NOT EXISTS idx_support_messages_thread_created ON support_messages (thread_id, created_at ASC);
       CREATE INDEX IF NOT EXISTS idx_support_messages_sender ON support_messages (sender_user_id);
+      CREATE TABLE IF NOT EXISTS private_tournaments (
+        id text PRIMARY KEY NOT NULL,
+        invite_code varchar(32) NOT NULL UNIQUE CHECK (invite_code ~ '^[A-Za-z0-9_-]{12,32}$'),
+        creator_user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        template_id varchar(64) NOT NULL UNIQUE REFERENCES competition_templates(id),
+        instance_id text NOT NULL UNIQUE REFERENCES competition_instances(id),
+        game_id text NOT NULL,
+        title varchar(64) NOT NULL CHECK (length(trim(title)) >= 2 AND length(title) <= 64),
+        participant_capacity integer NOT NULL CHECK (participant_capacity IN (2, 4, 8, 16)),
+        entry_fee_coins integer NOT NULL CHECK (entry_fee_coins >= 0 AND entry_fee_coins <= 10000),
+        prize_pool_coins integer NOT NULL CHECK (prize_pool_coins = entry_fee_coins * participant_capacity),
+        expires_at timestamp with time zone NOT NULL,
+        created_at timestamp with time zone NOT NULL DEFAULT now(),
+        CHECK (expires_at > created_at)
+      );
+      CREATE INDEX IF NOT EXISTS idx_private_tournaments_creator_created ON private_tournaments (creator_user_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_private_tournaments_expires ON private_tournaments (expires_at);
     `);
     schemaEnsured = true;
   } catch (err) {

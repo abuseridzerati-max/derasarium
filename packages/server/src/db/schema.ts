@@ -647,3 +647,64 @@ export const supportMessages = pgTable(
 
 export type SupportThread = typeof supportThreads.$inferSelect;
 export type SupportMessage = typeof supportMessages.$inferSelect;
+
+// ===========================================================================
+// Private Player-Created Coins Knockout Tournaments (Migration 0019)
+// ===========================================================================
+
+export const privateTournaments = pgTable(
+  "private_tournaments",
+  {
+    id: text("id").primaryKey(),
+    inviteCode: varchar("invite_code", { length: 32 }).notNull().unique(),
+    creatorUserId: text("creator_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    templateId: varchar("template_id", { length: 64 })
+      .notNull()
+      .unique()
+      .references(() => competitionTemplates.id),
+    instanceId: text("instance_id")
+      .notNull()
+      .unique()
+      .references(() => competitionInstances.id),
+    gameId: text("game_id").notNull(),
+    title: varchar("title", { length: 64 }).notNull(),
+    participantCapacity: integer("participant_capacity").notNull(),
+    entryFeeCoins: integer("entry_fee_coins").notNull(),
+    prizePoolCoins: integer("prize_pool_coins").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    creatorCreatedIdx: index("idx_private_tournaments_creator_created").on(t.creatorUserId, t.createdAt),
+    expiresIdx: index("idx_private_tournaments_expires").on(t.expiresAt),
+    inviteCodeCheck: check(
+      "private_tournaments_invite_code_check",
+      sql`${t.inviteCode} ~ '^[A-Za-z0-9_-]{12,32}$'`,
+    ),
+    titleCheck: check(
+      "private_tournaments_title_check",
+      sql`length(trim(${t.title})) >= 2 and length(${t.title}) <= 64`,
+    ),
+    capacityCheck: check(
+      "private_tournaments_capacity_check",
+      sql`${t.participantCapacity} in (2, 4, 8, 16)`,
+    ),
+    entryFeeCheck: check(
+      "private_tournaments_entry_fee_check",
+      sql`${t.entryFeeCoins} >= 0 and ${t.entryFeeCoins} <= 10000`,
+    ),
+    prizePoolCheck: check(
+      "private_tournaments_prize_pool_check",
+      sql`${t.prizePoolCoins} = ${t.entryFeeCoins} * ${t.participantCapacity}`,
+    ),
+    expiresCheck: check(
+      "private_tournaments_expires_check",
+      sql`${t.expiresAt} > ${t.createdAt}`,
+    ),
+  }),
+);
+
+export type PrivateTournamentRecord = typeof privateTournaments.$inferSelect;
+export type NewPrivateTournamentRecord = typeof privateTournaments.$inferInsert;

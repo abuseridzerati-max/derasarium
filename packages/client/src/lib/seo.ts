@@ -23,6 +23,8 @@ export type SeoView =
   | 'verify-email'
   | 'reset-password'
   | 'invite'
+  | 'private-tournament'
+  | `private-tournament:${string}`
   | 'not-found'
   | `game:${string}`
   | `game-competitions:${string}`
@@ -194,6 +196,13 @@ export function resolveRouteSeoMetadata(
     return buildNoindexMetadata(
       'Live Match | Fugluck',
       'Active competitive match session on Fugluck.',
+    )
+  }
+
+  if (view === 'private-tournament' || view.startsWith('private-tournament:')) {
+    return buildNoindexMetadata(
+      'Private Tournament Invite | Fugluck',
+      'Join an invite-only private Coins knockout tournament on Fugluck.',
     )
   }
 

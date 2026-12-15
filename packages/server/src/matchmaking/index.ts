@@ -202,7 +202,8 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
         if (process.env.ENABLE_COMPETITION_AUTHORITY !== 'true' || !isSupportedAuthorityGame || (!tournament&&(template?.format !== 'HEAD_TO_HEAD' || template?.participantCapacity !== 2))) {
           throw Object.assign(new Error('Competition gameplay is blocked pending live authority acceptance.'), {code:'GAMEPLAY_BLOCKED'});
         }
-        const joinResult = tournament?await new TournamentService(competitionAccounting(templateId)).join(templateId,socket.data.userId):await instanceService.joinCompetitionQueue(
+        const inviteCode = typeof payload.inviteCode === "string" ? payload.inviteCode.trim() : undefined;
+        const joinResult = tournament?await new TournamentService(competitionAccounting(templateId)).join(templateId,socket.data.userId,Date.now(),{inviteCode}):await instanceService.joinCompetitionQueue(
           templateId,
           socket.data.userId,
           competitionAccounting(templateId),

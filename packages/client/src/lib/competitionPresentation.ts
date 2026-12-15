@@ -2,6 +2,7 @@ import { getGameTitle, type CompetitionTemplate, type CompetitionStatus, type Pl
 
 export type PlayerCompetition = {
   tournament?:PlayerTournamentView;
+  privateTournament?: { inviteCode: string; title: string; hostUsername: string; expiresAt: string };
   id: string; templateId: string; gameId: string; format: CompetitionTemplate['format'];
   participantCapacity: number; currentParticipants: number; currency: CompetitionTemplate['currency'];
   entryFeeMinor: number; status: CompetitionStatus; winnerUserId?: string | null;
@@ -43,6 +44,11 @@ export function joinBlockReason({ signedIn, balanceMinor, entryMinor, status, jo
   return null
 }
 export function competitionErrorKey(code: string): string {
+  if (code === 'INVITE_INVALID') return 'inviteInvalid'
+  if (code === 'INVITE_EXPIRED') return 'inviteExpired'
+  if (code === 'INVITE_NOT_FOUND') return 'inviteNotFound'
+  if (code === 'PRIVATE_TOURNAMENT_LIMIT_REACHED') return 'privateLimit'
+  if (code === 'CURRENCY_COINS_ONLY') return 'coinsOnly'
   if (['QUALIFICATION_REQUIRED','QUALIFICATION_INVALIDATED'].includes(code)) return 'qualify'
   if (['CYCLE_CLOSED','CYCLE_FULL','TICKET_ALREADY_USED'].includes(code)) return 'cycleClosed'
   if (['INSUFFICIENT_FUNDS','INSUFFICIENT_BALANCE'].includes(code)) return 'insufficient'

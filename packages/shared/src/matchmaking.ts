@@ -243,6 +243,7 @@ export type RematchUnavailablePayload = {
 
 export type JoinCompetitionPayload = {
   templateId: string;
+  inviteCode?: string;
 };
 
 export type CompetitionJoinedPayload = {

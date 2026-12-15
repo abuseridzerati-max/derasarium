@@ -1,12 +1,12 @@
 import { logger } from '../utils/safeLogger';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createMoney, type AuthorityOutcome, type TournamentTerms } from '@fugluck/shared';
 import { pool } from '../db/client';
 import type { CompetitionAccountingPort } from '../accounting/port';
 import { StagingMockAccountingRouter } from '../accounting/stagingMockRouter';
 import { CoinTournamentAccountingAdapter } from '../accounting/coinTournamentAdapter';
 import { evaluateEligibility } from '../payments/eligibility';
-import { coinTournamentsEnabled, createTournamentInstance, currentTournamentConfig, isCoinTemplate, knockoutEnabled, readProduct, tournamentLock, tournamentTx, type ProductRow } from './tournamentPersistence';
+import { coinTournamentsEnabled, createTournamentInstance, currentTournamentConfig, isCoinTemplate, isPrivateCoinTemplate, knockoutEnabled, readProduct, tournamentLock, tournamentTx, type ProductRow } from './tournamentPersistence';
 import { consumeTournamentTicket, recordStandardQualification, replaceTournamentTickets, ticketForJoin } from './tournamentQualification';
 import { seedBracket } from './tournamentRules';
 import { allowedMockUser, isMockTemplate, stagingMockAction } from '../config/stagingMockCommercial';
@@ -41,7 +41,7 @@ export class TournamentService {
       {action:'COMPETITION',amountMinor:product.terms.entryMinor,accountActive:user?.status==='active',identityVerified:false,jurisdiction:'GE',riskSignals:risk.rowCount?['PROMOTION_ABUSE']:[]});
     if(!decision.allowed)throw domainError(decision.reasons[0]);
   }
-  async join(templateId:string,userId:string,now=Date.now()) {
+  async join(templateId:string,userId:string,now=Date.now(),options?:{inviteCode?:string}) {
     if(isCoinTemplate(templateId)?!coinTournamentsEnabled():!knockoutEnabled())throw domainError('TOURNAMENT_DISABLED');
     const value=await tournamentLock(`tournament-join:${templateId}`,async()=>{
       const product=await readProduct(templateId);if(!product)throw domainError('TEMPLATE_NOT_FOUND');
@@ -54,6 +54,16 @@ export class TournamentService {
       const owned=(await pool.query(`SELECT ci.id FROM competition_instances ci JOIN competition_participants cp ON cp.instance_id=ci.id
         WHERE ci.template_id=$1 AND cp.user_id=$2 AND ci.status IN ('PENDING_ENTRANTS','LOCKED','ACTIVE','VERIFYING') LIMIT 1`,[templateId,userId])).rows[0];
       if(owned)return this.joinReceipt(owned.id,userId);
+      if(isPrivateCoinTemplate(templateId)){
+        const priv=(await pool.query<{invite_code:string;expires_at:Date}>('SELECT invite_code,expires_at FROM private_tournaments WHERE template_id=$1',[templateId])).rows[0];
+        if(!priv)throw domainError('INVITE_NOT_FOUND');
+        const submitted=typeof options?.inviteCode==='string'?options.inviteCode.trim():'';
+        if(!submitted)throw domainError('INVITE_INVALID');
+        const submittedDigest=createHash('sha256').update(submitted).digest();
+        const expectedDigest=createHash('sha256').update(priv.invite_code).digest();
+        if(!timingSafeEqual(submittedDigest,expectedDigest))throw domainError('INVITE_INVALID');
+        if(now>=new Date(priv.expires_at).getTime())throw domainError('INVITE_EXPIRED');
+      }
       const id=await tournamentTx(async c=>{
         const ticket=product.provenance==='COINS'?null:await ticketForJoin(c,product,userId,now);
         let target=(await c.query(`SELECT ci.id FROM competition_instances ci JOIN competition_tournaments t ON t.instance_id=ci.id
@@ -61,6 +71,7 @@ export class TournamentService {
           AND (t.cycle_id IS NOT NULL OR t.created_at+(t.terms->'config'->>'waitingMs')::bigint*interval '1 millisecond'>$2)
           ORDER BY ci.created_at LIMIT 1 FOR UPDATE OF ci`,[templateId,new Date(now)])).rows[0]?.id;
         if(!target){
+          if(isPrivateCoinTemplate(templateId))throw domainError('CYCLE_FULL');
           if(product.cycle_id&&(await c.query('SELECT 1 FROM competition_tournaments WHERE cycle_id=$1',[product.cycle_id])).rowCount)throw domainError('CYCLE_FULL');
           if(product.provenance!=='COINS'&&product.product==='STANDARD'&&product.terms.configRevision!==(await currentTournamentConfig(product.game_id,c)).revision)throw domainError('TEMPLATE_RETIRED');
           target=await createTournamentInstance(c,product);

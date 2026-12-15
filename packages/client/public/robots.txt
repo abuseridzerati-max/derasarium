@@ -7,6 +7,7 @@ Disallow: /verify-email
 Disallow: /game/
 Disallow: /invite/
 Disallow: /play/invite/
+Disallow: /tournaments/invite/
 Disallow: /admin
 Disallow: /profile
 Disallow: /wallet

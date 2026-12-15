@@ -134,6 +134,13 @@
       "when": 1791300000000,
       "tag": "0018_player_support_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1791400000000,
+      "tag": "0019_private_tournaments",
+      "breakpoints": true
     }
   ]
 }

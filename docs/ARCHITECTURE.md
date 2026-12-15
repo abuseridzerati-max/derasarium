@@ -47,7 +47,7 @@ Fugluck maintains **strict schema, accounting, and UI separation** between its t
 All certified games share the server-authoritative single-elimination knockout engine (`packages/server/src/competitions/tournamentService.ts` & `packages/server/src/competitions/tournamentRules.ts`):
 
 - **Coins Knockout Tournaments (`currency = 'COINS'`):**
-  - **Brackets:** 2, 4, 8, and 16-player `STANDARD` knockout formats (`100 Coins` entry, `0%` rake, `100%` of pot to champion: `200 / 400 / 800 / 1,600 Coins`).
+  - **Brackets:** 2, 4, 8, and 16-player `STANDARD` knockout formats (`100 Coins` entry, `0%` rake, `100%` of pot to champion: `200 / 400 / 800 / 1,600 Coins`), plus **player-created private Coins brackets** (`0–10,000` whole Coins entry, `0%` rake, 128-bit invite-only links `/tournaments/invite/:code`, 30-minute auto-refund expiry, stored in `private_tournaments` bound 1-to-1 to `tmpl_coin_priv_*`).
   - **No promotionals:** DB-level `CHECK` constraints (`0015_coin_tournaments.sql`) forbid `PROMO`/`GIFT` products and qualification cycles for `COINS`.
   - **Accounting:** Isolated `CoinTournamentAccountingAdapter` (`coin_tournament_reservations`, `coin_tournament_settlements`, `ledger_entries`); single upfront entry capture, Final-only settlement, zero spillover into GEL tables.
 - **TEST GEL Knockout Tournaments (`currency = 'GEL'`):**
@@ -58,6 +58,6 @@ All certified games share the server-authoritative single-elimination knockout e
 
 ## 5. Database Migrations & Security Boundaries
 
-- **Migration chain (`packages/server/drizzle/`):** 19 sequential migrations (`0000_early_marrow` through `0018_player_support_chat`), verified at server startup via exact SHA-256 hash comparison (`enforceMigrationIdentity()`).
+- **Migration chain (`packages/server/drizzle/`):** 20 sequential migrations (`0000_early_marrow` through `0019_private_tournaments`), verified at server startup via exact SHA-256 hash comparison (`enforceMigrationIdentity()`).
 - **Auth & Sessions:** HttpOnly/SameSite `ac_session` cookies, durable logout/password-change revocation (`0014_security_boundaries.sql`), short-lived purpose-scoped competition socket tickets, and strict Origin/CORS + proxy-aware rate limiting (`TRUST_PROXY=render` in hosted ingress).
 - **Admin Console (`/admin`):** Separate operator session cookie (`ac_admin_session`), IP login lockout, granular RBAC (`OWNER`, `SUPER_ADMIN`, `ADMIN`, `MODERATOR`, `SUPPORT`), and immutable `admin_audit_logs`.
