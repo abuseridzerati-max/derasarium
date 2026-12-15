@@ -5,6 +5,7 @@ import { logger } from '../utils/safeLogger';
 
 import { Router } from "express";
 import { attachSession, requireAuth, requireOwnerAdmin } from "../auth/middleware";
+import { requirePermission } from "../auth/permissions";
 import { instanceService } from "../competitions/instanceService";
 import { templateService } from "../competitions/templateService";
 import { lifecycleEngine } from "../competitions/lifecycleEngine";
@@ -276,6 +277,7 @@ competitionsRouter.post(
   attachSession,
   requireAuth,
   requireOwnerAdmin,
+  requirePermission("COMPETITIONS_MANAGE"),
   async (req, res) => {
     try {
       const {
@@ -324,6 +326,7 @@ competitionsRouter.put(
   attachSession,
   requireAuth,
   requireOwnerAdmin,
+  requirePermission("COMPETITIONS_MANAGE"),
   async (req, res) => {
     try {
       const { title, rulesVersion, skillAssessmentVersion, jurisdiction, enabled, prizes } = req.body ?? {};
@@ -352,6 +355,7 @@ competitionsRouter.post(
   attachSession,
   requireAuth,
   requireOwnerAdmin,
+  requirePermission("COMPETITIONS_MANAGE"),
   async (req, res) => {
     try {
       const template = await templateService.enableTemplate(String(req.params.id));
@@ -371,6 +375,7 @@ competitionsRouter.post(
   attachSession,
   requireAuth,
   requireOwnerAdmin,
+  requirePermission("COMPETITIONS_MANAGE"),
   async (req, res) => {
     try {
       const template = await templateService.disableTemplate(String(req.params.id));

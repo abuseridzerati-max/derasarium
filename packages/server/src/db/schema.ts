@@ -575,3 +575,75 @@ export const competitionAuthorityDecisions = pgTable('competition_authority_deci
   kindCheck: check('competition_authority_decisions_kind_check', sql`${t.kind} in ('WIN','DRAW','VOID','FORFEIT')`),
   winnerCheck: check('competition_authority_decisions_check', sql`(${t.kind} in ('WIN','FORFEIT') and ${t.winnerUserId} is not null) or (${t.kind} in ('VOID','DRAW') and ${t.winnerUserId} is null)`),
 }));
+
+// ===========================================================================
+// In-App Player Support Chat & Admin Support Inbox (Migration 0018)
+// ===========================================================================
+
+export const supportThreads = pgTable(
+  "support_threads",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    category: varchar("category", { length: 32 }).notNull(),
+    subject: varchar("subject", { length: 140 }).notNull(),
+    status: varchar("status", { length: 24 }).notNull().default("OPEN"),
+    assignedAdminId: text("assigned_admin_id").references(() => users.id, { onDelete: "set null" }),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
+    lastMessageBy: varchar("last_message_by", { length: 16 }).notNull().default("PLAYER"),
+    playerLastReadAt: timestamp("player_last_read_at", { withTimezone: true }).notNull().defaultNow(),
+    staffLastReadAt: timestamp("staff_last_read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+  },
+  (t) => ({
+    userUpdatedIdx: index("idx_support_threads_user_updated").on(t.userId, t.updatedAt),
+    statusUpdatedIdx: index("idx_support_threads_status_updated").on(t.status, t.updatedAt),
+    assignedStatusIdx: index("idx_support_threads_assigned_status").on(t.assignedAdminId, t.status),
+    lastMessageIdx: index("idx_support_threads_last_message").on(t.lastMessageAt),
+    categoryCheck: check(
+      "support_threads_category_check",
+      sql`${t.category} in ('ACCOUNT', 'MATCH_ISSUE', 'TOURNAMENT', 'BUG_REPORT', 'COINS_WALLET', 'FAIR_PLAY', 'OTHER')`,
+    ),
+    subjectCheck: check("support_threads_subject_check", sql`length(trim(${t.subject})) >= 3`),
+    statusCheck: check(
+      "support_threads_status_check",
+      sql`${t.status} in ('OPEN', 'PENDING_PLAYER', 'RESOLVED', 'CLOSED')`,
+    ),
+    lastMessageByCheck: check(
+      "support_threads_last_message_by_check",
+      sql`${t.lastMessageBy} in ('PLAYER', 'STAFF')`,
+    ),
+  }),
+);
+
+export const supportMessages = pgTable(
+  "support_messages",
+  {
+    id: text("id").primaryKey(),
+    threadId: text("thread_id")
+      .notNull()
+      .references(() => supportThreads.id, { onDelete: "cascade" }),
+    senderUserId: text("sender_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    senderRole: varchar("sender_role", { length: 16 }).notNull(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    threadCreatedIdx: index("idx_support_messages_thread_created").on(t.threadId, t.createdAt),
+    senderIdx: index("idx_support_messages_sender").on(t.senderUserId),
+    senderRoleCheck: check("support_messages_sender_role_check", sql`${t.senderRole} in ('PLAYER', 'STAFF')`),
+    bodyCheck: check(
+      "support_messages_body_check",
+      sql`length(trim(${t.body})) > 0 and length(${t.body}) <= 2000`,
+    ),
+  }),
+);
+
+export type SupportThread = typeof supportThreads.$inferSelect;
+export type SupportMessage = typeof supportMessages.$inferSelect;

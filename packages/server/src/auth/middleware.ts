@@ -119,8 +119,14 @@ export async function requireOwnerAdmin(req: Request, res: Response, next: NextF
     return;
   }
 
-  if (user.role !== "OWNER" && user.role !== "SUPER_ADMIN" && user.role !== "ADMIN") {
-    res.status(403).json({ error: "Forbidden: Owner administrative privilege required." });
+  if (
+    user.role !== "OWNER" &&
+    user.role !== "SUPER_ADMIN" &&
+    user.role !== "ADMIN" &&
+    user.role !== "MODERATOR" &&
+    user.role !== "SUPPORT"
+  ) {
+    res.status(403).json({ error: "Forbidden: Administrative privilege required." });
     return;
   }
 

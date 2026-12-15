@@ -17,6 +17,7 @@ import { getActiveMatchesSummary } from "../matchmaking/matches";
 import { buildLiveMonitorSnapshot } from "../matchmaking/liveMonitor";
 import { createRateLimiterMiddleware } from "../utils/rateLimiter";
 import { competitionAdminRouter } from "./adminCompetitions";
+import { adminSupportRouter } from "./adminSupport";
 import { getOperationsTelemetry } from "../competitions/operationsTelemetry";
 import { getAppEnvironment, getRuntimeMode } from "../config/environment";
 import { getBuildRevision, getDeploymentIdentity } from '../config/deploymentIdentity';
@@ -61,9 +62,15 @@ adminRouter.post("/login", adminLoginLimiter, async (req, res) => {
   const user = await db.query.users.findFirst({ where: eq(users.username, username.trim()) });
 
   const isValidPassword = user ? await verifyPassword(password, user.passwordHash) : false;
-  const isOwnerAdmin = user && (user.role === "OWNER" || user.role === "SUPER_ADMIN" || user.role === "ADMIN");
+  const isStaffAdmin =
+    user &&
+    (user.role === "OWNER" ||
+      user.role === "SUPER_ADMIN" ||
+      user.role === "ADMIN" ||
+      user.role === "MODERATOR" ||
+      user.role === "SUPPORT");
 
-  if (!user || !isValidPassword || !isOwnerAdmin || user.status !== 'active') {
+  if (!user || !isValidPassword || !isStaffAdmin || user.status !== 'active') {
     // Record failed login attempt (5th attempt triggers 1-hour lockout)
     const newLockoutState = await recordFailedAdminLogin(clientIp);
     if (newLockoutState.isLocked) {
@@ -101,6 +108,7 @@ adminRouter.post("/logout", async (_req, res) => {
 adminRouter.use(requireOwnerAdmin);
 
 adminRouter.use("/competitions", competitionAdminRouter);
+adminRouter.use("/support", adminSupportRouter);
 
 adminRouter.get("/me", async (req, res) => {
   const user = await db.query.users.findFirst({ where: eq(users.id, req.userId!) });

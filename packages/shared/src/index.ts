@@ -85,3 +85,4 @@ export * from './authority';
 export * from './tournaments';
 export * from './games';
 export * from './leaderboards';
+export * from './support';

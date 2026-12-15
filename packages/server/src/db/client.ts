@@ -101,6 +101,35 @@ export async function ensureUserSchema() {
       );
       CREATE INDEX IF NOT EXISTS idx_policy_acceptances_user_type ON policy_acceptances (user_id, policy_type);
       CREATE INDEX IF NOT EXISTS idx_policy_acceptances_type_version ON policy_acceptances (policy_type, policy_version);
+      CREATE TABLE IF NOT EXISTS support_threads (
+        id text PRIMARY KEY NOT NULL,
+        user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        category varchar(32) NOT NULL CHECK (category IN ('ACCOUNT', 'MATCH_ISSUE', 'TOURNAMENT', 'BUG_REPORT', 'COINS_WALLET', 'FAIR_PLAY', 'OTHER')),
+        subject varchar(140) NOT NULL CHECK (length(trim(subject)) >= 3),
+        status varchar(24) NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'PENDING_PLAYER', 'RESOLVED', 'CLOSED')),
+        assigned_admin_id text REFERENCES users(id) ON DELETE SET NULL,
+        last_message_at timestamp with time zone NOT NULL DEFAULT now(),
+        last_message_by varchar(16) NOT NULL DEFAULT 'PLAYER' CHECK (last_message_by IN ('PLAYER', 'STAFF')),
+        player_last_read_at timestamp with time zone NOT NULL DEFAULT now(),
+        staff_last_read_at timestamp with time zone,
+        created_at timestamp with time zone NOT NULL DEFAULT now(),
+        updated_at timestamp with time zone NOT NULL DEFAULT now(),
+        closed_at timestamp with time zone
+      );
+      CREATE INDEX IF NOT EXISTS idx_support_threads_user_updated ON support_threads (user_id, updated_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_support_threads_status_updated ON support_threads (status, updated_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_support_threads_assigned_status ON support_threads (assigned_admin_id, status);
+      CREATE INDEX IF NOT EXISTS idx_support_threads_last_message ON support_threads (last_message_at DESC);
+      CREATE TABLE IF NOT EXISTS support_messages (
+        id text PRIMARY KEY NOT NULL,
+        thread_id text NOT NULL REFERENCES support_threads(id) ON DELETE CASCADE,
+        sender_user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        sender_role varchar(16) NOT NULL CHECK (sender_role IN ('PLAYER', 'STAFF')),
+        body text NOT NULL CHECK (length(trim(body)) > 0 AND length(body) <= 2000),
+        created_at timestamp with time zone NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS idx_support_messages_thread_created ON support_messages (thread_id, created_at ASC);
+      CREATE INDEX IF NOT EXISTS idx_support_messages_sender ON support_messages (sender_user_id);
     `);
     schemaEnsured = true;
   } catch (err) {

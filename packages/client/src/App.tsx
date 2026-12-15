@@ -5,6 +5,12 @@ import AuthModal from './components/AuthModal'
 import { getClientGamePlugin } from './games/registry'
 import { InviteProvider } from './invites/InviteProvider'
 import InviteLanding from './invites/InviteLanding'
+import { SupportProvider } from './support/SupportContext'
+import SupportChatDrawer from './support/SupportChatDrawer'
+import {
+  isCompetitionFullscreenOverlayActive,
+  subscribeCompetitionFullscreenOverlay,
+} from './support/supportEvents'
 import type { MatchSocketMode, QueueEndedNotice } from './matchmaking/useMatchSocket'
 import {
   buildGameMatchPath,
@@ -225,6 +231,11 @@ function AppShell() {
   })
   const [pendingRedirectView, setPendingRedirectView] = useState<View | null>(null)
   const [authModalMode, setAuthModalMode] = useState<'login' | 'signup' | null>(null)
+  const [competitionFullscreenActive, setCompetitionFullscreenActive] = useState(() =>
+    isCompetitionFullscreenOverlayActive(),
+  )
+
+  useEffect(() => subscribeCompetitionFullscreenOverlay(setCompetitionFullscreenActive), [])
   const [inviteJoin, setInviteJoin] = useState<{
     status: 'looking-up' | 'joining' | 'error'
     code: string
@@ -682,6 +693,21 @@ function AppShell() {
           }}
         />
       )}
+
+      <SupportChatDrawer
+        hidden={
+          !user ||
+          Boolean(activeGame) ||
+          view.startsWith('game:') ||
+          view === 'admin' ||
+          view === 'login' ||
+          view === 'signup' ||
+          view === 'verify-email' ||
+          view === 'reset-password' ||
+          view === 'invite' ||
+          competitionFullscreenActive
+        }
+      />
     </InviteProvider>
   )
 }
@@ -689,7 +715,9 @@ function AppShell() {
 function App() {
   return (
     <AuthProvider>
-      <AppShell />
+      <SupportProvider>
+        <AppShell />
+      </SupportProvider>
     </AuthProvider>
   )
 }

@@ -37,6 +37,7 @@ import { competitionErrorKey, moneyLabel, type PlayerCompetition } from '../lib/
 import { CompetitionPlayerSlots, CompetitionTerms, CompetitionRules, CompetitionResult, CompetitionBracket } from '../components/CompetitionUI'
 import '../components/competition.css'
 import { useAuth } from '../auth/AuthContext'
+import { registerCompetitionFullscreenOverlay } from '../support/supportEvents'
 import { AuthorityPresentation } from './authorityPresentation'
 import { FINAL_REVEAL_HOLD_MS, FinalRevealBanner } from './FinalRevealBanner'
 import { LexiDuelMatch } from './LexiDuelMatch'
@@ -698,6 +699,10 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
   const isLivePvp=Boolean(pvpMatch&&!terminal)
   const isStartingOrCountdown=!isLivePvp&&!active&&!terminal&&(status==='starting'||status==='countdown')
   const isFullscreenActive=Boolean(enteredPlay||hasSession||isLivePvp||terminal)
+  useEffect(() => {
+    if (!isFullscreenActive) return
+    return registerCompetitionFullscreenOverlay()
+  }, [isFullscreenActive])
   const inLobby=Boolean(renderLobby&&!enteredPlay&&!terminal)
   const isInterRoundWaiting=Boolean(isFullscreenActive&&!terminal&&!isLivePvp&&!active&&!isStartingOrCountdown)
   const showArcadeCanvas=Boolean(hasSession&&active&&!terminal&&!isStartingOrCountdown&&!isLivePvp)

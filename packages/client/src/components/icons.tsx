@@ -129,3 +129,20 @@ export function CheckIcon({ size = 14, className }: IconProps) {
     </svg>
   )
 }
+
+export function SupportIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M21 11.5a8.5 8.5 0 0 1-12.7 7.4L3 20.5l1.6-4.8A8.5 8.5 0 1 1 21 11.5Z"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="9" cy="11.5" r="1" fill="currentColor" />
+      <circle cx="12.5" cy="11.5" r="1" fill="currentColor" />
+      <circle cx="16" cy="11.5" r="1" fill="currentColor" />
+    </svg>
+  )
+}

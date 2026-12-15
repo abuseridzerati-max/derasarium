@@ -42,9 +42,10 @@ async function applyMigrations(pool: Pool): Promise<void> {
     "0015_coin_tournaments.sql",
     "0016_restrict_currency_coins_gel.sql",
     "0017_email_verification_otps.sql",
+    "0018_player_support_chat.sql",
   ];
 
-  console.log("\nPhase 1: Applying migration chain (0000 -> 0017) to disposable database...\n");
+  console.log("\nPhase 1: Applying migration chain (0000 -> 0018) to disposable database...\n");
 
   const client = await pool.connect();
   try {
@@ -117,6 +118,7 @@ async function verifySchema(pool: Pool): Promise<void> {
     'competition_product_configs','competition_special_cycles','competition_products','competition_tournaments','competition_bracket_matches',
     'competition_entry_intents','competition_qualification_events','competition_qualification_tracks','competition_qualification_tickets',
     'coin_tournament_reservations','coin_tournament_settlements',
+    'support_threads','support_messages',
   ];
 
   const tableRes = await pool.query(
@@ -166,6 +168,36 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("email_verification_otps has resend_available_at column", otpCols.has("resend_available_at"));
   check("email_verification_otps has consumed_at column", otpCols.has("consumed_at"));
   check("email_verification_otps has created_at column", otpCols.has("created_at"));
+
+  const supportThreadColsRes = await pool.query(
+    `SELECT column_name FROM information_schema.columns WHERE table_name = 'support_threads'`,
+  );
+  const supportThreadCols = new Set(supportThreadColsRes.rows.map((r: any) => r.column_name));
+  for (const col of [
+    "id",
+    "user_id",
+    "category",
+    "subject",
+    "status",
+    "assigned_admin_id",
+    "last_message_at",
+    "last_message_by",
+    "player_last_read_at",
+    "staff_last_read_at",
+    "created_at",
+    "updated_at",
+    "closed_at",
+  ]) {
+    check(`support_threads has ${col} column`, supportThreadCols.has(col));
+  }
+
+  const supportMsgColsRes = await pool.query(
+    `SELECT column_name FROM information_schema.columns WHERE table_name = 'support_messages'`,
+  );
+  const supportMsgCols = new Set(supportMsgColsRes.rows.map((r: any) => r.column_name));
+  for (const col of ["id", "thread_id", "sender_user_id", "sender_role", "body", "created_at"]) {
+    check(`support_messages has ${col} column`, supportMsgCols.has(col));
+  }
 
   const resetTokenCols = await pool.query(
     `SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = 'password_reset_tokens'`,
@@ -382,6 +414,9 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("sandbox_ledger_entries FK to competition_instances", fks.has("sandbox_ledger_entries->competition_instances"));
   check("sandbox_ledger_entries FK to users", fks.has("sandbox_ledger_entries->users"));
   check("sandbox_settlements FK to competition_instances", fks.has("sandbox_settlements->competition_instances"));
+  check("support_threads FK to users", fks.has("support_threads->users"));
+  check("support_messages FK to support_threads", fks.has("support_messages->support_threads"));
+  check("support_messages FK to users", fks.has("support_messages->users"));
 
   // 4. Verify Constraint Validation Status (All CHECK and FK constraints MUST be convalidated = true)
   const validationRes = await pool.query(`
@@ -398,7 +433,9 @@ async function verifySchema(pool: Pool): Promise<void> {
       'competition_participants',
       'sandbox_entry_reservations',
       'sandbox_ledger_entries',
-      'sandbox_settlements'
+      'sandbox_settlements',
+      'support_threads',
+      'support_messages'
     )
       AND contype IN ('c', 'f')
   `);
@@ -438,6 +475,12 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("Check 'sandbox_settlements_prizes_check' exists", checkNames.has("sandbox_settlements.sandbox_settlements_prizes_check"));
   check("Check 'email_verification_otps_attempts_check' exists", checkNames.has("email_verification_otps.email_verification_otps_attempts_check"));
   check("Check 'email_verification_otps_max_attempts_check' exists", checkNames.has("email_verification_otps.email_verification_otps_max_attempts_check"));
+  check("Check 'support_threads_category_check' exists", checkNames.has("support_threads.support_threads_category_check"));
+  check("Check 'support_threads_subject_check' exists", checkNames.has("support_threads.support_threads_subject_check"));
+  check("Check 'support_threads_status_check' exists", checkNames.has("support_threads.support_threads_status_check"));
+  check("Check 'support_threads_last_message_by_check' exists", checkNames.has("support_threads.support_threads_last_message_by_check"));
+  check("Check 'support_messages_sender_role_check' exists", checkNames.has("support_messages.support_messages_sender_role_check"));
+  check("Check 'support_messages_body_check' exists", checkNames.has("support_messages.support_messages_body_check"));
 
   // 5. Verify Indexes
   const idxRes = await pool.query(`
@@ -474,6 +517,12 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("Unique index 'idx_sandbox_settlements_idempotency' exists on sandbox_settlements", indexes.has("sandbox_settlements.idx_sandbox_settlements_idempotency"));
   check("Index 'idx_email_verification_otps_email_created' exists on email_verification_otps", indexes.has("email_verification_otps.idx_email_verification_otps_email_created"));
   check("Index 'idx_email_verification_otps_expires' exists on email_verification_otps", indexes.has("email_verification_otps.idx_email_verification_otps_expires"));
+  check("Index 'idx_support_threads_user_updated' exists on support_threads", indexes.has("support_threads.idx_support_threads_user_updated"));
+  check("Index 'idx_support_threads_status_updated' exists on support_threads", indexes.has("support_threads.idx_support_threads_status_updated"));
+  check("Index 'idx_support_threads_assigned_status' exists on support_threads", indexes.has("support_threads.idx_support_threads_assigned_status"));
+  check("Index 'idx_support_threads_last_message' exists on support_threads", indexes.has("support_threads.idx_support_threads_last_message"));
+  check("Index 'idx_support_messages_thread_created' exists on support_messages", indexes.has("support_messages.idx_support_messages_thread_created"));
+  check("Index 'idx_support_messages_sender' exists on support_messages", indexes.has("support_messages.idx_support_messages_sender"));
 
   // 6. Verify Trigger & Function
   const triggerRes = await pool.query(`
@@ -876,7 +925,24 @@ async function verifySchema(pool: Pool): Promise<void> {
   );
   check("DML smoke: sandbox_settlements row inserted", true);
 
+  // 11f. Support threads & messages smoke test
+  const supportThreadId = `sup_smoke_${ts}`;
+  const supportMsgId = `smsg_smoke_${ts}`;
+  await pool.query(
+    `INSERT INTO support_threads (id, user_id, category, subject, status)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [supportThreadId, testUserId, "ACCOUNT", "Smoke test support inquiry", "OPEN"],
+  );
+  await pool.query(
+    `INSERT INTO support_messages (id, thread_id, sender_user_id, sender_role, body)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [supportMsgId, supportThreadId, testUserId, "PLAYER", "Testing support_messages insert parity."],
+  );
+  check("DML smoke: support_threads and support_messages rows inserted", true);
+
   // Clean up smoke rows in proper foreign key order
+  await pool.query(`DELETE FROM support_messages WHERE thread_id = $1`, [supportThreadId]);
+  await pool.query(`DELETE FROM support_threads WHERE id = $1`, [supportThreadId]);
   await pool.query(`DELETE FROM sandbox_settlements WHERE competition_instance_id = $1`, [instId]);
   await pool.query(`DELETE FROM sandbox_ledger_entries WHERE accounting_reference_id = $1 OR user_id IN ($2, $3)`, [sbRefId, testUserId, testOpponentId]);
   await pool.query(`DELETE FROM sandbox_entry_reservations WHERE competition_instance_id = $1`, [instId]);

@@ -58,6 +58,6 @@ All certified games share the server-authoritative single-elimination knockout e
 
 ## 5. Database Migrations & Security Boundaries
 
-- **Migration chain (`packages/server/drizzle/`):** 17 sequential migrations (`0000_early_marrow` through `0016_restrict_currency_coins_gel`), verified at server startup via exact SHA-256 hash comparison (`enforceMigrationIdentity()`).
+- **Migration chain (`packages/server/drizzle/`):** 19 sequential migrations (`0000_early_marrow` through `0018_player_support_chat`), verified at server startup via exact SHA-256 hash comparison (`enforceMigrationIdentity()`).
 - **Auth & Sessions:** HttpOnly/SameSite `ac_session` cookies, durable logout/password-change revocation (`0014_security_boundaries.sql`), short-lived purpose-scoped competition socket tickets, and strict Origin/CORS + proxy-aware rate limiting (`TRUST_PROXY=render` in hosted ingress).
 - **Admin Console (`/admin`):** Separate operator session cookie (`ac_admin_session`), IP login lockout, granular RBAC (`OWNER`, `SUPER_ADMIN`, `ADMIN`, `MODERATOR`, `SUPPORT`), and immutable `admin_audit_logs`.

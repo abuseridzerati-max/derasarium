@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
+import { useAuth } from '../auth/AuthContext'
+import { useSupport } from '../support/SupportContext'
 import './public-content.css'
 
 type HelpCenterPageProps = { onNavigate: (path: string) => void; mode?: 'help' | 'faq' }
@@ -43,6 +45,8 @@ const SECTION_IDS: HelpSectionId[] = ['s01', 's02', 's03', 's04', 's05', 's06', 
 
 export default function HelpCenterPage({ onNavigate, mode = 'help' }: HelpCenterPageProps) {
   const { t } = useTranslation()
+  const { user } = useAuth()
+  const { openDrawer } = useSupport()
   const isFaq = mode === 'faq'
   const [selectedSection, setSelectedSection] = useState<'all' | HelpSectionId>('all')
   const [searchQuery, setSearchQuery] = useState('')
@@ -320,9 +324,16 @@ export default function HelpCenterPage({ onNavigate, mode = 'help' }: HelpCenter
         <section className="public-doc__related" aria-labelledby="contact-heading">
           <h2 id="contact-heading">{t('helpCenter.stillNeedHelpTitle')}</h2>
           <p>{t('helpCenter.stillNeedHelpBody')}</p>
-          <a href="/legal" onClick={(e) => { e.preventDefault(); onNavigate('/legal') }}>
-            {t('helpCenter.legalIndexLink')}
-          </a>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-3)' }}>
+            {user && (
+              <button type="button" className="ac-btn ac-btn--primary" onClick={() => openDrawer()}>
+                {t('support.openSupportChatBtn')}
+              </button>
+            )}
+            <a href="/legal" onClick={(e) => { e.preventDefault(); onNavigate('/legal') }}>
+              {t('helpCenter.legalIndexLink')}
+            </a>
+          </div>
         </section>
       </main>
       <Footer onNavigate={onNavigate} />

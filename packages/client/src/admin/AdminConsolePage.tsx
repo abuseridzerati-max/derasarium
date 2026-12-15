@@ -47,6 +47,7 @@ import {
 import { GAME_MANIFESTS, type AdminPermission } from '@fugluck/shared'
 import AdminOperationsView from './AdminOperationsView'
 import AdminLiveView from './AdminLiveView'
+import AdminSupportInboxView from './AdminSupportInboxView'
 
 const GAME_OPTIONS = [
   { id: '', label: 'All Games' },
@@ -101,6 +102,8 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
   const [operationsData, setOperationsData] = useState<AdminOperationsData | null>(null)
   const [liveData, setLiveData] = useState<AdminLiveSnapshot | null>(null)
   const [liveLoading, setLiveLoading] = useState(false)
+  const [supportUnreadCount, setSupportUnreadCount] = useState(0)
+  const [supportRefreshNonce, setSupportRefreshNonce] = useState(0)
 
   // Tab 1: Dashboard
   const [metrics, setMetrics] = useState<Metrics | null>(null)
@@ -173,6 +176,12 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
         setPermissions(res.permissions || [])
         setIsAdminAuthenticated(true)
         setAdminAuthError(null)
+        if (res.user.role === 'SUPPORT') {
+          setActiveTab((prev) => (prev === 'users' ? 'support' : prev))
+        }
+        apiFetch<{ staffUnreadThreadsCount?: number }>('/api/admin/support/threads?status=OPEN&limit=1')
+          .then((supportRes) => setSupportUnreadCount(supportRes.staffUnreadThreadsCount ?? 0))
+          .catch(() => {})
       } else {
         setIsAdminAuthenticated(false)
       }
@@ -1065,6 +1074,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
               if (activeTab === 'matches') fetchMatches()
               if (activeTab === 'ledger') fetchLedger()
               if (activeTab === 'audit') fetchAudit()
+              if (activeTab === 'support') setSupportRefreshNonce((n) => n + 1)
             }}
             className="admin-refresh"
           >
@@ -1097,7 +1107,21 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
       <div className="admin-layout">
         <nav className="admin-sidebar" aria-label="Admin navigation">
           <div className="admin-nav-group"><span>OVERVIEW</span><NavButton id="dashboard" active={activeTab} setActive={setActiveTab} label="Overview" /></div>
-          <div className="admin-nav-group"><span>PEOPLE</span><NavButton id="users" active={activeTab} setActive={setActiveTab} label="Users" /></div>
+          <div className="admin-nav-group"><span>PEOPLE</span>
+            <NavButton id="users" active={activeTab} setActive={setActiveTab} label="Users" />
+            {hasPerm('SUPPORT_VIEW') && (
+              <button
+                type="button"
+                className={`admin-nav-item${activeTab === 'support' ? ' is-active' : ''}`}
+                onClick={() => setActiveTab('support')}
+              >
+                Support Inbox
+                {supportUnreadCount > 0 && (
+                  <span className="admin-nav-badge">{supportUnreadCount > 99 ? '99+' : supportUnreadCount}</span>
+                )}
+              </button>
+            )}
+          </div>
           <div className="admin-nav-group"><span>COMPETITIONS</span>
             <NavButton id="competitions_overview" active={activeTab} setActive={setActiveTab} label="Overview" />
             <NavButton id="competitions_templates" active={activeTab} setActive={setActiveTab} label="Templates" />
@@ -1175,6 +1199,16 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
             data={liveData}
             loading={liveLoading}
             onRefresh={() => void fetchLive({ silent: false })}
+          />
+        )}
+
+        {activeTab === 'support' && hasPerm('SUPPORT_VIEW') && adminUser && (
+          <AdminSupportInboxView
+            currentAdminId={adminUser.id}
+            canManage={hasPerm('SUPPORT_MANAGE')}
+            refreshNonce={supportRefreshNonce}
+            onInspectUser={hasPerm('USERS_VIEW') ? (userId) => void inspectUser(userId) : undefined}
+            onUnreadCountChange={setSupportUnreadCount}
           />
         )}
 

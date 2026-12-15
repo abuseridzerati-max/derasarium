@@ -1,4 +1,5 @@
 import type { AuthorityBinding, AuthorityControls, AuthoritySnapshot, AuthorityOutcome } from './authority';
+import type { SupportUpdatePayload } from './support';
 import type {
   LexiDuelEndedPayload,
   LexiDuelErrorPayload,
@@ -430,4 +431,5 @@ export interface ServerToClientEvents {
   "peakguess:round_result": (payload: PeakGuessRoundResultPayload) => void;
   "peakguess:ended": (payload: PeakGuessEndedPayload) => void;
   "peakguess:error": (payload: PeakGuessErrorPayload) => void;
+  "support:update": (payload: SupportUpdatePayload) => void;
 }

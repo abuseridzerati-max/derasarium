@@ -12,6 +12,8 @@
     "proxy-rate-limit-check.ts",
     "rematch-challenge-check.ts",
     "repo-invariants-check.ts",
+    "support-chat-check.ts",
+    "support-chat-db-check.ts",
     "test-database-safety.ts",
     "test-database-safety-check.ts"
   ]

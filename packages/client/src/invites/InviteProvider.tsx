@@ -9,6 +9,7 @@ import { getGameTitle, type ClientToServerEvents, type InviteReceivedPayload, ty
 import { io, type Socket } from 'socket.io-client'
 import { useAuth } from '../auth/AuthContext'
 import { API_URL } from '../lib/api'
+import { dispatchSupportSocketUpdate } from '../support/supportEvents'
 
 type InviteProviderProps = {
   children: ReactNode
@@ -44,6 +45,9 @@ export function InviteProvider({ children, onAcceptInvite, enabled = true }: Inv
     })
     socket.on('inviteRejected', (payload) => {
       setIncoming((prev) => (prev?.inviteId === payload.inviteId ? null : prev))
+    })
+    socket.on('support:update', (payload) => {
+      dispatchSupportSocketUpdate(payload)
     })
 
     return () => {

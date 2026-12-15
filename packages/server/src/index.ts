@@ -13,9 +13,11 @@ import { leaderboardsRouter } from "./routes/leaderboards";
 import { lexiduelRouter } from "./routes/lexiduel";
 import { matchesRouter } from "./routes/matches";
 import { peakguessRouter } from "./routes/peakguess";
+import { supportRouter } from "./routes/support";
 import { usersRouter } from "./routes/users";
 import { walletRouter } from "./routes/wallet";
 import { stagingMockCommercialRouter } from './routes/stagingMockCommercial';
+import { attachSupportRealtime, detachSupportRealtime } from "./support/realtime";
 
 import { corsOptions } from "./config/cors";
 import { enforceStartupConfig } from "./config/startup";
@@ -54,6 +56,7 @@ app.use("/api/peakguess", peakguessRouter);
 app.use("/api/leaderboards", leaderboardsRouter);
 app.use("/api/users", usersRouter);
 app.use("/api/competitions", competitionsRouter);
+app.use("/api/support", supportRouter);
 app.use('/api/staging-mock-commercial', stagingMockCommercialRouter);
 app.use("/api/admin", adminRouter);
 
@@ -86,7 +89,7 @@ app.get("/", (_req, res) => {
     name: "Fugluck API Server",
     status: "online",
     health: "/api/health",
-    endpoints: ["/api/auth", "/api/account", "/api/wallet", "/api/friends", "/api/matches", "/api/competitions"],
+    endpoints: ["/api/auth", "/api/account", "/api/wallet", "/api/friends", "/api/matches", "/api/competitions", "/api/support"],
   });
 });
 
@@ -123,6 +126,7 @@ async function handleGracefulShutdown(signal: string) {
   try {
     // 1. Close Socket.IO connections
     logger.info("[server] closing WebSocket connections...");
+    detachSupportRealtime();
     await new Promise<void>((resolve) => {
       if (io) io.close(() => resolve());
       else resolve();
@@ -177,6 +181,7 @@ async function startServer() {
   }
 
   io = attachMatchmaking(httpServer);
+  attachSupportRealtime(io);
 
   httpServer.listen(port, host, () => {
     logger.info(`[server] listening on http://${host}:${port}`);

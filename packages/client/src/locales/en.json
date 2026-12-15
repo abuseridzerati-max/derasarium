@@ -1288,5 +1288,59 @@
     "wagerChip": "{{stake}} Coins",
     "freePlayChip": "Free Play",
     "secondsLeft": "{{seconds}}s"
+  },
+  "support": {
+    "fabLabel": "Support",
+    "openButtonAria": "Open Player Support Chat",
+    "openSupportChatBtn": "Open Support Chat",
+    "unreadAria": "{{count}} unread support replies",
+    "drawerTitle": "Player Support",
+    "drawerSubtitle": "Direct help from the Fugluck support team",
+    "newRequestTitle": "New Support Request",
+    "newRequestBtn": "New Request",
+    "back": "Back",
+    "close": "Close support drawer",
+    "cancel": "Cancel",
+    "loading": "Loading support threads...",
+    "sending": "Sending...",
+    "submitRequest": "Send Request",
+    "sendReply": "Send Reply",
+    "activeQuota": "{{count}} / {{max}} active threads",
+    "capReachedHint": "You have reached the limit of {{max}} active threads. Please reply in an existing thread or wait until one is resolved.",
+    "emptyTitle": "No support requests yet",
+    "emptyBody": "Need help with your account, a match, or a tournament? Start a conversation with our team.",
+    "categoryLabel": "Topic",
+    "subjectLabel": "Subject",
+    "subjectPlaceholder": "Brief summary of your issue",
+    "messageLabel": "Message",
+    "messagePlaceholder": "Describe what happened (include game or match details if relevant)",
+    "replyPlaceholder": "Write a reply...",
+    "youLabel": "You",
+    "staffLabel": "Fugluck Support",
+    "openedAt": "Opened {{time}}",
+    "resolvedReopenNotice": "This thread was marked resolved. Sending a reply will reopen it for support.",
+    "closedNotice": "This thread is closed and can no longer receive replies.",
+    "startNewAfterClose": "Start New Request",
+    "categories": {
+      "ACCOUNT": "Account & Login",
+      "MATCH_ISSUE": "Match Issue",
+      "TOURNAMENT": "Tournament",
+      "BUG_REPORT": "Bug Report",
+      "COINS_WALLET": "Coins & Balance",
+      "FAIR_PLAY": "Fair Play & Report",
+      "OTHER": "Other"
+    },
+    "statuses": {
+      "OPEN": "Open",
+      "PENDING_PLAYER": "Awaiting You",
+      "RESOLVED": "Resolved",
+      "CLOSED": "Closed"
+    },
+    "errors": {
+      "loadThreads": "Could not load your support threads.",
+      "loadThread": "Could not load this support thread.",
+      "createFailed": "Could not create your support thread.",
+      "replyFailed": "Could not send your reply."
+    }
   }
 }

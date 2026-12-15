@@ -5,6 +5,7 @@ export type Tab =
   | 'dashboard'
   | 'live'
   | 'users'
+  | 'support'
   | 'matches'
   | 'ledger'
   | 'audit'

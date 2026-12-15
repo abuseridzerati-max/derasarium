@@ -6,6 +6,7 @@ import ChangePasswordModal from '../components/ChangePasswordModal'
 import Footer from '../components/Footer'
 import Navbar from '../components/Navbar'
 import { useAuth } from '../auth/AuthContext'
+import { useSupport } from '../support/SupportContext'
 import { apiFetch, ApiError } from '../lib/api'
 import { usePersonalBests } from '../lib/usePersonalBests'
 
@@ -37,6 +38,7 @@ export default function ProfilePage({
 }: ProfilePageProps) {
   const { t } = useTranslation()
   const { user } = useAuth()
+  const { openDrawer, unreadCount } = useSupport()
   const { bests } = usePersonalBests()
   const [matches, setMatches] = useState<MatchHistoryItem[]>([])
   const [loadingMatches, setLoadingMatches] = useState(true)
@@ -169,6 +171,16 @@ export default function ProfilePage({
             style={{ flex: '1 1 180px' }}
           >
             {t('auth.changePassword', { defaultValue: 'Change Password' })}
+          </button>
+          <button
+            type="button"
+            className="ac-btn ac-btn--ghost"
+            onClick={() => openDrawer()}
+            style={{ flex: '1 1 180px' }}
+          >
+            {unreadCount > 0
+              ? `${t('support.openSupportChatBtn')} (${unreadCount})`
+              : t('support.openSupportChatBtn')}
           </button>
         </div>
 
