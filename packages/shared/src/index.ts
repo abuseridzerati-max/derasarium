@@ -86,3 +86,4 @@ export * from './tournaments';
 export * from './games';
 export * from './leaderboards';
 export * from './support';
+export * from './history';

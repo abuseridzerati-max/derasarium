@@ -1,11 +1,11 @@
-import type { MatchLookupResponse, MatchOutcome } from "@fugluck/shared";
-import { desc, eq, inArray, or } from "drizzle-orm";
+import type { MatchHistoryItem, MatchHistoryResponse, MatchLookupResponse, MatchOutcome } from "@fugluck/shared";
+import { eq, inArray } from "drizzle-orm";
 import { Router, type Request } from "express";
 import { verifyGuestTicket } from "../auth/jwt";
 import { attachSession, requireAuth } from "../auth/middleware";
-import { db } from "../db/client";
+import { db, pool } from "../db/client";
 import { matchesHistory, users } from "../db/schema";
-
+import { decodeHistoryCursor, encodeHistoryCursor, parseHistoryLimit } from "../utils/cursorPagination";
 import { createRateLimiterMiddleware } from "../utils/rateLimiter";
 import { getGuestLinkInfo } from "../matchmaking/invites";
 import { getLiveMatchForParticipant } from "../matchmaking/matches";
@@ -23,6 +23,24 @@ const matchLookupLimiter = createRateLimiterMiddleware({
 });
 
 const MATCH_NOT_FOUND_BODY = { error: "Match not found." } as const;
+
+interface HistorySummaryRow {
+  id: string;
+  game_id: string;
+  player1_id: string;
+  player2_id: string;
+  winner_id: string | null;
+  currency: string;
+  stake: number;
+  score_p1: number;
+  score_p2: number;
+  seed: string | number;
+  status: string;
+  status_reason: string | null;
+  created_at: Date | string;
+  ended_at: Date | string | null;
+  competition_instance_id: string | null;
+}
 
 function resolveMatchViewerId(req: Request): string | null {
   if (req.userId) return req.userId;
@@ -61,49 +79,151 @@ matchesRouter.get("/guest-link/:code", (req, res) => {
 });
 
 matchesRouter.get("/history", attachSession, requireAuth, matchHistoryLimiter, async (req, res) => {
-  const userId = req.userId!;
-  const records = await db.query.matchesHistory.findMany({
-    where: or(eq(matchesHistory.player1Id, userId), eq(matchesHistory.player2Id, userId)),
-    orderBy: [desc(matchesHistory.createdAt)],
-    limit: 20,
-  });
+  res.setHeader("Cache-Control", "no-store");
 
-  const opponentIds = [...new Set(records.map((m) => (m.player1Id === userId ? m.player2Id : m.player1Id)))];
+  const userId = req.userId!;
+  const limit = parseHistoryLimit(req.query.limit);
+  const decodedCursor = decodeHistoryCursor(req.query.cursor);
+  if (decodedCursor === "INVALID") {
+    res.status(400).json({ error: "Invalid pagination cursor." });
+    return;
+  }
+
+  const fetchLimit = limit + 1;
+  // Two-branch UNION ALL lets PostgreSQL perform an index-only/index-ordered scan on
+  // idx_matches_p1_created_id and idx_matches_p2_created_id without an OR full-table scan,
+  // and projects ONLY permanent summary columns (never loading JSONB input logs).
+  const queryResult = decodedCursor
+    ? await pool.query<HistorySummaryRow>(
+        `SELECT * FROM (
+           (
+             SELECT id, game_id, player1_id, player2_id, winner_id, currency, stake,
+                    score_p1, score_p2, seed, status, status_reason, created_at, ended_at,
+                    competition_instance_id
+             FROM matches_history
+             WHERE player1_id = $1
+               AND (created_at, id) < ($2::timestamptz, $3::text)
+             ORDER BY created_at DESC, id DESC
+             LIMIT $4
+           )
+           UNION ALL
+           (
+             SELECT id, game_id, player1_id, player2_id, winner_id, currency, stake,
+                    score_p1, score_p2, seed, status, status_reason, created_at, ended_at,
+                    competition_instance_id
+             FROM matches_history
+             WHERE player2_id = $1 AND player1_id <> $1
+               AND (created_at, id) < ($2::timestamptz, $3::text)
+             ORDER BY created_at DESC, id DESC
+             LIMIT $4
+           )
+         ) AS combined
+         ORDER BY created_at DESC, id DESC
+         LIMIT $4`,
+        [userId, decodedCursor.ts.toISOString(), decodedCursor.id, fetchLimit],
+      )
+    : await pool.query<HistorySummaryRow>(
+        `SELECT * FROM (
+           (
+             SELECT id, game_id, player1_id, player2_id, winner_id, currency, stake,
+                    score_p1, score_p2, seed, status, status_reason, created_at, ended_at,
+                    competition_instance_id
+             FROM matches_history
+             WHERE player1_id = $1
+             ORDER BY created_at DESC, id DESC
+             LIMIT $2
+           )
+           UNION ALL
+           (
+             SELECT id, game_id, player1_id, player2_id, winner_id, currency, stake,
+                    score_p1, score_p2, seed, status, status_reason, created_at, ended_at,
+                    competition_instance_id
+             FROM matches_history
+             WHERE player2_id = $1 AND player1_id <> $1
+             ORDER BY created_at DESC, id DESC
+             LIMIT $2
+           )
+         ) AS combined
+         ORDER BY created_at DESC, id DESC
+         LIMIT $2`,
+        [userId, fetchLimit],
+      );
+
+  const hasMore = queryResult.rows.length > limit;
+  const pageRows = hasMore ? queryResult.rows.slice(0, limit) : queryResult.rows;
+
+  const opponentIds = [...new Set(pageRows.map((m) => (m.player1_id === userId ? m.player2_id : m.player1_id)))];
   const opponentRows = opponentIds.length
     ? await db.select({ id: users.id, username: users.username }).from(users).where(inArray(users.id, opponentIds))
     : [];
   const opponentById = new Map(opponentRows.map((u) => [u.id, u.username]));
 
-  const enriched = records.map((m) => {
-    const isP1 = m.player1Id === userId;
-    const opponentId = isP1 ? m.player2Id : m.player1Id;
-    const userScore = isP1 ? m.scoreP1 : m.scoreP2;
-    const opponentScore = isP1 ? m.scoreP2 : m.scoreP1;
+  const matches: MatchHistoryItem[] = pageRows.map((m) => {
+    const isP1 = m.player1_id === userId;
+    const opponentId = isP1 ? m.player2_id : m.player1_id;
+    const userScore = Number(isP1 ? m.score_p1 : m.score_p2);
+    const opponentScore = Number(isP1 ? m.score_p2 : m.score_p1);
+    const stake = Number(m.stake);
 
     let outcome: MatchOutcome = "draw";
     if (m.status === "ABORTED" || m.status === "VOIDED" || m.status === "INTERRUPTED") {
       outcome = "void";
-    } else if (m.winnerId === userId) {
+    } else if (m.winner_id === userId) {
       outcome = "win";
-    } else if (m.winnerId) {
+    } else if (m.winner_id) {
       outcome = "loss";
     }
 
+    let coinsOutcome: number | null = null;
+    if (m.currency === "COINS" && !m.competition_instance_id) {
+      if (stake === 0 || outcome === "draw" || outcome === "void") {
+        coinsOutcome = 0;
+      } else if (outcome === "win") {
+        coinsOutcome = stake;
+      } else {
+        coinsOutcome = -stake;
+      }
+    }
+
+    const createdAtIso =
+      m.created_at instanceof Date ? m.created_at.toISOString() : new Date(m.created_at).toISOString();
+    const endedAtIso = m.ended_at
+      ? m.ended_at instanceof Date
+        ? m.ended_at.toISOString()
+        : new Date(m.ended_at).toISOString()
+      : null;
+
     return {
       id: m.id,
-      gameId: m.gameId,
-      opponentUsername: opponentById.get(opponentId) ?? "Opponent",
+      gameId: m.game_id,
+      opponentUsername: opponentById.get(opponentId) ?? fallbackDisplayName(opponentId, "Opponent"),
       outcome,
       currency: m.currency,
-      stake: m.stake,
+      stake,
       userScore,
       opponentScore,
-      seed: m.seed,
-      createdAt: m.createdAt.toISOString(),
+      seed: Number(m.seed),
+      status: m.status,
+      createdAt: createdAtIso,
+      endedAt: endedAtIso,
+      competitionInstanceId: m.competition_instance_id ?? null,
+      coinsOutcome,
     };
   });
 
-  res.json({ matches: enriched });
+  const lastRow = pageRows.at(-1);
+  const nextCursor = hasMore && lastRow ? encodeHistoryCursor(lastRow.created_at, lastRow.id) : null;
+
+  const payload: MatchHistoryResponse = {
+    matches,
+    pagination: {
+      limit,
+      hasMore,
+      nextCursor,
+    },
+  };
+
+  res.json(payload);
 });
 
 // Participant-only match lookup (live memory first, then matches_history DB).
@@ -136,9 +256,13 @@ matchesRouter.get("/:id", attachSession, matchLookupLimiter, async (req, res) =>
     return;
   }
 
-  // 2. Durable DB fallback for finished (or persisted) matches
+  // 2. Durable DB fallback for finished (or persisted) matches (exclude heavy JSONB input logs)
   const record = await db.query.matchesHistory.findFirst({
     where: eq(matchesHistory.id, matchId),
+    columns: {
+      inputLogP1: false,
+      inputLogP2: false,
+    },
   });
 
   if (!record || (record.player1Id !== viewerId && record.player2Id !== viewerId)) {

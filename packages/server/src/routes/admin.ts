@@ -269,6 +269,10 @@ adminRouter.get("/users/:id", requirePermission("USERS_VIEW"), async (req, res) 
 
   const recentMatches = await db.query.matchesHistory.findMany({
     where: or(eq(matchesHistory.player1Id, targetId), eq(matchesHistory.player2Id, targetId)),
+    columns: {
+      inputLogP1: false,
+      inputLogP2: false,
+    },
     limit: 10,
     orderBy: [desc(matchesHistory.createdAt)],
   });
@@ -479,8 +483,10 @@ adminRouter.get("/matches", requirePermission("MATCHES_VIEW"), async (req, res) 
   const currency = typeof req.query.currency === "string" ? req.query.currency.trim() : "";
   const fromDate = typeof req.query.fromDate === "string" ? req.query.fromDate.trim() : "";
   const toDate = typeof req.query.toDate === "string" ? req.query.toDate.trim() : "";
-  const page = Math.max(1, Number(req.query.page ?? 1));
-  const limit = Math.min(50, Math.max(1, Number(req.query.limit ?? 20)));
+  const rawPage = Number(req.query.page ?? 1);
+  const rawLimit = Number(req.query.limit ?? 20);
+  const page = Number.isFinite(rawPage) ? Math.max(1, Math.floor(rawPage)) : 1;
+  const limit = Number.isFinite(rawLimit) ? Math.min(50, Math.max(1, Math.floor(rawLimit))) : 20;
   const offset = (page - 1) * limit;
 
   const conditions = [];
@@ -496,6 +502,10 @@ adminRouter.get("/matches", requirePermission("MATCHES_VIEW"), async (req, res) 
 
   const matches = await db.query.matchesHistory.findMany({
     where: whereCondition,
+    columns: {
+      inputLogP1: false,
+      inputLogP2: false,
+    },
     limit,
     offset,
     orderBy: [desc(matchesHistory.createdAt)],
@@ -515,7 +525,13 @@ adminRouter.get("/matches/active", requirePermission("MATCHES_VIEW"), async (_re
 
 adminRouter.get("/matches/:id", requirePermission("MATCHES_VIEW"), async (req, res) => {
   const matchId = String(req.params.id);
-  const match = await db.query.matchesHistory.findFirst({ where: eq(matchesHistory.id, matchId) });
+  const match = await db.query.matchesHistory.findFirst({
+    where: eq(matchesHistory.id, matchId),
+    columns: {
+      inputLogP1: false,
+      inputLogP2: false,
+    },
+  });
   if (!match) {
     res.status(404).json({ error: "Match not found in history." });
     return;

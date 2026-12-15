@@ -58,6 +58,7 @@ All certified games share the server-authoritative single-elimination knockout e
 
 ## 5. Database Migrations & Security Boundaries
 
-- **Migration chain (`packages/server/drizzle/`):** 20 sequential migrations (`0000_early_marrow` through `0019_private_tournaments`), verified at server startup via exact SHA-256 hash comparison (`enforceMigrationIdentity()`).
+- **Migration chain (`packages/server/drizzle/`):** 21 sequential migrations (`0000_early_marrow` through `0020_match_history_indexes`), verified at server startup via exact SHA-256 hash comparison (`enforceMigrationIdentity()`).
+- **Match History Storage & Retention:** `GET /api/matches/history` and `GET /api/competitions/mine` use strict cursor pagination (`limit` 1..50, default 20) backed by composite keyset indexes (`0020_match_history_indexes.sql`), batched competition queries, and summary-only projections (never serializing legacy `input_log_p1/p2` JSONB blobs). Permanent match summaries and wallet/settlement ledgers are retained indefinitely, while an idempotent PgBouncer-safe retention job (`packages/server/src/matchmaking/historyRetention.ts`) clears nullable `input_log_p1/p2` payloads 30 days after match completion (skipping active matches and players with open risk/fair-play disputes).
 - **Auth & Sessions:** HttpOnly/SameSite `ac_session` cookies, durable logout/password-change revocation (`0014_security_boundaries.sql`), short-lived purpose-scoped competition socket tickets, and strict Origin/CORS + proxy-aware rate limiting (`TRUST_PROXY=render` in hosted ingress).
 - **Admin Console (`/admin`):** Separate operator session cookie (`ac_admin_session`), IP login lockout, granular RBAC (`OWNER`, `SUPER_ADMIN`, `ADMIN`, `MODERATOR`, `SUPPORT`), and immutable `admin_audit_logs`.

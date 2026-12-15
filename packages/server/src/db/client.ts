@@ -147,6 +147,17 @@ export async function ensureUserSchema() {
       );
       CREATE INDEX IF NOT EXISTS idx_private_tournaments_creator_created ON private_tournaments (creator_user_id, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_private_tournaments_expires ON private_tournaments (expires_at);
+      DO $$
+      BEGIN
+        IF to_regclass('public.matches_history') IS NOT NULL THEN
+          CREATE INDEX IF NOT EXISTS idx_matches_p1_created_id ON matches_history (player1_id, created_at DESC, id DESC);
+          CREATE INDEX IF NOT EXISTS idx_matches_p2_created_id ON matches_history (player2_id, created_at DESC, id DESC);
+          CREATE INDEX IF NOT EXISTS idx_matches_input_logs_prune ON matches_history (created_at, id) WHERE (input_log_p1 IS NOT NULL OR input_log_p2 IS NOT NULL);
+        END IF;
+        IF to_regclass('public.competition_participants') IS NOT NULL THEN
+          CREATE INDEX IF NOT EXISTS idx_comp_part_user_registered ON competition_participants (user_id, registered_at DESC, instance_id DESC);
+        END IF;
+      END $$;
     `);
     schemaEnsured = true;
   } catch (err) {

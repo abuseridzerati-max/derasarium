@@ -154,6 +154,11 @@ export const matchesHistory = pgTable(
   (t) => ({
     p1Idx: index("idx_matches_p1").on(t.player1Id),
     p2Idx: index("idx_matches_p2").on(t.player2Id),
+    p1CreatedIdIdx: index("idx_matches_p1_created_id").on(t.player1Id, t.createdAt, t.id),
+    p2CreatedIdIdx: index("idx_matches_p2_created_id").on(t.player2Id, t.createdAt, t.id),
+    inputLogsPruneIdx: index("idx_matches_input_logs_prune")
+      .on(t.createdAt, t.id)
+      .where(sql`${t.inputLogP1} IS NOT NULL OR ${t.inputLogP2} IS NOT NULL`),
     gameIdx: index("idx_matches_game").on(t.gameId),
     statusIdx: index("idx_matches_status").on(t.status),
     createdAtIdx: index("idx_matches_created").on(t.createdAt),
@@ -351,6 +356,7 @@ export const competitionParticipants = pgTable(
   (t) => ({
     instanceUserUnique: uniqueIndex("idx_comp_part_instance_user").on(t.instanceId, t.userId),
     instanceSeatUnique: uniqueIndex("idx_comp_part_instance_seat").on(t.instanceId, t.seatIndex),
+    userRegisteredIdx: index("idx_comp_part_user_registered").on(t.userId, t.registeredAt, t.instanceId),
     seatCheck: check("comp_part_seat_check", sql`${t.seatIndex} >= 0`),
     entryFeeCheck: check("comp_part_fee_check", sql`${t.entryFeeMinor} >= 0`),
     prizeWonCheck: check("comp_part_prize_check", sql`${t.prizeWonMinor} >= 0`),

@@ -44,9 +44,10 @@ async function applyMigrations(pool: Pool): Promise<void> {
     "0017_email_verification_otps.sql",
     "0018_player_support_chat.sql",
     "0019_private_tournaments.sql",
+    "0020_match_history_indexes.sql",
   ];
 
-  console.log("\nPhase 1: Applying migration chain (0000 -> 0019) to disposable database...\n");
+  console.log("\nPhase 1: Applying migration chain (0000 -> 0020) to disposable database...\n");
 
   const client = await pool.connect();
   try {
@@ -558,6 +559,10 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("Index 'idx_support_messages_sender' exists on support_messages", indexes.has("support_messages.idx_support_messages_sender"));
   check("Index 'idx_private_tournaments_creator_created' exists on private_tournaments", indexes.has("private_tournaments.idx_private_tournaments_creator_created"));
   check("Index 'idx_private_tournaments_expires' exists on private_tournaments", indexes.has("private_tournaments.idx_private_tournaments_expires"));
+  check("Index 'idx_matches_p1_created_id' exists on matches_history", indexes.has("matches_history.idx_matches_p1_created_id"));
+  check("Index 'idx_matches_p2_created_id' exists on matches_history", indexes.has("matches_history.idx_matches_p2_created_id"));
+  check("Partial index 'idx_matches_input_logs_prune' exists on matches_history", indexes.has("matches_history.idx_matches_input_logs_prune"));
+  check("Index 'idx_comp_part_user_registered' exists on competition_participants", indexes.has("competition_participants.idx_comp_part_user_registered"));
 
   // 6. Verify Trigger & Function
   const triggerRes = await pool.query(`

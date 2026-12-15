@@ -4,6 +4,7 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
 import { attachMatchmaking, type MatchmakingServer, waitForMatchmakingStartup } from "./matchmaking";
+import { startMatchHistoryRetentionJob, stopMatchHistoryRetentionJob } from "./matchmaking/historyRetention";
 import { accountRouter } from "./routes/account";
 import { adminRouter } from "./routes/admin";
 import { authRouter } from "./routes/auth";
@@ -148,6 +149,7 @@ async function handleGracefulShutdown(signal: string) {
     // shutdown can arrive while that recovery still uses the database, so drain
     // it before ending the shared pool.
     await waitForMatchmakingStartup();
+    await stopMatchHistoryRetentionJob();
     await closeTournamentLocks();
     await pool.end();
 
@@ -182,6 +184,7 @@ async function startServer() {
 
   io = attachMatchmaking(httpServer);
   attachSupportRealtime(io);
+  startMatchHistoryRetentionJob();
 
   httpServer.listen(port, host, () => {
     logger.info(`[server] listening on http://${host}:${port}`);

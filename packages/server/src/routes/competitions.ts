@@ -15,7 +15,8 @@ import { CommercialLedger } from '../accounting/commercialLedger';
 import { pool } from '../db/client';
 import { allowedMockUser, isMockTemplate, validMockAuthorization } from '../config/stagingMockCommercial';
 import { createRateLimiterMiddleware } from "../utils/rateLimiter";
-import { readCatalogRooms, readCoinTournamentCatalog, readMyCompetitions, readPlayerInstance, readTournamentCatalog } from '../competitions/playerReadModel';
+import { decodeHistoryCursor, parseHistoryLimit } from "../utils/cursorPagination";
+import { readCatalogRooms, readCoinTournamentCatalog, readMyCompetitionsPage, readPlayerInstance, readTournamentCatalog } from '../competitions/playerReadModel';
 import { coinTournamentsEnabled, ensureCoinTournamentCatalog, ensureTournamentCatalog, isCoinTemplate, isPrivateCoinTemplate, knockoutEnabled } from '../competitions/tournamentPersistence';
 import {
   cancelPrivateTournamentByCode,
@@ -170,8 +171,20 @@ competitionsRouter.get("/balance", attachSession, requireAuth, async (req, res) 
 
 competitionsRouter.get('/mine', attachSession, requireAuth, async (req,res) => {
   res.setHeader('Cache-Control','no-store');
-  try {res.json({instances:await readMyCompetitions(req.userId!)});}
-  catch {res.status(500).json({error:'Your competitions are temporarily unavailable. Please retry.'});}
+  const limit = parseHistoryLimit(req.query.limit);
+  const cursor = decodeHistoryCursor(req.query.cursor);
+  if (cursor === 'INVALID') {
+    res.status(400).json({ error: 'Invalid pagination cursor.' });
+    return;
+  }
+  try {
+    const page = await readMyCompetitionsPage(req.userId!, { limit, cursor });
+    res.json(page);
+  }
+  catch (err) {
+    logger.error('[competitions] Failed to load player competitions:', err);
+    res.status(500).json({error:'Your competitions are temporarily unavailable. Please retry.'});
+  }
 });
 
 // ---------------------------------------------------------------------------

@@ -5,9 +5,12 @@ import { useAuth } from '../auth/AuthContext'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import MyCompetitions from '../components/MyCompetitions'
+import MatchHistorySection from '../components/MatchHistorySection'
 import CreatePrivateTournamentModal from '../components/CreatePrivateTournamentModal'
 import { TrophyIcon } from '../components/icons'
 import '../components/competition.css'
+
+type HistoryTab = 'tournaments' | 'matches'
 
 export default function HistoryPage({
   onNavigateHome,
@@ -30,6 +33,7 @@ export default function HistoryPage({
 }) {
   const { t, i18n } = useTranslation()
   const { user } = useAuth()
+  const [activeTab, setActiveTab] = useState<HistoryTab>('tournaments')
   const [showCreateModal, setShowCreateModal] = useState(false)
 
   return (
@@ -60,10 +64,43 @@ export default function HistoryPage({
           )}
         </header>
 
-        <MyCompetitions
-          onLaunch={(template) => onLaunchCompetition(template.gameId, template)}
-          onOpenPrivateTournament={onOpenPrivateTournament}
-        />
+        <div className="history-tabs" role="tablist" aria-label={t('historyPage.tabs.label')}>
+          <button
+            type="button"
+            role="tab"
+            id="history-tab-tournaments"
+            aria-selected={activeTab === 'tournaments'}
+            aria-controls="history-panel-tournaments"
+            className={`history-tab${activeTab === 'tournaments' ? ' is-active' : ''}`}
+            onClick={() => setActiveTab('tournaments')}
+          >
+            {t('historyPage.tabs.tournaments')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="history-tab-matches"
+            aria-selected={activeTab === 'matches'}
+            aria-controls="history-panel-matches"
+            className={`history-tab${activeTab === 'matches' ? ' is-active' : ''}`}
+            onClick={() => setActiveTab('matches')}
+          >
+            {t('historyPage.tabs.matches')}
+          </button>
+        </div>
+
+        {activeTab === 'tournaments' ? (
+          <div id="history-panel-tournaments" role="tabpanel" aria-labelledby="history-tab-tournaments">
+            <MyCompetitions
+              onLaunch={(template) => onLaunchCompetition(template.gameId, template)}
+              onOpenPrivateTournament={onOpenPrivateTournament}
+            />
+          </div>
+        ) : (
+          <div id="history-panel-matches" role="tabpanel" aria-labelledby="history-tab-matches">
+            <MatchHistorySection heading={t('historyPage.tabs.matches')} />
+          </div>
+        )}
       </main>
       <Footer onNavigate={onNavigatePolicy ?? onNavigateHome} />
 

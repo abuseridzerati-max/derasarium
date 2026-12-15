@@ -1299,7 +1299,25 @@
   },
   "historyPage": {
     "title": "Competition History",
-    "subtitle": "Track your active entries, completed brackets, and past competition results."
+    "subtitle": "Track your active entries, completed brackets, and past 1v1 match records.",
+    "tabs": {
+      "label": "History category",
+      "tournaments": "Tournaments",
+      "matches": "1v1 Matches"
+    },
+    "pagination": {
+      "loadMore": "Load more",
+      "loadingMore": "Loading more...",
+      "endOfHistory": "All records loaded",
+      "showingCount": "Showing {{count}}",
+      "loadMoreError": "Could not load additional records. Please retry."
+    },
+    "coinsOutcome": {
+      "win": "+{{amount}} COINS",
+      "loss": "-{{amount}} COINS",
+      "neutral": "0 COINS",
+      "tournamentRound": "Tournament"
+    }
   },
   "gameHub": {
     "backToGames": "Back to Games",

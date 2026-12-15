@@ -141,6 +141,13 @@
       "when": 1791400000000,
       "tag": "0019_private_tournaments",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1791500000000,
+      "tag": "0020_match_history_indexes",
+      "breakpoints": true
     }
   ]
 }

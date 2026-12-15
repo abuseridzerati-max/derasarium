@@ -160,8 +160,8 @@ const journal = JSON.parse(readUtf8("packages/server/drizzle/meta/_journal.json"
   entries: Array<{ idx: number; tag: string }>;
 };
 check(
-  "_journal.json registers 20 migrations ending with 0019_private_tournaments",
-  journal.entries.length === 20 && journal.entries.at(-1)?.idx === 19 && journal.entries.at(-1)?.tag === "0019_private_tournaments",
+  "_journal.json registers 0019_private_tournaments at idx 19",
+  journal.entries.length >= 20 && journal.entries[19]?.idx === 19 && journal.entries[19]?.tag === "0019_private_tournaments",
 );
 
 // 4. Server routes, security, constant-time verification & strict COINS isolation

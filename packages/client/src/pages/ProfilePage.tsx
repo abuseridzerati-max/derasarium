@@ -1,27 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { GAME_MANIFESTS, getGameTitle } from '@fugluck/shared'
+import { GAME_MANIFESTS } from '@fugluck/shared'
 import Avatar from '../components/Avatar'
 import ChangePasswordModal from '../components/ChangePasswordModal'
 import Footer from '../components/Footer'
+import MatchHistorySection from '../components/MatchHistorySection'
 import Navbar from '../components/Navbar'
 import { useAuth } from '../auth/AuthContext'
 import { useSupport } from '../support/SupportContext'
-import { apiFetch, ApiError } from '../lib/api'
 import { usePersonalBests } from '../lib/usePersonalBests'
-
-type MatchHistoryItem = {
-  id: string
-  gameId: string
-  opponentUsername: string
-  outcome: string
-  currency: string
-  stake: number
-  userScore: number
-  opponentScore: number
-  seed: number
-  createdAt: string
-}
+import '../components/competition.css'
 
 type ProfilePageProps = {
   onNavigateHome: () => void
@@ -40,31 +28,9 @@ export default function ProfilePage({
   const { user } = useAuth()
   const { openDrawer, unreadCount } = useSupport()
   const { bests } = usePersonalBests()
-  const [matches, setMatches] = useState<MatchHistoryItem[]>([])
-  const [loadingMatches, setLoadingMatches] = useState(true)
-  const [matchError, setMatchError] = useState<string | null>(null)
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false)
 
   const currentLang = 'en'
-
-  function loadMatches() {
-    if (!user) return
-    setLoadingMatches(true)
-    setMatchError(null)
-    apiFetch<{ matches: MatchHistoryItem[] }>('/api/matches/history')
-      .then((res) => {
-        setMatches(res.matches)
-      })
-      .catch((err) => {
-        const msg = err instanceof ApiError ? err.message : t('game.historyError', { defaultValue: 'Failed to load match history.' })
-        setMatchError(msg)
-      })
-      .finally(() => setLoadingMatches(false))
-  }
-
-  useEffect(() => {
-    loadMatches()
-  }, [user])
 
   if (!user) {
     return (
@@ -203,105 +169,7 @@ export default function ProfilePage({
           </div>
         </section>
 
-        <section>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)' }}>
-            <h2 style={{ fontSize: 'var(--font-size-xl)', margin: 0 }}>
-              {t('game.matchHistory', { defaultValue: 'Match History' })}
-            </h2>
-            <button
-              type="button"
-              className="ac-btn ac-btn--ghost"
-              onClick={loadMatches}
-              disabled={loadingMatches}
-              style={{ fontSize: 'var(--font-size-xs)' }}
-            >
-              {t('common.refresh', { defaultValue: 'Refresh' })}
-            </button>
-          </div>
-
-          {loadingMatches ? (
-            <p className="ac-text-muted">{t('game.loadingHistory')}</p>
-          ) : matchError ? (
-            <div style={{ color: 'var(--color-danger)' }}>
-              <p>{matchError}</p>
-              <button type="button" className="ac-btn ac-btn--primary" onClick={loadMatches}>
-                {t('common.retry', { defaultValue: 'Retry' })}
-              </button>
-            </div>
-          ) : matches.length === 0 ? (
-            <p className="ac-text-muted" style={{ padding: 'var(--space-6) 0', textAlign: 'center' }}>
-              {t('game.noMatchesRecorded')}
-            </p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-              {matches.map((m) => {
-                const gameName = getGameTitle(m.gameId)
-                const isWin = m.outcome === 'win'
-                const isLoss = m.outcome === 'loss'
-                const isVoid = m.outcome === 'void'
-                const outcomeColor = isWin ? '#22c55e' : isLoss ? '#f87171' : isVoid ? '#94a3b8' : '#fbbf24'
-
-                const stakeDisplay = m.currency === 'GEL'
-                  ? `TEST ₾${(m.stake / 100).toFixed(2)} (SANDBOX)`
-                  : m.stake > 0
-                  ? `${m.stake} COINS`
-                  : t('profileUi.freePlay')
-
-                return (
-                  <div
-                    key={m.id}
-                    className="ac-panel"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: 'var(--space-3) var(--space-4)',
-                    }}
-                  >
-                    <div>
-                      <div>
-                        <strong style={{ color: outcomeColor }}>
-                          {t(`game.${m.outcome}`, {
-                            defaultValue: m.outcome === 'void' ? 'Cancelled' : m.outcome,
-                          }).toUpperCase()}
-                        </strong>{' '}
-                        — <strong>{gameName}</strong> {t('profileUi.vs')} <strong>{m.opponentUsername}</strong>
-                      </div>
-                      <div className="ac-text-muted" style={{ fontSize: '11px', marginTop: '2px' }}>
-                        {t('game.scoreLine', {
-                          userScore: m.userScore,
-                          opponentScore: m.opponentScore,
-                          date: new Date(m.createdAt).toLocaleDateString(currentLang),
-                        })}
-                      </div>
-                    </div>
-
-                    <div style={{ textAlign: 'right', fontSize: 'var(--font-size-xs)' }}>
-                      <span
-                        className="ac-tag"
-                        style={{
-                          background: m.currency === 'GEL'
-                            ? 'rgba(16, 185, 129, 0.15)'
-                            : m.stake > 0
-                            ? 'color-mix(in srgb, var(--color-primary) 15%, transparent)'
-                            : 'var(--color-surface)',
-                          borderColor: m.currency === 'GEL'
-                            ? '#10b981'
-                            : m.stake > 0
-                            ? 'var(--color-primary)'
-                            : 'var(--color-border)',
-                          color: m.currency === 'GEL' ? '#10b981' : undefined,
-                        }}
-                      >
-                        {stakeDisplay}
-                      </span>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </section>
+        <MatchHistorySection />
 
         <ChangePasswordModal
           isOpen={isChangePasswordOpen}
