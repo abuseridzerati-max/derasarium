@@ -146,3 +146,17 @@ export function SupportIcon({ size = 16, className }: IconProps) {
     </svg>
   )
 }
+
+export function SendIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M21.5 3.5 10.5 14.5M21.5 3.5 14.5 21l-4-6.5L4 10.5l17.5-7Z"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}

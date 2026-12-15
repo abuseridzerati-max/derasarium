@@ -179,7 +179,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
         if (res.user.role === 'SUPPORT') {
           setActiveTab((prev) => (prev === 'users' ? 'support' : prev))
         }
-        apiFetch<{ staffUnreadThreadsCount?: number }>('/api/admin/support/threads?status=OPEN&limit=1')
+        apiFetch<{ staffUnreadThreadsCount?: number }>('/api/admin/support/threads?status=ACTIVE&limit=1')
           .then((supportRes) => setSupportUnreadCount(supportRes.staffUnreadThreadsCount ?? 0))
           .catch(() => {})
       } else {
@@ -1115,7 +1115,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
                 className={`admin-nav-item${activeTab === 'support' ? ' is-active' : ''}`}
                 onClick={() => setActiveTab('support')}
               >
-                Support Inbox
+                Support Chat
                 {supportUnreadCount > 0 && (
                   <span className="admin-nav-badge">{supportUnreadCount > 99 ? '99+' : supportUnreadCount}</span>
                 )}

@@ -26,6 +26,9 @@ export const SUPPORT_ACTIVE_STATUSES: readonly SupportStatus[] = [
 
 export type SupportSenderRole = "PLAYER" | "STAFF";
 
+export const SUPPORT_DEFAULT_CHAT_SUBJECT = "Support Chat";
+export const SUPPORT_DEFAULT_CATEGORY: SupportCategory = "OTHER";
+
 export const SUPPORT_SUBJECT_MIN_LENGTH = 3;
 export const SUPPORT_SUBJECT_MAX_LENGTH = 120;
 export const SUPPORT_BODY_MIN_LENGTH = 1;
@@ -171,10 +174,48 @@ export type AdminSupportThreadDetail = {
   messages: SupportMessageItem[];
 };
 
+export type SupportChatConversation = {
+  id: string;
+  category: SupportCategory;
+  subject: string;
+  status: SupportStatus;
+  lastMessageAt: string;
+  lastMessageBy: SupportSenderRole;
+  unreadCount: number;
+  playerLastReadAt: string;
+  staffLastReadAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  closedAt: string | null;
+};
+
+export type SupportChatDetail = {
+  conversation: SupportChatConversation | null;
+  messages: SupportMessageItem[];
+};
+
+export type SupportChatMessageResponse = {
+  conversation: SupportChatConversation;
+  message: SupportMessageItem;
+};
+
+export type SupportTypingPayload = {
+  threadId?: string;
+  isTyping: boolean;
+  senderRole?: SupportSenderRole;
+  userId?: string;
+  username?: string;
+};
+
 export type SupportUpdatePayload = {
   threadId: string;
-  event: "message" | "status" | "created";
+  event: "message" | "status" | "created" | "read" | "assign";
   status: SupportStatus;
   senderRole?: SupportSenderRole;
   updatedAt: string;
+  message?: SupportMessageItem;
+  playerUserId?: string;
+  playerUsername?: string;
+  playerLastReadAt?: string;
+  staffLastReadAt?: string | null;
 };

@@ -9,25 +9,22 @@ type SupportContextValue = {
   unreadCount: number
   unreadThreadsCount: number
   activeThreadsCount: number
-  requestedThreadId: string | null
-  openDrawer: (threadId?: string) => void
+  openDrawer: () => void
   closeDrawer: () => void
   toggleDrawer: () => void
   refreshUnread: () => Promise<void>
-  clearRequestedThread: () => void
 }
 
 const SupportContext = createContext<SupportContextValue | null>(null)
 
 const POLL_CLOSED_MS = 30_000
-const POLL_OPEN_MS = 8_000
+const POLL_OPEN_MS = 20_000
 
 export function SupportProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
 
   const [isOpen, setIsOpen] = useState(false)
-  const [requestedThreadId, setRequestedThreadId] = useState<string | null>(null)
   const [unreadCount, setUnreadCount] = useState(0)
   const [unreadThreadsCount, setUnreadThreadsCount] = useState(0)
   const [activeThreadsCount, setActiveThreadsCount] = useState(0)
@@ -47,7 +44,6 @@ export function SupportProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId) {
       setIsOpen(false)
-      setRequestedThreadId(null)
       setUnreadCount(0)
       setUnreadThreadsCount(0)
       setActiveThreadsCount(0)
@@ -58,7 +54,12 @@ export function SupportProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!userId) return
-    const unsub = subscribeSupportSocketUpdate(() => {
+    const unsub = subscribeSupportSocketUpdate((payload) => {
+      if (payload.event === 'read' && payload.senderRole === 'PLAYER') {
+        setUnreadCount(0)
+        setUnreadThreadsCount(0)
+        return
+      }
       void refreshUnread()
     })
     return unsub
@@ -74,9 +75,8 @@ export function SupportProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(id)
   }, [userId, isOpen, refreshUnread])
 
-  const openDrawer = useCallback((threadId?: string) => {
+  const openDrawer = useCallback(() => {
     if (!userId) return
-    if (threadId) setRequestedThreadId(threadId)
     setIsOpen(true)
   }, [userId])
 
@@ -89,10 +89,6 @@ export function SupportProvider({ children }: { children: ReactNode }) {
     setIsOpen((prev) => !prev)
   }, [userId])
 
-  const clearRequestedThread = useCallback(() => {
-    setRequestedThreadId(null)
-  }, [])
-
   return (
     <SupportContext.Provider
       value={{
@@ -100,12 +96,10 @@ export function SupportProvider({ children }: { children: ReactNode }) {
         unreadCount,
         unreadThreadsCount,
         activeThreadsCount,
-        requestedThreadId,
         openDrawer,
         closeDrawer,
         toggleDrawer,
         refreshUnread,
-        clearRequestedThread,
       }}
     >
       {children}

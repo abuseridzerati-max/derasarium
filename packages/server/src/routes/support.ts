@@ -4,10 +4,15 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   isValidSupportCategory,
   SUPPORT_ACTIVE_STATUSES,
+  SUPPORT_DEFAULT_CATEGORY,
+  SUPPORT_DEFAULT_CHAT_SUBJECT,
   SUPPORT_MAX_ACTIVE_THREADS,
   validateSupportBody,
   validateSupportSubject,
   type SupportCategory,
+  type SupportChatConversation,
+  type SupportChatDetail,
+  type SupportChatMessageResponse,
   type SupportMessageItem,
   type SupportSenderRole,
   type SupportStatus,
@@ -17,12 +22,13 @@ import { attachSession, requireAuth } from "../auth/middleware";
 import { db } from "../db/client";
 import { supportMessages, supportThreads, users } from "../db/schema";
 import { createRateLimiterMiddleware } from "../utils/rateLimiter";
-import { emitSupportUpdateToUser } from "../support/realtime";
+import { emitSupportUpdateToStaff, emitSupportUpdateToUser } from "../support/realtime";
 
 // Distinct advisory lock namespace (wallet ledger uses 1094927180) so support
-// thread cap checks never contend with wallet or match settlement locks.
+// locks never contend with wallet or match settlement locks.
 const SUPPORT_LOCK_NAMESPACE = 1094927181;
 const MAX_THREAD_ID_LEN = 128;
+const CHAT_HISTORY_LIMIT = 200;
 
 const supportReadLimiter = createRateLimiterMiddleware({
   windowMs: 60 * 1000,
@@ -38,7 +44,7 @@ const supportCreateThreadLimiter = createRateLimiterMiddleware({
 
 const supportReplyLimiter = createRateLimiterMiddleware({
   windowMs: 5 * 60 * 1000,
-  maxRequests: 20,
+  maxRequests: 30,
   message: "You are sending support messages too quickly. Please wait a moment.",
 });
 
@@ -103,8 +109,294 @@ supportRouter.get("/unread-count", supportReadLimiter, async (req, res) => {
 });
 
 /**
+ * GET /api/support/chat
+ * Returns the authenticated player's single continuous support chat conversation
+ * and chronological message history across any prior threads (latest 200).
+ * Performs zero DB writes when the player has never messaged support.
+ */
+supportRouter.get("/chat", supportReadLimiter, async (req, res) => {
+  const userId = req.userId!;
+
+  const playerThreads = await db
+    .select()
+    .from(supportThreads)
+    .where(eq(supportThreads.userId, userId))
+    .orderBy(desc(supportThreads.lastMessageAt), desc(supportThreads.createdAt))
+    .limit(50);
+
+  if (playerThreads.length === 0) {
+    res.json({ conversation: null, messages: [] } satisfies SupportChatDetail);
+    return;
+  }
+
+  const canonical = playerThreads[0];
+  const threadIds = playerThreads.map((t) => t.id);
+
+  const [unreadSummary, recentDescRows] = await Promise.all([
+    getPlayerUnreadSummary(userId),
+    db
+      .select({
+        id: supportMessages.id,
+        threadId: supportMessages.threadId,
+        senderUserId: supportMessages.senderUserId,
+        senderUsername: users.username,
+        senderRole: supportMessages.senderRole,
+        body: supportMessages.body,
+        createdAt: supportMessages.createdAt,
+      })
+      .from(supportMessages)
+      .leftJoin(users, eq(users.id, supportMessages.senderUserId))
+      .where(inArray(supportMessages.threadId, threadIds))
+      .orderBy(desc(supportMessages.createdAt), desc(supportMessages.id))
+      .limit(CHAT_HISTORY_LIMIT),
+  ]);
+
+  const msgRows = recentDescRows.reverse();
+
+  const messages: SupportMessageItem[] = msgRows.map((m) => ({
+    id: m.id,
+    threadId: m.threadId,
+    senderUserId: m.senderUserId,
+    senderUsername: m.senderRole === "STAFF" ? "Fugluck Support" : (m.senderUsername ?? null),
+    senderRole: m.senderRole as SupportSenderRole,
+    body: m.body,
+    createdAt: m.createdAt.toISOString(),
+  }));
+
+  const conversation: SupportChatConversation = {
+    id: canonical.id,
+    category: canonical.category as SupportCategory,
+    subject: canonical.subject,
+    status: canonical.status as SupportStatus,
+    lastMessageAt: canonical.lastMessageAt.toISOString(),
+    lastMessageBy: canonical.lastMessageBy as SupportSenderRole,
+    unreadCount: unreadSummary.unreadCount,
+    playerLastReadAt: canonical.playerLastReadAt.toISOString(),
+    staffLastReadAt: canonical.staffLastReadAt ? canonical.staffLastReadAt.toISOString() : null,
+    createdAt: canonical.createdAt.toISOString(),
+    updatedAt: canonical.updatedAt.toISOString(),
+    closedAt: canonical.closedAt ? canonical.closedAt.toISOString() : null,
+  };
+
+  res.json({ conversation, messages } satisfies SupportChatDetail);
+});
+
+/**
+ * POST /api/support/chat/messages
+ * Atomically finds-or-creates the player's canonical live support chat under
+ * advisory lock (1094927181), seamlessly reopens RESOLVED/CLOSED/PENDING_PLAYER
+ * chats to OPEN, persists the plain-text message, and emits real-time updates
+ * to both the player's open tabs and `/admin-support` staff.
+ */
+supportRouter.post("/chat/messages", supportReplyLimiter, async (req, res) => {
+  const userId = req.userId!;
+  const bodyResult = validateSupportBody(req.body?.message ?? req.body?.body);
+  if (!bodyResult.valid) {
+    res.status(400).json({ error: bodyResult.error });
+    return;
+  }
+
+  const rawCategory = req.body?.category;
+  const requestedCategory = isValidSupportCategory(rawCategory) ? rawCategory : null;
+
+  const now = new Date();
+  const messageId = `smsg_${randomUUID()}`;
+
+  const outcome = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(${SUPPORT_LOCK_NAMESPACE}, hashtext(${userId}))`);
+
+    const existingRows = await tx.execute<{
+      id: string;
+      category: string;
+      status: string;
+    }>(sql`
+      SELECT id, category, status
+      FROM support_threads
+      WHERE user_id = ${userId}
+      ORDER BY last_message_at DESC, created_at DESC
+      LIMIT 1
+      FOR UPDATE
+    `);
+
+    const existing = existingRows.rows[0];
+    let threadRow: typeof supportThreads.$inferSelect;
+    let wasCreated = false;
+
+    if (!existing) {
+      wasCreated = true;
+      const newThreadId = `sup_${randomUUID()}`;
+      const [created] = await tx
+        .insert(supportThreads)
+        .values({
+          id: newThreadId,
+          userId,
+          category: requestedCategory ?? SUPPORT_DEFAULT_CATEGORY,
+          subject: SUPPORT_DEFAULT_CHAT_SUBJECT,
+          status: "OPEN",
+          assignedAdminId: null,
+          lastMessageAt: now,
+          lastMessageBy: "PLAYER",
+          playerLastReadAt: now,
+          staffLastReadAt: null,
+          createdAt: now,
+          updatedAt: now,
+          closedAt: null,
+        })
+        .returning();
+      threadRow = created;
+    } else {
+      const nextCategory = requestedCategory ?? (existing.category as SupportCategory);
+      const [updated] = await tx
+        .update(supportThreads)
+        .set({
+          category: nextCategory,
+          status: "OPEN",
+          lastMessageAt: now,
+          lastMessageBy: "PLAYER",
+          playerLastReadAt: sql`GREATEST(${now}, ${supportThreads.lastMessageAt})`,
+          updatedAt: now,
+          closedAt: null,
+        })
+        .where(eq(supportThreads.id, existing.id))
+        .returning();
+      threadRow = updated;
+    }
+
+    const [createdMessage] = await tx
+      .insert(supportMessages)
+      .values({
+        id: messageId,
+        threadId: threadRow.id,
+        senderUserId: userId,
+        senderRole: "PLAYER",
+        body: bodyResult.value,
+        createdAt: now,
+      })
+      .returning();
+
+    const [senderRow] = await tx
+      .select({ username: users.username })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+
+    return {
+      wasCreated,
+      thread: threadRow,
+      message: createdMessage,
+      senderUsername: senderRow?.username ?? null,
+    };
+  });
+
+  const messageItem: SupportMessageItem = {
+    id: outcome.message.id,
+    threadId: outcome.message.threadId,
+    senderUserId: outcome.message.senderUserId,
+    senderUsername: outcome.senderUsername,
+    senderRole: "PLAYER",
+    body: outcome.message.body,
+    createdAt: outcome.message.createdAt.toISOString(),
+  };
+
+  const conversation: SupportChatConversation = {
+    id: outcome.thread.id,
+    category: outcome.thread.category as SupportCategory,
+    subject: outcome.thread.subject,
+    status: outcome.thread.status as SupportStatus,
+    lastMessageAt: outcome.thread.lastMessageAt.toISOString(),
+    lastMessageBy: outcome.thread.lastMessageBy as SupportSenderRole,
+    unreadCount: 0,
+    playerLastReadAt: outcome.thread.playerLastReadAt.toISOString(),
+    staffLastReadAt: outcome.thread.staffLastReadAt ? outcome.thread.staffLastReadAt.toISOString() : null,
+    createdAt: outcome.thread.createdAt.toISOString(),
+    updatedAt: outcome.thread.updatedAt.toISOString(),
+    closedAt: outcome.thread.closedAt ? outcome.thread.closedAt.toISOString() : null,
+  };
+
+  const realtimePayload = {
+    threadId: outcome.thread.id,
+    event: outcome.wasCreated ? ("created" as const) : ("message" as const),
+    status: outcome.thread.status as SupportStatus,
+    senderRole: "PLAYER" as const,
+    updatedAt: outcome.thread.updatedAt.toISOString(),
+    message: messageItem,
+    playerUserId: userId,
+    playerUsername: outcome.senderUsername ?? undefined,
+    playerLastReadAt: conversation.playerLastReadAt,
+    staffLastReadAt: conversation.staffLastReadAt,
+  };
+
+  emitSupportUpdateToUser(userId, realtimePayload);
+  emitSupportUpdateToStaff(realtimePayload);
+
+  res.status(201).json({
+    conversation,
+    message: messageItem,
+  } satisfies SupportChatMessageResponse);
+});
+
+/**
+ * POST /api/support/chat/read
+ * Marks all staff replies across the authenticated player's support chat as read
+ * using GREATEST(now(), last_message_at) and emits a read receipt to staff.
+ */
+supportRouter.post("/chat/read", supportReadLimiter, async (req, res) => {
+  const userId = req.userId!;
+
+  const updatedRows = await db
+    .update(supportThreads)
+    .set({
+      playerLastReadAt: sql`GREATEST(now(), ${supportThreads.lastMessageAt})`,
+    })
+    .where(eq(supportThreads.userId, userId))
+    .returning({
+      id: supportThreads.id,
+      status: supportThreads.status,
+      lastMessageAt: supportThreads.lastMessageAt,
+      playerLastReadAt: supportThreads.playerLastReadAt,
+      staffLastReadAt: supportThreads.staffLastReadAt,
+      updatedAt: supportThreads.updatedAt,
+    });
+
+  const summary = await getPlayerUnreadSummary(userId);
+
+  if (updatedRows.length === 0) {
+    res.json({
+      threadId: null,
+      playerLastReadAt: null,
+      ...summary,
+    });
+    return;
+  }
+
+  updatedRows.sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime());
+  const latest = updatedRows[0];
+  const readAtIso = latest.playerLastReadAt.toISOString();
+
+  const readPayload = {
+    threadId: latest.id,
+    event: "read" as const,
+    status: latest.status as SupportStatus,
+    senderRole: "PLAYER" as const,
+    updatedAt: latest.updatedAt.toISOString(),
+    playerUserId: userId,
+    playerLastReadAt: readAtIso,
+    staffLastReadAt: latest.staffLastReadAt ? latest.staffLastReadAt.toISOString() : null,
+  };
+
+  emitSupportUpdateToUser(userId, readPayload);
+  emitSupportUpdateToStaff(readPayload);
+
+  res.json({
+    threadId: latest.id,
+    playerLastReadAt: readAtIso,
+    ...summary,
+  });
+});
+
+/**
  * GET /api/support/threads
- * Lists only the authenticated player's support threads ordered by latest activity.
+ * Legacy rolling-deploy endpoint: lists only the authenticated player's support threads.
  */
 supportRouter.get("/threads", supportReadLimiter, async (req, res) => {
   const userId = req.userId!;
@@ -127,7 +419,6 @@ supportRouter.get("/threads", supportReadLimiter, async (req, res) => {
 
   const threadIds = rows.map((r) => r.id);
 
-  // Batch unread counts per thread
   const unreadRows = await db.execute<{ thread_id: string; unread_count: number }>(sql`
     SELECT m.thread_id, COUNT(m.id)::int AS unread_count
     FROM support_messages m
@@ -139,7 +430,6 @@ supportRouter.get("/threads", supportReadLimiter, async (req, res) => {
   `).then((r) => r.rows);
   const unreadByThread = new Map(unreadRows.map((r) => [r.thread_id, Number(r.unread_count)]));
 
-  // Batch latest message previews per thread
   const latestMessages = await db
     .select({
       threadId: supportMessages.threadId,
@@ -185,7 +475,7 @@ supportRouter.get("/threads", supportReadLimiter, async (req, res) => {
 
 /**
  * POST /api/support/threads
- * Creates a new support thread and opening plain-text message for the authenticated player.
+ * Legacy rolling-deploy endpoint: creates a new support thread and opening plain-text message.
  */
 supportRouter.post("/threads", supportCreateThreadLimiter, async (req, res) => {
   const userId = req.userId!;
@@ -278,13 +568,30 @@ supportRouter.post("/threads", supportCreateThreadLimiter, async (req, res) => {
     return;
   }
 
-  emitSupportUpdateToUser(userId, {
-    threadId: outcome.thread.id,
-    event: "created",
-    status: "OPEN",
+  const messageItem: SupportMessageItem = {
+    id: outcome.message.id,
+    threadId: outcome.message.threadId,
+    senderUserId: outcome.message.senderUserId,
+    senderUsername: outcome.senderUsername,
     senderRole: "PLAYER",
+    body: outcome.message.body,
+    createdAt: outcome.message.createdAt.toISOString(),
+  };
+
+  const payload = {
+    threadId: outcome.thread.id,
+    event: "created" as const,
+    status: "OPEN" as const,
+    senderRole: "PLAYER" as const,
     updatedAt: outcome.thread.updatedAt.toISOString(),
-  });
+    message: messageItem,
+    playerUserId: userId,
+    playerUsername: outcome.senderUsername ?? undefined,
+    playerLastReadAt: outcome.thread.playerLastReadAt.toISOString(),
+    staffLastReadAt: null,
+  };
+  emitSupportUpdateToUser(userId, payload);
+  emitSupportUpdateToStaff(payload);
 
   const threadSummary: SupportThreadSummary = {
     id: outcome.thread.id,
@@ -301,16 +608,6 @@ supportRouter.post("/threads", supportCreateThreadLimiter, async (req, res) => {
     closedAt: null,
   };
 
-  const messageItem: SupportMessageItem = {
-    id: outcome.message.id,
-    threadId: outcome.message.threadId,
-    senderUserId: outcome.message.senderUserId,
-    senderUsername: outcome.senderUsername,
-    senderRole: "PLAYER",
-    body: outcome.message.body,
-    createdAt: outcome.message.createdAt.toISOString(),
-  };
-
   res.status(201).json({
     thread: threadSummary,
     messages: [messageItem],
@@ -319,7 +616,7 @@ supportRouter.post("/threads", supportCreateThreadLimiter, async (req, res) => {
 
 /**
  * GET /api/support/threads/:id
- * Returns one support thread and its ordered plain-text messages if owned by the authenticated player.
+ * Legacy rolling-deploy endpoint: returns one owned support thread.
  */
 supportRouter.get("/threads/:id", supportReadLimiter, async (req, res) => {
   const userId = req.userId!;
@@ -389,10 +686,7 @@ supportRouter.get("/threads/:id", supportReadLimiter, async (req, res) => {
 
 /**
  * POST /api/support/threads/:id/messages
- * Appends a player reply to their own thread.
- * - Rejects CLOSED threads with 409 Conflict.
- * - Reopens RESOLVED threads cleanly to OPEN (enforcing the active threads cap atomically).
- * - Transitions PENDING_PLAYER -> OPEN.
+ * Legacy rolling-deploy endpoint: appends a player reply to an owned thread.
  */
 supportRouter.post("/threads/:id/messages", supportReplyLimiter, async (req, res) => {
   const userId = req.userId!;
@@ -510,14 +804,6 @@ supportRouter.post("/threads/:id/messages", supportReplyLimiter, async (req, res
     return;
   }
 
-  emitSupportUpdateToUser(userId, {
-    threadId: outcome.thread.id,
-    event: "message",
-    status: outcome.thread.status as SupportStatus,
-    senderRole: "PLAYER",
-    updatedAt: outcome.thread.updatedAt.toISOString(),
-  });
-
   const messageItem: SupportMessageItem = {
     id: outcome.message.id,
     threadId: outcome.message.threadId,
@@ -527,6 +813,21 @@ supportRouter.post("/threads/:id/messages", supportReplyLimiter, async (req, res
     body: outcome.message.body,
     createdAt: outcome.message.createdAt.toISOString(),
   };
+
+  const payload = {
+    threadId: outcome.thread.id,
+    event: "message" as const,
+    status: outcome.thread.status as SupportStatus,
+    senderRole: "PLAYER" as const,
+    updatedAt: outcome.thread.updatedAt.toISOString(),
+    message: messageItem,
+    playerUserId: userId,
+    playerUsername: outcome.senderUsername ?? undefined,
+    playerLastReadAt: outcome.thread.playerLastReadAt.toISOString(),
+    staffLastReadAt: outcome.thread.staffLastReadAt ? outcome.thread.staffLastReadAt.toISOString() : null,
+  };
+  emitSupportUpdateToUser(userId, payload);
+  emitSupportUpdateToStaff(payload);
 
   res.status(201).json({
     thread: {
@@ -549,7 +850,7 @@ supportRouter.post("/threads/:id/messages", supportReplyLimiter, async (req, res
 
 /**
  * POST /api/support/threads/:id/read
- * Marks all staff replies in the owned thread as read using GREATEST(now(), last_message_at).
+ * Legacy rolling-deploy endpoint: marks all staff replies in the owned thread as read.
  */
 supportRouter.post("/threads/:id/read", supportReadLimiter, async (req, res) => {
   const userId = req.userId!;
@@ -567,7 +868,10 @@ supportRouter.post("/threads/:id/read", supportReadLimiter, async (req, res) => 
     .where(and(eq(supportThreads.id, threadId), eq(supportThreads.userId, userId)))
     .returning({
       id: supportThreads.id,
+      status: supportThreads.status,
       playerLastReadAt: supportThreads.playerLastReadAt,
+      staffLastReadAt: supportThreads.staffLastReadAt,
+      updatedAt: supportThreads.updatedAt,
     });
 
   if (!updated) {
@@ -575,10 +879,24 @@ supportRouter.post("/threads/:id/read", supportReadLimiter, async (req, res) => 
     return;
   }
 
+  const readAtIso = updated.playerLastReadAt.toISOString();
+  const readPayload = {
+    threadId: updated.id,
+    event: "read" as const,
+    status: updated.status as SupportStatus,
+    senderRole: "PLAYER" as const,
+    updatedAt: updated.updatedAt.toISOString(),
+    playerUserId: userId,
+    playerLastReadAt: readAtIso,
+    staffLastReadAt: updated.staffLastReadAt ? updated.staffLastReadAt.toISOString() : null,
+  };
+  emitSupportUpdateToUser(userId, readPayload);
+  emitSupportUpdateToStaff(readPayload);
+
   const summary = await getPlayerUnreadSummary(userId);
   res.json({
     threadId: updated.id,
-    playerLastReadAt: updated.playerLastReadAt.toISOString(),
+    playerLastReadAt: readAtIso,
     ...summary,
   });
 });

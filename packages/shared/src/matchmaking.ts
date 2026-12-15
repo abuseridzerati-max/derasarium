@@ -1,5 +1,5 @@
 import type { AuthorityBinding, AuthorityControls, AuthoritySnapshot, AuthorityOutcome } from './authority';
-import type { SupportUpdatePayload } from './support';
+import type { SupportTypingPayload, SupportUpdatePayload } from './support';
 import type {
   LexiDuelEndedPayload,
   LexiDuelErrorPayload,
@@ -384,6 +384,7 @@ export interface ClientToServerEvents {
   "peakguess:guess": (payload: PeakGuessGuessPayload) => void;
   "peakguess:sync": (payload: PeakGuessSyncPayload) => void;
   "peakguess:forfeit": (payload: PeakGuessForfeitPayload) => void;
+  "support:typing": (payload: SupportTypingPayload) => void;
 }
 
 export interface ServerToClientEvents {
@@ -432,4 +433,5 @@ export interface ServerToClientEvents {
   "peakguess:ended": (payload: PeakGuessEndedPayload) => void;
   "peakguess:error": (payload: PeakGuessErrorPayload) => void;
   "support:update": (payload: SupportUpdatePayload) => void;
+  "support:typing": (payload: SupportTypingPayload) => void;
 }

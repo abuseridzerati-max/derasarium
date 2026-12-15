@@ -17,7 +17,7 @@ import { requirePermission } from "../auth/permissions";
 import { db } from "../db/client";
 import { adminAuditLogs, supportMessages, supportThreads, users } from "../db/schema";
 import { getBalances } from "../wallet/ledger";
-import { emitSupportUpdateToUser } from "../support/realtime";
+import { emitSupportUpdateToStaff, emitSupportUpdateToUser } from "../support/realtime";
 
 const STAFF_ROLES = ["OWNER", "SUPER_ADMIN", "ADMIN", "MODERATOR", "SUPPORT"] as const;
 const MAX_ID_LEN = 128;
@@ -80,7 +80,9 @@ adminSupportRouter.get("/threads", requirePermission("SUPPORT_VIEW"), async (req
   const offset = (page - 1) * limit;
 
   const conditions = [];
-  if (status && status !== "ALL" && isValidSupportStatus(status)) {
+  if (status === "ACTIVE") {
+    conditions.push(inArray(supportThreads.status, ["OPEN", "PENDING_PLAYER"]));
+  } else if (status && status !== "ALL" && isValidSupportStatus(status)) {
     conditions.push(eq(supportThreads.status, status));
   }
   if (category && category !== "ALL" && isValidSupportCategory(category)) {
@@ -241,12 +243,15 @@ adminSupportRouter.get("/threads", requirePermission("SUPPORT_VIEW"), async (req
     closedAt: r.thread.closedAt ? r.thread.closedAt.toISOString() : null,
   }));
 
+  const activeCount = statusCounts.OPEN + statusCounts.PENDING_PLAYER;
+
   res.json({
     threads,
     total: totalRes?.value ?? 0,
     page,
     limit,
     statusCounts,
+    activeCount,
     staffUnreadThreadsCount: Number(staffUnreadSummary?.unread_threads ?? 0),
   });
 });
@@ -367,6 +372,20 @@ adminSupportRouter.get("/threads/:id", requirePermission("SUPPORT_VIEW"), async 
     createdAt: playerRow.createdAt.toISOString(),
   };
 
+  const readPayload = {
+    threadId: updatedThread.id,
+    event: "read" as const,
+    status: updatedThread.status as SupportStatus,
+    senderRole: "STAFF" as const,
+    updatedAt: updatedThread.updatedAt.toISOString(),
+    playerUserId: updatedThread.userId,
+    playerUsername: playerRow.username,
+    playerLastReadAt: updatedThread.playerLastReadAt.toISOString(),
+    staffLastReadAt: updatedThread.staffLastReadAt ? updatedThread.staffLastReadAt.toISOString() : null,
+  };
+  emitSupportUpdateToUser(updatedThread.userId, readPayload);
+  emitSupportUpdateToStaff(readPayload);
+
   res.json({
     thread: threadSummary,
     player: playerContext,
@@ -431,7 +450,7 @@ adminSupportRouter.post("/threads/:id/messages", requirePermission("SUPPORT_MANA
     const previousStatus = threadRow.status as SupportStatus;
     const nextStatus: SupportStatus = requestedStatus
       ? (requestedStatus as SupportStatus)
-      : previousStatus === "OPEN"
+      : previousStatus === "OPEN" || previousStatus === "RESOLVED"
         ? "PENDING_PLAYER"
         : previousStatus;
 
@@ -458,6 +477,7 @@ adminSupportRouter.post("/threads/:id/messages", requirePermission("SUPPORT_MANA
         lastMessageBy: "STAFF",
         staffLastReadAt: sql`GREATEST(${now}, ${supportThreads.lastMessageAt})`,
         updatedAt: now,
+        closedAt: null,
       })
       .where(eq(supportThreads.id, threadRow.id))
       .returning();
@@ -502,24 +522,43 @@ adminSupportRouter.post("/threads/:id/messages", requirePermission("SUPPORT_MANA
     return;
   }
 
-  emitSupportUpdateToUser(outcome.thread.userId, {
-    threadId: outcome.thread.id,
-    event: "message",
-    status: outcome.thread.status as SupportStatus,
+  const staffMessageItem: SupportMessageItem = {
+    id: outcome.message.id,
+    threadId: outcome.message.threadId,
+    senderUserId: outcome.message.senderUserId,
+    senderUsername: outcome.staffUsername,
     senderRole: "STAFF",
+    body: outcome.message.body,
+    createdAt: outcome.message.createdAt.toISOString(),
+  };
+
+  const playerMessageItem: SupportMessageItem = {
+    ...staffMessageItem,
+    senderUsername: "Fugluck Support",
+  };
+
+  const basePayload = {
+    threadId: outcome.thread.id,
+    event: "message" as const,
+    status: outcome.thread.status as SupportStatus,
+    senderRole: "STAFF" as const,
     updatedAt: outcome.thread.updatedAt.toISOString(),
+    playerUserId: outcome.thread.userId,
+    playerLastReadAt: outcome.thread.playerLastReadAt.toISOString(),
+    staffLastReadAt: outcome.thread.staffLastReadAt ? outcome.thread.staffLastReadAt.toISOString() : null,
+  };
+
+  emitSupportUpdateToUser(outcome.thread.userId, {
+    ...basePayload,
+    message: playerMessageItem,
+  });
+  emitSupportUpdateToStaff({
+    ...basePayload,
+    message: staffMessageItem,
   });
 
   res.status(201).json({
-    message: {
-      id: outcome.message.id,
-      threadId: outcome.message.threadId,
-      senderUserId: outcome.message.senderUserId,
-      senderUsername: outcome.staffUsername,
-      senderRole: "STAFF",
-      body: outcome.message.body,
-      createdAt: outcome.message.createdAt.toISOString(),
-    } satisfies SupportMessageItem,
+    message: staffMessageItem,
     status: outcome.thread.status,
     assignedAdminId: outcome.thread.assignedAdminId,
     updatedAt: outcome.thread.updatedAt.toISOString(),
@@ -602,12 +641,17 @@ adminSupportRouter.patch("/threads/:id/status", requirePermission("SUPPORT_MANAG
     return;
   }
 
-  emitSupportUpdateToUser(outcome.thread.userId, {
+  const statusPayload = {
     threadId: outcome.thread.id,
-    event: "status",
+    event: "status" as const,
     status: outcome.thread.status as SupportStatus,
     updatedAt: outcome.thread.updatedAt.toISOString(),
-  });
+    playerUserId: outcome.thread.userId,
+    playerLastReadAt: outcome.thread.playerLastReadAt.toISOString(),
+    staffLastReadAt: outcome.thread.staffLastReadAt ? outcome.thread.staffLastReadAt.toISOString() : null,
+  };
+  emitSupportUpdateToUser(outcome.thread.userId, statusPayload);
+  emitSupportUpdateToStaff(statusPayload);
 
   res.json({
     id: outcome.thread.id,
@@ -716,6 +760,14 @@ adminSupportRouter.patch("/threads/:id/assign", requirePermission("SUPPORT_MANAG
     res.status(400).json({ error: "Assignee must be an active staff account." });
     return;
   }
+
+  emitSupportUpdateToStaff({
+    threadId: outcome.thread.id,
+    event: "assign",
+    status: outcome.thread.status as SupportStatus,
+    updatedAt: outcome.thread.updatedAt.toISOString(),
+    playerUserId: outcome.thread.userId,
+  });
 
   res.json({
     id: outcome.thread.id,

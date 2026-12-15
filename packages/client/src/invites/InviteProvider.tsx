@@ -9,7 +9,11 @@ import { getGameTitle, type ClientToServerEvents, type InviteReceivedPayload, ty
 import { io, type Socket } from 'socket.io-client'
 import { useAuth } from '../auth/AuthContext'
 import { API_URL } from '../lib/api'
-import { dispatchSupportSocketUpdate } from '../support/supportEvents'
+import {
+  dispatchSupportSocketUpdate,
+  dispatchSupportTyping,
+  setSupportTypingEmitter,
+} from '../support/supportEvents'
 
 type InviteProviderProps = {
   children: ReactNode
@@ -49,8 +53,15 @@ export function InviteProvider({ children, onAcceptInvite, enabled = true }: Inv
     socket.on('support:update', (payload) => {
       dispatchSupportSocketUpdate(payload)
     })
+    socket.on('support:typing', (payload) => {
+      dispatchSupportTyping(payload)
+    })
+    setSupportTypingEmitter((payload) => {
+      socket.emit('support:typing', payload)
+    })
 
     return () => {
+      setSupportTypingEmitter(null)
       socket.disconnect()
       socketRef.current = null
     }
