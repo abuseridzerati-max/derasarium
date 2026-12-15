@@ -14,7 +14,7 @@
 - **Two permanent hard boundaries:**
   1. Never touch **production** infrastructure, production databases, or production Vercel/Render services — and never push `main` autonomously (Vercel `productionBranch` is `main`) — unless explicitly instructed.
   2. Never edit already-applied migration files, ban destructive/data-modifying migrations outright, and keep all `REAL_MONEY_*` switches `false` (never loosen commercial, staging/production isolation, or migration-identity guards).
-- **Autonomous `/architect` delivery:** Local implementation (including additive-only sequential Drizzle migrations, wallet ledger/settlement logic, and matchmaking queues/invites), Git commits on `stage-1-4-matchmaking`, additive **staging** DB migrations (per `docs/DEPLOYMENT.md`), and pushes to `origin/stage-1-4-matchmaking` only proceed autonomously under `/architect` **only after** `fugluck-reviewer` independently verifies and returns **`APPROVE`**.
+- **Autonomous `/architect` delivery:** Local implementation (including additive-only sequential Drizzle migrations, wallet ledger/settlement logic, and matchmaking queues/invites), Git commits on `staging`, additive **staging** DB migrations (per `docs/DEPLOYMENT.md`), and pushes to `origin/staging` only proceed autonomously under `/architect` **only after** `fugluck-reviewer` independently verifies and returns **`APPROVE`**.
 
 ## Living Documentation
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Level 3 authority, dual-currency isolation, knockout rules, and security boundaries.
