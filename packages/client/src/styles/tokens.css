@@ -793,51 +793,34 @@ h1, h2, h3, h4 {
 .ac-nav__avatar-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 36px;
-  padding: 2px 8px 2px 3px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  justify-content: center;
+  background: none;
+  border: 2px solid transparent;
   border-radius: var(--radius-full);
-  color: var(--color-text-secondary);
+  padding: 0;
   cursor: pointer;
   transition:
     border-color var(--transition-fast),
-    background var(--transition-fast),
-    color var(--transition-fast),
     box-shadow var(--transition-fast),
     transform 120ms ease;
 }
 
 .ac-nav__avatar-btn:hover {
   border-color: var(--color-border-strong);
-  background: var(--color-surface-raised);
-  color: var(--color-text);
 }
 
 .ac-nav__avatar-btn:active {
-  transform: scale(0.97);
+  transform: scale(0.95);
 }
 
 .ac-nav__avatar-btn.is-open {
-  border-color: var(--color-primary-border);
-  background: var(--color-surface-raised);
-  color: var(--color-primary-hover);
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
 }
 
 .ac-nav__avatar-btn:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
-}
-
-.ac-nav__avatar-chevron {
-  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
-  flex-shrink: 0;
-}
-
-.ac-nav__avatar-btn.is-open .ac-nav__avatar-chevron {
-  transform: rotate(180deg);
 }
 
 .ac-nav__dropdown {
@@ -2108,7 +2091,6 @@ h1, h2, h3, h4 {
   .ac-nav__brand,
   .ac-nav__brand-mark,
   .ac-nav__avatar-btn,
-  .ac-nav__avatar-chevron,
   .ac-nav__dropdown,
   .ac-nav__menu-item,
   .ac-nav__menu-icon,

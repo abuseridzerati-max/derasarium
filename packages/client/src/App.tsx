@@ -626,6 +626,8 @@ function AppShell() {
           onNavigateFriends={() => navigateTo('friends')}
           onNavigateWallet={() => navigateTo('wallet')}
           onNavigatePolicy={(path) => navigateTo(getViewFromPath(path))}
+          onLaunchCompetition={handleLaunchCompetition}
+          onOpenPrivateTournament={(code) => navigateTo(`private-tournament:${code}`)}
         />
       ) : view === 'wallet' ? (
         <WalletPage

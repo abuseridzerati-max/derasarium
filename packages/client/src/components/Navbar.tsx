@@ -6,10 +6,8 @@ import AuthModal from './AuthModal'
 import Avatar from './Avatar'
 import {
   BrandMarkIcon,
-  ChevronDownIcon,
   ChevronRightIcon,
   CoinIcon,
-  HistoryIcon,
   LogOutIcon,
   UserIcon,
   UsersIcon,
@@ -30,7 +28,6 @@ export default function Navbar({
   onNavigateProfile,
   onNavigateFriends,
   onNavigateWallet,
-  onNavigateHistory,
   activePage,
 }: NavbarProps) {
   const { t } = useTranslation()
@@ -173,8 +170,7 @@ export default function Navbar({
                 aria-controls="ac-account-menu"
                 onClick={() => setMenuOpen((open) => !open)}
               >
-                <Avatar username={user.username} size={30} />
-                <ChevronDownIcon size={13} className="ac-nav__avatar-chevron" />
+                <Avatar username={user.username} size={34} />
               </button>
 
               <div
@@ -203,25 +199,9 @@ export default function Navbar({
                   <MenuItem
                     label={t('navigation.profile')}
                     icon={<UserIcon size={15} />}
-                    active={activePage === 'profile'}
+                    active={activePage === 'profile' || activePage === 'history'}
                     disabled={!menuOpen}
                     onClick={() => runAndClose(onNavigateProfile)}
-                  />
-                  <MenuItem
-                    label={t('navigation.history')}
-                    icon={<HistoryIcon size={15} />}
-                    active={activePage === 'history'}
-                    disabled={!menuOpen}
-                    onClick={() =>
-                      runAndClose(() => {
-                        if (onNavigateHistory) {
-                          onNavigateHistory()
-                        } else {
-                          window.history.pushState(null, '', '/history')
-                          window.dispatchEvent(new PopStateEvent('popstate'))
-                        }
-                      })
-                    }
                   />
                   {onNavigateWallet && (
                     <MenuItem

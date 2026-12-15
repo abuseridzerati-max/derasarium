@@ -1,21 +1,26 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { GAME_MANIFESTS } from '@fugluck/shared'
+import { GAME_MANIFESTS, type CompetitionTemplate } from '@fugluck/shared'
 import Avatar from '../components/Avatar'
 import ChangePasswordModal from '../components/ChangePasswordModal'
 import Footer from '../components/Footer'
 import MatchHistorySection from '../components/MatchHistorySection'
+import MyCompetitions from '../components/MyCompetitions'
 import Navbar from '../components/Navbar'
 import { useAuth } from '../auth/AuthContext'
 import { useSupport } from '../support/SupportContext'
 import { usePersonalBests } from '../lib/usePersonalBests'
 import '../components/competition.css'
 
+type ProfileHistoryTab = 'matches' | 'tournaments'
+
 type ProfilePageProps = {
   onNavigateHome: () => void
   onNavigateFriends?: () => void
   onNavigateWallet?: () => void
   onNavigatePolicy?: (path: string) => void
+  onLaunchCompetition?: (gameId: string, template: CompetitionTemplate) => void
+  onOpenPrivateTournament?: (inviteCode: string) => void
 }
 
 export default function ProfilePage({
@@ -23,12 +28,15 @@ export default function ProfilePage({
   onNavigateFriends,
   onNavigateWallet,
   onNavigatePolicy,
+  onLaunchCompetition,
+  onOpenPrivateTournament,
 }: ProfilePageProps) {
   const { t } = useTranslation()
   const { user } = useAuth()
   const { openDrawer, unreadCount } = useSupport()
   const { bests } = usePersonalBests()
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false)
+  const [historyTab, setHistoryTab] = useState<ProfileHistoryTab>('matches')
 
   const currentLang = 'en'
 
@@ -169,7 +177,45 @@ export default function ProfilePage({
           </div>
         </section>
 
-        <MatchHistorySection />
+        <section aria-label={t('game.matchHistory', { defaultValue: 'History' })}>
+          <div className="history-tabs" role="tablist" aria-label={t('historyPage.tabs.label')}>
+            <button
+              type="button"
+              role="tab"
+              id="profile-tab-matches"
+              aria-selected={historyTab === 'matches'}
+              aria-controls="profile-panel-matches"
+              className={`history-tab${historyTab === 'matches' ? ' is-active' : ''}`}
+              onClick={() => setHistoryTab('matches')}
+            >
+              {t('historyPage.tabs.matches')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="profile-tab-tournaments"
+              aria-selected={historyTab === 'tournaments'}
+              aria-controls="profile-panel-tournaments"
+              className={`history-tab${historyTab === 'tournaments' ? ' is-active' : ''}`}
+              onClick={() => setHistoryTab('tournaments')}
+            >
+              {t('historyPage.tabs.tournaments')}
+            </button>
+          </div>
+
+          {historyTab === 'matches' ? (
+            <div id="profile-panel-matches" role="tabpanel" aria-labelledby="profile-tab-matches">
+              <MatchHistorySection />
+            </div>
+          ) : (
+            <div id="profile-panel-tournaments" role="tabpanel" aria-labelledby="profile-tab-tournaments">
+              <MyCompetitions
+                onLaunch={(template) => onLaunchCompetition?.(template.gameId, template)}
+                onOpenPrivateTournament={onOpenPrivateTournament}
+              />
+            </div>
+          )}
+        </section>
 
         <ChangePasswordModal
           isOpen={isChangePasswordOpen}
