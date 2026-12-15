@@ -25,6 +25,8 @@
     "admin": "Admin Console",
     "accountMenu": "Account menu",
     "notifications": "Notifications",
+    "recordSummary": "{{won}}W · {{played}} played",
+    "newPlayer": "Ready to play",
     "coinsTooltip": "Coins are free, non-monetary virtual points for supported casual play. TEST / SANDBOX GEL is simulated and has zero real-world value."
   },
   "auth": {
