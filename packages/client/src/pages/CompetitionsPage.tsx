@@ -10,6 +10,7 @@ import AuthModal from '../components/AuthModal'
 import GameArtwork from '../components/GameArtwork'
 import LaunchModal from '../components/LaunchModal'
 import LeaderboardPanel from '../components/LeaderboardPanel'
+import { RatingBadge } from '../components/RatingBadge'
 import RecentWinnersFeed from '../components/RecentWinnersFeed'
 import { CoinIcon, GamepadIcon, TrophyIcon } from '../components/icons'
 import { useAuth } from '../auth/AuthContext'
@@ -17,6 +18,7 @@ import { apiFetch } from '../lib/api'
 import { engineLabel } from '../lib/format'
 import { canViewSandboxGelUi } from '../lib/sandboxVisibility'
 import { usePersonalBests } from '../lib/usePersonalBests'
+import { usePlayerRatings } from '../lib/usePlayerRatings'
 import '../components/competition.css'
 
 export default function CompetitionsPage({
@@ -47,6 +49,7 @@ export default function CompetitionsPage({
   const { t, i18n } = useTranslation()
   const { user, refreshUser } = useAuth()
   const { bests } = usePersonalBests()
+  const { ratings } = usePlayerRatings()
   const showSandboxGel = canViewSandboxGelUi(user)
   const [mode, setMode] = useState<'COINS' | 'GEL'>('COINS')
   const activeMode: 'COINS' | 'GEL' = showSandboxGel ? mode : 'COINS'
@@ -72,6 +75,7 @@ export default function CompetitionsPage({
   const gameTitle = manifest?.title ?? getGameTitle(gameId)
   const tagColor = manifest ? categoryColors[manifest.genre] : undefined
   const personalBest = bests[gameId]
+  const gameRating = ratings[gameId]
   const isTurnBasedBoard = manifest?.genre === 'turn-based-board'
   const controlsHint = t(`launch.controls.${gameId}`, { defaultValue: '' })
 
@@ -133,6 +137,14 @@ export default function CompetitionsPage({
                   <TrophyIcon size={11} />
                   <span>{t('home.certifiedBadge')}</span>
                 </span>
+              )}
+              {gameRating && gameRating.gamesPlayed > 0 && (
+                <RatingBadge
+                  rating={gameRating.rating}
+                  tier={gameRating.tier}
+                  provisional={gameRating.provisional}
+                  showTier
+                />
               )}
               {typeof personalBest === 'number' && personalBest > 0 && (
                 <span className="ac-pb-badge" title={t('leaderboards.personalBest', { defaultValue: 'Personal Best' })}>

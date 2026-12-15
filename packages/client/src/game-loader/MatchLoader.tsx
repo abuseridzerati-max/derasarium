@@ -31,6 +31,7 @@ import { LexiDuelMatch } from './LexiDuelMatch'
 import { formatTotalSeconds } from './peakguessFormat'
 import { PeakGuessMatch } from './PeakGuessMatch'
 import { TurnBasedPvpMatch } from './TurnBasedPvpMatch'
+import { RatingBadge, RatingDeltaBadge } from '../components/RatingBadge'
 
 const TURN_BASED_PVP_GAMES = new Set<string>(TURN_BASED_PVP_GAME_IDS)
 
@@ -1099,6 +1100,51 @@ function ResolvedPanel({
           >
             <ScoreColumn label="You" result={you} isWinner={outcome === 'win'} />
             <ScoreColumn label={opponent.username} result={opponent} isWinner={outcome === 'loss'} />
+          </div>
+        )}
+
+        {resolution.ratingChange && (
+          <div className="ac-rating-match-strip" data-testid="post-match-rating-change">
+            <div className="ac-rating-match-strip__top">
+              <span className="ac-rating-match-strip__label">
+                {t('ratings.ratingChange', { defaultValue: 'Rating Update' })}
+              </span>
+              <RatingBadge
+                rating={resolution.ratingChange.after}
+                tier={resolution.ratingChange.tier}
+                provisional={resolution.ratingChange.provisional}
+                showTier
+                compact
+              />
+            </div>
+            <div className="ac-rating-match-strip__top">
+              <span className="ac-rating-match-strip__nums">
+                <span className="ac-rating-match-strip__before">{resolution.ratingChange.before}</span>
+                <span aria-hidden="true">→</span>
+                <span>{resolution.ratingChange.after}</span>
+              </span>
+              <RatingDeltaBadge delta={resolution.ratingChange.delta} />
+            </div>
+            {resolution.ratingChange.tierChanged && (
+              <p className="ac-rating-match-strip__note" style={{ color: '#34d399' }}>
+                {resolution.ratingChange.delta > 0
+                  ? t('ratings.tierPromoted', {
+                      tier: t(`ratings.tiers.${resolution.ratingChange.tier}`, { defaultValue: resolution.ratingChange.tier }),
+                      defaultValue: `Promoted to ${resolution.ratingChange.tier}`,
+                    })
+                  : t('ratings.tierUpdated', {
+                      tier: t(`ratings.tiers.${resolution.ratingChange.tier}`, { defaultValue: resolution.ratingChange.tier }),
+                      defaultValue: `Now ${resolution.ratingChange.tier}`,
+                    })}
+              </p>
+            )}
+            {resolution.ratingChange.provisional && (
+              <p className="ac-rating-match-strip__note">
+                {t('ratings.provisionalNote', {
+                  defaultValue: 'Provisional rating — play 10 rated matches to lock in your rank.',
+                })}
+              </p>
+            )}
           </div>
         )}
 

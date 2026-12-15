@@ -8,6 +8,7 @@ import {
 } from '@fugluck/shared'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch, ApiError } from '../lib/api'
+import { RatingDeltaBadge } from './RatingBadge'
 
 interface MatchHistorySectionProps {
   heading?: string
@@ -220,6 +221,7 @@ export default function MatchHistorySection({
                     </div>
                   </div>
                   <div className="match-history-row__right">
+                    {m.ratingChange && <RatingDeltaBadge delta={m.ratingChange.delta} />}
                     <span className={`match-history-coins is-${coinsBadge.tone}`}>{coinsBadge.label}</span>
                   </div>
                 </article>

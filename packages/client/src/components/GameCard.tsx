@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next'
-import { getGameManifest, type GameGenre } from '@fugluck/shared'
+import { getGameManifest, type GameGenre, type PlayerGameRatingSummary } from '@fugluck/shared'
 import { categoryColors } from '@fugluck/theme'
 import { engineLabel } from '../lib/format'
 import GameArtwork from './GameArtwork'
 import { TrophyIcon } from './icons'
+import { RatingBadge } from './RatingBadge'
 
 type GameCardProps = {
   gameId: string
@@ -13,6 +14,7 @@ type GameCardProps = {
   thumbnailKey?: string
   certified?: boolean
   personalBest?: number
+  playerRating?: PlayerGameRatingSummary
   onOpenCompetitions?: () => void
   loading?: boolean
 }
@@ -25,6 +27,7 @@ export default function GameCard({
   thumbnailKey,
   certified,
   personalBest,
+  playerRating,
   onOpenCompetitions,
   loading,
 }: GameCardProps) {
@@ -68,10 +71,22 @@ export default function GameCard({
         <div style={{ minWidth: 0 }}>
           <div className="ac-game-card__title-row">
             <h3 className="ac-game-card__title" title={title}>{title}</h3>
-            {typeof personalBest === 'number' && personalBest > 0 && (
-              <span className="ac-pb-badge" title={t('leaderboards.personalBest', { defaultValue: 'Personal Best' })}>
-                {t('leaderboards.pbShort', { defaultValue: 'PB' })} {personalBest.toLocaleString()}
-              </span>
+            {((playerRating && playerRating.gamesPlayed > 0) || (typeof personalBest === 'number' && personalBest > 0)) && (
+              <div className="ac-game-card__meta-badges">
+                {playerRating && playerRating.gamesPlayed > 0 && (
+                  <RatingBadge
+                    rating={playerRating.rating}
+                    tier={playerRating.tier}
+                    provisional={playerRating.provisional}
+                    compact
+                  />
+                )}
+                {typeof personalBest === 'number' && personalBest > 0 && (
+                  <span className="ac-pb-badge" title={t('leaderboards.personalBest', { defaultValue: 'Personal Best' })}>
+                    {t('leaderboards.pbShort', { defaultValue: 'PB' })} {personalBest.toLocaleString()}
+                  </span>
+                )}
+              </div>
             )}
           </div>
           {tagline && <p className="ac-game-card__tagline" title={tagline}>{tagline}</p>}

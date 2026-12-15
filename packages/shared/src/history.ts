@@ -25,6 +25,12 @@ export interface MatchHistoryItem {
   competitionInstanceId: string | null;
   /** Signed Coins outcome for casual Coins matches (+stake win, -stake loss, 0 draw/void/free); null for tournament bracket rounds or GEL. */
   coinsOutcome: number | null;
+  /** Per-match Glicko-1 rating update when the match was rated; null for unrated matches. */
+  ratingChange?: {
+    before: number;
+    after: number;
+    delta: number;
+  } | null;
 }
 
 export interface MatchHistoryResponse {

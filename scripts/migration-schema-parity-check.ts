@@ -45,9 +45,10 @@ async function applyMigrations(pool: Pool): Promise<void> {
     "0018_player_support_chat.sql",
     "0019_private_tournaments.sql",
     "0020_match_history_indexes.sql",
+    "0021_player_game_ratings.sql",
   ];
 
-  console.log("\nPhase 1: Applying migration chain (0000 -> 0020) to disposable database...\n");
+  console.log("\nPhase 1: Applying migration chain (0000 -> 0021) to disposable database...\n");
 
   const client = await pool.connect();
   try {
@@ -122,6 +123,7 @@ async function verifySchema(pool: Pool): Promise<void> {
     'coin_tournament_reservations','coin_tournament_settlements',
     'support_threads','support_messages',
     'private_tournaments',
+    'player_game_ratings','player_rating_events',
   ];
 
   const tableRes = await pool.query(
@@ -411,6 +413,52 @@ async function verifySchema(pool: Pool): Promise<void> {
     check(`private_tournaments has ${col}`, privColSet.has(col));
   }
 
+  const pgrColsRes = await pool.query(
+    `SELECT column_name FROM information_schema.columns WHERE table_name = 'player_game_ratings'`,
+  );
+  const pgrColSet = new Set(pgrColsRes.rows.map((r: any) => r.column_name));
+  for (const col of [
+    "user_id",
+    "game_id",
+    "rating",
+    "rating_deviation",
+    "peak_rating",
+    "games_played",
+    "wins",
+    "losses",
+    "draws",
+    "current_streak",
+    "best_streak",
+    "last_match_at",
+    "created_at",
+    "updated_at",
+  ]) {
+    check(`player_game_ratings has ${col}`, pgrColSet.has(col));
+  }
+
+  const preColsRes = await pool.query(
+    `SELECT column_name FROM information_schema.columns WHERE table_name = 'player_rating_events'`,
+  );
+  const preColSet = new Set(preColsRes.rows.map((r: any) => r.column_name));
+  for (const col of [
+    "id",
+    "match_id",
+    "user_id",
+    "opponent_id",
+    "game_id",
+    "source",
+    "outcome",
+    "rating_before",
+    "rating_after",
+    "rating_delta",
+    "rd_before",
+    "rd_after",
+    "opponent_rating_before",
+    "created_at",
+  ]) {
+    check(`player_rating_events has ${col}`, preColSet.has(col));
+  }
+
   // 3. Verify Foreign Keys
   const fkRes = await pool.query(`
     SELECT conname, conrelid::regclass AS table_name, confrelid::regclass AS foreign_table_name
@@ -444,6 +492,9 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("private_tournaments FK to users", fks.has("private_tournaments->users"));
   check("private_tournaments FK to competition_templates", fks.has("private_tournaments->competition_templates"));
   check("private_tournaments FK to competition_instances", fks.has("private_tournaments->competition_instances"));
+  check("player_game_ratings FK to users", fks.has("player_game_ratings->users"));
+  check("player_rating_events FK to matches_history", fks.has("player_rating_events->matches_history"));
+  check("player_rating_events FK to users", fks.has("player_rating_events->users"));
 
   // 4. Verify Constraint Validation Status (All CHECK and FK constraints MUST be convalidated = true)
   const validationRes = await pool.query(`
@@ -463,7 +514,9 @@ async function verifySchema(pool: Pool): Promise<void> {
       'sandbox_settlements',
       'support_threads',
       'support_messages',
-      'private_tournaments'
+      'private_tournaments',
+      'player_game_ratings',
+      'player_rating_events'
     )
       AND contype IN ('c', 'f')
   `);
@@ -515,6 +568,17 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("Check 'private_tournaments_entry_fee_check' exists", checkNames.has("private_tournaments.private_tournaments_entry_fee_check"));
   check("Check 'private_tournaments_prize_pool_check' exists", checkNames.has("private_tournaments.private_tournaments_prize_pool_check"));
   check("Check 'private_tournaments_expires_check' exists", checkNames.has("private_tournaments.private_tournaments_expires_check"));
+  check("Check 'player_game_ratings_rating_check' exists", checkNames.has("player_game_ratings.player_game_ratings_rating_check"));
+  check("Check 'player_game_ratings_rd_check' exists", checkNames.has("player_game_ratings.player_game_ratings_rd_check"));
+  check("Check 'player_game_ratings_peak_check' exists", checkNames.has("player_game_ratings.player_game_ratings_peak_check"));
+  check("Check 'player_game_ratings_counts_check' exists", checkNames.has("player_game_ratings.player_game_ratings_counts_check"));
+  check("Check 'player_game_ratings_streak_check' exists", checkNames.has("player_game_ratings.player_game_ratings_streak_check"));
+  check("Check 'player_rating_events_source_check' exists", checkNames.has("player_rating_events.player_rating_events_source_check"));
+  check("Check 'player_rating_events_outcome_check' exists", checkNames.has("player_rating_events.player_rating_events_outcome_check"));
+  check("Check 'player_rating_events_rating_range_check' exists", checkNames.has("player_rating_events.player_rating_events_rating_range_check"));
+  check("Check 'player_rating_events_delta_check' exists", checkNames.has("player_rating_events.player_rating_events_delta_check"));
+  check("Check 'player_rating_events_rd_range_check' exists", checkNames.has("player_rating_events.player_rating_events_rd_range_check"));
+  check("Check 'player_rating_events_distinct_players_check' exists", checkNames.has("player_rating_events.player_rating_events_distinct_players_check"));
 
   // 5. Verify Indexes
   const idxRes = await pool.query(`
@@ -563,6 +627,11 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("Index 'idx_matches_p2_created_id' exists on matches_history", indexes.has("matches_history.idx_matches_p2_created_id"));
   check("Partial index 'idx_matches_input_logs_prune' exists on matches_history", indexes.has("matches_history.idx_matches_input_logs_prune"));
   check("Index 'idx_comp_part_user_registered' exists on competition_participants", indexes.has("competition_participants.idx_comp_part_user_registered"));
+  check("Partial index 'idx_player_game_ratings_leaderboard' exists on player_game_ratings", indexes.has("player_game_ratings.idx_player_game_ratings_leaderboard"));
+  check("Index 'idx_player_game_ratings_user' exists on player_game_ratings", indexes.has("player_game_ratings.idx_player_game_ratings_user"));
+  check("Unique index 'uq_player_rating_events_match_user' exists on player_rating_events", indexes.has("player_rating_events.uq_player_rating_events_match_user"));
+  check("Index 'idx_player_rating_events_user_game_created' exists on player_rating_events", indexes.has("player_rating_events.idx_player_rating_events_user_game_created"));
+  check("Index 'idx_player_rating_events_match' exists on player_rating_events", indexes.has("player_rating_events.idx_player_rating_events_match"));
 
   // 6. Verify Trigger & Function
   const triggerRes = await pool.query(`
@@ -990,7 +1059,46 @@ async function verifySchema(pool: Pool): Promise<void> {
   );
   check("DML smoke: private_tournaments row inserted", true);
 
+  // 11h. Player game ratings & rating events smoke + constraint tests
+  await pool.query(
+    `INSERT INTO player_game_ratings (user_id, game_id, rating, rating_deviation, peak_rating, games_played, wins, losses, draws, current_streak, best_streak, last_match_at)
+     VALUES ($1, 'space-blaster', 1242, 290.5, 1242, 1, 1, 0, 0, 1, 1, NOW())`,
+    [testUserId],
+  );
+  await pool.query(
+    `INSERT INTO player_rating_events (id, match_id, user_id, opponent_id, game_id, source, outcome, rating_before, rating_after, rating_delta, rd_before, rd_after, opponent_rating_before)
+     VALUES ($1, $2, $3, $4, 'space-blaster', 'CASUAL_PVP', 'win', 1200, 1242, 42, 350, 290.5, 1200)`,
+    [`re_smoke_${ts}`, matchCoinsId, testUserId, testOpponentId],
+  );
+  check("DML smoke: player_game_ratings and player_rating_events rows inserted", true);
+
+  let badRatingRejected = false;
+  try {
+    await pool.query(
+      `INSERT INTO player_game_ratings (user_id, game_id, rating, rating_deviation, peak_rating, games_played, wins, losses, draws)
+       VALUES ($1, 'cyber-hopper', 50, 350, 1200, 0, 0, 0, 0)`,
+      [testOpponentId],
+    );
+  } catch {
+    badRatingRejected = true;
+  }
+  check("DML constraint: player_game_ratings rejects out-of-range rating (< 100)", badRatingRejected);
+
+  let dupRatingEventRejected = false;
+  try {
+    await pool.query(
+      `INSERT INTO player_rating_events (id, match_id, user_id, opponent_id, game_id, source, outcome, rating_before, rating_after, rating_delta, rd_before, rd_after, opponent_rating_before)
+       VALUES ($1, $2, $3, $4, 'space-blaster', 'CASUAL_PVP', 'win', 1200, 1242, 42, 350, 290.5, 1200)`,
+      [`re_smoke_dup_${ts}`, matchCoinsId, testUserId, testOpponentId],
+    );
+  } catch {
+    dupRatingEventRejected = true;
+  }
+  check("DML constraint: duplicate (match_id, user_id) in player_rating_events rejected", dupRatingEventRejected);
+
   // Clean up smoke rows in proper foreign key order
+  await pool.query(`DELETE FROM player_rating_events WHERE match_id = $1`, [matchCoinsId]);
+  await pool.query(`DELETE FROM player_game_ratings WHERE user_id IN ($1, $2)`, [testUserId, testOpponentId]);
   await pool.query(`DELETE FROM private_tournaments WHERE id = $1`, [privSmokeId]);
   await pool.query(`DELETE FROM support_messages WHERE thread_id = $1`, [supportThreadId]);
   await pool.query(`DELETE FROM support_threads WHERE id = $1`, [supportThreadId]);

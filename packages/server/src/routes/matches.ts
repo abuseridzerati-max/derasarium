@@ -153,10 +153,31 @@ matchesRouter.get("/history", attachSession, requireAuth, matchHistoryLimiter, a
   const pageRows = hasMore ? queryResult.rows.slice(0, limit) : queryResult.rows;
 
   const opponentIds = [...new Set(pageRows.map((m) => (m.player1_id === userId ? m.player2_id : m.player1_id)))];
-  const opponentRows = opponentIds.length
-    ? await db.select({ id: users.id, username: users.username }).from(users).where(inArray(users.id, opponentIds))
-    : [];
+  const matchIds = pageRows.map((m) => m.id);
+  const [opponentRows, ratingEventRows] = await Promise.all([
+    opponentIds.length
+      ? db.select({ id: users.id, username: users.username }).from(users).where(inArray(users.id, opponentIds))
+      : Promise.resolve([]),
+    matchIds.length
+      ? pool.query<{ match_id: string; rating_before: number; rating_after: number; rating_delta: number }>(
+          `SELECT match_id, rating_before, rating_after, rating_delta
+           FROM player_rating_events
+           WHERE user_id = $1 AND match_id = ANY($2::text[])`,
+          [userId, matchIds],
+        )
+      : Promise.resolve({ rows: [] }),
+  ]);
   const opponentById = new Map(opponentRows.map((u) => [u.id, u.username]));
+  const ratingChangeByMatchId = new Map(
+    ratingEventRows.rows.map((r) => [
+      r.match_id,
+      {
+        before: Number(r.rating_before),
+        after: Number(r.rating_after),
+        delta: Number(r.rating_delta),
+      },
+    ]),
+  );
 
   const matches: MatchHistoryItem[] = pageRows.map((m) => {
     const isP1 = m.player1_id === userId;
@@ -208,6 +229,7 @@ matchesRouter.get("/history", attachSession, requireAuth, matchHistoryLimiter, a
       endedAt: endedAtIso,
       competitionInstanceId: m.competition_instance_id ?? null,
       coinsOutcome,
+      ratingChange: ratingChangeByMatchId.get(m.id) ?? null,
     };
   });
 

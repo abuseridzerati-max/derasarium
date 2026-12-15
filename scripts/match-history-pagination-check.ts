@@ -158,22 +158,22 @@ check(
 
 const journal = JSON.parse(readUtf8("packages/server/drizzle/meta/_journal.json"));
 check(
-  "_journal.json registers 21 migrations ending with idx 20 (0020_match_history_indexes)",
+  "_journal.json registers idx 20 (0020_match_history_indexes) in the migration chain",
   Array.isArray(journal.entries) &&
-    journal.entries.length === 21 &&
+    journal.entries.length >= 21 &&
     journal.entries[20]?.idx === 20 &&
     journal.entries[20]?.tag === "0020_match_history_indexes",
-  `length=${journal.entries?.length}, last=${journal.entries?.at(-1)?.tag}`,
+  `length=${journal.entries?.length}, idx20=${journal.entries?.[20]?.tag}`,
 );
 
 const deployDoc = readUtf8("docs/DEPLOYMENT.md");
 const archDoc = readUtf8("docs/ARCHITECTURE.md");
 check(
-  "docs/DEPLOYMENT.md and docs/ARCHITECTURE.md reference 21 migrations and 0020_match_history_indexes",
-  deployDoc.includes("0020_match_history_indexes") &&
-    deployDoc.includes("21") &&
+  "docs/DEPLOYMENT.md and docs/ARCHITECTURE.md reflect the current migration head and 0020 match history indexes",
+  deployDoc.includes(String(journal.entries.length)) &&
+    deployDoc.includes(String(journal.entries.at(-1)?.tag ?? "")) &&
     archDoc.includes("0020_match_history_indexes") &&
-    archDoc.includes("21"),
+    archDoc.includes(String(journal.entries.length)),
 );
 
 // 7. Client UI pagination, tabs, English-only copy & DESIGN.md static guards

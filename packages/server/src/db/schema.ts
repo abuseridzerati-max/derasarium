@@ -1,4 +1,4 @@
-import { boolean, bigserial, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
+import { boolean, bigserial, check, doublePrecision, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
 export const users = pgTable("users", {
@@ -714,3 +714,109 @@ export const privateTournaments = pgTable(
 
 export type PrivateTournamentRecord = typeof privateTournaments.$inferSelect;
 export type NewPrivateTournamentRecord = typeof privateTournaments.$inferInsert;
+
+// ===========================================================================
+// Per-Game Glicko-1 Player Ratings & History (Migration 0021)
+// ===========================================================================
+
+export const playerGameRatings = pgTable(
+  "player_game_ratings",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    gameId: text("game_id").notNull(),
+    rating: integer("rating").notNull().default(1200),
+    ratingDeviation: doublePrecision("rating_deviation").notNull().default(350),
+    peakRating: integer("peak_rating").notNull().default(1200),
+    gamesPlayed: integer("games_played").notNull().default(0),
+    wins: integer("wins").notNull().default(0),
+    losses: integer("losses").notNull().default(0),
+    draws: integer("draws").notNull().default(0),
+    currentStreak: integer("current_streak").notNull().default(0),
+    bestStreak: integer("best_streak").notNull().default(0),
+    lastMatchAt: timestamp("last_match_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.userId, t.gameId] }),
+    leaderboardIdx: index("idx_player_game_ratings_leaderboard")
+      .on(t.gameId, t.rating, t.wins)
+      .where(sql`${t.gamesPlayed} >= 1`),
+    userIdx: index("idx_player_game_ratings_user").on(t.userId),
+    ratingCheck: check("player_game_ratings_rating_check", sql`${t.rating} >= 100 and ${t.rating} <= 3500`),
+    rdCheck: check(
+      "player_game_ratings_rd_check",
+      sql`${t.ratingDeviation} >= 45 and ${t.ratingDeviation} <= 350`,
+    ),
+    peakCheck: check(
+      "player_game_ratings_peak_check",
+      sql`${t.peakRating} >= ${t.rating} and ${t.peakRating} <= 3500`,
+    ),
+    countsCheck: check(
+      "player_game_ratings_counts_check",
+      sql`${t.gamesPlayed} >= 0 and ${t.wins} >= 0 and ${t.losses} >= 0 and ${t.draws} >= 0 and ${t.gamesPlayed} = ${t.wins} + ${t.losses} + ${t.draws}`,
+    ),
+    streakCheck: check("player_game_ratings_streak_check", sql`${t.bestStreak} >= 0`),
+  }),
+);
+
+export const playerRatingEvents = pgTable(
+  "player_rating_events",
+  {
+    id: text("id").primaryKey(),
+    matchId: text("match_id")
+      .notNull()
+      .references(() => matchesHistory.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    opponentId: text("opponent_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    gameId: text("game_id").notNull(),
+    source: varchar("source", { length: 24 }).notNull(),
+    outcome: varchar("outcome", { length: 12 }).notNull(),
+    ratingBefore: integer("rating_before").notNull(),
+    ratingAfter: integer("rating_after").notNull(),
+    ratingDelta: integer("rating_delta").notNull(),
+    rdBefore: doublePrecision("rd_before").notNull(),
+    rdAfter: doublePrecision("rd_after").notNull(),
+    opponentRatingBefore: integer("opponent_rating_before").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    matchUserUnique: uniqueIndex("uq_player_rating_events_match_user").on(t.matchId, t.userId),
+    userGameCreatedIdx: index("idx_player_rating_events_user_game_created").on(
+      t.userId,
+      t.gameId,
+      t.createdAt,
+      t.id,
+    ),
+    matchIdx: index("idx_player_rating_events_match").on(t.matchId),
+    sourceCheck: check("player_rating_events_source_check", sql`${t.source} in ('CASUAL_PVP', 'TOURNAMENT')`),
+    outcomeCheck: check("player_rating_events_outcome_check", sql`${t.outcome} in ('win', 'loss', 'draw')`),
+    ratingRangeCheck: check(
+      "player_rating_events_rating_range_check",
+      sql`${t.ratingBefore} >= 100 and ${t.ratingBefore} <= 3500 and ${t.ratingAfter} >= 100 and ${t.ratingAfter} <= 3500 and ${t.opponentRatingBefore} >= 100 and ${t.opponentRatingBefore} <= 3500`,
+    ),
+    deltaCheck: check(
+      "player_rating_events_delta_check",
+      sql`${t.ratingDelta} = ${t.ratingAfter} - ${t.ratingBefore} and ${t.ratingDelta} >= -200 and ${t.ratingDelta} <= 200`,
+    ),
+    rdRangeCheck: check(
+      "player_rating_events_rd_range_check",
+      sql`${t.rdBefore} >= 45 and ${t.rdBefore} <= 350 and ${t.rdAfter} >= 45 and ${t.rdAfter} <= 350`,
+    ),
+    distinctPlayersCheck: check(
+      "player_rating_events_distinct_players_check",
+      sql`${t.userId} <> ${t.opponentId}`,
+    ),
+  }),
+);
+
+export type PlayerGameRatingRecord = typeof playerGameRatings.$inferSelect;
+export type NewPlayerGameRatingRecord = typeof playerGameRatings.$inferInsert;
+export type PlayerRatingEventRecord = typeof playerRatingEvents.$inferSelect;
+export type NewPlayerRatingEventRecord = typeof playerRatingEvents.$inferInsert;

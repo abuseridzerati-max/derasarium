@@ -1,7 +1,13 @@
 import { logger } from '../utils/safeLogger';
 import { randomInt } from "node:crypto";
-import { GAME_MANIFESTS, type JoinQueuePayload, type QueueStateEntry } from "@fugluck/shared";
+import { GAME_MANIFESTS, type JoinQueuePayload, type QueueStateEntry, type RatingTierId } from "@fugluck/shared";
 import type { MatchmakingSocket } from "./socketAuth";
+
+export type QueueRatingMeta = {
+  rating: number;
+  ratingTier: RatingTierId;
+  ratingProvisional: boolean;
+};
 
 export type QueueEntry = {
   socket: MatchmakingSocket;
@@ -11,6 +17,9 @@ export type QueueEntry = {
   currency: "COINS";
   stake: number;
   queuedAt?: number;
+  rating?: number;
+  ratingTier?: RatingTierId;
+  ratingProvisional?: boolean;
 };
 
 export type LaunchMatchResult = {
@@ -22,6 +31,7 @@ export type JoinQueueDeps = {
   isUserBusy?: (userId: string) => boolean;
   launchMatch?: (gameId: string, a: QueueEntry, b: QueueEntry) => Promise<LaunchMatchResult>;
   clearPendingInvites?: (a: MatchmakingSocket, b: MatchmakingSocket) => void;
+  getPlayerQueueRating?: (userId: string, gameId: string) => Promise<QueueRatingMeta | null>;
 };
 
 export class QueueSeekConflictError extends Error {
@@ -165,6 +175,13 @@ export function getPublicQueueState(): QueueStateEntry[] {
         currency: e.currency,
         stake: e.stake,
         queuedAt: e.queuedAt ?? Date.now(),
+        ...(e.rating !== undefined
+          ? {
+              rating: e.rating,
+              ratingTier: e.ratingTier,
+              ratingProvisional: e.ratingProvisional,
+            }
+          : {}),
       });
     }
   }
@@ -180,6 +197,7 @@ export function enqueue(
   socket: MatchmakingSocket,
   currency: "COINS" = "COINS",
   stake: number = 0,
+  ratingMeta?: QueueRatingMeta | null,
 ): void {
   if (currency !== "COINS") throw new Error("UNSUPPORTED_CURRENCY");
   const key = makeQueueKey(gameId, currency, stake);
@@ -198,6 +216,13 @@ export function enqueue(
     currency,
     stake,
     queuedAt: Date.now(),
+    ...(ratingMeta
+      ? {
+          rating: ratingMeta.rating,
+          ratingTier: ratingMeta.ratingTier,
+          ratingProvisional: ratingMeta.ratingProvisional,
+        }
+      : {}),
   };
   withoutStale.push(entry);
   queues.set(key, withoutStale);
@@ -370,6 +395,16 @@ export async function handleJoinQueue(
     return;
   }
 
+  // Look up registered player's rating before taking the in-memory pairing lock.
+  let ratingMeta: QueueRatingMeta | null = null;
+  if (!socket.data.isGuest && deps.getPlayerQueueRating) {
+    try {
+      ratingMeta = await deps.getPlayerQueueRating(userId, payload.gameId);
+    } catch {
+      ratingMeta = null;
+    }
+  }
+
   await withPairingLock(async () => {
     if (!socket.connected) return;
 
@@ -383,7 +418,7 @@ export async function handleJoinQueue(
     pruneUnavailableInBucket(key, deps.isUserBusy);
 
     try {
-      enqueue(payload.gameId, socket, currency, stake);
+      enqueue(payload.gameId, socket, currency, stake, ratingMeta);
     } catch (err) {
       if (err instanceof QueueSeekConflictError) {
         socket.emit("queueError", { message: err.message });

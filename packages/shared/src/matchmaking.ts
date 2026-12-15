@@ -1,4 +1,5 @@
 import type { AuthorityBinding, AuthorityControls, AuthoritySnapshot, AuthorityOutcome } from './authority';
+import type { MatchRatingChange, RatingTierId } from './ratings';
 import type { SupportTypingPayload, SupportUpdatePayload } from './support';
 import type {
   LexiDuelEndedPayload,
@@ -109,6 +110,8 @@ export type MatchResolvedPayload = {
   reason?: string;
   // Structured abort reason code for client localization.
   abortCode?: MatchAbortCode;
+  // Personalized per-game Glicko-1 rating update (present only for rated PvP matches).
+  ratingChange?: MatchRatingChange;
 };
 
 // Evidence-only — logged server-side, never affects a casual match outcome.
@@ -162,6 +165,9 @@ export type QueueStateEntry = {
   currency: "COINS";
   stake: number;
   queuedAt: number;
+  rating?: number;
+  ratingTier?: RatingTierId;
+  ratingProvisional?: boolean;
 };
 
 export type QueueStateUpdatePayload = {

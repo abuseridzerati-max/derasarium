@@ -1,7 +1,8 @@
 import { Router } from "express";
-import type { PersonalBestsResponse } from "@fugluck/shared";
+import { GAME_MANIFEST_MAP, type PersonalBestsResponse } from "@fugluck/shared";
 import { attachSession, requireAuth } from "../auth/middleware";
 import { pool } from "../db/client";
+import { getUserGameRatingHistory, getUserRatingsSummary } from "../ratings/ratingService";
 import { createRateLimiterMiddleware } from "../utils/rateLimiter";
 import { logger } from "../utils/safeLogger";
 
@@ -65,5 +66,44 @@ usersRouter.get("/me/personal-bests", attachSession, requireAuth, personalBestsL
   } catch (err) {
     logger.error("[users] Failed to fetch personal bests:", err);
     res.status(500).json({ error: "Failed to load personal bests." });
+  }
+});
+
+/**
+ * GET /api/users/me/ratings
+ * Authenticated endpoint returning per-game Glicko-1 ratings and overall summary.
+ */
+usersRouter.get("/me/ratings", attachSession, requireAuth, personalBestsLimiter, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const payload = await getUserRatingsSummary(req.userId!);
+    res.json(payload);
+  } catch (err) {
+    logger.error("[users] Failed to fetch ratings:", err);
+    res.status(500).json({ error: "Failed to load ratings." });
+  }
+});
+
+/**
+ * GET /api/users/me/ratings/:gameId/history?limit=30
+ * Authenticated endpoint returning recent rating history events for a single game,
+ * strictly scoped to req.userId.
+ */
+usersRouter.get("/me/ratings/:gameId/history", attachSession, requireAuth, personalBestsLimiter, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const gameId = String(req.params.gameId ?? "").trim();
+    if (!gameId || !GAME_MANIFEST_MAP[gameId]) {
+      res.status(400).json({ error: "Unknown gameId." });
+      return;
+    }
+
+    const parsedLimit = Number.parseInt(String(req.query.limit ?? "30"), 10);
+    const limit = Number.isFinite(parsedLimit) ? Math.min(50, Math.max(1, parsedLimit)) : 30;
+    const payload = await getUserGameRatingHistory(req.userId!, gameId, limit);
+    res.json(payload);
+  } catch (err) {
+    logger.error("[users] Failed to fetch rating history:", err);
+    res.status(500).json({ error: "Failed to load rating history." });
   }
 });

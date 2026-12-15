@@ -4,6 +4,7 @@ import { getGameTitle, type QueueStateEntry, type ServerToClientEvents, type Cli
 import { io, type Socket } from 'socket.io-client'
 import { useAuth } from '../auth/AuthContext'
 import { API_URL } from '../lib/api'
+import { RatingBadge } from './RatingBadge'
 
 type LiveQueueListProps = {
   onFindOpponent: (id: string, title: string, stake?: number, currency?: 'COINS') => void
@@ -304,6 +305,14 @@ export default function LiveQueueList({ onFindOpponent }: LiveQueueListProps) {
                       }}
                     >
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{entry.username}</span>
+                      {typeof entry.rating === 'number' && (
+                        <RatingBadge
+                          rating={entry.rating}
+                          tier={entry.ratingTier}
+                          provisional={entry.ratingProvisional}
+                          compact
+                        />
+                      )}
                       {isSelf && (
                         <span
                           style={{

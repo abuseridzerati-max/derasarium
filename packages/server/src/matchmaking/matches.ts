@@ -23,6 +23,7 @@ import {
   type RematchLaunchOutcome,
   type RematchLaunchParams,
 } from "./rematch";
+import { applyMatchRatingInTransaction } from "../ratings/ratingService";
 
 let historyTableEnsured = false;
 export async function ensureMatchesHistoryTable() {
@@ -538,7 +539,28 @@ async function emitResolved(
         })
         .where(eq(matchesHistory.id, match.id));
 
-      return { p1Balances, p2Balances };
+      const isRatedCasualPvp =
+        match.mode === "PvP" &&
+        !abortInfo &&
+        !p1.socket.data.isGuest &&
+        !p2.socket.data.isGuest &&
+        finalStatus !== "ABORTED" &&
+        finalStatus !== "VOIDED" &&
+        finalStatus !== "INTERRUPTED" &&
+        (outcome.a === "win" || outcome.b === "win" || outcome.a === "draw");
+
+      const ratingResult = isRatedCasualPvp
+        ? await applyMatchRatingInTransaction(tx, {
+            matchId: match.id,
+            gameId: match.gameId,
+            player1Id: p1.userId,
+            player2Id: p2.userId,
+            outcome: outcome.a === "win" ? "p1_win" : outcome.b === "win" ? "p2_win" : "draw",
+            source: "CASUAL_PVP",
+          })
+        : null;
+
+      return { p1Balances, p2Balances, ratingResult };
     });
 
     // A concurrent duplicate resolver that observes a terminal row must not
@@ -606,6 +628,7 @@ async function emitResolved(
             }
           : {}),
         ...(abortInfo ? { reason: abortInfo.reason, abortCode: abortInfo.abortCode } : {}),
+        ...(balances.ratingResult?.p1 ? { ratingChange: balances.ratingResult.p1 } : {}),
       });
     }
     if (p2.socket.connected) {
@@ -630,6 +653,7 @@ async function emitResolved(
             }
           : {}),
         ...(abortInfo ? { reason: abortInfo.reason, abortCode: abortInfo.abortCode } : {}),
+        ...(balances.ratingResult?.p2 ? { ratingChange: balances.ratingResult.p2 } : {}),
       });
     }
   } catch (err) {

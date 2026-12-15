@@ -3,6 +3,7 @@ import { getAvailableGenres } from '@fugluck/shared'
 import { CLIENT_GAME_PLUGIN_LIST } from '../games/registry'
 import { engineLabel } from '../lib/format'
 import { usePersonalBests } from '../lib/usePersonalBests'
+import { usePlayerRatings } from '../lib/usePlayerRatings'
 import GameCard from './GameCard'
 import { GamepadIcon, SearchIcon, TrophyIcon } from './icons'
 
@@ -27,6 +28,7 @@ export default function TrendingArena({
 }: TrendingArenaProps) {
   const { t } = useTranslation()
   const { bests } = usePersonalBests()
+  const { ratings } = usePlayerRatings()
 
   const trimmedQuery = searchQuery.trim().toLowerCase()
 
@@ -166,6 +168,7 @@ export default function TrendingArena({
                     thumbnailKey={manifest.thumbnail}
                     certified
                     personalBest={bests[manifest.id]}
+                    playerRating={ratings[manifest.id]}
                     loading={loadingGameId === manifest.id}
                     onOpenCompetitions={() => onOpenCompetitions(manifest.id, manifest.title)}
                   />
@@ -196,6 +199,7 @@ export default function TrendingArena({
                     tagline={manifest.tagline}
                     thumbnailKey={manifest.thumbnail}
                     personalBest={bests[manifest.id]}
+                    playerRating={ratings[manifest.id]}
                     loading={loadingGameId === manifest.id}
                     onOpenCompetitions={() => onOpenCompetitions(manifest.id, manifest.title)}
                   />

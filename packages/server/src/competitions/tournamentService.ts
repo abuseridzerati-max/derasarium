@@ -10,6 +10,7 @@ import { coinTournamentsEnabled, createTournamentInstance, currentTournamentConf
 import { consumeTournamentTicket, recordStandardQualification, replaceTournamentTickets, ticketForJoin } from './tournamentQualification';
 import { seedBracket } from './tournamentRules';
 import { allowedMockUser, isMockTemplate, stagingMockAction } from '../config/stagingMockCommercial';
+import { applyMatchRatingInTransaction } from '../ratings/ratingService';
 
 function domainError(code:string){return Object.assign(new Error(code),{code});}
 const recoveryWarnings=new Set<string>();
@@ -246,7 +247,7 @@ export class TournamentService {
   }
   async applyDecision(runId:string):Promise<AuthorityOutcome>{
     const instanceId=await tournamentTx(async c=>{
-      const d=(await c.query(`SELECT d.*,r.instance_id,r.bracket_match_id,r.match_id,r.bracket_attempt FROM competition_authority_decisions d JOIN competition_authority_runs r ON r.id=d.run_id WHERE d.run_id=$1`,[runId])).rows[0];
+      const d=(await c.query(`SELECT d.*,r.instance_id,r.bracket_match_id,r.match_id,r.bracket_attempt,r.game_id FROM competition_authority_decisions d JOIN competition_authority_runs r ON r.id=d.run_id WHERE d.run_id=$1`,[runId])).rows[0];
       if(!d?.bracket_match_id)throw domainError('BRACKET_DECISION_REQUIRED');
       const root=(await c.query('SELECT * FROM competition_tournaments WHERE instance_id=$1 FOR UPDATE',[d.instance_id])).rows[0];
       const match=(await c.query('SELECT * FROM competition_bracket_matches WHERE id=$1 FOR UPDATE',[d.bracket_match_id])).rows[0];
@@ -274,6 +275,17 @@ export class TournamentService {
           await c.query(`UPDATE competition_bracket_matches SET ${column}=$4 WHERE instance_id=$1 AND round=$2 AND position=$3 AND ${column} IS NULL`,[d.instance_id,match.round+1,Math.floor(match.position/2),d.winner_user_id]);
           await c.query("UPDATE competition_bracket_matches SET state='READY' WHERE instance_id=$1 AND state='WAITING' AND player1_id IS NOT NULL AND player2_id IS NOT NULL",[d.instance_id]);
         }
+      }
+      if(d.kind==='WIN'||d.kind==='FORFEIT'||d.kind==='DRAW'){
+        const ratingOutcome=d.kind==='DRAW'?'draw':d.winner_user_id===match.player1_id?'p1_win':'p2_win';
+        await applyMatchRatingInTransaction(c,{
+          matchId:d.match_id,
+          gameId:d.game_id,
+          player1Id:match.player1_id,
+          player2Id:match.player2_id,
+          outcome:ratingOutcome,
+          source:'TOURNAMENT',
+        });
       }
       await c.query('UPDATE competition_authority_decisions SET applied_at=COALESCE(applied_at,now()) WHERE run_id=$1',[runId]);
       return d.instance_id as string;

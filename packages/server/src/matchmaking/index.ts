@@ -48,6 +48,7 @@ import { lexiduelPvpRuntime } from "./lexiduelPvp";
 import { peakguessPvpRuntime } from "./peakguessPvp";
 import { turnBasedPvpRuntime } from "./turnBasedPvp";
 import { rematchManager } from "./rematch";
+import { getUserGameRatingForQueue } from "../ratings/ratingService";
 
 import { checkSocketRateLimit } from "../utils/rateLimiter";
 import { socketIoCorsOptions, isOriginAllowed } from "../config/cors";
@@ -134,6 +135,7 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
         isUserBusy: isUserInActiveOrInFlightMatch,
         clearPendingInvites: clearPendingInvitesForMatchStart,
         launchMatch: (gameId, a, b) => createMatchForQueue(gameId, a, b, generateSeed()),
+        getPlayerQueueRating: getUserGameRatingForQueue,
       });
     });
 

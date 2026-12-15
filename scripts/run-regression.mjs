@@ -15,7 +15,7 @@ const readOnlyChecks = new Set([
   'game-module-lifecycle-check.ts', 'game-plugin-contract-check.ts', 'i18n-check.ts', 'input-validation-check.ts',
   'match-history-pagination-check.ts',
   'password-policy-check.ts', 'password-security-check.ts', 'private-tournaments-check.ts', 'proxy-rate-limit-check.ts',
-  'rate-limit-check.ts', 'registration-verification-check.ts', 'regression-runner-check.ts',
+  'rate-limit-check.ts', 'ratings-check.ts', 'registration-verification-check.ts', 'regression-runner-check.ts',
   'rematch-challenge-check.ts',
   'repo-invariants-check.ts', 'request-logging-audit-check.ts', 'score-validation-check.ts', 'sql-injection-check.ts',
   'staging-readiness-check.ts', 'support-chat-check.ts', 'test-database-safety-check.ts', 'tournament-rules-check.ts',

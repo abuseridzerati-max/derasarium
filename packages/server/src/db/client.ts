@@ -158,6 +158,54 @@ export async function ensureUserSchema() {
           CREATE INDEX IF NOT EXISTS idx_comp_part_user_registered ON competition_participants (user_id, registered_at DESC, instance_id DESC);
         END IF;
       END $$;
+      CREATE TABLE IF NOT EXISTS player_game_ratings (
+        user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        game_id text NOT NULL,
+        rating integer NOT NULL DEFAULT 1200 CHECK (rating >= 100 AND rating <= 3500),
+        rating_deviation double precision NOT NULL DEFAULT 350 CHECK (rating_deviation >= 45 AND rating_deviation <= 350),
+        peak_rating integer NOT NULL DEFAULT 1200 CHECK (peak_rating >= rating AND peak_rating <= 3500),
+        games_played integer NOT NULL DEFAULT 0,
+        wins integer NOT NULL DEFAULT 0,
+        losses integer NOT NULL DEFAULT 0,
+        draws integer NOT NULL DEFAULT 0,
+        current_streak integer NOT NULL DEFAULT 0,
+        best_streak integer NOT NULL DEFAULT 0 CHECK (best_streak >= 0),
+        last_match_at timestamp with time zone,
+        created_at timestamp with time zone NOT NULL DEFAULT now(),
+        updated_at timestamp with time zone NOT NULL DEFAULT now(),
+        PRIMARY KEY (user_id, game_id),
+        CHECK (games_played >= 0 AND wins >= 0 AND losses >= 0 AND draws >= 0 AND games_played = wins + losses + draws)
+      );
+      CREATE INDEX IF NOT EXISTS idx_player_game_ratings_leaderboard ON player_game_ratings (game_id, rating DESC, wins DESC) WHERE (games_played >= 1);
+      CREATE INDEX IF NOT EXISTS idx_player_game_ratings_user ON player_game_ratings (user_id);
+      DO $$
+      BEGIN
+        IF to_regclass('public.matches_history') IS NOT NULL THEN
+          CREATE TABLE IF NOT EXISTS player_rating_events (
+            id text PRIMARY KEY NOT NULL,
+            match_id text NOT NULL REFERENCES matches_history(id) ON DELETE CASCADE,
+            user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            opponent_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            game_id text NOT NULL,
+            source varchar(24) NOT NULL CHECK (source IN ('CASUAL_PVP', 'TOURNAMENT')),
+            outcome varchar(12) NOT NULL CHECK (outcome IN ('win', 'loss', 'draw')),
+            rating_before integer NOT NULL,
+            rating_after integer NOT NULL,
+            rating_delta integer NOT NULL,
+            rd_before double precision NOT NULL,
+            rd_after double precision NOT NULL,
+            opponent_rating_before integer NOT NULL,
+            created_at timestamp with time zone NOT NULL DEFAULT now(),
+            CHECK (rating_before >= 100 AND rating_before <= 3500 AND rating_after >= 100 AND rating_after <= 3500 AND opponent_rating_before >= 100 AND opponent_rating_before <= 3500),
+            CHECK (rating_delta = rating_after - rating_before AND rating_delta >= -200 AND rating_delta <= 200),
+            CHECK (rd_before >= 45 AND rd_before <= 350 AND rd_after >= 45 AND rd_after <= 350),
+            CHECK (user_id <> opponent_id)
+          );
+          CREATE UNIQUE INDEX IF NOT EXISTS uq_player_rating_events_match_user ON player_rating_events (match_id, user_id);
+          CREATE INDEX IF NOT EXISTS idx_player_rating_events_user_game_created ON player_rating_events (user_id, game_id, created_at DESC, id DESC);
+          CREATE INDEX IF NOT EXISTS idx_player_rating_events_match ON player_rating_events (match_id);
+        END IF;
+      END $$;
     `);
     schemaEnsured = true;
   } catch (err) {
