@@ -49,6 +49,11 @@ import {
   sendPasswordResetEmail,
   sendVerificationOtpEmail,
 } from "../email/emailService";
+import {
+  recordOtpVerifiedAnalytics,
+  recordReturnActivity,
+  recordSignupAnalytics,
+} from "../analytics/productEvents";
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,20}$/;
 
@@ -426,7 +431,7 @@ authRouter.post("/register/verify-code", registerVerifyCodeLimiter, async (req, 
 });
 
 authRouter.post("/signup", authLimiter, async (req, res) => {
-  const { username, password, email, acceptedPolicies, verificationToken } = req.body ?? {};
+  const { username, password, email, acceptedPolicies, verificationToken, attributedGameId } = req.body ?? {};
 
   // Validate all user-entered fields BEFORE consuming the email verification token
   // so players who hit a taken username or policy error can fix it without re-verifying.
@@ -575,6 +580,8 @@ authRouter.post("/signup", authLimiter, async (req, res) => {
     return;
   }
 
+  await recordSignupAnalytics(createdUser.id, attributedGameId);
+
   setSessionCookie(res, createdUser);
 
   res.status(201).json({
@@ -619,6 +626,8 @@ authRouter.post("/verify-email", authLimiter, async (req, res) => {
     res.status(400).json({ error: "Invalid or expired verification token." });
     return;
   }
+
+  await recordOtpVerifiedAnalytics(verifiedUser.id);
 
   res.json({
     message: "Email verified successfully.",
@@ -763,6 +772,8 @@ authRouter.post("/login", authLimiter, async (req, res) => {
     return;
   }
 
+  await recordReturnActivity(user.id, "login");
+
   setSessionCookie(res, user);
   res.json({ user: await toPublicUser(user) });
 });
@@ -778,6 +789,9 @@ authRouter.get("/me", attachSession, requireAuth, async (req, res) => {
   if (!user) {
     res.status(401).json({ error: "Not authenticated" });
     return;
+  }
+  if (user.status === "active") {
+    await recordReturnActivity(user.id, "me");
   }
   res.json({ user: await toPublicUser(user) });
 });

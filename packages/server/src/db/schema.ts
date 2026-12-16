@@ -820,3 +820,41 @@ export type PlayerGameRatingRecord = typeof playerGameRatings.$inferSelect;
 export type NewPlayerGameRatingRecord = typeof playerGameRatings.$inferInsert;
 export type PlayerRatingEventRecord = typeof playerRatingEvents.$inferSelect;
 export type NewPlayerRatingEventRecord = typeof playerRatingEvents.$inferInsert;
+
+export const productEvents = pgTable(
+  "product_events",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    eventName: varchar("event_name", { length: 40 }).notNull(),
+    gameId: text("game_id"),
+    matchId: text("match_id").references(() => matchesHistory.id, { onDelete: "set null" }),
+    dedupeKey: varchar("dedupe_key", { length: 160 }),
+    metadata: jsonb("metadata").notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    eventCreatedIdx: index("idx_product_events_event_created").on(t.eventName, t.createdAt),
+    gameEventCreatedIdx: index("idx_product_events_game_event_created").on(t.gameId, t.eventName, t.createdAt),
+    userEventCreatedIdx: index("idx_product_events_user_event_created").on(t.userId, t.eventName, t.createdAt),
+    gameUserCompletedIdx: index("idx_product_events_game_user_completed")
+      .on(t.gameId, t.userId, t.createdAt)
+      .where(sql`${t.gameId} is not null and ${t.eventName} = 'match_completed'`),
+    dedupeKeyUnique: uniqueIndex("uq_product_events_dedupe_key")
+      .on(t.dedupeKey)
+      .where(sql`${t.dedupeKey} is not null`),
+    eventNameCheck: check(
+      "product_events_event_name_check",
+      sql`${t.eventName} in ('signup', 'otp_verified', 'first_match_completed', 'match_completed', 'rematch_completed', 'return_activity')`,
+    ),
+    metadataObjectCheck: check(
+      "product_events_metadata_object_check",
+      sql`jsonb_typeof(${t.metadata}) = 'object'`,
+    ),
+  }),
+);
+
+export type ProductEventRecord = typeof productEvents.$inferSelect;
+export type NewProductEventRecord = typeof productEvents.$inferInsert;

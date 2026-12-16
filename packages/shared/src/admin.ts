@@ -23,6 +23,7 @@ export type AdminPermission =
   | "COMPETITIONS_VOID"
   | "SUPPORT_VIEW"
   | "SUPPORT_MANAGE"
+  | "ANALYTICS_VIEW"
   // Canonical lowercase aliases
   | "users.view"
   | "users.suspend"
@@ -47,7 +48,8 @@ export type AdminPermission =
   | "competitions.cancel"
   | "competitions.void"
   | "support.view"
-  | "support.manage";
+  | "support.manage"
+  | "analytics.view";
 
 export const PERMISSION_ALIAS_MAP: Record<string, AdminPermission> = {
   "users.view": "USERS_VIEW",
@@ -79,6 +81,7 @@ export const PERMISSION_ALIAS_MAP: Record<string, AdminPermission> = {
   "COMPETITIONS_VOID": "MATCHES_VOID",
   "support.view": "SUPPORT_VIEW",
   "support.manage": "SUPPORT_MANAGE",
+  "analytics.view": "ANALYTICS_VIEW",
 };
 
 export const ALL_ADMIN_PERMISSIONS: AdminPermission[] = [
@@ -99,6 +102,7 @@ export const ALL_ADMIN_PERMISSIONS: AdminPermission[] = [
   "ADMIN_MANAGE_ADMINS",
   "SUPPORT_VIEW",
   "SUPPORT_MANAGE",
+  "ANALYTICS_VIEW",
 ];
 
 export const ROLE_PERMISSIONS: Record<AdminRole, AdminPermission[]> = {

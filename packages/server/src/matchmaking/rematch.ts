@@ -32,6 +32,7 @@ export type RematchLaunchParams = {
   stake: number;
   seed: number;
   mode: RematchMode;
+  previousMatchId?: string;
 };
 
 export type RematchLaunchOutcome = {
@@ -544,6 +545,7 @@ export class RematchManager {
         stake: effectiveStake,
         seed,
         mode: window.mode,
+        previousMatchId: window.originalMatchId,
       });
     } catch {
       outcome = { matchId: null, errorMessage: "Could not start rematch." };

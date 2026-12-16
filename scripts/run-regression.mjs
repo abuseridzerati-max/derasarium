@@ -9,7 +9,7 @@ const unreachableDatabase = 'postgresql://unused@127.0.0.1:1/fugluck_application
 // A reviewed allowlist is deliberately required for the database-free subset.
 // New checks run in the full suite, but cannot silently enter --read-only.
 const readOnlyChecks = new Set([
-  'admin-console-check.ts', 'admin-security-check.ts', 'authority-presentation-check.ts',
+  'admin-console-check.ts', 'admin-security-check.ts', 'analytics-funnel-check.ts', 'authority-presentation-check.ts',
   'canvas-render-check.ts', 'competition-phase1-domain-check.ts', 'competition-socket-session-check.ts',
   'cors-audit-check.ts', 'determinism-check.ts', 'environment-safety-check.ts', 'file-upload-audit-check.ts',
   'game-module-lifecycle-check.ts', 'game-plugin-contract-check.ts', 'i18n-check.ts', 'input-validation-check.ts',

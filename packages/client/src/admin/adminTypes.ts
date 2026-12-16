@@ -1,8 +1,17 @@
-export type { AdminRole, AdminPermission } from '@fugluck/shared'
+export type {
+  AdminRole,
+  AdminPermission,
+  AdminAnalyticsResponse,
+  AnalyticsCohortMode,
+  AnalyticsGameRow,
+  AnalyticsTimeRange,
+  DecisionRuleEvaluation,
+} from '@fugluck/shared'
 import type { AdminRole } from '@fugluck/shared'
 
 export type Tab =
   | 'dashboard'
+  | 'analytics'
   | 'live'
   | 'users'
   | 'support'

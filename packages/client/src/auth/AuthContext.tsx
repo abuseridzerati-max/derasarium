@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { CURRENT_POLICY_VERSIONS, type PublicUser, type SignupAcceptedPolicies } from '@fugluck/shared'
 import { apiFetch, ApiError } from '../lib/api'
+import { clearSignupGameIntent, readSignupGameIntent } from '../lib/analyticsAttribution'
 
 const AUTH_STORAGE_KEY = 'fugluck_auth_user'
 const LEGACY_AUTH_STORAGE_KEY = 'arcadeclash_auth_user'
@@ -156,11 +157,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       termsVersion: CURRENT_POLICY_VERSIONS.TERMS,
       privacyVersion: CURRENT_POLICY_VERSIONS.PRIVACY,
     }
+    const attributedGameId = readSignupGameIntent()
     try {
       const res = await apiFetch<{ user: PublicUser; verificationMessage?: string }>('/api/auth/signup', {
         method: 'POST',
-        body: JSON.stringify({ username, password, email, acceptedPolicies: policies, verificationToken }),
+        body: JSON.stringify({
+          username,
+          password,
+          email,
+          acceptedPolicies: policies,
+          verificationToken,
+          ...(attributedGameId ? { attributedGameId } : {}),
+        }),
       })
+      clearSignupGameIntent()
       updateUser(res.user)
       return res
     } catch (e) {

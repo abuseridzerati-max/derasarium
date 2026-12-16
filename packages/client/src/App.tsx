@@ -24,6 +24,7 @@ import {
 import HomePage from './pages/HomePage'
 import { apiFetch, ApiError } from './lib/api'
 import { applyRouteSeoMetadata, resolveRouteSeoMetadata } from './lib/seo'
+import { recordSignupGameIntent } from './lib/analyticsAttribution'
 
 const GameLoader = lazy(() => import('./game-loader/GameLoader'))
 const MatchLoader = lazy(() => import('./game-loader/MatchLoader'))
@@ -299,6 +300,13 @@ function AppShell() {
   }, [user, view])
 
   useEffect(() => {
+    const queryGame = new URLSearchParams(window.location.search).get('game')
+    if (queryGame) {
+      recordSignupGameIntent(queryGame)
+    }
+    if (view.startsWith('game-competitions:')) {
+      recordSignupGameIntent(view.slice('game-competitions:'.length))
+    }
     const path = getPathForView(view)
     applyRouteSeoMetadata(resolveRouteSeoMetadata(view))
     if (
@@ -353,6 +361,7 @@ function AppShell() {
   ) {
     const plugin = getClientGamePlugin(id)
     if (!plugin) return
+    recordSignupGameIntent(id)
     setLoadingGameId(id)
     const mod = await plugin.loadModule()
     setLoadingGameId(null)
@@ -390,6 +399,7 @@ function AppShell() {
         return
       }
       const title = getGameTitle(res.gameId)
+      recordSignupGameIntent(res.gameId)
       setInviteJoin({ status: 'joining', code, hostUsername: res.hostUsername, gameTitle: title })
       // Normalize URL off /invite/:code; the active-match marker and /game/<id> URL
       // are persisted once the server confirms `matched`.

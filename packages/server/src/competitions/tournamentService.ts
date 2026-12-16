@@ -11,6 +11,7 @@ import { consumeTournamentTicket, recordStandardQualification, replaceTournament
 import { seedBracket } from './tournamentRules';
 import { allowedMockUser, isMockTemplate, stagingMockAction } from '../config/stagingMockCommercial';
 import { applyMatchRatingInTransaction } from '../ratings/ratingService';
+import { recordCompletedMatchAnalytics } from '../analytics/productEvents';
 
 function domainError(code:string){return Object.assign(new Error(code),{code});}
 const recoveryWarnings=new Set<string>();
@@ -246,14 +247,14 @@ export class TournamentService {
       catch{if(!recoveryWarnings.has(root.instance_id)){logger.warn('[tournament] Recovery pending for',root.instance_id);recoveryWarnings.add(root.instance_id);}}
   }
   async applyDecision(runId:string):Promise<AuthorityOutcome>{
-    const instanceId=await tournamentTx(async c=>{
+    const txResult=await tournamentTx(async c=>{
       const d=(await c.query(`SELECT d.*,r.instance_id,r.bracket_match_id,r.match_id,r.bracket_attempt,r.game_id FROM competition_authority_decisions d JOIN competition_authority_runs r ON r.id=d.run_id WHERE d.run_id=$1`,[runId])).rows[0];
       if(!d?.bracket_match_id)throw domainError('BRACKET_DECISION_REQUIRED');
       const root=(await c.query('SELECT * FROM competition_tournaments WHERE instance_id=$1 FOR UPDATE',[d.instance_id])).rows[0];
       const match=(await c.query('SELECT * FROM competition_bracket_matches WHERE id=$1 FOR UPDATE',[d.bracket_match_id])).rows[0];
-      if(d.applied_at)return d.instance_id as string;
+      if(d.applied_at)return {instanceId:d.instance_id as string,analyticsMatch:null};
       if(root.state!=='PLAYING'||match.attempt!==d.bracket_attempt||match.state!=='ACTIVE'){
-        await c.query('UPDATE competition_authority_decisions SET applied_at=COALESCE(applied_at,now()) WHERE run_id=$1',[runId]);return d.instance_id as string;
+        await c.query('UPDATE competition_authority_decisions SET applied_at=COALESCE(applied_at,now()) WHERE run_id=$1',[runId]);return {instanceId:d.instance_id as string,analyticsMatch:null};
       }
       const results=(await c.query(`SELECT s.user_id,v.score FROM competition_authority_sessions s LEFT JOIN competition_authority_results v ON v.session_id=s.id WHERE s.run_id=$1`,[runId])).rows;
       await c.query(`UPDATE matches_history SET status=$2,winner_id=$3,status_reason=$4,ended_at=now(),score_p1=$5,score_p2=$6 WHERE id=$1`,
@@ -276,6 +277,7 @@ export class TournamentService {
           await c.query("UPDATE competition_bracket_matches SET state='READY' WHERE instance_id=$1 AND state='WAITING' AND player1_id IS NOT NULL AND player2_id IS NOT NULL",[d.instance_id]);
         }
       }
+      let analyticsMatch: { matchId: string; gameId: string; player1Id: string; player2Id: string } | null = null;
       if(d.kind==='WIN'||d.kind==='FORFEIT'||d.kind==='DRAW'){
         const ratingOutcome=d.kind==='DRAW'?'draw':d.winner_user_id===match.player1_id?'p1_win':'p2_win';
         await applyMatchRatingInTransaction(c,{
@@ -286,10 +288,21 @@ export class TournamentService {
           outcome:ratingOutcome,
           source:'TOURNAMENT',
         });
+        analyticsMatch={matchId:d.match_id as string,gameId:d.game_id as string,player1Id:match.player1_id as string,player2Id:match.player2_id as string};
       }
       await c.query('UPDATE competition_authority_decisions SET applied_at=COALESCE(applied_at,now()) WHERE run_id=$1',[runId]);
-      return d.instance_id as string;
+      return {instanceId:d.instance_id as string,analyticsMatch};
     });
+    const {instanceId,analyticsMatch}=txResult;
+    if(analyticsMatch){
+      await recordCompletedMatchAnalytics({
+        matchId:analyticsMatch.matchId,
+        gameId:analyticsMatch.gameId,
+        mode:'Tournament',
+        participants:[{userId:analyticsMatch.player1Id},{userId:analyticsMatch.player2Id}],
+        isRematch:false,
+      });
+    }
     await this.process(instanceId);
     const root=(await pool.query('SELECT state,winner_user_id,void_reason FROM competition_tournaments WHERE instance_id=$1',[instanceId])).rows[0];
     const terminal=['SETTLED','VOIDED','CANCELLED'].includes(root.state);

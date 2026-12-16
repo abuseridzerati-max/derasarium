@@ -204,6 +204,21 @@ export async function ensureUserSchema() {
           CREATE UNIQUE INDEX IF NOT EXISTS uq_player_rating_events_match_user ON player_rating_events (match_id, user_id);
           CREATE INDEX IF NOT EXISTS idx_player_rating_events_user_game_created ON player_rating_events (user_id, game_id, created_at DESC, id DESC);
           CREATE INDEX IF NOT EXISTS idx_player_rating_events_match ON player_rating_events (match_id);
+          CREATE TABLE IF NOT EXISTS product_events (
+            id text PRIMARY KEY NOT NULL,
+            user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            event_name varchar(40) NOT NULL CONSTRAINT product_events_event_name_check CHECK (event_name IN ('signup', 'otp_verified', 'first_match_completed', 'match_completed', 'rematch_completed', 'return_activity')),
+            game_id text,
+            match_id text REFERENCES matches_history(id) ON DELETE SET NULL,
+            dedupe_key varchar(160),
+            metadata jsonb NOT NULL DEFAULT '{}'::jsonb CONSTRAINT product_events_metadata_object_check CHECK (jsonb_typeof(metadata) = 'object'),
+            created_at timestamp with time zone NOT NULL DEFAULT now()
+          );
+          CREATE INDEX IF NOT EXISTS idx_product_events_event_created ON product_events (event_name, created_at DESC);
+          CREATE INDEX IF NOT EXISTS idx_product_events_game_event_created ON product_events (game_id, event_name, created_at DESC);
+          CREATE INDEX IF NOT EXISTS idx_product_events_user_event_created ON product_events (user_id, event_name, created_at DESC);
+          CREATE INDEX IF NOT EXISTS idx_product_events_game_user_completed ON product_events (game_id, user_id, created_at DESC) WHERE (game_id IS NOT NULL AND event_name = 'match_completed');
+          CREATE UNIQUE INDEX IF NOT EXISTS uq_product_events_dedupe_key ON product_events (dedupe_key) WHERE (dedupe_key IS NOT NULL);
         END IF;
       END $$;
     `);

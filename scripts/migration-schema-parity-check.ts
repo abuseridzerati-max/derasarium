@@ -46,9 +46,10 @@ async function applyMigrations(pool: Pool): Promise<void> {
     "0019_private_tournaments.sql",
     "0020_match_history_indexes.sql",
     "0021_player_game_ratings.sql",
+    "0022_product_analytics_events.sql",
   ];
 
-  console.log("\nPhase 1: Applying migration chain (0000 -> 0021) to disposable database...\n");
+  console.log("\nPhase 1: Applying migration chain (0000 -> 0022) to disposable database...\n");
 
   const client = await pool.connect();
   try {
@@ -124,6 +125,7 @@ async function verifySchema(pool: Pool): Promise<void> {
     'support_threads','support_messages',
     'private_tournaments',
     'player_game_ratings','player_rating_events',
+    'product_events',
   ];
 
   const tableRes = await pool.query(
@@ -459,6 +461,23 @@ async function verifySchema(pool: Pool): Promise<void> {
     check(`player_rating_events has ${col}`, preColSet.has(col));
   }
 
+  const productEventColsRes = await pool.query(
+    `SELECT column_name FROM information_schema.columns WHERE table_name = 'product_events'`,
+  );
+  const productEventColSet = new Set(productEventColsRes.rows.map((r: any) => r.column_name));
+  for (const col of [
+    "id",
+    "user_id",
+    "event_name",
+    "game_id",
+    "match_id",
+    "dedupe_key",
+    "metadata",
+    "created_at",
+  ]) {
+    check(`product_events has ${col}`, productEventColSet.has(col));
+  }
+
   // 3. Verify Foreign Keys
   const fkRes = await pool.query(`
     SELECT conname, conrelid::regclass AS table_name, confrelid::regclass AS foreign_table_name
@@ -495,6 +514,8 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("player_game_ratings FK to users", fks.has("player_game_ratings->users"));
   check("player_rating_events FK to matches_history", fks.has("player_rating_events->matches_history"));
   check("player_rating_events FK to users", fks.has("player_rating_events->users"));
+  check("product_events FK to users", fks.has("product_events->users"));
+  check("product_events FK to matches_history", fks.has("product_events->matches_history"));
 
   // 4. Verify Constraint Validation Status (All CHECK and FK constraints MUST be convalidated = true)
   const validationRes = await pool.query(`
@@ -516,7 +537,8 @@ async function verifySchema(pool: Pool): Promise<void> {
       'support_messages',
       'private_tournaments',
       'player_game_ratings',
-      'player_rating_events'
+      'player_rating_events',
+      'product_events'
     )
       AND contype IN ('c', 'f')
   `);
@@ -579,6 +601,8 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("Check 'player_rating_events_delta_check' exists", checkNames.has("player_rating_events.player_rating_events_delta_check"));
   check("Check 'player_rating_events_rd_range_check' exists", checkNames.has("player_rating_events.player_rating_events_rd_range_check"));
   check("Check 'player_rating_events_distinct_players_check' exists", checkNames.has("player_rating_events.player_rating_events_distinct_players_check"));
+  check("Check 'product_events_event_name_check' exists", checkNames.has("product_events.product_events_event_name_check"));
+  check("Check 'product_events_metadata_object_check' exists", checkNames.has("product_events.product_events_metadata_object_check"));
 
   // 5. Verify Indexes
   const idxRes = await pool.query(`
@@ -632,6 +656,11 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("Unique index 'uq_player_rating_events_match_user' exists on player_rating_events", indexes.has("player_rating_events.uq_player_rating_events_match_user"));
   check("Index 'idx_player_rating_events_user_game_created' exists on player_rating_events", indexes.has("player_rating_events.idx_player_rating_events_user_game_created"));
   check("Index 'idx_player_rating_events_match' exists on player_rating_events", indexes.has("player_rating_events.idx_player_rating_events_match"));
+  check("Index 'idx_product_events_event_created' exists on product_events", indexes.has("product_events.idx_product_events_event_created"));
+  check("Index 'idx_product_events_game_event_created' exists on product_events", indexes.has("product_events.idx_product_events_game_event_created"));
+  check("Index 'idx_product_events_user_event_created' exists on product_events", indexes.has("product_events.idx_product_events_user_event_created"));
+  check("Partial index 'idx_product_events_game_user_completed' exists on product_events", indexes.has("product_events.idx_product_events_game_user_completed"));
+  check("Unique partial index 'uq_product_events_dedupe_key' exists on product_events", indexes.has("product_events.uq_product_events_dedupe_key"));
 
   // 6. Verify Trigger & Function
   const triggerRes = await pool.query(`

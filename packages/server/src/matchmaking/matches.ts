@@ -24,6 +24,7 @@ import {
   type RematchLaunchParams,
 } from "./rematch";
 import { applyMatchRatingInTransaction } from "../ratings/ratingService";
+import { recordCompletedMatchAnalytics } from "../analytics/productEvents";
 
 let historyTableEnsured = false;
 export async function ensureMatchesHistoryTable() {
@@ -168,6 +169,7 @@ type MatchState = {
   resolutionInFlight: boolean;
   resolutionAttempts: number;
   resolutionRetryTimer: ReturnType<typeof setTimeout> | null;
+  rematchOfMatchId: string | null;
 };
 
 export const MAX_TERMINAL_RESOLUTION_ATTEMPTS = 4;
@@ -656,6 +658,24 @@ async function emitResolved(
         ...(balances.ratingResult?.p2 ? { ratingChange: balances.ratingResult.p2 } : {}),
       });
     }
+    if (
+      !abortInfo &&
+      finalStatus !== "ABORTED" &&
+      finalStatus !== "VOIDED" &&
+      finalStatus !== "INTERRUPTED"
+    ) {
+      await recordCompletedMatchAnalytics({
+        matchId: match.id,
+        gameId: match.gameId,
+        mode: match.mode,
+        participants: [
+          { userId: p1.userId, isGuest: Boolean(p1.socket.data.isGuest) },
+          { userId: p2.userId, isGuest: Boolean(p2.socket.data.isGuest) },
+        ],
+        isRematch: Boolean(match.rematchOfMatchId),
+        previousMatchId: match.rematchOfMatchId,
+      });
+    }
   } catch (err) {
     match.resolutionInFlight = false;
     const retryable = isRetryableTerminalResolutionError(err);
@@ -708,7 +728,7 @@ async function createMatchInternal(
   seed: number,
   requestedMatchId?: string,
   mode: LiveMatchMode = "PvP",
-  options?: { presenceGated?: boolean; suppressQueueErrorOnFailure?: boolean },
+  options?: { presenceGated?: boolean; suppressQueueErrorOnFailure?: boolean; rematchOfMatchId?: string | null },
 ): Promise<CreateMatchOutcome> {
   if (a.currency !== "COINS" || b.currency !== "COINS" || a.currency !== b.currency || a.stake !== b.stake) {
     const message = "Only matching casual Coins settings are supported.";
@@ -771,6 +791,7 @@ async function createMatchInternal(
     resolutionInFlight: false,
     resolutionAttempts: 0,
     resolutionRetryTimer: null,
+    rematchOfMatchId: options?.rematchOfMatchId ?? null,
   };
 
   inFlightMatchUsers.add(a.userId);
@@ -1279,6 +1300,7 @@ export async function createMatchForRematch(params: RematchLaunchParams): Promis
   return createMatchInternal(params.gameId, a, b, params.seed, undefined, params.mode, {
     presenceGated: false,
     suppressQueueErrorOnFailure: true,
+    rematchOfMatchId: params.previousMatchId ?? null,
   });
 }
 

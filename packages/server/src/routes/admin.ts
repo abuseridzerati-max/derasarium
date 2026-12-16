@@ -11,7 +11,8 @@ import { checkAdminLockout, recordFailedAdminLogin, resetAdminLockout } from "..
 import { db, pool } from "../db/client";
 import { sandboxAccountingAdapter } from "../accounting/sandboxAdapter";
 import { adminAuditLogs, ledgerEntries, matchesHistory, matchSettlements, users } from "../db/schema";
-import { SIGNUP_COIN_GRANT } from "@fugluck/shared";
+import { SIGNUP_COIN_GRANT, isValidAnalyticsTimeRange, type AnalyticsTimeRange } from "@fugluck/shared";
+import { getAdminFunnelAnalytics } from "../analytics/analyticsService";
 import { ensureMatchSettlementsTable, getBalances, lockWalletUsers } from "../wallet/ledger";
 import { getActiveMatchesSummary } from "../matchmaking/matches";
 import { buildLiveMonitorSnapshot } from "../matchmaking/liveMonitor";
@@ -1154,4 +1155,28 @@ adminRouter.get("/audit-logs", requirePermission("ADMIN_VIEW_AUDIT"), async (req
     auditLogs: logs,
     pagination: { page, limit, total: totalRes?.value ?? 0 },
   });
+});
+
+// ---------------------------------------------------------------------------
+// 6. Per-Game Funnel & Weekly Review Analytics (ADMIN+ only)
+// ---------------------------------------------------------------------------
+adminRouter.get("/analytics", requirePermission("ANALYTICS_VIEW"), async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const rawRange = req.query.range;
+  let range: AnalyticsTimeRange = "30d";
+  if (rawRange !== undefined) {
+    if (!isValidAnalyticsTimeRange(rawRange)) {
+      res.status(400).json({ error: "Invalid range parameter. Expected '7d', '30d', or 'since_launch'." });
+      return;
+    }
+    range = rawRange;
+  }
+
+  try {
+    const report = await getAdminFunnelAnalytics(range);
+    res.json(report);
+  } catch (err) {
+    logger.error("[admin] Analytics query failed:", err);
+    res.status(500).json({ error: "Failed to load funnel analytics." });
+  }
 });

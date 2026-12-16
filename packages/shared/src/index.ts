@@ -89,3 +89,4 @@ export * from './leaderboards';
 export * from './support';
 export * from './history';
 export * from './ratings';
+export * from './analytics';

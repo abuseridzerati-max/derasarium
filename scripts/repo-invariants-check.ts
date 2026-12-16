@@ -69,6 +69,7 @@ const auditedDocs = [
   "docs/ARCHITECTURE.md",
   "docs/ADDING_A_GAME.md",
   "docs/DEPLOYMENT.md",
+  "docs/DECISION_RULE_MARCH_1.md",
   "docs/LEGAL_REVIEW_REQUIRED.md",
 ];
 

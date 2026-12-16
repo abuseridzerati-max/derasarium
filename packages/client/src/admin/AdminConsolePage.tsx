@@ -20,6 +20,8 @@ import type {
   GameEligibilityAdminItem,
   AdminOperationsData,
   AdminLiveSnapshot,
+  AdminAnalyticsResponse,
+  AnalyticsTimeRange,
 } from './adminTypes'
 import { GrantTestFundsModal, TestFundingHistoryView, UserDetailDrawer } from './AdminFirstIncrementViews'
 import './adminConsole.css'
@@ -48,6 +50,7 @@ import { GAME_MANIFESTS, type AdminPermission } from '@fugluck/shared'
 import AdminOperationsView from './AdminOperationsView'
 import AdminLiveView from './AdminLiveView'
 import AdminSupportInboxView from './AdminSupportInboxView'
+import AdminAnalyticsView from './AdminAnalyticsView'
 
 const GAME_OPTIONS = [
   { id: '', label: 'All Games' },
@@ -104,6 +107,9 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
   const [liveLoading, setLiveLoading] = useState(false)
   const [supportUnreadCount, setSupportUnreadCount] = useState(0)
   const [supportRefreshNonce, setSupportRefreshNonce] = useState(0)
+  const [analyticsData, setAnalyticsData] = useState<AdminAnalyticsResponse | null>(null)
+  const [analyticsRange, setAnalyticsRange] = useState<AnalyticsTimeRange>('30d')
+  const [analyticsLoading, setAnalyticsLoading] = useState(false)
 
   // Tab 1: Dashboard
   const [metrics, setMetrics] = useState<Metrics | null>(null)
@@ -585,11 +591,25 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
     setGrantTestFundsOpen(true)
   }
 
+  const fetchAnalytics = useCallback(async (rangeToFetch: AnalyticsTimeRange) => {
+    setAnalyticsLoading(true)
+    setErrorMessage(null)
+    try {
+      const res = await apiFetch<AdminAnalyticsResponse>(`/api/admin/analytics?range=${encodeURIComponent(rangeToFetch)}`)
+      setAnalyticsData(res)
+    } catch (e: unknown) {
+      setErrorMessage(e instanceof ApiError ? e.message : 'Failed to load funnel analytics.')
+    } finally {
+      setAnalyticsLoading(false)
+    }
+  }, [])
+
   // Switch tabs & trigger data loads
   useEffect(() => {
     if (!isAdminAuthenticated) return
     setStatusMessage(null)
     setErrorMessage(null)
+    if (activeTab === 'analytics' && hasPerm('ANALYTICS_VIEW')) void fetchAnalytics(analyticsRange)
     if (activeTab === 'competitions_overview') fetchCompMetrics()
     if (activeTab === 'competitions_templates') fetchCompTemplates()
     if (activeTab === 'competitions_instances') fetchCompInstances(1)
@@ -1070,6 +1090,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
               if (activeTab === 'operations') fetchOperations()
               if (activeTab === 'test_funding') fetchFundingGrants()
               if (activeTab === 'dashboard') fetchDashboard()
+              if (activeTab === 'analytics' && hasPerm('ANALYTICS_VIEW')) void fetchAnalytics(analyticsRange)
               if (activeTab === 'users') fetchUsers()
               if (activeTab === 'matches') fetchMatches()
               if (activeTab === 'ledger') fetchLedger()
@@ -1106,7 +1127,12 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
 
       <div className="admin-layout">
         <nav className="admin-sidebar" aria-label="Admin navigation">
-          <div className="admin-nav-group"><span>OVERVIEW</span><NavButton id="dashboard" active={activeTab} setActive={setActiveTab} label="Overview" /></div>
+          <div className="admin-nav-group"><span>OVERVIEW</span>
+            <NavButton id="dashboard" active={activeTab} setActive={setActiveTab} label="Overview" />
+            {hasPerm('ANALYTICS_VIEW') && (
+              <NavButton id="analytics" active={activeTab} setActive={setActiveTab} label="Analytics" />
+            )}
+          </div>
           <div className="admin-nav-group"><span>PEOPLE</span>
             <NavButton id="users" active={activeTab} setActive={setActiveTab} label="Users" />
             {hasPerm('SUPPORT_VIEW') && (
@@ -1214,6 +1240,19 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
 
         {activeTab === 'operations' && (
           <AdminOperationsView data={operationsData} loading={isLoading} onRefresh={fetchOperations} />
+        )}
+
+        {activeTab === 'analytics' && hasPerm('ANALYTICS_VIEW') && (
+          <AdminAnalyticsView
+            data={analyticsData}
+            range={analyticsRange}
+            loading={analyticsLoading}
+            onRangeChange={(nextRange) => {
+              setAnalyticsRange(nextRange)
+              void fetchAnalytics(nextRange)
+            }}
+            onRefresh={() => void fetchAnalytics(analyticsRange)}
+          />
         )}
 
         {activeTab === 'test_funding' && (

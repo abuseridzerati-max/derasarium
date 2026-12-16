@@ -8,6 +8,8 @@
   "include": [
     "run-regression.mjs",
     "regression-runner-check.ts",
+    "analytics-funnel-check.ts",
+    "analytics-funnel-db-check.ts",
     "game-module-lifecycle-check.ts",
     "matchmaking-liquidity-check.ts",
     "proxy-rate-limit-check.ts",
