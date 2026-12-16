@@ -23,7 +23,17 @@ import {
   shouldHoldFinalReveal,
 } from '../matchmaking/rematchState'
 import { selectResolvedBanner } from '../matchmaking/matchRouteState'
+import {
+  QUEUE_TIMEOUT_MS,
+  createQueueTimeoutState,
+  formatElapsedClock,
+  pickSwitchLobbyStake,
+  reduceQueueTimeoutState,
+  selectPopulatedAlternatives,
+  type QueueTimeoutState,
+} from '../matchmaking/lobbyState'
 import { apiFetch } from '../lib/api'
+import { LinkIcon } from '../components/icons'
 import { AuthorityCompetition } from './AuthorityCompetition'
 import { formatSolveSeconds } from './lexiduelFormat'
 import { FINAL_REVEAL_HOLD_MS, FinalRevealBanner } from './FinalRevealBanner'
@@ -46,6 +56,8 @@ type MatchLoaderProps = {
   onMatchResolved?: () => void
   onFindNewOpponent?: () => void
   onPlayPractice?: () => void
+  onSwitchLobby?: (targetGameId: string, targetGameTitle: string, stake: number) => void
+  onCreateInviteLink?: (targetGameId: string, targetGameTitle: string) => void
 }
 
 // A separate host from GameLoader (practice mode) rather than a mode branch
@@ -102,8 +114,11 @@ function LegacyMatchLoader({
   onMatchResolved,
   onFindNewOpponent,
   onPlayPractice,
+  onSwitchLobby,
+  onCreateInviteLink,
 }: MatchLoaderProps) {
   const { t } = useTranslation()
+  const { user } = useAuth()
   const {
     connectionState,
     match,
@@ -112,6 +127,8 @@ function LegacyMatchLoader({
     queueEnded,
     waitingLabel,
     guestLinkCode,
+    lobbyCounts,
+    queueEntries,
     rematchState,
     rematchStartedInfo,
     competitionWaiting,
@@ -141,13 +158,46 @@ function LegacyMatchLoader({
     acceptRematch,
     declineRematch,
     cancelRematch,
+    extendQueue,
     disconnect,
   } = useMatchSocket(gameId, matchMode)
   const [phase, setPhase] = useState<Phase>({ kind: 'queued' })
   const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const [autoCopyStatus, setAutoCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const [queueTimeout, setQueueTimeout] = useState<QueueTimeoutState>(() => createQueueTimeoutState(Date.now()))
+  const autoCopiedCodeRef = useRef<string | null>(null)
   const linkInputRef = useRef<HTMLInputElement | null>(null)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const moduleRef = useRef<GameModule | null>(null)
+
+  // Auto-copy the shareable invite link as soon as the server issues guestLinkCode.
+  useEffect(() => {
+    if (matchMode.kind !== 'createGuest' || !guestLinkCode) return
+    if (autoCopiedCodeRef.current === guestLinkCode) return
+    autoCopiedCodeRef.current = guestLinkCode
+    const url = `${window.location.origin}/invite/${guestLinkCode}`
+    void copyTextToClipboard(url, linkInputRef.current)
+      .then((ok) => {
+        setAutoCopyStatus(ok ? 'copied' : 'failed')
+        setCopied(ok ? 'copied' : 'idle')
+      })
+      .catch(() => {
+        setAutoCopyStatus('failed')
+      })
+  }, [matchMode.kind, guestLinkCode])
+
+  // Track 25-second open-queue timeout without leaving the server queue.
+  useEffect(() => {
+    if (matchMode.kind !== 'queue') return
+    if (phase.kind !== 'queued') {
+      setQueueTimeout((prev) => reduceQueueTimeoutState(prev, { type: 'matched' }, QUEUE_TIMEOUT_MS))
+      return
+    }
+    const id = window.setInterval(() => {
+      setQueueTimeout((prev) => reduceQueueTimeoutState(prev, { type: 'tick', nowMs: Date.now() }, QUEUE_TIMEOUT_MS))
+    }, 500)
+    return () => window.clearInterval(id)
+  }, [matchMode.kind, phase.kind])
 
   function destroyModule() {
     moduleRef.current?.destroy()
@@ -520,32 +570,46 @@ function LegacyMatchLoader({
                     Share this link with anyone to play immediately:
                   </p>
                   {guestLinkCode ? (
-                    <GuestLinkShare
-                      url={`${window.location.origin}/invite/${guestLinkCode}`}
-                      copied={copied}
-                      inputRef={linkInputRef}
-                      reconnecting={connectionState === 'reconnecting'}
-                      onCopy={async () => {
-                        const url = `${window.location.origin}/invite/${guestLinkCode}`
-                        const ok = await copyTextToClipboard(url, linkInputRef.current)
-                        setCopied(ok ? 'copied' : 'failed')
-                        window.setTimeout(() => setCopied('idle'), 2500)
-                      }}
-                      onShare={async () => {
-                        const url = `${window.location.origin}/invite/${guestLinkCode}`
-                        if (canNativeShare()) {
-                          try {
-                            await navigator.share({ title: `Play ${gameTitle} on Fugluck`, url })
-                            return
-                          } catch (err) {
-                            if (err instanceof DOMException && err.name === 'AbortError') return
+                    <>
+                      {autoCopyStatus === 'copied' && (
+                        <div className="ac-invite-copy-banner" role="status" data-testid="invite-auto-copied-banner">
+                          ✓ {t('queueTimeout.inviteAutoCopied', { defaultValue: 'Invite link copied to clipboard — send it to a friend to start instantly.' })}
+                        </div>
+                      )}
+                      {autoCopyStatus === 'failed' && (
+                        <div className="ac-invite-copy-banner is-warn" role="status">
+                          {t('queueTimeout.inviteCopyFallback', { defaultValue: 'Tap Copy link below to share with your friend.' })}
+                        </div>
+                      )}
+                      <GuestLinkShare
+                        url={`${window.location.origin}/invite/${guestLinkCode}`}
+                        copied={copied}
+                        inputRef={linkInputRef}
+                        reconnecting={connectionState === 'reconnecting'}
+                        onCopy={async () => {
+                          const url = `${window.location.origin}/invite/${guestLinkCode}`
+                          const ok = await copyTextToClipboard(url, linkInputRef.current)
+                          setCopied(ok ? 'copied' : 'failed')
+                          setAutoCopyStatus(ok ? 'copied' : 'failed')
+                          window.setTimeout(() => setCopied('idle'), 2500)
+                        }}
+                        onShare={async () => {
+                          const url = `${window.location.origin}/invite/${guestLinkCode}`
+                          if (canNativeShare()) {
+                            try {
+                              await navigator.share({ title: `Play ${gameTitle} on Fugluck`, url })
+                              return
+                            } catch (err) {
+                              if (err instanceof DOMException && err.name === 'AbortError') return
+                            }
                           }
-                        }
-                        const ok = await copyTextToClipboard(url, linkInputRef.current)
-                        setCopied(ok ? 'copied' : 'failed')
-                        window.setTimeout(() => setCopied('idle'), 2500)
-                      }}
-                    />
+                          const ok = await copyTextToClipboard(url, linkInputRef.current)
+                          setCopied(ok ? 'copied' : 'failed')
+                          setAutoCopyStatus(ok ? 'copied' : 'failed')
+                          window.setTimeout(() => setCopied('idle'), 2500)
+                        }}
+                      />
+                    </>
                   ) : (
                     <p className="ac-text-muted" style={{ margin: '0 0 var(--space-5)', fontSize: 'var(--font-size-sm)' }}>
                       {connectionState === 'reconnecting' ? 'Reconnecting…' : 'Generating invite link…'}
@@ -555,8 +619,118 @@ function LegacyMatchLoader({
                     Cancel
                   </button>
                 </>
+              ) : matchMode.kind === 'queue' && queueTimeout.status === 'timed-out' ? (
+                <div className="ac-queue-timeout" data-testid="queue-timeout-panel">
+                  <div className="ac-queue-timeout__head">
+                    <h2 style={{ margin: 0, fontSize: 'var(--font-size-lg)' }}>
+                      {t('queueTimeout.title', { defaultValue: 'Still searching — no opponent matched yet' })}
+                    </h2>
+                    <span className="ac-queue-clock" style={{ marginBottom: 0 }}>
+                      {formatElapsedClock(queueTimeout.elapsedMs)}
+                    </span>
+                  </div>
+                  <p className="ac-text-muted" style={{ margin: 0, fontSize: 'var(--font-size-xs)', lineHeight: 1.5 }}>
+                    {t('queueTimeout.subtitle', {
+                      game: gameTitle,
+                      defaultValue: `You are still in the ${gameTitle} queue. Switch to an active lobby, invite a friend instantly, or keep waiting.`,
+                    })}
+                  </p>
+
+                  {(() => {
+                    const populated = selectPopulatedAlternatives(lobbyCounts, gameId, 4)
+                    return (
+                      <div className="ac-queue-timeout__lobbies">
+                        <span className="ac-queue-timeout__lobbies-title">
+                          {t('queueTimeout.activeLobbiesHeading', { defaultValue: 'Active lobbies right now' })}
+                        </span>
+                        {populated.length > 0 ? (
+                          populated.map((alt) => (
+                            <div key={alt.gameId} className="ac-queue-timeout__lobby-row">
+                              <div className="ac-queue-timeout__lobby-info">
+                                <strong style={{ fontSize: 'var(--font-size-sm)' }}>{alt.title}</strong>
+                                <span className="ac-waiting-pill">
+                                  <span className="ac-waiting-pill__dot" aria-hidden="true" />
+                                  <span>{t('lobby.waitingShort', { count: alt.waitingCount, defaultValue: `${alt.waitingCount} waiting` })}</span>
+                                </span>
+                              </div>
+                              {onSwitchLobby && (
+                                <button
+                                  type="button"
+                                  className="ac-btn ac-btn--secondary ac-btn--sm"
+                                  data-testid={`switch-lobby-${alt.gameId}`}
+                                  onClick={() => {
+                                    const stake = pickSwitchLobbyStake(queueEntries, alt.gameId, {
+                                      isGuest: !user,
+                                      availableCoins: user?.balances.coins ?? 0,
+                                    })
+                                    destroyModule()
+                                    disconnect()
+                                    onSwitchLobby(alt.gameId, alt.title, stake)
+                                  }}
+                                >
+                                  {t('queueTimeout.switchLobby', { defaultValue: 'Switch to active lobby' })}
+                                </button>
+                              )}
+                            </div>
+                          ))
+                        ) : (
+                          <p className="ac-text-muted" style={{ margin: 0, fontSize: 'var(--font-size-xs)', lineHeight: 1.45 }}>
+                            {t('queueTimeout.noActiveLobbies', {
+                              defaultValue: 'No other public lobbies have players waiting right now. Share a private link for an instant match.',
+                            })}
+                          </p>
+                        )}
+                      </div>
+                    )
+                  })()}
+
+                  <div className="ac-queue-timeout__actions">
+                    {onCreateInviteLink && (
+                      <button
+                        type="button"
+                        className="ac-btn ac-btn--primary"
+                        data-testid="queue-timeout-invite-btn"
+                        onClick={() => {
+                          destroyModule()
+                          disconnect()
+                          onCreateInviteLink(gameId, gameTitle)
+                        }}
+                        style={{ width: '100%', justifyContent: 'center', fontWeight: 'bold' }}
+                      >
+                        <LinkIcon size={15} />
+                        <span>{t('queueTimeout.createInviteLink', { defaultValue: 'Create Friend Invite Link' })}</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      className="ac-btn ac-btn--secondary"
+                      data-testid="queue-timeout-keep-waiting-btn"
+                      onClick={() => {
+                        extendQueue()
+                        setQueueTimeout((prev) =>
+                          reduceQueueTimeoutState(prev, { type: 'keepWaiting', nowMs: Date.now() }, QUEUE_TIMEOUT_MS),
+                        )
+                      }}
+                      style={{ width: '100%', justifyContent: 'center' }}
+                      title={t('queueTimeout.keepWaitingHint', { defaultValue: 'Resets timer without losing your queue position' })}
+                    >
+                      {t('queueTimeout.keepWaiting', { defaultValue: 'Keep Waiting' })}
+                    </button>
+
+                    <button type="button" className="ac-btn ac-btn--ghost" onClick={handleLeave} style={{ width: '100%' }}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
               ) : (
                 <>
+                  {matchMode.kind === 'queue' && (
+                    <div className="ac-queue-clock" data-testid="queue-elapsed-clock">
+                      <span className="ac-waiting-pill__dot" aria-hidden="true" />
+                      <span>{formatElapsedClock(queueTimeout.elapsedMs)}</span>
+                    </div>
+                  )}
                   <h2 style={{ margin: '0 0 var(--space-2)' }}>
                     {matchMode.kind === 'queue'
                       ? 'Finding an opponent...'
@@ -576,9 +750,26 @@ function LegacyMatchLoader({
                         ? 'Connecting to host…'
                         : 'Setting up your match…')}
                   </p>
-                  <button type="button" className="ac-btn ac-btn--ghost" onClick={handleLeave}>
-                    Cancel
-                  </button>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+                    {matchMode.kind === 'queue' && onCreateInviteLink && (
+                      <button
+                        type="button"
+                        className="ac-btn ac-btn--secondary"
+                        onClick={() => {
+                          destroyModule()
+                          disconnect()
+                          onCreateInviteLink(gameId, gameTitle)
+                        }}
+                        style={{ width: '100%', justifyContent: 'center' }}
+                      >
+                        <LinkIcon size={14} />
+                        <span>{t('queueTimeout.createInviteLink', { defaultValue: 'Create Friend Invite Link' })}</span>
+                      </button>
+                    )}
+                    <button type="button" className="ac-btn ac-btn--ghost" onClick={handleLeave}>
+                      Cancel
+                    </button>
+                  </div>
                 </>
               )}
             </div>
@@ -745,6 +936,7 @@ function GuestLinkShare({
             border: 'none',
             color: 'var(--color-text)',
             fontSize: 'var(--font-size-xs)',
+            fontFamily: 'var(--font-mono)',
             outline: 'none',
           }}
         />
@@ -1350,6 +1542,8 @@ function RematchControls({
   onCancelRematch: () => void
   onFindNewOpponent?: () => void
   onPlayPractice?: () => void
+  onSwitchLobby?: (targetGameId: string, targetGameTitle: string, stake: number) => void
+  onCreateInviteLink?: (targetGameId: string, targetGameTitle: string) => void
 }) {
   const { t } = useTranslation()
   const [nowMs, setNowMs] = useState(() => Date.now())

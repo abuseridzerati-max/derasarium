@@ -2,8 +2,9 @@ import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { COIN_STAKE_PRESETS, DEFAULT_COIN_ENTRY, getGameManifest } from '@fugluck/shared'
 import { useAuth } from '../auth/AuthContext'
+import { useLobbyCounts } from '../matchmaking/useLobbyCounts'
 import AuthModal from './AuthModal'
-import { CoinIcon, GamepadIcon, TrophyIcon } from './icons'
+import { CoinIcon, GamepadIcon, LinkIcon, TrophyIcon } from './icons'
 
 type LaunchModalProps = {
   gameId: string
@@ -45,6 +46,7 @@ export default function LaunchModal({
 }: LaunchModalProps) {
   const { t } = useTranslation()
   const { user } = useAuth()
+  const { counts: lobbyCounts } = useLobbyCounts()
   const [showCoinsLobby, setShowCoinsLobby] = useState(initialView === 'coins')
   const [showSignUpModal, setShowSignUpModal] = useState(false)
   const [selectedCoinStake, setSelectedCoinStake] = useState<number>(user ? DEFAULT_COIN_ENTRY : 0)
@@ -62,6 +64,7 @@ export default function LaunchModal({
 
   const manifest = getGameManifest(gameId)
   const isEligibleForSandboxCompetitions = Boolean(manifest?.certified && manifest.modes.includes('tournament'))
+  const waitingInGame = lobbyCounts[gameId] ?? 0
 
   const currentCoinBalance = user?.balances.coins ?? 0
   const controlsHint = t(`launch.controls.${gameId}`, {
@@ -279,9 +282,66 @@ export default function LaunchModal({
                     : t('launch.queueCoins', { amount: selectedCoinStake.toLocaleString(), defaultValue: `Queue for ${selectedCoinStake.toLocaleString()} COINS` })}
                 </button>
               </div>
+
+              <button
+                type="button"
+                className="ac-btn ac-btn--ghost"
+                onClick={() => {
+                  onLaunchInviteLink()
+                  onClose()
+                }}
+                style={{
+                  width: '100%',
+                  marginTop: 'var(--space-3)',
+                  minHeight: 40,
+                  fontSize: 'var(--font-size-xs)',
+                  justifyContent: 'center',
+                }}
+              >
+                <LinkIcon size={14} />
+                <span>{t('launch.orInviteFriend', { defaultValue: 'Or create a 1-click Friend Invite Link' })}</span>
+              </button>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+              {/* Co-Primary Entry Pair: Play with a Friend (Invite Link) + Find Match */}
+              <div className="ac-launch-coprimary">
+                <button
+                  type="button"
+                  className="ac-btn ac-btn--primary ac-launch-coprimary__btn"
+                  data-testid="launch-modal-invite-cta"
+                  onClick={() => {
+                    onLaunchInviteLink()
+                    onClose()
+                  }}
+                >
+                  <span className="ac-launch-coprimary__title">
+                    <LinkIcon size={15} />
+                    <span>{t('launch.playWithFriendPrimary', { defaultValue: 'Play with a Friend (Invite Link)' })}</span>
+                  </span>
+                  <span className="ac-launch-coprimary__sub">
+                    {t('launch.playWithFriendDesc', { defaultValue: 'Instant 1-click private link — zero wait time, no sign-up needed.' })}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className="ac-btn ac-btn--secondary ac-launch-coprimary__btn"
+                  data-testid="launch-modal-find-match-cta"
+                  onClick={() => setShowCoinsLobby(true)}
+                >
+                  <span className="ac-launch-coprimary__title">
+                    <CoinIcon size={15} />
+                    <span>{t('launch.findMatchPrimary', { defaultValue: 'Find Match' })}</span>
+                  </span>
+                  <span className="ac-launch-coprimary__sub" style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}>
+                    {waitingInGame > 0
+                      ? t('launch.findMatchWaiting', { count: waitingInGame, defaultValue: `${waitingInGame} waiting now` })
+                      : t('launch.casualDesc', { defaultValue: '1v1 matchmaking with free virtual COINS.' })}
+                  </span>
+                </button>
+              </div>
+
               {/* Mode A: PRACTICE */}
               <div className="ac-launch-row">
                 <div className="ac-launch-row__copy">
@@ -304,47 +364,6 @@ export default function LaunchModal({
                   {t('launch.playBtn', { defaultValue: 'PLAY' })}
                 </button>
               </div>
-
-              {/* Mode B: CASUAL / COINS */}
-              <div className="ac-launch-row">
-                <div className="ac-launch-row__copy">
-                  <strong style={{ fontSize: 'var(--font-size-base)', display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                    <CoinIcon size={15} />
-                    <span>{t('launch.casualTitle', { defaultValue: 'CASUAL' })}</span>
-                  </strong>
-                  <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)', display: 'block', lineHeight: 1.45 }}>
-                    {t('launch.casualDesc', { defaultValue: '1v1 matchmaking with free virtual COINS or friend invites.' })}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="ac-btn ac-btn--secondary ac-launch-row__cta"
-                  onClick={() => setShowCoinsLobby(true)}
-                >
-                  {t('launch.playCasualBtn', { defaultValue: 'PLAY CASUAL' })}
-                </button>
-              </div>
-
-              {/* Friend Invite Shortcut */}
-              <button
-                type="button"
-                className="ac-btn ac-btn--ghost"
-                onClick={() => {
-                  onLaunchInviteLink()
-                  onClose()
-                }}
-                style={{
-                  fontSize: 'var(--font-size-xs)',
-                  width: '100%',
-                  minHeight: 44,
-                  borderStyle: 'dashed',
-                  whiteSpace: 'normal',
-                  textAlign: 'center',
-                  lineHeight: 1.3,
-                }}
-              >
-                {t('launch.friendLinkBtn', { defaultValue: 'Create Instant Friend Challenge Link' })}
-              </button>
 
               {/* Mode C: COMPETITIONS (Level 3 Certified Games Only) */}
               {isEligibleForSandboxCompetitions && (

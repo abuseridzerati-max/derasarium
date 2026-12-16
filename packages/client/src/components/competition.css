@@ -12,7 +12,12 @@
 .competition-game-hero__controls{margin:0;padding:8px 11px;border-radius:8px;background:var(--color-bg-subtle,#0b1019);border:1px solid var(--color-border-subtle);color:var(--color-text-secondary,#cbd5e1);font-size:12px;line-height:1.45}
 .competition-game-hero__controls strong{color:var(--color-primary-hover,#34d399)}
 .competition-game-hero__actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
-.competition-game-hero__actions .ac-btn{min-height:40px}
+.competition-game-hero__actions .ac-btn{min-height:42px}
+.competition-game-hero__primary-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
+.competition-game-hero__primary-btn{min-height:46px;font-weight:700;justify-content:center;gap:7px;white-space:normal;text-align:center}
+.competition-game-hero__secondary-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
+.competition-game-hero__alt-lobbies{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}
+.competition-game-hero__alt-label{font-size:11px;color:var(--color-text-muted);font-weight:600}
 .competition-game-group.is-single-game{padding:14px}
 .competition-notice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border:1px solid var(--color-primary-border,rgba(16,185,129,.36));background:rgba(16,185,129,.08);border-radius:12px;font-size:13px;line-height:1.5;margin-bottom:24px}.competition-notice strong{color:var(--color-primary-hover,#34d399)}.competition-notice p{margin:3px 0 0;color:var(--color-text-secondary,#cbd5e1)}
 .competition-filters{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:4px;margin-bottom:18px}.competition-filters button{min-height:40px;white-space:normal;text-align:center;line-height:1.2;flex-shrink:0}
@@ -120,6 +125,7 @@
   .competition-game-hero__media{max-height:180px}
 }
 @media(max-width:600px){
+  .competition-game-hero__primary-pair{grid-template-columns:1fr}
   .competition-game-hero__actions{flex-direction:column;align-items:stretch}
   .competition-game-hero__actions .ac-btn{width:100%;min-height:44px}
   .competition-game-group{padding:12px;gap:10px}

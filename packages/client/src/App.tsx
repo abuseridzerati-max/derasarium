@@ -517,11 +517,12 @@ function AppShell() {
           gameTitle={activeGame.title}
           gameId={activeGame.id}
           onPlayMatch={() => handleFindOpponent(activeGame.id, activeGame.title)}
+          onPlayWithFriend={() => handleLaunchGuestInvite(activeGame.id, activeGame.title)}
           onExit={() => setActiveGame(null)}
         />
       ) : activeGame?.mode === 'match' ? (
         <MatchLoader
-          key={`${activeGame.id}-${activeGame.matchMode?.kind ?? 'queue'}`}
+          key={`${activeGame.id}-${activeGame.matchMode?.kind ?? 'queue'}-${activeGame.matchMode && 'stake' in activeGame.matchMode ? (activeGame.matchMode.stake ?? 0) : 'none'}`}
           createModule={activeGame.factory}
           gameTitle={activeGame.title}
           gameId={activeGame.id}
@@ -529,6 +530,20 @@ function AppShell() {
           onMatched={activeGame.matchMode?.kind === 'competition' ? undefined : handleMatchStarted}
           onQueueEnded={activeGame.matchMode?.kind === 'queue' ? handleQueueEnded : undefined}
           onMatchResolved={clearActiveMatch}
+          onSwitchLobby={(targetGameId, targetTitle, stake) => {
+            clearActiveMatch()
+            setActiveGame(null)
+            window.setTimeout(() => {
+              void handleFindOpponent(targetGameId, targetTitle, stake, 'COINS')
+            }, 80)
+          }}
+          onCreateInviteLink={(targetGameId, targetTitle) => {
+            clearActiveMatch()
+            setActiveGame(null)
+            window.setTimeout(() => {
+              void handleLaunchGuestInvite(targetGameId, targetTitle)
+            }, 80)
+          }}
           onFindNewOpponent={() => {
             if (activeGame.matchMode?.kind === 'competition') {
               const tmpl = activeGame.matchMode.template

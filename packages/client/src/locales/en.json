@@ -228,7 +228,12 @@
     "matchBtn": "Match",
     "waitingOpponent": "Waiting for opponent…",
     "guestWagerError": "Guests can play free. Sign in to join this match.",
-    "insufficientBalance": "Insufficient {{currency}} balance ({{available}} available, {{required}} required)."
+    "insufficientBalance": "Insufficient {{currency}} balance ({{available}} available, {{required}} required).",
+    "liveCountsAria": "Live waiting counts per game",
+    "waitingInGame": "{{count}} waiting in {{game}}",
+    "inGameShort": "{{count}} in {{game}}",
+    "waitingShort": "{{count}} waiting",
+    "otherActiveLobbies": "Active lobbies right now:"
   },
   "competition": {
     "title": "Competitions",
@@ -1103,6 +1108,11 @@
     "casualDesc": "1v1 matchmaking with free virtual COINS or friend invites.",
     "playCasualBtn": "PLAY CASUAL",
     "friendLinkBtn": "Create Instant Friend Challenge Link",
+    "playWithFriendPrimary": "Play with a Friend (Invite Link)",
+    "playWithFriendDesc": "Instant 1-click private link — zero wait time, no sign-up needed.",
+    "findMatchPrimary": "Find Match",
+    "findMatchWaiting": "{{count}} waiting now",
+    "orInviteFriend": "Or create a 1-click Friend Invite Link",
     "competitionsBadge": "COINS KNOCKOUT",
     "competitionsTitle": "COMPETITIONS",
     "competitionsDesc": "Fair-play verified Coins Knockout brackets & predetermined prizes. No real money.",
@@ -1371,7 +1381,25 @@
     "friendMatch": "Friend Match",
     "tournamentsHeading": "{{game}} Tournaments",
     "tournamentsSub": "Server-verified knockout brackets exclusively for {{game}}.",
-    "quickPlayHeading": "Quick Play"
+    "quickPlayHeading": "Quick Play",
+    "playWithFriendCta": "Play with a Friend (Invite Link)",
+    "findMatchCta": "Find Match",
+    "waitingBadge_one": "{{count}} waiting now",
+    "waitingBadge_other": "{{count}} waiting now",
+    "noWaitingBadge": "0 waiting"
+  },
+  "queueTimeout": {
+    "title": "Still searching — no opponent matched yet",
+    "subtitle": "You are still in the {{game}} queue. Switch to an active lobby, invite a friend instantly, or keep waiting.",
+    "elapsedLabel": "Elapsed",
+    "activeLobbiesHeading": "Active lobbies right now",
+    "noActiveLobbies": "No other public lobbies have players waiting right now. Share a private link for an instant match.",
+    "switchLobby": "Switch to active lobby",
+    "createInviteLink": "Create Friend Invite Link",
+    "keepWaiting": "Keep Waiting",
+    "keepWaitingHint": "Resets timer without losing your queue position",
+    "inviteAutoCopied": "Invite link copied to clipboard — send it to a friend to start instantly.",
+    "inviteCopyFallback": "Tap Copy link below to share with your friend."
   },
   "rematch": {
     "offerBtn": "Rematch",

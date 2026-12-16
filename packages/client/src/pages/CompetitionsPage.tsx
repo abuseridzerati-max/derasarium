@@ -12,13 +12,15 @@ import LaunchModal from '../components/LaunchModal'
 import LeaderboardPanel from '../components/LeaderboardPanel'
 import { RatingBadge } from '../components/RatingBadge'
 import RecentWinnersFeed from '../components/RecentWinnersFeed'
-import { CoinIcon, GamepadIcon, TrophyIcon } from '../components/icons'
+import { CoinIcon, GamepadIcon, LinkIcon, TrophyIcon } from '../components/icons'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch } from '../lib/api'
 import { engineLabel } from '../lib/format'
 import { canViewSandboxGelUi } from '../lib/sandboxVisibility'
 import { usePersonalBests } from '../lib/usePersonalBests'
 import { usePlayerRatings } from '../lib/usePlayerRatings'
+import { pickSwitchLobbyStake, selectPopulatedAlternatives } from '../matchmaking/lobbyState'
+import { useLobbyCounts } from '../matchmaking/useLobbyCounts'
 import '../components/competition.css'
 
 export default function CompetitionsPage({
@@ -50,6 +52,7 @@ export default function CompetitionsPage({
   const { user, refreshUser } = useAuth()
   const { bests } = usePersonalBests()
   const { ratings } = usePlayerRatings()
+  const { counts: lobbyCounts, entries: queueEntries } = useLobbyCounts()
   const showSandboxGel = canViewSandboxGelUi(user)
   const [mode, setMode] = useState<'COINS' | 'GEL'>('COINS')
   const activeMode: 'COINS' | 'GEL' = showSandboxGel ? mode : 'COINS'
@@ -76,6 +79,8 @@ export default function CompetitionsPage({
   const tagColor = manifest ? categoryColors[manifest.genre] : undefined
   const personalBest = bests[gameId]
   const gameRating = ratings[gameId]
+  const currentWaiting = lobbyCounts[gameId] ?? 0
+  const otherPopulated = selectPopulatedAlternatives(lobbyCounts, gameId, 4)
   const isTurnBasedBoard = manifest?.genre === 'turn-based-board'
   const controlsHint = t(`launch.controls.${gameId}`, { defaultValue: '' })
 
@@ -138,6 +143,17 @@ export default function CompetitionsPage({
                   <span>{t('home.certifiedBadge')}</span>
                 </span>
               )}
+              <span
+                className={`ac-waiting-pill${currentWaiting === 0 ? ' is-idle' : ''}`}
+                data-testid="game-hub-waiting-badge"
+              >
+                <span className="ac-waiting-pill__dot" aria-hidden="true" />
+                <span>
+                  {currentWaiting > 0
+                    ? t('gameHub.waitingBadge', { count: currentWaiting, defaultValue: `${currentWaiting} waiting now` })
+                    : t('gameHub.noWaitingBadge', { defaultValue: '0 waiting' })}
+                </span>
+              </span>
               {gameRating && gameRating.gamesPlayed > 0 && (
                 <RatingBadge
                   rating={gameRating.rating}
@@ -163,35 +179,72 @@ export default function CompetitionsPage({
             )}
 
             <div className="competition-game-hero__actions" role="group" aria-label={t('gameHub.quickPlayHeading', { defaultValue: 'Quick Play' })}>
-              <button
-                type="button"
-                className="ac-btn ac-btn--ghost"
-                onClick={() => onPlayPractice(gameId, gameTitle)}
-              >
-                <GamepadIcon size={15} />
-                <span>
-                  {isTurnBasedBoard
-                    ? t('gameHub.practiceAi', { defaultValue: 'Practice AI' })
-                    : t('gameHub.practiceSolo', { defaultValue: 'Solo Practice' })}
-                </span>
-              </button>
+              <div className="competition-game-hero__primary-pair">
+                <button
+                  type="button"
+                  className="ac-btn ac-btn--primary competition-game-hero__primary-btn"
+                  data-testid="game-hub-invite-cta"
+                  onClick={() => onLaunchGuestInvite(gameId, gameTitle)}
+                >
+                  <LinkIcon size={15} />
+                  <span>{t('gameHub.playWithFriendCta', { defaultValue: 'Play with a Friend (Invite Link)' })}</span>
+                </button>
 
-              <button
-                type="button"
-                className="ac-btn ac-btn--secondary"
-                onClick={() => setShowPvpModal(true)}
-              >
-                <CoinIcon size={15} />
-                <span>{t('gameHub.pvpMatchmaking', { defaultValue: '1v1 PvP Match' })}</span>
-              </button>
+                <button
+                  type="button"
+                  className="ac-btn ac-btn--secondary competition-game-hero__primary-btn"
+                  data-testid="game-hub-find-match-cta"
+                  onClick={() => setShowPvpModal(true)}
+                >
+                  <CoinIcon size={15} />
+                  <span>
+                    {currentWaiting > 0
+                      ? `${t('gameHub.findMatchCta', { defaultValue: 'Find Match' })} (${currentWaiting})`
+                      : t('gameHub.findMatchCta', { defaultValue: 'Find Match' })}
+                  </span>
+                </button>
+              </div>
 
-              <button
-                type="button"
-                className="ac-btn ac-btn--ghost"
-                onClick={() => onLaunchGuestInvite(gameId, gameTitle)}
-              >
-                <span>{t('gameHub.friendMatch', { defaultValue: 'Friend Match' })}</span>
-              </button>
+              <div className="competition-game-hero__secondary-row">
+                <button
+                  type="button"
+                  className="ac-btn ac-btn--ghost ac-btn--sm"
+                  onClick={() => onPlayPractice(gameId, gameTitle)}
+                >
+                  <GamepadIcon size={14} />
+                  <span>
+                    {isTurnBasedBoard
+                      ? t('gameHub.practiceAi', { defaultValue: 'Practice AI' })
+                      : t('gameHub.practiceSolo', { defaultValue: 'Solo Practice' })}
+                  </span>
+                </button>
+              </div>
+
+              {otherPopulated.length > 0 && (
+                <div className="competition-game-hero__alt-lobbies" role="group" aria-label={t('lobby.otherActiveLobbies', { defaultValue: 'Active lobbies right now:' })}>
+                  <span className="competition-game-hero__alt-label">
+                    {t('lobby.otherActiveLobbies', { defaultValue: 'Active lobbies right now:' })}
+                  </span>
+                  {otherPopulated.map((alt) => (
+                    <button
+                      key={alt.gameId}
+                      type="button"
+                      className="ac-lobby-count-chip is-active"
+                      onClick={() => {
+                        const stake = pickSwitchLobbyStake(queueEntries, alt.gameId, {
+                          isGuest: !user,
+                          availableCoins: user?.balances.coins ?? 0,
+                        })
+                        onFindOpponent(alt.gameId, alt.title, stake, 'COINS')
+                      }}
+                    >
+                      <span className="ac-lobby-count-chip__dot" aria-hidden="true" />
+                      <span className="ac-lobby-count-chip__num">{alt.waitingCount}</span>
+                      <span>{alt.title}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </section>

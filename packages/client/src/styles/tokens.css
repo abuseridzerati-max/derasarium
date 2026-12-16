@@ -2804,3 +2804,253 @@ h1, h2, h3, h4 {
   gap: 5px;
   flex-shrink: 0;
 }
+
+/* ---------- Matchmaking Liquidity UX: Live Lobby Counts, Co-Primary Invite CTA & 25s Queue Timeout ---------- */
+
+.ac-lobby-counts-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.ac-lobby-count-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background var(--transition-fast), color var(--transition-fast);
+}
+
+.ac-lobby-count-chip:hover {
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+}
+
+.ac-lobby-count-chip.is-active {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.42);
+  color: #34d399;
+  font-weight: var(--font-weight-semibold);
+}
+
+.ac-lobby-count-chip.is-active:hover {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: #10b981;
+}
+
+.ac-lobby-count-chip__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background: var(--color-text-muted);
+  opacity: 0.45;
+  flex-shrink: 0;
+}
+
+.ac-lobby-count-chip.is-active .ac-lobby-count-chip__dot {
+  background: #10b981;
+  opacity: 1;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.75);
+}
+
+.ac-lobby-count-chip__num {
+  font-family: var(--font-mono);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.ac-waiting-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.44);
+  color: #34d399;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ac-waiting-pill.is-idle {
+  background: rgba(148, 163, 184, 0.1);
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.ac-waiting-pill__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.75);
+  flex-shrink: 0;
+}
+
+.ac-waiting-pill.is-idle .ac-waiting-pill__dot {
+  background: var(--color-text-muted);
+  box-shadow: none;
+  opacity: 0.5;
+}
+
+.ac-game-card__live-badge {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  background: rgba(7, 10, 16, 0.88);
+}
+
+.ac-launch-coprimary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.ac-launch-coprimary__btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 14px;
+  min-height: 76px;
+  text-align: left;
+  white-space: normal;
+}
+
+.ac-launch-coprimary__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.25;
+}
+
+.ac-launch-coprimary__sub {
+  font-size: 0.72rem;
+  opacity: 0.88;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.3;
+}
+
+.ac-queue-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-primary-hover);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  margin-bottom: var(--space-3);
+}
+
+.ac-queue-timeout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  text-align: left;
+}
+
+.ac-queue-timeout__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.ac-queue-timeout__lobbies {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.ac-queue-timeout__lobbies-title {
+  font-size: 0.7rem;
+  font-weight: var(--font-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+
+.ac-queue-timeout__lobby-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.ac-queue-timeout__lobby-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.ac-queue-timeout__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ac-invite-copy-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.42);
+  color: #34d399;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.ac-invite-copy-banner.is-warn {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.38);
+  color: #fbbf24;
+}
+
+@media (max-width: 540px) {
+  .ac-launch-coprimary {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ac-lobby-count-chip {
+    transition: none;
+  }
+}

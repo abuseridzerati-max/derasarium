@@ -1,35 +1,22 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getGameTitle, type QueueStateEntry, type ServerToClientEvents, type ClientToServerEvents } from '@fugluck/shared'
-import { io, type Socket } from 'socket.io-client'
+import { getGameTitle, type QueueStateEntry } from '@fugluck/shared'
 import { useAuth } from '../auth/AuthContext'
-import { API_URL } from '../lib/api'
+import { buildLobbyCountSummaryItems, pickSwitchLobbyStake } from '../matchmaking/lobbyState'
+import { useLobbyCounts } from '../matchmaking/useLobbyCounts'
 import { RatingBadge } from './RatingBadge'
 
 type LiveQueueListProps = {
   onFindOpponent: (id: string, title: string, stake?: number, currency?: 'COINS') => void
+  onOpenCompetitions?: (id: string, title: string) => void
 }
 
-export default function LiveQueueList({ onFindOpponent }: LiveQueueListProps) {
+export default function LiveQueueList({ onFindOpponent, onOpenCompetitions }: LiveQueueListProps) {
   const { t } = useTranslation()
   const { user } = useAuth()
-  const [entries, setEntries] = useState<QueueStateEntry[]>([])
+  const { counts, entries, totalWaiting } = useLobbyCounts()
   const [now, setNow] = useState(Date.now())
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(API_URL, {
-      withCredentials: true,
-    })
-
-    socket.on('queueStateUpdate', (payload) => {
-      setEntries(payload.entries || [])
-    })
-
-    return () => {
-      socket.disconnect()
-    }
-  }, [user?.id])
 
   useEffect(() => {
     if (entries.length === 0) return
@@ -81,14 +68,32 @@ export default function LiveQueueList({ onFindOpponent }: LiveQueueListProps) {
     onFindOpponent(entry.gameId, gameTitle, entry.stake, entry.currency)
   }
 
+  function handleChipClick(gameId: string, title: string, waitingCount: number) {
+    setError(null)
+    if (waitingCount > 0) {
+      const stake = pickSwitchLobbyStake(entries, gameId, {
+        isGuest: !user,
+        availableCoins: user?.balances.coins ?? 0,
+      })
+      onFindOpponent(gameId, title, stake, 'COINS')
+      return
+    }
+    if (onOpenCompetitions) {
+      onOpenCompetitions(gameId, title)
+    } else {
+      onFindOpponent(gameId, title, 0, 'COINS')
+    }
+  }
+
   const isIdle = entries.length === 0
+  const summaryItems = buildLobbyCountSummaryItems(counts, { includeZero: true })
 
   return (
     <section
       className={`ac-panel ac-lobby${isIdle ? ' ac-lobby--idle' : ''}`}
       aria-label={t('lobby.title', { defaultValue: 'Live Matchmaking Lobby' })}
       style={{
-        padding: isIdle ? '8px 14px' : 'var(--space-5)',
+        padding: isIdle ? '12px 14px' : 'var(--space-5)',
         marginBottom: 'var(--space-4)',
         background: 'var(--color-surface)',
         border: '1px solid var(--color-border)',
@@ -104,9 +109,9 @@ export default function LiveQueueList({ onFindOpponent }: LiveQueueListProps) {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          flexWrap: isIdle ? 'nowrap' : 'wrap',
+          flexWrap: 'wrap',
           gap: 'var(--space-2)',
-          marginBottom: isIdle && !error ? 0 : 'var(--space-5)',
+          marginBottom: isIdle && !error ? 0 : 'var(--space-4)',
           userSelect: 'none',
         }}
       >
@@ -136,7 +141,7 @@ export default function LiveQueueList({ onFindOpponent }: LiveQueueListProps) {
                 margin: 0,
                 fontSize: isIdle ? 'var(--font-size-sm, 0.875rem)' : 'var(--font-size-lg, 1.25rem)',
                 fontWeight: 'var(--font-weight-bold, 700)',
-                color: 'var(--color-text, #f5f5f7)',
+                color: 'var(--color-text)',
                 letterSpacing: '-0.01em',
                 whiteSpace: isIdle ? 'nowrap' : undefined,
                 overflow: isIdle ? 'hidden' : undefined,
@@ -151,7 +156,7 @@ export default function LiveQueueList({ onFindOpponent }: LiveQueueListProps) {
                 style={{
                   margin: '2px 0 0 0',
                   fontSize: 'var(--font-size-xs, 0.75rem)',
-                  color: 'var(--color-text-muted, #9a9aa8)',
+                  color: 'var(--color-text-muted)',
                 }}
               >
                 {t('lobby.subtitle', {
@@ -168,15 +173,18 @@ export default function LiveQueueList({ onFindOpponent }: LiveQueueListProps) {
             alignItems: 'center',
             gap: '6px',
             flexShrink: 0,
-            background: entries.length > 0 ? 'rgba(52, 211, 153, 0.12)' : 'rgba(255, 255, 255, 0.04)',
-            border: entries.length > 0 ? '1px solid rgba(52, 211, 153, 0.3)' : '1px solid var(--color-border)',
-            color: entries.length > 0 ? 'var(--color-success, #34d399)' : 'var(--color-text-muted, #9a9aa8)',
+            background: totalWaiting > 0 ? 'rgba(16, 185, 129, 0.14)' : 'rgba(255, 255, 255, 0.04)',
+            border: totalWaiting > 0 ? '1px solid rgba(16, 185, 129, 0.42)' : '1px solid var(--color-border)',
+            color: totalWaiting > 0 ? 'var(--color-primary-hover)' : 'var(--color-text-muted)',
             padding: '3px 10px',
             borderRadius: 'var(--radius-full, 9999px)',
             fontSize: 'var(--font-size-xs, 0.75rem)',
-            fontWeight: 'var(--font-weight-medium, 500)',
+            fontFamily: 'var(--font-mono)',
+            fontVariantNumeric: 'tabular-nums',
+            fontWeight: 'var(--font-weight-bold, 700)',
             whiteSpace: 'nowrap',
           }}
+          data-testid="live-lobby-total-badge"
         >
           <span
             style={{
@@ -184,19 +192,57 @@ export default function LiveQueueList({ onFindOpponent }: LiveQueueListProps) {
               width: '8px',
               height: '8px',
               borderRadius: '50%',
-              background: entries.length > 0 ? 'var(--color-success, #34d399)' : 'var(--color-text-muted, #9a9aa8)',
-              boxShadow: entries.length > 0 ? '0 0 8px var(--color-success, #34d399)' : 'none',
+              background: totalWaiting > 0 ? 'var(--color-primary)' : 'var(--color-text-muted)',
+              boxShadow: totalWaiting > 0 ? '0 0 8px rgba(16, 185, 129, 0.75)' : 'none',
             }}
           />
           <span>
-            {entries.length === 0
+            {totalWaiting === 0
               ? t('lobby.noPlayersWaiting', { defaultValue: '0 players waiting' })
               : t('lobby.playersWaiting', {
-                  count: entries.length,
-                  defaultValue: `${entries.length} players waiting`,
+                  count: totalWaiting,
+                  defaultValue: `${totalWaiting} players waiting`,
                 })}
           </span>
         </div>
+      </div>
+
+      {/* Live Per-Game Waiting Counts Strip (always visible so players self-route to populated games) */}
+      <div
+        className="ac-lobby-counts-bar"
+        role="group"
+        aria-label={t('lobby.liveCountsAria', { defaultValue: 'Live waiting counts per game' })}
+        data-testid="live-lobby-counts-strip"
+      >
+        {summaryItems.map((item, idx) => (
+          <button
+            key={item.gameId}
+            type="button"
+            className={`ac-lobby-count-chip${item.isActive ? ' is-active' : ''}`}
+            onClick={() => handleChipClick(item.gameId, item.title, item.waitingCount)}
+            title={
+              item.isActive
+                ? t('lobby.waitingInGame', {
+                    count: item.waitingCount,
+                    game: item.title,
+                    defaultValue: `${item.waitingCount} waiting in ${item.title}`,
+                  })
+                : item.title
+            }
+          >
+            <span className="ac-lobby-count-chip__dot" aria-hidden="true" />
+            <span className="ac-lobby-count-chip__num">{item.waitingCount}</span>
+            <span>
+              {idx === 0 && item.isActive
+                ? t('lobby.waitingInGame', {
+                    count: item.waitingCount,
+                    game: item.title,
+                    defaultValue: `${item.waitingCount} waiting in ${item.title}`,
+                  }).replace(new RegExp(`^${item.waitingCount}\\s*`), '')
+                : item.title}
+            </span>
+          </button>
+        ))}
       </div>
 
       {/* Error / Alert Banner */}
@@ -213,7 +259,8 @@ export default function LiveQueueList({ onFindOpponent }: LiveQueueListProps) {
             color: 'var(--color-danger, #f87171)',
             padding: 'var(--space-3) var(--space-4)',
             borderRadius: 'var(--radius-md, 12px)',
-            marginBottom: 'var(--space-4)',
+            marginTop: 'var(--space-3)',
+            marginBottom: 'var(--space-3)',
             fontSize: 'var(--font-size-sm, 0.875rem)',
           }}
         >
@@ -237,13 +284,14 @@ export default function LiveQueueList({ onFindOpponent }: LiveQueueListProps) {
         </div>
       )}
 
-      {/* Lobby Content: Compact idle state vs live queue cards */}
+      {/* Live Queue Cards */}
       {entries.length === 0 ? null : (
         <div
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
             gap: 'var(--space-3)',
+            marginTop: 'var(--space-4)',
           }}
         >
           {entries.map((entry) => {
@@ -258,8 +306,8 @@ export default function LiveQueueList({ onFindOpponent }: LiveQueueListProps) {
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   gap: 'var(--space-3)',
-                  background: 'var(--color-surface-raised, #1a1a23)',
-                  border: isSelf ? '1px solid rgba(124, 58, 237, 0.5)' : '1px solid var(--color-border)',
+                  background: 'var(--color-surface-raised)',
+                  border: isSelf ? '1px solid var(--color-primary-border)' : '1px solid var(--color-border)',
                   borderRadius: 'var(--radius-md, 12px)',
                   padding: 'var(--space-3) var(--space-4)',
                   transition: 'border-color var(--transition-fast, 120ms), box-shadow var(--transition-fast, 120ms)',
@@ -274,9 +322,9 @@ export default function LiveQueueList({ onFindOpponent }: LiveQueueListProps) {
                       height: '40px',
                       borderRadius: '50%',
                       background: isSelf
-                        ? 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)'
-                        : 'linear-gradient(135deg, rgba(124, 58, 237, 0.3) 0%, rgba(56, 189, 248, 0.3) 100%)',
-                      border: isSelf ? '2px solid var(--color-primary-hover, #8b5cf6)' : '1px solid var(--color-border)',
+                        ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
+                        : 'linear-gradient(135deg, rgba(16, 185, 129, 0.28) 0%, rgba(56, 189, 248, 0.28) 100%)',
+                      border: isSelf ? '2px solid var(--color-primary-hover)' : '1px solid var(--color-border)',
                       color: '#ffffff',
                       display: 'flex',
                       alignItems: 'center',
@@ -298,7 +346,7 @@ export default function LiveQueueList({ onFindOpponent }: LiveQueueListProps) {
                         gap: '6px',
                         fontWeight: 'var(--font-weight-bold, 700)',
                         fontSize: 'var(--font-size-sm, 0.875rem)',
-                        color: 'var(--color-text, #f5f5f7)',
+                        color: 'var(--color-text)',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -317,7 +365,7 @@ export default function LiveQueueList({ onFindOpponent }: LiveQueueListProps) {
                         <span
                           style={{
                             fontSize: 'var(--font-size-xs, 0.75rem)',
-                            color: 'var(--color-primary-hover, #8b5cf6)',
+                            color: 'var(--color-primary-hover)',
                             fontWeight: 'var(--font-weight-medium, 500)',
                             userSelect: 'none',
                           }}
@@ -333,16 +381,18 @@ export default function LiveQueueList({ onFindOpponent }: LiveQueueListProps) {
                         alignItems: 'center',
                         gap: '6px',
                         fontSize: 'var(--font-size-xs, 0.75rem)',
-                        color: 'var(--color-text-muted, #9a9aa8)',
+                        color: 'var(--color-text-muted)',
                         marginTop: '2px',
                         userSelect: 'none',
                       }}
                     >
-                      <span style={{ color: 'var(--color-text, #f5f5f7)', fontWeight: 'var(--font-weight-medium, 500)' }}>
+                      <span style={{ color: 'var(--color-text)', fontWeight: 'var(--font-weight-medium, 500)' }}>
                         {gameTitle}
                       </span>
                       <span>·</span>
-                      <span>{t('lobby.searching', { time: formatTime(entry.queuedAt) })}</span>
+                      <span style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}>
+                        {t('lobby.searching', { time: formatTime(entry.queuedAt) })}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -354,6 +404,8 @@ export default function LiveQueueList({ onFindOpponent }: LiveQueueListProps) {
                       padding: '3px 8px',
                       borderRadius: 'var(--radius-full, 9999px)',
                       fontSize: 'var(--font-size-xs, 0.75rem)',
+                      fontFamily: 'var(--font-mono)',
+                      fontVariantNumeric: 'tabular-nums',
                       fontWeight: 'var(--font-weight-bold, 700)',
                       userSelect: 'none',
                       background:
@@ -398,7 +450,7 @@ export default function LiveQueueList({ onFindOpponent }: LiveQueueListProps) {
                     <span
                       style={{
                         fontSize: 'var(--font-size-xs, 0.75rem)',
-                        color: 'var(--color-primary-hover, #8b5cf6)',
+                        color: 'var(--color-primary-hover)',
                         fontWeight: 'var(--font-weight-medium, 500)',
                         padding: '4px 8px',
                         userSelect: 'none',

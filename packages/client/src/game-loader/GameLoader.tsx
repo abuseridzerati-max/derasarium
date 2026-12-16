@@ -8,6 +8,7 @@ import {
 } from '@fugluck/shared'
 import { LexiDuelPractice } from './LexiDuelPractice'
 import { PeakGuessPractice } from './PeakGuessPractice'
+import { LinkIcon } from '../components/icons'
 
 type GameLoaderProps = {
   createModule: GameModuleFactory
@@ -15,13 +16,14 @@ type GameLoaderProps = {
   gameId?: string
   onExit: () => void
   onPlayMatch?: () => void
+  onPlayWithFriend?: () => void
 }
 
 // Thin host chrome around any GameModule: mounts it in practice mode,
 // listens for gameOver, and renders the actual results screen (with
 // navigation) itself — "back to lobby" is a host concern the module has no
 // way to perform through its fixed init/start/pause/destroy interface.
-export default function GameLoader({ createModule, gameTitle, gameId, onExit, onPlayMatch }: GameLoaderProps) {
+export default function GameLoader({ createModule, gameTitle, gameId, onExit, onPlayMatch, onPlayWithFriend }: GameLoaderProps) {
   const isLexiDuel = gameId === LEXIDUEL_GAME_ID
   const isPeakGuess = gameId === PEAKGUESS_GAME_ID
   const isCustomPractice = isLexiDuel || isPeakGuess
@@ -140,7 +142,8 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 'var(--space-2)',
-                background: 'rgba(124, 58, 237, 0.15)',
+                background: 'var(--color-primary-subtle)',
+                border: '1px solid var(--color-primary-border)',
                 color: 'var(--color-primary-hover)',
                 padding: 'var(--space-1) var(--space-3)',
                 borderRadius: 'var(--radius-full)',
@@ -200,6 +203,24 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
                   [Space / R]
                 </span>
               </button>
+
+              {onPlayWithFriend && (
+                <button
+                  type="button"
+                  className="ac-btn ac-btn--primary"
+                  data-testid="practice-invite-friend-cta"
+                  onClick={onPlayWithFriend}
+                  style={{
+                    padding: 'var(--space-2) var(--space-4)',
+                    fontSize: 'var(--font-size-sm)',
+                    fontWeight: 'bold',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <LinkIcon size={15} />
+                  <span>Play with a Friend (Invite Link)</span>
+                </button>
+              )}
 
               {onPlayMatch && (
                 <button

@@ -1,6 +1,6 @@
 import { logger } from '../utils/safeLogger';
 import { randomInt } from "node:crypto";
-import { GAME_MANIFESTS, type JoinQueuePayload, type QueueStateEntry, type RatingTierId } from "@fugluck/shared";
+import { GAME_MANIFESTS, type JoinQueuePayload, type LobbyCountsPayload, type QueueStateEntry, type RatingTierId } from "@fugluck/shared";
 import type { MatchmakingSocket } from "./socketAuth";
 
 export type QueueRatingMeta = {
@@ -186,6 +186,39 @@ export function getPublicQueueState(): QueueStateEntry[] {
     }
   }
   return publicEntries;
+}
+
+// Pure in-memory per-game waiting count snapshot (zero DB queries).
+export function getLobbyCountsSnapshot(nowMs: number = Date.now()): LobbyCountsPayload {
+  const counts: Record<string, number> = {};
+  for (const manifest of GAME_MANIFESTS) {
+    counts[manifest.id] = 0;
+  }
+  let totalWaiting = 0;
+  for (const [key, entries] of queues) {
+    const gameId = key.split(":")[0];
+    if (!VALID_GAME_IDS.has(gameId)) continue;
+    const activeCount = entries.length;
+    counts[gameId] = (counts[gameId] ?? 0) + activeCount;
+    totalWaiting += activeCount;
+  }
+  return { counts, totalWaiting, updatedAt: nowMs };
+}
+
+// Extends the caller's active seek TTL without altering FIFO order or original queuedAt.
+export function handleExtendQueue(socket: MatchmakingSocket): boolean {
+  if (!socket.connected) return false;
+  const userId = socket.data.userId;
+  const key = userToQueueKey.get(userId);
+  if (!key) return false;
+  const bucket = queues.get(key);
+  if (!bucket) return false;
+  const entry = bucket.find((e) => e.userId === userId);
+  if (!entry || entry.socket !== socket) return false;
+
+  const gameId = key.split(":")[0];
+  armSeekTimer(userId, key, gameId, entry, getEffectiveSeekTtlMs());
+  return true;
 }
 
 export function getUserSeekKey(userId: string): string | undefined {

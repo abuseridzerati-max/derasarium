@@ -8,6 +8,7 @@ import { matchesHistory, users } from "../db/schema";
 import { decodeHistoryCursor, encodeHistoryCursor, parseHistoryLimit } from "../utils/cursorPagination";
 import { createRateLimiterMiddleware } from "../utils/rateLimiter";
 import { getGuestLinkInfo } from "../matchmaking/invites";
+import { createLobbyCountsRouter } from "../matchmaking/lobbyCounts";
 import { getLiveMatchForParticipant } from "../matchmaking/matches";
 
 const matchHistoryLimiter = createRateLimiterMiddleware({
@@ -66,6 +67,9 @@ function fallbackDisplayName(userId: string, roleLabel: "Player" | "Opponent"): 
 }
 
 export const matchesRouter = Router();
+
+// Public DB-free real-time lobby count snapshot (must precede /:id).
+matchesRouter.use("/lobby-counts", createLobbyCountsRouter());
 
 // Lookup guest link metadata (public endpoint, guests and recipients can access without login)
 matchesRouter.get("/guest-link/:code", (req, res) => {

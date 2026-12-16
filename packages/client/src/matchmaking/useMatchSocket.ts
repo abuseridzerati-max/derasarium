@@ -6,11 +6,14 @@ import type {
   LexiDuelEndedPayload,
   LexiDuelErrorPayload,
   LexiDuelStatePayload,
+  LobbyCountsPayload,
   MatchedPayload,
   MatchResolvedPayload,
   PeakGuessEndedPayload,
   PeakGuessErrorPayload,
   PeakGuessStatePayload,
+  QueueStateEntry,
+  QueueStateUpdatePayload,
   RematchMeta,
   RematchStartedPayload,
   ServerToClientEvents,
@@ -70,6 +73,8 @@ export type UseMatchSocketResult = {
   queueEnded: QueueEndedNotice | null
   waitingLabel: string | null
   guestLinkCode: string | null
+  lobbyCounts: Record<string, number>
+  queueEntries: QueueStateEntry[]
   rematchState: RematchState
   rematchStartedInfo: RematchStartedInfo | null
   competitionWaiting: CompetitionWaitingState | null
@@ -103,6 +108,7 @@ export type UseMatchSocketResult = {
   declineRematch: () => void
   cancelRematch: () => void
   requestRematch: () => void
+  extendQueue: () => void
   disconnect: () => void
 }
 
@@ -129,6 +135,8 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
   const [queueEnded, setQueueEnded] = useState<QueueEndedNotice | null>(null)
   const [waitingLabel, setWaitingLabel] = useState<string | null>(null)
   const [guestLinkCode, setGuestLinkCode] = useState<string | null>(null)
+  const [lobbyCounts, setLobbyCounts] = useState<Record<string, number>>({})
+  const [queueEntries, setQueueEntries] = useState<QueueStateEntry[]>([])
   const [rematchState, setRematchState] = useState<RematchState>({ kind: 'idle' })
   const [rematchStartedInfo, setRematchStartedInfo] = useState<RematchStartedInfo | null>(null)
   const [competitionWaiting, setCompetitionWaiting] = useState<CompetitionWaitingState | null>(null)
@@ -505,6 +513,26 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
       socket.disconnect()
     })
 
+    socket.on('lobby:counts', (payload: LobbyCountsPayload) => {
+      if (payload && typeof payload.counts === 'object' && payload.counts !== null) {
+        setLobbyCounts(payload.counts)
+      }
+    })
+
+    socket.on('queueStateUpdate', (payload: QueueStateUpdatePayload) => {
+      const entries = Array.isArray(payload?.entries) ? payload.entries : []
+      setQueueEntries(entries)
+      if (payload?.counts && typeof payload.counts === 'object') {
+        setLobbyCounts(payload.counts)
+      } else {
+        const derived: Record<string, number> = {}
+        for (const entry of entries) {
+          derived[entry.gameId] = (derived[entry.gameId] ?? 0) + 1
+        }
+        setLobbyCounts(derived)
+      }
+    })
+
     socket.on('match:error', (payload) => {
       if (hasMatchRef.current || resolutionMatchIdRef.current) return
       setError(payload.message || 'Match not found.')
@@ -660,6 +688,12 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     }
   }, [competitionWaiting?.instanceId])
 
+  const extendQueue = useCallback(() => {
+    if (mode.kind === 'queue' && !hasMatchRef.current && !resolutionMatchIdRef.current) {
+      socketRef.current?.emit('extendQueue')
+    }
+  }, [mode.kind])
+
   const disconnect = useCallback(() => {
     intentionalDisconnectRef.current = true
     const socket = socketRef.current
@@ -691,6 +725,8 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     queueEnded,
     waitingLabel,
     guestLinkCode,
+    lobbyCounts,
+    queueEntries,
     rematchState,
     rematchStartedInfo,
     competitionWaiting,
@@ -721,6 +757,7 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     declineRematch,
     cancelRematch,
     requestRematch: offerRematch,
+    extendQueue,
     disconnect,
   }
 }

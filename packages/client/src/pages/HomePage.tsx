@@ -75,7 +75,7 @@ export default function HomePage({
             </div>
           </div>
         )}
-        <LiveQueueList onFindOpponent={onFindOpponent} />
+        <LiveQueueList onFindOpponent={onFindOpponent} onOpenCompetitions={onOpenCompetitions} />
         <RecentWinnersFeed limit={6} hideWhenEmpty />
         <TrendingArena
           onOpenCompetitions={onOpenCompetitions}

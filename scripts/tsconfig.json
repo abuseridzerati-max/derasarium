@@ -9,6 +9,7 @@
     "run-regression.mjs",
     "regression-runner-check.ts",
     "game-module-lifecycle-check.ts",
+    "matchmaking-liquidity-check.ts",
     "proxy-rate-limit-check.ts",
     "rematch-challenge-check.ts",
     "repo-invariants-check.ts",

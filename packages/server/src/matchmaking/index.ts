@@ -38,11 +38,12 @@ import { getOnlineSocket, registerPresence, unregisterPresence } from "./presenc
 import {
   clearAllSeeks,
   generateSeed,
-  getPublicQueueState,
   handleCancelQueue,
+  handleExtendQueue,
   handleJoinQueue,
   setOnQueueChange,
 } from "./queue";
+import { emitLobbyCountsSnapshot } from "./lobbyCounts";
 import { socketAuthMiddleware, guardSocketSession, type MatchmakingSocket, type MatchmakingSocketData } from "./socketAuth";
 import { lexiduelPvpRuntime } from "./lexiduelPvp";
 import { peakguessPvpRuntime } from "./peakguessPvp";
@@ -111,7 +112,7 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
   io.use(socketAuthMiddleware);
 
   setOnQueueChange(() => {
-    io.emit("queueStateUpdate", { entries: getPublicQueueState() });
+    emitLobbyCountsSnapshot(io);
   });
 
   rematchManager.configureDeps({
@@ -123,7 +124,7 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
     registerPresence(socket);
     authority.register(socket);
     handleReconnect(socket.data.userId, socket);
-    socket.emit("queueStateUpdate", { entries: getPublicQueueState() });
+    emitLobbyCountsSnapshot(socket);
 
     socket.on("joinQueue", async (payload) => {
       if (!checkSocketRateLimit(socket.id, "joinQueue", 6, 10_000)) {
@@ -142,6 +143,11 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
     socket.on("cancelQueue", () => {
       if (!checkSocketRateLimit(socket.id, "cancelQueue", 10, 10_000)) return;
       handleCancelQueue(socket);
+    });
+
+    socket.on("extendQueue", () => {
+      if (!checkSocketRateLimit(socket.id, "extendQueue", 6, 10_000)) return;
+      handleExtendQueue(socket);
     });
 
     socket.on("match:join", (payload) => {

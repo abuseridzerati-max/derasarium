@@ -4,6 +4,7 @@ import { CLIENT_GAME_PLUGIN_LIST } from '../games/registry'
 import { engineLabel } from '../lib/format'
 import { usePersonalBests } from '../lib/usePersonalBests'
 import { usePlayerRatings } from '../lib/usePlayerRatings'
+import { useLobbyCounts } from '../matchmaking/useLobbyCounts'
 import GameCard from './GameCard'
 import { GamepadIcon, SearchIcon, TrophyIcon } from './icons'
 
@@ -29,6 +30,7 @@ export default function TrendingArena({
   const { t } = useTranslation()
   const { bests } = usePersonalBests()
   const { ratings } = usePlayerRatings()
+  const { counts: lobbyCounts } = useLobbyCounts()
 
   const trimmedQuery = searchQuery.trim().toLowerCase()
 
@@ -169,6 +171,7 @@ export default function TrendingArena({
                     certified
                     personalBest={bests[manifest.id]}
                     playerRating={ratings[manifest.id]}
+                    waitingCount={lobbyCounts[manifest.id] ?? 0}
                     loading={loadingGameId === manifest.id}
                     onOpenCompetitions={() => onOpenCompetitions(manifest.id, manifest.title)}
                   />
@@ -200,6 +203,7 @@ export default function TrendingArena({
                     thumbnailKey={manifest.thumbnail}
                     personalBest={bests[manifest.id]}
                     playerRating={ratings[manifest.id]}
+                    waitingCount={lobbyCounts[manifest.id] ?? 0}
                     loading={loadingGameId === manifest.id}
                     onOpenCompetitions={() => onOpenCompetitions(manifest.id, manifest.title)}
                   />

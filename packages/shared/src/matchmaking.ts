@@ -72,6 +72,7 @@ export type MatchAbortCode = "no_show" | "unready_disconnect" | "watchdog";
 
 export const REMATCH_POST_MATCH_WINDOW_MS = 30_000;
 export const REMATCH_OFFER_TTL_MS = 15_000;
+export const LOBBY_QUEUE_TIMEOUT_MS = 25_000;
 
 export type RematchUnavailableCode =
   | "WINDOW_CLOSED"
@@ -170,8 +171,17 @@ export type QueueStateEntry = {
   ratingProvisional?: boolean;
 };
 
+export type LobbyCountsPayload = {
+  counts: Record<string, number>;
+  totalWaiting: number;
+  updatedAt: number;
+};
+
 export type QueueStateUpdatePayload = {
   entries: QueueStateEntry[];
+  counts?: Record<string, number>;
+  totalWaiting?: number;
+  updatedAt?: number;
 };
 
 export type GuestLinkCreatedPayload = {
@@ -360,6 +370,7 @@ export interface ClientToServerEvents {
   'authority:forfeit': (payload: AuthorityBinding) => void;
   joinQueue: (payload: JoinQueuePayload) => void;
   cancelQueue: () => void;
+  extendQueue: () => void;
   "match:join": (payload: { matchId: string }) => void;
   "match:ready": (payload: { matchId: string }) => void;
   submitScore: (payload: SubmitScorePayload) => void;
@@ -425,6 +436,7 @@ export interface ServerToClientEvents {
   rematchUnavailable: (payload: RematchUnavailablePayload) => void;
   // Real-time broadcast of waiting players in the public matchmaking lobby.
   queueStateUpdate: (payload: QueueStateUpdatePayload) => void;
+  "lobby:counts": (payload: LobbyCountsPayload) => void;
   "competition:joined"?: (payload: CompetitionJoinedPayload) => void;
   "competition:matched"?: (payload: CompetitionMatchedPayload) => void;
   "competition:error"?: (payload: CompetitionErrorPayload) => void;
