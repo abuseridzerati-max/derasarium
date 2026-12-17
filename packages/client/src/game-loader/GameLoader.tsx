@@ -15,7 +15,6 @@ type GameLoaderProps = {
   gameTitle: string
   gameId?: string
   onExit: () => void
-  onPlayMatch?: () => void
   onPlayWithFriend?: () => void
 }
 
@@ -23,7 +22,7 @@ type GameLoaderProps = {
 // listens for gameOver, and renders the actual results screen (with
 // navigation) itself — "back to lobby" is a host concern the module has no
 // way to perform through its fixed init/start/pause/destroy interface.
-export default function GameLoader({ createModule, gameTitle, gameId, onExit, onPlayMatch, onPlayWithFriend }: GameLoaderProps) {
+export default function GameLoader({ createModule, gameTitle, gameId, onExit, onPlayWithFriend }: GameLoaderProps) {
   const isLexiDuel = gameId === LEXIDUEL_GAME_ID
   const isPeakGuess = gameId === PEAKGUESS_GAME_ID
   const isCustomPractice = isLexiDuel || isPeakGuess
@@ -109,8 +108,8 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
       </div>
 
       <div ref={containerRef} className="ac-game-shell__stage">
-        {isLexiDuel && <LexiDuelPractice onExit={onExit} onPlayMatch={onPlayMatch} />}
-        {isPeakGuess && <PeakGuessPractice onExit={onExit} onPlayMatch={onPlayMatch} />}
+        {isLexiDuel && <LexiDuelPractice onExit={onExit} onPlayWithFriend={onPlayWithFriend} />}
+        {isPeakGuess && <PeakGuessPractice onExit={onExit} onPlayWithFriend={onPlayWithFriend} />}
       </div>
 
       {result && (
@@ -219,21 +218,6 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
                 >
                   <LinkIcon size={15} />
                   <span>Play with a Friend (Invite Link)</span>
-                </button>
-              )}
-
-              {onPlayMatch && (
-                <button
-                  type="button"
-                  className="ac-btn ac-btn--secondary"
-                  onClick={onPlayMatch}
-                  style={{
-                    padding: 'var(--space-2) var(--space-4)',
-                    fontSize: 'var(--font-size-sm)',
-                    fontWeight: 'bold',
-                  }}
-                >
-                  ⚔️ Find 1v1 Opponent
                 </button>
               )}
 

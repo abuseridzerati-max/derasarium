@@ -315,6 +315,7 @@ type TurnBasedPvpSession = {
   p2: PvpSeatPlayer;
   p1ClockMs: number;
   p2ClockMs: number;
+  incrementMs: number;
   clockStartedAtMs: number;
   lastClockUpdateMs: number;
   ended: boolean;
@@ -365,6 +366,8 @@ export class TurnBasedPvpRuntime {
     p2: PvpSeatPlayer;
     mode?: "PvP" | "Friend" | "Tournament";
     instanceId?: string;
+    initialClockMs?: number;
+    incrementMs?: number;
     onComplete: (winnerSeat: TurnMatchSeat | null, reason: TurnMatchEndReason) => void | Promise<void>;
   }): boolean {
     const adapter = this.adapters.get(params.gameId);
@@ -391,8 +394,9 @@ export class TurnBasedPvpRuntime {
       state,
       p1: { ...params.p1 },
       p2: { ...params.p2 },
-      p1ClockMs: adapter.initialClockMs,
-      p2ClockMs: adapter.initialClockMs,
+      p1ClockMs: params.initialClockMs ?? adapter.initialClockMs,
+      p2ClockMs: params.initialClockMs ?? adapter.initialClockMs,
+      incrementMs: params.incrementMs ?? 0,
       clockStartedAtMs: now + START_GRACE_MS,
       lastClockUpdateMs: now + START_GRACE_MS,
       ended: false,
@@ -467,6 +471,14 @@ export class TurnBasedPvpRuntime {
     if (result.ended) {
       this.finishSession(session, result.ended.winnerSeat, result.ended.reason, now);
       return;
+    }
+
+    if (session.incrementMs > 0) {
+      if (seat === "p1") {
+        session.p1ClockMs += session.incrementMs;
+      } else {
+        session.p2ClockMs += session.incrementMs;
+      }
     }
 
     this.broadcastState(session, now);

@@ -267,5 +267,24 @@
   .ac-ratings-summary-bar{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:reduce){
-  .private-tourn-pill,.history-tab,.ac-rating-card,.ac-leaderboard__sort-btn{transition:none}
+  .private-tourn-pill,.history-tab,.ac-rating-card,.ac-leaderboard__sort-btn,.ac-friend-rule-pill{transition:none}
 }
+
+/* Friend Match Custom Rules, Coins Pot & Invite Preview */
+.ac-friend-rules-box{padding:12px 14px;border-radius:12px;background:var(--color-bg-subtle,#0b1019);border:1px solid var(--color-border,#222d42);margin-bottom:var(--space-3);display:flex;flex-direction:column;gap:10px}
+.ac-friend-rules-box__head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ac-friend-rules-box__title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--color-text-muted,#94a3b8)}
+.ac-friend-rule-summary{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ac-friend-rule-chip{display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-family:var(--font-mono);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.34);color:#34d399}
+.ac-friend-rule-group{display:flex;flex-direction:column;gap:6px}
+.ac-friend-rule-group__label{font-size:12px;color:var(--color-text-secondary,#cbd5e1);font-weight:600}
+.ac-friend-rule-pills{display:flex;flex-wrap:wrap;gap:6px}
+.ac-friend-rule-pill{appearance:none;border:1px solid var(--color-border,#222d42);background:var(--color-surface,#0e1420);color:var(--color-text-secondary,#cbd5e1);border-radius:8px;padding:6px 11px;font-size:12px;font-family:var(--font-mono);font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;transition:border-color .15s ease,background .15s ease,color .15s ease}
+.ac-friend-rule-pill:hover{border-color:var(--color-border-strong,#334361);color:var(--color-text,#f8fafc);background:var(--color-surface-raised,#151d2e)}
+.ac-friend-rule-pill.is-active{border-color:var(--color-primary,#10b981);background:rgba(16,185,129,.16);color:#34d399}
+.ac-friend-pot-summary{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 12px;border-radius:8px;margin-bottom:var(--space-3);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.36);color:#fbbf24;font-family:var(--font-mono);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.ac-invite-stake-box{padding:10px 14px;border-radius:10px;background:var(--color-surface-raised,#151d2e);border:1px solid var(--color-border,#222d42);margin-bottom:var(--space-4);display:flex;flex-direction:column;gap:3px;align-items:center}
+.ac-invite-stake-box__main{display:inline-flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:#fbbf24}
+.ac-invite-stake-box__main.is-free{color:#34d399}
+.ac-invite-stake-box__sub{font-family:var(--font-mono);font-size:11px;font-variant-numeric:tabular-nums;color:var(--color-text-muted,#94a3b8)}
+.ac-invite-insufficient{padding:10px 12px;border-radius:8px;margin-bottom:var(--space-4);background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.38);color:#fca5a5;font-size:12px;font-family:var(--font-mono);font-variant-numeric:tabular-nums}

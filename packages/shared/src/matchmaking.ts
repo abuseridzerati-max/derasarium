@@ -1,4 +1,5 @@
 import type { AuthorityBinding, AuthorityControls, AuthoritySnapshot, AuthorityOutcome } from './authority';
+import type { FriendMatchRules } from './friendMatchRules';
 import type { MatchRatingChange, RatingTierId } from './ratings';
 import type { SupportTypingPayload, SupportUpdatePayload } from './support';
 import type {
@@ -31,6 +32,9 @@ export type MatchedPayload = {
   gameId: string;
   seed: number;
   opponentUsername: string;
+  currency?: "COINS";
+  stake?: number;
+  rules?: FriendMatchRules;
 };
 export type SubmitScorePayload = {
   matchId: string;
@@ -188,6 +192,9 @@ export type GuestLinkCreatedPayload = {
   code: string;
   gameId: string;
   expiresAt: number;
+  currency: "COINS";
+  stake: number;
+  rules: FriendMatchRules;
 };
 
 export type GuestLinkPendingPayload = {
@@ -379,8 +386,13 @@ export interface ClientToServerEvents {
   respondInvite: (payload: RespondInvitePayload) => void;
   // Cancel a pending invite you sent (or leave the "waiting for accept" screen).
   cancelInvite: (payload: { inviteId: string }) => void;
-  createGuestLink: (payload: { gameId: string }) => void;
-  joinGuestLink: (payload: { code: string }) => void;
+  createGuestLink: (payload: {
+    gameId: string;
+    currency?: "COINS";
+    stake?: number;
+    rules?: Partial<FriendMatchRules>;
+  }) => void;
+  joinGuestLink: (payload: { code: string; expectedStake?: number }) => void;
   // Host explicitly cancelled the waiting screen — destroy the link immediately
   // rather than waiting out the reconnect grace window.
   cancelGuestLink: () => void;

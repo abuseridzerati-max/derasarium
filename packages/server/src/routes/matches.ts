@@ -71,15 +71,24 @@ export const matchesRouter = Router();
 // Public DB-free real-time lobby count snapshot (must precede /:id).
 matchesRouter.use("/lobby-counts", createLobbyCountsRouter());
 
-// Lookup guest link metadata (public endpoint, guests and recipients can access without login)
-matchesRouter.get("/guest-link/:code", (req, res) => {
+// Lookup guest/friend invite link metadata (public read-only, rate-limited, no-store, zero PII)
+matchesRouter.get("/guest-link/:code", matchLookupLimiter, (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
   const code = String(req.params.code);
   const info = getGuestLinkInfo(code);
   if (!info.valid) {
     res.status(404).json({ error: info.error ?? "Invalid or expired guest invite link." });
     return;
   }
-  res.json({ valid: true, gameId: info.gameId, hostUsername: info.hostUsername });
+  res.json({
+    valid: true,
+    gameId: info.gameId,
+    hostUsername: info.hostUsername,
+    hostOnline: info.hostOnline,
+    currency: info.currency,
+    stake: info.stake,
+    rules: info.rules,
+  });
 });
 
 matchesRouter.get("/history", attachSession, requireAuth, matchHistoryLimiter, async (req, res) => {

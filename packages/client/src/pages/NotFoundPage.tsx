@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import Footer from '../components/Footer'
 import Navbar from '../components/Navbar'
 import LaunchModal from '../components/LaunchModal'
-import { GAME_MANIFESTS } from '@fugluck/shared'
+import { GAME_MANIFESTS, type FriendMatchRules } from '@fugluck/shared'
 
 type NotFoundPageProps = {
   onNavigateHome: () => void
@@ -13,8 +13,7 @@ type NotFoundPageProps = {
   onOpenGameCompetitions?: (gameId: string) => void
   onNavigatePolicy?: (path: string) => void
   onPlayGame?: (id: string, title: string) => void
-  onFindOpponent?: (id: string, title: string, stake?: number, currency?: 'COINS') => void
-  onLaunchGuestInvite?: (id: string, title: string) => void
+  onLaunchGuestInvite?: (id: string, title: string, config?: { stake: number; rules: FriendMatchRules }) => void
 }
 
 export default function NotFoundPage({
@@ -25,7 +24,6 @@ export default function NotFoundPage({
   onOpenGameCompetitions,
   onNavigatePolicy,
   onPlayGame,
-  onFindOpponent,
   onLaunchGuestInvite,
 }: NotFoundPageProps) {
   const { t } = useTranslation()
@@ -73,7 +71,7 @@ export default function NotFoundPage({
               transform: 'translateX(-50%)',
               width: '280px',
               height: '140px',
-              background: 'radial-gradient(ellipse at center, rgba(124, 58, 237, 0.25) 0%, rgba(10, 10, 15, 0) 70%)',
+              background: 'radial-gradient(ellipse at center, rgba(16, 185, 129, 0.16) 0%, rgba(10, 10, 15, 0) 70%)',
               pointerEvents: 'none',
             }}
           />
@@ -238,15 +236,10 @@ export default function NotFoundPage({
             setSelectedGame(null)
             onPlayGame?.(game.id, game.title)
           }}
-          onLaunchInviteLink={() => {
+          onLaunchInviteLink={(config) => {
             const game = selectedGame
             setSelectedGame(null)
-            onLaunchGuestInvite?.(game.id, game.title)
-          }}
-          onLaunchCoinsMatch={(stake: number) => {
-            const game = selectedGame
-            setSelectedGame(null)
-            onFindOpponent?.(game.id, game.title, stake, 'COINS')
+            onLaunchGuestInvite?.(game.id, game.title, config)
           }}
           onOpenCompetitions={() => {
             const game = selectedGame

@@ -1383,10 +1383,27 @@
     "tournamentsSub": "Server-verified knockout brackets exclusively for {{game}}.",
     "quickPlayHeading": "Quick Play",
     "playWithFriendCta": "Play with a Friend (Invite Link)",
+    "practiceMatchCta": "Practice Match",
     "findMatchCta": "Find Match",
     "waitingBadge_one": "{{count}} waiting now",
     "waitingBadge_other": "{{count}} waiting now",
     "noWaitingBadge": "0 waiting"
+  },
+  "friendMatch": {
+    "setupTitle": "Play with a Friend",
+    "setupDesc": "Pick your custom match rules and optional Coins stake, then share your private invite link.",
+    "customRulesHeading": "Custom Rules",
+    "rematchRuleLabel": "Post-Match Rematch",
+    "rematchOn": "Rematch On",
+    "singleMatch": "Single Match",
+    "zeroFeePot": "0% fee · Winner takes {{pot}} COINS",
+    "createFreeLink": "Create Free Invite Link",
+    "createCoinsLink": "Create Invite Link ({{amount}} COINS)",
+    "menuInviteSub": "Custom rules & optional Coins stakes — share a private link.",
+    "waitingTitle": "Friend Match Invite",
+    "waitingSub": "Share this private link with a friend to play with your chosen rules:",
+    "inviteAnotherFriend": "Invite Another Friend",
+    "playWithFriendShort": "Play with a Friend"
   },
   "queueTimeout": {
     "title": "Still searching — no opponent matched yet",

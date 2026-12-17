@@ -7,10 +7,10 @@ import { formatPeakValue, formatTotalSeconds } from './peakguessFormat'
 
 type PeakGuessPracticeProps = {
   onExit: () => void
-  onPlayMatch?: () => void
+  onPlayWithFriend?: () => void
 }
 
-export function PeakGuessPractice({ onExit, onPlayMatch }: PeakGuessPracticeProps) {
+export function PeakGuessPractice({ onExit, onPlayWithFriend }: PeakGuessPracticeProps) {
   const { t } = useTranslation()
   const [state, setState] = useState<PeakGuessPracticeState | null>(null)
   const [loading, setLoading] = useState(true)
@@ -249,9 +249,9 @@ export function PeakGuessPractice({ onExit, onPlayMatch }: PeakGuessPracticeProp
               <button type="button" className="ac-btn ac-btn--primary" onClick={() => void startSession()}>
                 {t('peakguess.playAgainBtn', { defaultValue: 'Climb Again' })}
               </button>
-              {onPlayMatch && (
-                <button type="button" className="ac-btn ac-btn--secondary" onClick={onPlayMatch}>
-                  {t('peakguess.find1v1Btn', { defaultValue: 'Find 1v1 Opponent' })}
+              {onPlayWithFriend && (
+                <button type="button" className="ac-btn ac-btn--secondary" onClick={onPlayWithFriend}>
+                  {t('gameHub.playWithFriendCta', { defaultValue: 'Play with a Friend (Invite Link)' })}
                 </button>
               )}
               <button type="button" className="ac-btn ac-btn--ghost" onClick={onExit}>

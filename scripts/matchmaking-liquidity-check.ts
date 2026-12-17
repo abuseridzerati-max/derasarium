@@ -392,17 +392,17 @@ async function run(): Promise<void> {
   const enJson = JSON.parse(read("packages/client/src/locales/en.json")) as Record<string, any>;
 
   check(
-    "[Static Guard] CompetitionsPage.tsx, LaunchModal.tsx, and GameLoader.tsx elevate co-primary Private Invite Link CTA",
+    "[Static Guard] CompetitionsPage.tsx, LaunchModal.tsx, and GameLoader.tsx elevate Play with a Friend (Invite Link) alongside Practice Match",
     compPageSrc.includes("ac-btn--primary") &&
-      compPageSrc.includes("onLaunchGuestInvite") &&
-      compPageSrc.includes("useLobbyCounts") &&
+      compPageSrc.includes("game-hub-invite-cta") &&
+      compPageSrc.includes("game-hub-practice-cta") &&
       launchModalSrc.includes("onLaunchInviteLink") &&
-      launchModalSrc.includes("useLobbyCounts") &&
+      launchModalSrc.includes("onLaunchPractice") &&
       gameLoaderSrc.includes("onPlayWithFriend"),
   );
 
   check(
-    "[Static Guard] MatchLoader.tsx wires 25s timeout controls, auto-copy in createGuest, and preserves FINAL_REVEAL_HOLD_MS & refreshUser()",
+    "[Static Guard] MatchLoader.tsx preserves 25s timeout controls, auto-copy in createGuest, FINAL_REVEAL_HOLD_MS & refreshUser()",
     matchLoaderSrc.includes("QUEUE_TIMEOUT_MS") &&
       matchLoaderSrc.includes("extendQueue") &&
       matchLoaderSrc.includes("onSwitchLobby") &&
@@ -425,14 +425,15 @@ async function run(): Promise<void> {
   );
 
   check(
-    "[Static Guard] en.json defines queueTimeout.* and elevated invite CTA English-only keys",
+    "[Static Guard] en.json defines queueTimeout.*, friendMatch.*, and gameHub Practice/Invite CTA English-only keys",
     Boolean(
       enJson.queueTimeout?.title &&
         enJson.queueTimeout?.keepWaiting &&
         enJson.queueTimeout?.switchLobby &&
         enJson.queueTimeout?.createInviteLink &&
         enJson.gameHub?.playWithFriendCta &&
-        enJson.gameHub?.findMatchCta,
+        enJson.gameHub?.practiceMatchCta &&
+        enJson.friendMatch?.setupTitle,
     ),
   );
 

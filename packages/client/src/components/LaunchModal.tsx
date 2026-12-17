@@ -1,19 +1,30 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { COIN_STAKE_PRESETS, DEFAULT_COIN_ENTRY, getGameManifest } from '@fugluck/shared'
+import {
+  COIN_STAKE_PRESETS,
+  MAX_FRIEND_COIN_STAKE,
+  formatFriendMatchRulesSummary,
+  getDefaultFriendMatchRules,
+  getFriendMatchRuleConfig,
+  getGameManifest,
+  type FriendMatchRules,
+} from '@fugluck/shared'
 import { useAuth } from '../auth/AuthContext'
-import { useLobbyCounts } from '../matchmaking/useLobbyCounts'
 import AuthModal from './AuthModal'
 import { CoinIcon, GamepadIcon, LinkIcon, TrophyIcon } from './icons'
+
+export type FriendMatchLaunchConfig = {
+  stake: number
+  rules: FriendMatchRules
+}
 
 type LaunchModalProps = {
   gameId: string
   gameTitle: string
-  initialView?: 'menu' | 'coins'
+  initialView?: 'menu' | 'friend'
   onClose: () => void
   onLaunchPractice: () => void
-  onLaunchInviteLink: () => void
-  onLaunchCoinsMatch?: (stake: number) => void
+  onLaunchInviteLink: (config: FriendMatchLaunchConfig) => void
   onOpenCompetitions?: () => void
 }
 
@@ -27,11 +38,11 @@ const DEFAULT_CONTROLS_HINT: Record<string, string> = {
   'neon-snake': 'Arrows / WASD or Swipe to steer · Eat orbs to grow & grab timed bonus orbs',
   'minesweeper-sprint': 'Click / Tap to reveal · Right-click, Shift+click, or Flag Mode to flag · 90s sprint',
   'brick-breaker': 'Left / Right Arrows, A / D, or drag paddle · Chain brick combos & clear waves',
-  'blitz-chess': 'Click / Tap a piece, then a highlighted square · 3+0 Blitz live PvP or seeded AI',
+  'blitz-chess': 'Click / Tap a piece, then a highlighted square · Customizable clock & increment',
   'connect-4': 'Click / Tap a column, keys 1–7, or Arrows + Space · Connect 4 in a row to win',
-  'checkers': 'Click / Drag a piece to move or jump · Mandatory captures & multi-jumps · 3+0 Blitz',
-  'lexiduel': 'Type or tap letters · 6 guesses · 90s server-seeded duel · Fewest guesses (then fastest solve) wins',
-  'peakguess': 'Slide, step, or type your numeric estimate · 5 rounds × 15s · Closest accuracy climbs to the summit',
+  'checkers': 'Click / Drag a piece to move or jump · Mandatory captures & multi-jumps',
+  'lexiduel': 'Type or tap letters · Server-seeded word duel · Fewest guesses (then fastest solve) wins',
+  'peakguess': 'Slide, step, or type your numeric estimate · Closest accuracy climbs to the summit',
 }
 
 export default function LaunchModal({
@@ -41,16 +52,26 @@ export default function LaunchModal({
   onClose,
   onLaunchPractice,
   onLaunchInviteLink,
-  onLaunchCoinsMatch,
   onOpenCompetitions,
 }: LaunchModalProps) {
   const { t } = useTranslation()
   const { user } = useAuth()
-  const { counts: lobbyCounts } = useLobbyCounts()
-  const [showCoinsLobby, setShowCoinsLobby] = useState(initialView === 'coins')
+  const [showFriendSetup, setShowFriendSetup] = useState(initialView === 'friend')
   const [showSignUpModal, setShowSignUpModal] = useState(false)
-  const [selectedCoinStake, setSelectedCoinStake] = useState<number>(user ? DEFAULT_COIN_ENTRY : 0)
+  const [selectedCoinStake, setSelectedCoinStake] = useState<number>(0)
   const [customInput, setCustomInput] = useState<string>('')
+  const [rules, setRules] = useState<FriendMatchRules>(() => getDefaultFriendMatchRules(gameId))
+
+  useEffect(() => {
+    setRules(getDefaultFriendMatchRules(gameId))
+  }, [gameId])
+
+  useEffect(() => {
+    if (!user && selectedCoinStake > 0) {
+      setSelectedCoinStake(0)
+      setCustomInput('')
+    }
+  }, [user, selectedCoinStake])
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -64,16 +85,25 @@ export default function LaunchModal({
 
   const manifest = getGameManifest(gameId)
   const isEligibleForSandboxCompetitions = Boolean(manifest?.certified && manifest.modes.includes('tournament'))
-  const waitingInGame = lobbyCounts[gameId] ?? 0
+  const ruleConfig = getFriendMatchRuleConfig(gameId)
+  const ruleBadges = formatFriendMatchRulesSummary(gameId, rules)
 
   const currentCoinBalance = user?.balances.coins ?? 0
+  const maxAllowedStake = user ? Math.min(currentCoinBalance, MAX_FRIEND_COIN_STAKE) : 0
   const controlsHint = t(`launch.controls.${gameId}`, {
     defaultValue: DEFAULT_CONTROLS_HINT[gameId] ?? '',
   })
 
-  const parsedCustom = customInput ? parseInt(customInput, 10) : NaN
-  const isCustomExceeding = !isNaN(parsedCustom) && parsedCustom > currentCoinBalance
-  const canSubmit = selectedCoinStake >= 0 && selectedCoinStake <= currentCoinBalance && !isCustomExceeding
+  const parsedCustom = customInput.trim() ? Number.parseInt(customInput, 10) : Number.NaN
+  const isCustomOutOfRange =
+    !Number.isNaN(parsedCustom) && (parsedCustom < 0 || parsedCustom > maxAllowedStake)
+  const isStakeExceeding = selectedCoinStake > maxAllowedStake
+  const canSubmit =
+    Number.isInteger(selectedCoinStake) &&
+    selectedCoinStake >= 0 &&
+    !isStakeExceeding &&
+    !isCustomOutOfRange &&
+    (selectedCoinStake === 0 || Boolean(user))
 
   return (
     <>
@@ -87,7 +117,7 @@ export default function LaunchModal({
         <div
           className="ac-panel ac-modal-panel"
           style={{
-            maxWidth: 520,
+            maxWidth: 540,
             padding: 'var(--space-5)',
             border: '1px solid var(--color-border-strong)',
             borderRadius: 'var(--radius-lg)',
@@ -97,7 +127,9 @@ export default function LaunchModal({
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-3)', marginBottom: 'var(--space-3)' }}>
             <h2 style={{ margin: 0, fontSize: 'var(--font-size-xl)', minWidth: 0, overflowWrap: 'anywhere' }}>
-              {showCoinsLobby ? `${t('launch.casualTitle', { defaultValue: 'CASUAL' })} — ${gameTitle}` : gameTitle}
+              {showFriendSetup
+                ? `${t('friendMatch.setupTitle', { defaultValue: 'Play with a Friend' })} — ${gameTitle}`
+                : gameTitle}
             </h2>
             <button
               type="button"
@@ -117,12 +149,82 @@ export default function LaunchModal({
             </div>
           )}
 
-          {showCoinsLobby ? (
-            <div>
+          {showFriendSetup ? (
+            <div data-testid="friend-match-setup-view">
               <p className="ac-text-muted" style={{ margin: '0 0 var(--space-3)', fontSize: 'var(--font-size-sm)' }}>
-                {t('launch.casualDesc', { defaultValue: '1v1 matchmaking with free virtual COINS or friend invites.' })}
+                {t('friendMatch.setupDesc', {
+                  defaultValue: 'Pick your custom match rules and optional Coins stake, then share your private invite link.',
+                })}
               </p>
 
+              {/* Custom Rules Presets */}
+              <div className="ac-friend-rules-box" data-testid="friend-rules-section">
+                <div className="ac-friend-rules-box__head">
+                  <span className="ac-friend-rules-box__title">
+                    {t('friendMatch.customRulesHeading', { defaultValue: 'Custom Rules' })}
+                  </span>
+                  <div className="ac-friend-rule-summary">
+                    {ruleBadges.map((badge) => (
+                      <span key={badge} className="ac-friend-rule-chip">
+                        {badge}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {ruleConfig.fields.map((field) => (
+                  <div key={field.key} className="ac-friend-rule-group">
+                    <span className="ac-friend-rule-group__label">{field.label}</span>
+                    <div className="ac-friend-rule-pills" role="group" aria-label={field.label}>
+                      {field.options.map((opt) => {
+                        const isActive = rules[field.key] === opt.value
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            aria-pressed={isActive}
+                            className={`ac-friend-rule-pill${isActive ? ' is-active' : ''}`}
+                            onClick={() =>
+                              setRules((prev) => ({
+                                ...prev,
+                                [field.key]: opt.value,
+                              }))
+                            }
+                          >
+                            {opt.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ))}
+
+                <div className="ac-friend-rule-group">
+                  <span className="ac-friend-rule-group__label">
+                    {t('friendMatch.rematchRuleLabel', { defaultValue: 'Post-Match Rematch' })}
+                  </span>
+                  <div className="ac-friend-rule-pills" role="group" aria-label="Post-Match Rematch">
+                    <button
+                      type="button"
+                      aria-pressed={rules.allowRematch}
+                      className={`ac-friend-rule-pill${rules.allowRematch ? ' is-active' : ''}`}
+                      onClick={() => setRules((prev) => ({ ...prev, allowRematch: true }))}
+                    >
+                      {t('friendMatch.rematchOn', { defaultValue: 'Rematch On' })}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={!rules.allowRematch}
+                      className={`ac-friend-rule-pill${!rules.allowRematch ? ' is-active' : ''}`}
+                      onClick={() => setRules((prev) => ({ ...prev, allowRematch: false }))}
+                    >
+                      {t('friendMatch.singleMatch', { defaultValue: 'Single Match' })}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Coins Stake Section */}
               {!user && (
                 <div className="ac-guest-coins-callout" role="note">
                   <div className="ac-guest-coins-callout__text">
@@ -145,7 +247,7 @@ export default function LaunchModal({
                   border: '1px solid var(--color-border)',
                   padding: 'var(--space-3) var(--space-4)',
                   borderRadius: 'var(--radius-sm)',
-                  marginBottom: 'var(--space-4)',
+                  marginBottom: 'var(--space-3)',
                   display: 'flex',
                   flexWrap: 'wrap',
                   alignItems: 'center',
@@ -171,7 +273,7 @@ export default function LaunchModal({
                 </strong>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 'var(--space-2)', marginBottom: 'var(--space-4)' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 'var(--space-2)', marginBottom: 'var(--space-3)' }}>
                 {COIN_STAKE_OPTIONS.map((amount) => {
                   const canAfford = amount === 0 || (Boolean(user) && currentCoinBalance >= amount)
                   const isSelected = selectedCoinStake === amount && !customInput
@@ -195,6 +297,7 @@ export default function LaunchModal({
                         whiteSpace: 'normal',
                         textAlign: 'center',
                         fontFamily: 'var(--font-mono)',
+                        fontVariantNumeric: 'tabular-nums',
                       }}
                     >
                       <span>{amount === 0 ? 'Free (0)' : `${amount.toLocaleString()}`}</span>
@@ -208,7 +311,7 @@ export default function LaunchModal({
                 })}
               </div>
 
-              <div style={{ marginBottom: 'var(--space-4)' }}>
+              <div style={{ marginBottom: 'var(--space-3)' }}>
                 <label
                   htmlFor="custom-coins-input"
                   style={{ fontSize: 'var(--font-size-xs)', display: 'block', color: 'var(--color-text-muted)', marginBottom: 6 }}
@@ -219,15 +322,19 @@ export default function LaunchModal({
                   id="custom-coins-input"
                   type="number"
                   min={0}
-                  max={currentCoinBalance}
+                  max={maxAllowedStake}
                   disabled={!user}
-                  placeholder={user ? 'Enter custom coins amount' : t('onboarding.guestCoinsCallout', { defaultValue: 'Sign up free — start with 1,000 COINS' })}
+                  placeholder={user ? `0 – ${maxAllowedStake.toLocaleString()} COINS` : t('onboarding.guestCoinsCallout', { defaultValue: 'Sign up free — start with 1,000 COINS' })}
                   value={customInput}
                   onChange={(e) => {
                     const val = e.target.value
                     setCustomInput(val)
-                    const num = parseInt(val, 10)
-                    if (!isNaN(num) && num >= 0) {
+                    if (!val.trim()) {
+                      setSelectedCoinStake(0)
+                      return
+                    }
+                    const num = Number.parseInt(val, 10)
+                    if (!Number.isNaN(num) && num >= 0) {
                       setSelectedCoinStake(num)
                     }
                   }}
@@ -237,29 +344,42 @@ export default function LaunchModal({
                     padding: '0.625rem 0.85rem',
                     borderRadius: 'var(--radius-sm)',
                     background: 'var(--color-bg)',
-                    border: isCustomExceeding ? '1px solid var(--color-danger)' : '1px solid var(--color-border)',
+                    border: isCustomOutOfRange || isStakeExceeding ? '1px solid var(--color-danger)' : '1px solid var(--color-border)',
                     color: 'var(--color-text)',
                     fontSize: 'var(--font-size-sm)',
                     fontFamily: 'var(--font-mono)',
+                    fontVariantNumeric: 'tabular-nums',
                   }}
                 />
-                {isCustomExceeding && (
+                {(isCustomOutOfRange || isStakeExceeding) && (
                   <span style={{ fontSize: '12px', color: 'var(--color-danger)', display: 'block', marginTop: 6 }}>
-                    Amount exceeds your current balance of {currentCoinBalance.toLocaleString()} COINS.
+                    Enter a whole number between 0 and {maxAllowedStake.toLocaleString()} COINS.
                   </span>
                 )}
               </div>
+
+              {selectedCoinStake > 0 && canSubmit && (
+                <div className="ac-friend-pot-summary" role="status">
+                  <CoinIcon size={14} />
+                  <span>
+                    {t('friendMatch.zeroFeePot', {
+                      pot: (selectedCoinStake * 2).toLocaleString(),
+                      defaultValue: `0% fee · Winner takes ${(selectedCoinStake * 2).toLocaleString()} COINS`,
+                    })}
+                  </span>
+                </div>
+              )}
 
               <div className="ac-modal-footer">
                 <button
                   type="button"
                   className="ac-btn ac-btn--ghost"
                   onClick={() => {
-                    if (initialView === 'coins') {
+                    if (initialView === 'friend') {
                       onClose()
                       return
                     }
-                    setShowCoinsLobby(false)
+                    setShowFriendSetup(false)
                     setCustomInput('')
                   }}
                   style={{ flex: '1 1 110px', minHeight: 44 }}
@@ -269,25 +389,33 @@ export default function LaunchModal({
                 <button
                   type="button"
                   className="ac-btn ac-btn--primary"
+                  data-testid="friend-match-create-link-btn"
                   disabled={!canSubmit}
                   onClick={() => {
                     if (!canSubmit) return
-                    onLaunchCoinsMatch?.(selectedCoinStake)
+                    onLaunchInviteLink({ stake: selectedCoinStake, rules })
                     onClose()
                   }}
-                  style={{ flex: '2 1 180px', minHeight: 44 }}
+                  style={{ flex: '2 1 200px', minHeight: 44 }}
                 >
-                  {selectedCoinStake === 0
-                    ? t('launch.queueFree', { defaultValue: 'Enter Free Queue' })
-                    : t('launch.queueCoins', { amount: selectedCoinStake.toLocaleString(), defaultValue: `Queue for ${selectedCoinStake.toLocaleString()} COINS` })}
+                  <LinkIcon size={15} />
+                  <span>
+                    {selectedCoinStake === 0
+                      ? t('friendMatch.createFreeLink', { defaultValue: 'Create Free Invite Link' })
+                      : t('friendMatch.createCoinsLink', {
+                          amount: selectedCoinStake.toLocaleString(),
+                          defaultValue: `Create Invite Link (${selectedCoinStake.toLocaleString()} COINS)`,
+                        })}
+                  </span>
                 </button>
               </div>
 
               <button
                 type="button"
                 className="ac-btn ac-btn--ghost"
+                data-testid="friend-modal-practice-cta"
                 onClick={() => {
-                  onLaunchInviteLink()
+                  onLaunchPractice()
                   onClose()
                 }}
                 style={{
@@ -298,74 +426,51 @@ export default function LaunchModal({
                   justifyContent: 'center',
                 }}
               >
-                <LinkIcon size={14} />
-                <span>{t('launch.orInviteFriend', { defaultValue: 'Or create a 1-click Friend Invite Link' })}</span>
+                <GamepadIcon size={14} />
+                <span>{t('gameHub.practiceMatchCta', { defaultValue: 'Practice Match' })}</span>
               </button>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-              {/* Co-Primary Entry Pair: Play with a Friend (Invite Link) + Find Match */}
+              {/* Co-Primary Entry Pair: Play with a Friend (Invite Link) + Practice Match */}
               <div className="ac-launch-coprimary">
                 <button
                   type="button"
                   className="ac-btn ac-btn--primary ac-launch-coprimary__btn"
                   data-testid="launch-modal-invite-cta"
-                  onClick={() => {
-                    onLaunchInviteLink()
-                    onClose()
-                  }}
+                  onClick={() => setShowFriendSetup(true)}
                 >
                   <span className="ac-launch-coprimary__title">
                     <LinkIcon size={15} />
                     <span>{t('launch.playWithFriendPrimary', { defaultValue: 'Play with a Friend (Invite Link)' })}</span>
                   </span>
                   <span className="ac-launch-coprimary__sub">
-                    {t('launch.playWithFriendDesc', { defaultValue: 'Instant 1-click private link — zero wait time, no sign-up needed.' })}
+                    {t('friendMatch.menuInviteSub', {
+                      defaultValue: 'Custom rules & optional Coins stakes — share a private link.',
+                    })}
                   </span>
                 </button>
 
                 <button
                   type="button"
                   className="ac-btn ac-btn--secondary ac-launch-coprimary__btn"
-                  data-testid="launch-modal-find-match-cta"
-                  onClick={() => setShowCoinsLobby(true)}
-                >
-                  <span className="ac-launch-coprimary__title">
-                    <CoinIcon size={15} />
-                    <span>{t('launch.findMatchPrimary', { defaultValue: 'Find Match' })}</span>
-                  </span>
-                  <span className="ac-launch-coprimary__sub" style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}>
-                    {waitingInGame > 0
-                      ? t('launch.findMatchWaiting', { count: waitingInGame, defaultValue: `${waitingInGame} waiting now` })
-                      : t('launch.casualDesc', { defaultValue: '1v1 matchmaking with free virtual COINS.' })}
-                  </span>
-                </button>
-              </div>
-
-              {/* Mode A: PRACTICE */}
-              <div className="ac-launch-row">
-                <div className="ac-launch-row__copy">
-                  <strong style={{ fontSize: 'var(--font-size-base)', display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                    <GamepadIcon size={15} />
-                    <span>{t('launch.practiceTitle', { defaultValue: 'PRACTICE' })}</span>
-                  </strong>
-                  <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)', display: 'block', lineHeight: 1.45 }}>
-                    {t('launch.practiceDesc', { defaultValue: 'Play solo rush. No opponent or funds needed.' })}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="ac-btn ac-btn--ghost ac-launch-row__cta"
+                  data-testid="launch-modal-practice-cta"
                   onClick={() => {
                     onLaunchPractice()
                     onClose()
                   }}
                 >
-                  {t('launch.playBtn', { defaultValue: 'PLAY' })}
+                  <span className="ac-launch-coprimary__title">
+                    <GamepadIcon size={15} />
+                    <span>{t('gameHub.practiceMatchCta', { defaultValue: 'Practice Match' })}</span>
+                  </span>
+                  <span className="ac-launch-coprimary__sub">
+                    {t('launch.practiceDesc', { defaultValue: 'Play solo or vs AI right away. No opponent or Coins needed.' })}
+                  </span>
                 </button>
               </div>
 
-              {/* Mode C: COMPETITIONS (Level 3 Certified Games Only) */}
+              {/* COMPETITIONS (Level 3 Certified Games Only) */}
               {isEligibleForSandboxCompetitions && (
                 <div className="ac-launch-row ac-launch-row--certified">
                   <div className="ac-launch-row__copy">

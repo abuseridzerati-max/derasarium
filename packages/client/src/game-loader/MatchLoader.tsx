@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  formatFriendMatchRulesSummary,
+  getDefaultFriendMatchRules,
   isCertifiedGame,
   LEXIDUEL_GAME_ID,
   PEAKGUESS_GAME_ID,
@@ -127,6 +129,7 @@ function LegacyMatchLoader({
     queueEnded,
     waitingLabel,
     guestLinkCode,
+    guestLinkMeta,
     lobbyCounts,
     queueEntries,
     rematchState,
@@ -565,10 +568,44 @@ function LegacyMatchLoader({
                 </>
               ) : matchMode.kind === 'createGuest' ? (
                 <>
-                  <h2 style={{ margin: '0 0 var(--space-2)', fontSize: 'var(--font-size-xl)' }}>Instant Guest Match</h2>
-                  <p className="ac-text-muted" style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>
-                    Share this link with anyone to play immediately:
+                  <h2 style={{ margin: '0 0 var(--space-2)', fontSize: 'var(--font-size-xl)' }}>
+                    {t('friendMatch.waitingTitle', { defaultValue: 'Friend Match Invite' })}
+                  </h2>
+                  <p className="ac-text-muted" style={{ margin: '0 0 var(--space-3)', fontSize: 'var(--font-size-sm)' }}>
+                    {t('friendMatch.waitingSub', { defaultValue: 'Share this private link with a friend to play with your chosen rules:' })}
                   </p>
+                  {(() => {
+                    const activeStake = guestLinkMeta?.stake ?? matchMode.stake ?? 0
+                    const activeRules = guestLinkMeta?.rules ?? matchMode.rules ?? getDefaultFriendMatchRules(gameId)
+                    const badges = formatFriendMatchRulesSummary(gameId, activeRules)
+                    return (
+                      <div style={{ marginBottom: 'var(--space-4)' }} data-testid="friend-waiting-meta">
+                        <div className="ac-friend-rule-summary" style={{ justifyContent: 'center', marginBottom: 'var(--space-2)' }}>
+                          {badges.map((badge) => (
+                            <span key={badge} className="ac-friend-rule-chip">
+                              {badge}
+                            </span>
+                          ))}
+                        </div>
+                        <div className="ac-invite-stake-box" style={{ marginBottom: 0 }}>
+                          {activeStake > 0 ? (
+                            <>
+                              <div className="ac-invite-stake-box__main">
+                                Stake: {activeStake.toLocaleString()} COINS
+                              </div>
+                              <div className="ac-invite-stake-box__sub">
+                                Winner takes {(activeStake * 2).toLocaleString()} COINS · 0% fee
+                              </div>
+                            </>
+                          ) : (
+                            <div className="ac-invite-stake-box__main is-free">
+                              Free Play (0 COINS)
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })()}
                   {guestLinkCode ? (
                     <>
                       {autoCopyStatus === 'copied' && (
@@ -1204,6 +1241,7 @@ function ResolvedPanel({
             >
               {(() => {
                 const yourSeat = lexiduelEnded.finalState.yourSeat
+                const maxGuesses = lexiduelEnded.finalState.maxGuesses || 6
                 const yourSummary = yourSeat === 'p1' ? lexiduelEnded.p1 : lexiduelEnded.p2
                 const oppSummary = yourSeat === 'p1' ? lexiduelEnded.p2 : lexiduelEnded.p1
                 return (
@@ -1212,22 +1250,22 @@ function ResolvedPanel({
                       <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)' }}>You</div>
                       <div style={{ fontWeight: 700, fontSize: 'var(--font-size-md)', color: outcome === 'win' ? '#22d3ee' : undefined }}>
                         {yourSummary.solved
-                          ? `${yourSummary.guessesUsed}/6 · ${formatSolveSeconds(yourSummary.solveTimeMs)}`
+                          ? `${yourSummary.guessesUsed}/${maxGuesses} · ${formatSolveSeconds(yourSummary.solveTimeMs)}`
                           : `Score ${yourSummary.letterScore}`}
                       </div>
                       <div className="ac-text-muted" style={{ fontSize: '11px' }}>
-                        {yourSummary.solved ? 'Solved' : `${yourSummary.guessesUsed}/6 guesses`}
+                        {yourSummary.solved ? 'Solved' : `${yourSummary.guessesUsed}/${maxGuesses} guesses`}
                       </div>
                     </div>
                     <div>
                       <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)' }}>{oppSummary.username}</div>
                       <div style={{ fontWeight: 700, fontSize: 'var(--font-size-md)', color: outcome === 'loss' ? '#22d3ee' : undefined }}>
                         {oppSummary.solved
-                          ? `${oppSummary.guessesUsed}/6 · ${formatSolveSeconds(oppSummary.solveTimeMs)}`
+                          ? `${oppSummary.guessesUsed}/${maxGuesses} · ${formatSolveSeconds(oppSummary.solveTimeMs)}`
                           : `Score ${oppSummary.letterScore}`}
                       </div>
                       <div className="ac-text-muted" style={{ fontSize: '11px' }}>
-                        {oppSummary.solved ? 'Solved' : `${oppSummary.guessesUsed}/6 guesses`}
+                        {oppSummary.solved ? 'Solved' : `${oppSummary.guessesUsed}/${maxGuesses} guesses`}
                       </div>
                     </div>
                   </>
@@ -1542,10 +1580,10 @@ function RematchControls({
   onCancelRematch: () => void
   onFindNewOpponent?: () => void
   onPlayPractice?: () => void
-  onSwitchLobby?: (targetGameId: string, targetGameTitle: string, stake: number) => void
-  onCreateInviteLink?: (targetGameId: string, targetGameTitle: string) => void
 }) {
   const { t } = useTranslation()
+  const inviteAnotherLabel = t('friendMatch.inviteAnotherFriend', { defaultValue: 'Invite Another Friend' })
+  const practiceLabel = t('gameHub.practiceMatchCta', { defaultValue: 'Practice Match' })
   const [nowMs, setNowMs] = useState(() => Date.now())
 
   const isTimed = rematchState.kind === 'offered' || rematchState.kind === 'waiting'
@@ -1662,7 +1700,7 @@ function RematchControls({
               onClick={onFindNewOpponent}
               style={{ width: '100%', fontSize: 'var(--font-size-sm)' }}
             >
-              {t('rematch.findNewInsteadBtn')}
+              {inviteAnotherLabel}
             </button>
           )}
         </div>
@@ -1683,7 +1721,7 @@ function RematchControls({
             onClick={onFindNewOpponent}
             style={{ width: '100%', fontWeight: 'bold', boxShadow: 'var(--glow-primary)' }}
           >
-            {t('rematch.findNewBtn')}
+            {inviteAnotherLabel}
           </button>
         )}
         {onPlayPractice && (
@@ -1693,7 +1731,7 @@ function RematchControls({
             onClick={onPlayPractice}
             style={{ width: '100%', fontSize: 'var(--font-size-sm)' }}
           >
-            {t('rematch.soloPracticeBtn')}
+            {practiceLabel}
           </button>
         )}
       </div>
@@ -1713,7 +1751,7 @@ function RematchControls({
             onClick={onFindNewOpponent}
             style={{ width: '100%', fontWeight: 'bold', boxShadow: 'var(--glow-primary)' }}
           >
-            {t('rematch.findNewBtn')}
+            {inviteAnotherLabel}
           </button>
         )}
         {onPlayPractice && (
@@ -1723,7 +1761,7 @@ function RematchControls({
             onClick={onPlayPractice}
             style={{ width: '100%', fontSize: 'var(--font-size-sm)' }}
           >
-            {t('rematch.soloPracticeBtn')}
+            {practiceLabel}
           </button>
         )}
       </div>
@@ -1772,7 +1810,7 @@ function RematchControls({
                 onClick={onFindNewOpponent}
                 style={{ width: '100%', fontSize: 'var(--font-size-sm)' }}
               >
-                {t('rematch.findNewBtn')}
+                {inviteAnotherLabel}
               </button>
             )}
           </>
@@ -1785,7 +1823,7 @@ function RematchControls({
                 onClick={onFindNewOpponent}
                 style={{ width: '100%', fontWeight: 'bold', boxShadow: 'var(--glow-primary)' }}
               >
-                {t('rematch.findNewBtn')}
+                {inviteAnotherLabel}
               </button>
             )}
             {onPlayPractice && (
@@ -1795,7 +1833,7 @@ function RematchControls({
                 onClick={onPlayPractice}
                 style={{ width: '100%', fontSize: 'var(--font-size-sm)' }}
               >
-                {t('rematch.soloPracticeBtn')}
+                {practiceLabel}
               </button>
             )}
           </>
@@ -1843,7 +1881,7 @@ function RematchControls({
             onClick={onFindNewOpponent}
             style={{ width: '100%', fontWeight: 'bold', boxShadow: 'var(--glow-primary)' }}
           >
-            {t('rematch.findNewBtn')}
+            {inviteAnotherLabel}
           </button>
         )}
         {onPlayPractice && (
@@ -1853,7 +1891,7 @@ function RematchControls({
             onClick={onPlayPractice}
             style={{ width: '100%', fontSize: 'var(--font-size-sm)' }}
           >
-            {t('rematch.soloPracticeBtn')}
+            {practiceLabel}
           </button>
         )}
       </div>
@@ -1895,7 +1933,7 @@ function RematchControls({
           onClick={onFindNewOpponent}
           style={{ width: '100%', fontSize: 'var(--font-size-sm)', fontWeight: 'bold' }}
         >
-          {t('rematch.findNewBtn')}
+          {inviteAnotherLabel}
         </button>
       )}
     </div>

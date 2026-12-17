@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { getGameTitle, type CompetitionTemplate, type GameModuleFactory, type InviteReceivedPayload, type MatchedPayload } from '@fugluck/shared'
+import { getGameTitle, type CompetitionTemplate, type FriendMatchRules, type GameModuleFactory, type InviteReceivedPayload, type MatchedPayload } from '@fugluck/shared'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 import AuthModal from './components/AuthModal'
+import LaunchModal from './components/LaunchModal'
 import { getClientGamePlugin } from './games/registry'
 import { InviteProvider } from './invites/InviteProvider'
 import InviteLanding from './invites/InviteLanding'
@@ -244,16 +245,20 @@ function AppShell() {
   })
   const [pendingRedirectView, setPendingRedirectView] = useState<View | null>(null)
   const [authModalMode, setAuthModalMode] = useState<'login' | 'signup' | null>(null)
+  const [friendSetupModal, setFriendSetupModal] = useState<{ id: string; title: string } | null>(null)
   const [competitionFullscreenActive, setCompetitionFullscreenActive] = useState(() =>
     isCompetitionFullscreenOverlayActive(),
   )
 
   useEffect(() => subscribeCompetitionFullscreenOverlay(setCompetitionFullscreenActive), [])
   const [inviteJoin, setInviteJoin] = useState<{
-    status: 'looking-up' | 'joining' | 'error'
+    status: 'looking-up' | 'ready' | 'joining' | 'error'
     code: string
+    gameId?: string
     hostUsername?: string
     gameTitle?: string
+    stake?: number
+    rules?: FriendMatchRules
     message?: string
   } | null>(null)
   const inviteJoinAttemptRef = useRef<string | null>(null)
@@ -389,7 +394,15 @@ function AppShell() {
     inviteJoinAttemptRef.current = code
     setInviteJoin({ status: 'looking-up', code })
     try {
-      const res = await apiFetch<{ valid: boolean; gameId: string; hostUsername: string }>(`/api/matches/guest-link/${code}`)
+      const res = await apiFetch<{
+        valid: boolean
+        gameId: string
+        hostUsername: string
+        hostOnline?: boolean
+        currency?: 'COINS'
+        stake?: number
+        rules?: FriendMatchRules
+      }>(`/api/matches/guest-link/${code}`)
       if (!res.valid || !res.gameId || !getClientGamePlugin(res.gameId)) {
         setInviteJoin({
           status: 'error',
@@ -400,15 +413,36 @@ function AppShell() {
       }
       const title = getGameTitle(res.gameId)
       recordSignupGameIntent(res.gameId)
-      setInviteJoin({ status: 'joining', code, hostUsername: res.hostUsername, gameTitle: title })
-      // Normalize URL off /invite/:code; the active-match marker and /game/<id> URL
-      // are persisted once the server confirms `matched`.
-      window.history.replaceState(null, '', '/')
-      await loadGame(res.gameId, title, 'match', { kind: 'joinGuest', code })
+      setInviteJoin({
+        status: 'ready',
+        code,
+        gameId: res.gameId,
+        hostUsername: res.hostUsername,
+        gameTitle: title,
+        stake: typeof res.stake === 'number' ? res.stake : 0,
+        rules: res.rules,
+      })
     } catch (err) {
       const message =
         err instanceof ApiError ? err.message : 'Could not reach the server. Check your connection and try again.'
       setInviteJoin({ status: 'error', code, message })
+    }
+  }
+
+  async function handleAcceptInviteLink() {
+    if (!inviteJoin || inviteJoin.status !== 'ready' || !inviteJoin.gameId || !inviteJoin.gameTitle) return
+    const { code, gameId, gameTitle, hostUsername, stake = 0, rules } = inviteJoin
+    setInviteJoin({ ...inviteJoin, status: 'joining' })
+    // Normalize URL off /invite/:code only once the invitee explicitly confirms.
+    window.history.replaceState(null, '', '/')
+    await loadGame(gameId, gameTitle, 'match', {
+      kind: 'joinGuest',
+      code,
+      expectedStake: stake,
+      rules,
+    })
+    if (hostUsername) {
+      setInviteJoin((prev) => (prev ? { ...prev, hostUsername } : null))
     }
   }
 
@@ -423,9 +457,18 @@ function AppShell() {
     return loadGame(id, title, 'match', { kind: 'queue', stake, currency })
   }
 
-  function handleLaunchGuestInvite(id: string, title: string) {
+  function handleOpenFriendSetup(id: string, title: string) {
     setQueueNotice(null)
-    return loadGame(id, title, 'match', { kind: 'createGuest' })
+    setFriendSetupModal({ id, title })
+  }
+
+  function handleLaunchGuestInvite(id: string, title: string, config?: { stake: number; rules: FriendMatchRules }) {
+    setQueueNotice(null)
+    return loadGame(id, title, 'match', {
+      kind: 'createGuest',
+      stake: config?.stake ?? 0,
+      rules: config?.rules,
+    })
   }
 
   function handleInviteFriend(friendUserId: string, gameId: string, gameTitle: string) {
@@ -526,8 +569,11 @@ function AppShell() {
           createModule={activeGame.factory}
           gameTitle={activeGame.title}
           gameId={activeGame.id}
-          onPlayMatch={() => handleFindOpponent(activeGame.id, activeGame.title)}
-          onPlayWithFriend={() => handleLaunchGuestInvite(activeGame.id, activeGame.title)}
+          onPlayWithFriend={() => {
+            const game = { id: activeGame.id, title: activeGame.title }
+            setActiveGame(null)
+            handleOpenFriendSetup(game.id, game.title)
+          }}
           onExit={() => setActiveGame(null)}
         />
       ) : activeGame?.mode === 'match' ? (
@@ -551,7 +597,7 @@ function AppShell() {
             clearActiveMatch()
             setActiveGame(null)
             window.setTimeout(() => {
-              void handleLaunchGuestInvite(targetGameId, targetTitle)
+              handleOpenFriendSetup(targetGameId, targetTitle)
             }, 80)
           }}
           onFindNewOpponent={() => {
@@ -566,13 +612,12 @@ function AppShell() {
               }
               return
             }
-            const stake = activeGame.matchMode && 'stake' in activeGame.matchMode ? activeGame.matchMode.stake : undefined
-            const currency = activeGame.matchMode && 'currency' in activeGame.matchMode ? activeGame.matchMode.currency : undefined
+            const nextGame = { id: activeGame.id, title: activeGame.title }
             clearActiveMatch()
             setActiveGame(null)
             if (view.startsWith('game:')) navigateTo('home')
             setTimeout(() => {
-              void handleFindOpponent(activeGame.id, activeGame.title, stake, currency)
+              handleOpenFriendSetup(nextGame.id, nextGame.title)
             }, 50)
           }}
           onPlayPractice={() => {
@@ -600,9 +645,9 @@ function AppShell() {
           onNavigateHome={() => navigateTo('home')}
           onActiveMatchLoaded={handleDirectMatchLoaded}
           onClearActiveMatch={clearActiveMatch}
-          onFindNewOpponent={(gameId, title, stake, currency) => {
+          onInviteFriend={(gameId, title) => {
             navigateTo('home')
-            void handleFindOpponent(gameId, title, stake, currency)
+            handleOpenFriendSetup(gameId, title)
           }}
           onPlayPractice={(gameId, title) => {
             navigateTo('home')
@@ -613,7 +658,6 @@ function AppShell() {
         <CompetitionsPage
           gameId={view.slice('game-competitions:'.length)}
           onPlayPractice={handlePlayGame}
-          onFindOpponent={handleFindOpponent}
           onLaunchGuestInvite={handleLaunchGuestInvite}
           onNavigateHome={() => navigateTo('home')}
           onNavigateProfile={() => navigateTo('profile')}
@@ -694,9 +738,16 @@ function AppShell() {
         <InviteLanding
           status={inviteJoin?.status ?? 'looking-up'}
           code={inviteJoin?.code ?? parseInviteCode(window.location.pathname) ?? ''}
+          gameId={inviteJoin?.gameId}
           hostUsername={inviteJoin?.hostUsername}
           gameTitle={inviteJoin?.gameTitle}
+          stake={inviteJoin?.stake}
+          rules={inviteJoin?.rules}
+          isAuthenticated={Boolean(user)}
+          availableCoins={user?.balances.coins ?? 0}
           message={inviteJoin?.message}
+          onAccept={() => void handleAcceptInviteLink()}
+          onOpenAuth={(mode) => setAuthModalMode(mode)}
           onRetry={inviteJoin?.code ? () => {
             inviteJoinAttemptRef.current = null
             void joinInviteLink(inviteJoin.code)
@@ -716,12 +767,10 @@ function AppShell() {
           onOpenGameCompetitions={navigateToGameCompetitions}
           onNavigatePolicy={(path) => navigateTo(getViewFromPath(path))}
           onPlayGame={handlePlayGame}
-          onFindOpponent={handleFindOpponent}
           onLaunchGuestInvite={handleLaunchGuestInvite}
         />
       ) : (
         <HomePage
-          onFindOpponent={handleFindOpponent}
           onOpenCompetitions={(id) => navigateToGameCompetitions(id)}
           loadingGameId={loadingGameId}
           onNavigateProfile={() => navigateTo('profile')}
@@ -732,6 +781,25 @@ function AppShell() {
         />
       )}
       </Suspense>
+
+      {friendSetupModal && (
+        <LaunchModal
+          gameId={friendSetupModal.id}
+          gameTitle={friendSetupModal.title}
+          initialView="friend"
+          onClose={() => setFriendSetupModal(null)}
+          onLaunchPractice={() => {
+            const target = friendSetupModal
+            setFriendSetupModal(null)
+            void handlePlayGame(target.id, target.title)
+          }}
+          onLaunchInviteLink={(config) => {
+            const target = friendSetupModal
+            setFriendSetupModal(null)
+            void handleLaunchGuestInvite(target.id, target.title, config)
+          }}
+        />
+      )}
 
       {authModalMode && (
         <AuthModal

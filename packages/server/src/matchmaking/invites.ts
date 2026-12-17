@@ -1,8 +1,15 @@
 import { randomUUID } from "node:crypto";
+import {
+  areFriendMatchRulesEqual,
+  validateFriendMatchRules,
+  validateFriendMatchStake,
+  type FriendMatchRules,
+} from "@fugluck/shared";
 import { and, eq, or } from "drizzle-orm";
 import { db } from "../db/client";
 import { friendships } from "../db/schema";
-import { createMatch, getMatchIdForSocket } from "./matches";
+import { getBalances } from "../wallet/ledger";
+import { createMatch, createMatchForFriend, getMatchIdForSocket } from "./matches";
 import { getOnlineSocket } from "./presence";
 import { generateSeed, isValidGameId, removeFromQueue, type QueueEntry } from "./queue";
 import type { MatchmakingSocket } from "./socketAuth";
@@ -16,6 +23,7 @@ let guestLinkTtlOverrideForTests: number | null = null;
 let guestReconnectGraceOverrideForTests: number | null = null;
 let areFriendsOverrideForTests: ((a: string, b: string) => Promise<boolean>) | null = null;
 let createMatchOverrideForTests: typeof createMatch | null = null;
+let getBalancesOverrideForTests: ((userId: string) => Promise<{ coins: number }>) | null = null;
 
 export function configureInviteTimersForTests(options: {
   inviteTtlMs?: number | null;
@@ -23,6 +31,7 @@ export function configureInviteTimersForTests(options: {
   guestReconnectGraceMs?: number | null;
   areFriends?: ((a: string, b: string) => Promise<boolean>) | null;
   createMatch?: typeof createMatch | null;
+  getBalances?: ((userId: string) => Promise<{ coins: number }>) | null;
 }): void {
   if (process.env.NODE_ENV !== "test") {
     throw new Error("Invite timer test controls require NODE_ENV=test.");
@@ -32,6 +41,7 @@ export function configureInviteTimersForTests(options: {
   guestReconnectGraceOverrideForTests = options.guestReconnectGraceMs ?? null;
   areFriendsOverrideForTests = options.areFriends ?? null;
   createMatchOverrideForTests = options.createMatch ?? null;
+  getBalancesOverrideForTests = options.getBalances ?? null;
 }
 
 function effectiveInviteTtlMs(): number {
@@ -322,6 +332,9 @@ type GuestInviteLink = {
   hostUsername: string;
   hostSocket: MatchmakingSocket | null;
   gameId: string;
+  currency: "COINS";
+  stake: number;
+  rules: FriendMatchRules;
   status: InviteStatus;
   createdAt: number;
   expiresAt: number;
@@ -376,17 +389,25 @@ function emitGuestLinkCreated(socket: MatchmakingSocket, link: GuestInviteLink):
   socket.emit("inviteSent", {
     inviteId: link.code,
     gameId: link.gameId,
-    toUsername: "Guest Link",
+    toUsername: "Friend Link",
   });
   socket.emit("guestLinkCreated", {
     code: link.code,
     gameId: link.gameId,
     expiresAt: link.expiresAt,
+    currency: link.currency,
+    stake: link.stake,
+    rules: link.rules,
   });
 }
 
 function startGuestMatch(link: GuestInviteLink, guest: MatchmakingSocket): void {
   if (link.status !== "PENDING") return;
+
+  if (link.stake > 0 && guest.data.isGuest) {
+    guest.emit("inviteError", { message: "Guests cannot wager COINS. Sign in to join this match." });
+    return;
+  }
 
   const host = link.hostSocket;
   if (!host || !host.connected) {
@@ -407,32 +428,61 @@ function startGuestMatch(link: GuestInviteLink, guest: MatchmakingSocket): void 
   removeFromQueue(host);
   removeFromQueue(guest);
 
+  const effectiveStake = host.data.isGuest || guest.data.isGuest ? 0 : link.stake;
   const a: QueueEntry = {
     socket: host,
     userId: host.data.userId,
     username: host.data.username,
     currency: "COINS",
-    stake: 0,
+    stake: effectiveStake,
   };
   const b: QueueEntry = {
     socket: guest,
     userId: guest.data.userId,
     username: guest.data.username,
     currency: "COINS",
-    stake: 0,
+    stake: effectiveStake,
   };
 
   const gameId = link.gameId;
+  const customRules = link.rules;
   destroyGuestLink(link, "ACCEPTED");
   clearPendingInvitesForMatchStart(host, guest);
   inFlightMatchUsers.add(a.userId);
   inFlightMatchUsers.add(b.userId);
 
-  const launchMatch = createMatchOverrideForTests ?? createMatch;
-  void launchMatch(gameId, a, b, generateSeed(), undefined, "Friend").finally(() => {
-    inFlightMatchUsers.delete(a.userId);
-    inFlightMatchUsers.delete(b.userId);
-  });
+  if (createMatchOverrideForTests) {
+    void createMatchOverrideForTests(gameId, a, b, generateSeed(), undefined, "Friend", customRules).finally(() => {
+      inFlightMatchUsers.delete(a.userId);
+      inFlightMatchUsers.delete(b.userId);
+    });
+    return;
+  }
+
+  void createMatchForFriend(gameId, a, b, generateSeed(), customRules)
+    .then((outcome) => {
+      if (outcome.matchId) return;
+      const insufficient = outcome.insufficientUserIds ?? [];
+      if (insufficient.length > 0) {
+        for (const p of [a, b]) {
+          if (!p.socket.connected) continue;
+          const isSelf = insufficient.includes(p.userId);
+          p.socket.emit("inviteError", {
+            message: isSelf
+              ? "You do not have enough COINS for this match."
+              : "Opponent does not have enough COINS to start this match.",
+          });
+        }
+        return;
+      }
+      const message = outcome.errorMessage ?? "Could not start friend match.";
+      if (a.socket.connected) a.socket.emit("inviteError", { message });
+      if (b.socket.connected) b.socket.emit("inviteError", { message });
+    })
+    .finally(() => {
+      inFlightMatchUsers.delete(a.userId);
+      inFlightMatchUsers.delete(b.userId);
+    });
 }
 
 function parkGuestLinkForReconnect(socket: MatchmakingSocket): void {
@@ -457,6 +507,9 @@ export function getGuestLinkInfo(code: string): {
   gameId?: string;
   hostUsername?: string;
   hostOnline?: boolean;
+  currency?: "COINS";
+  stake?: number;
+  rules?: FriendMatchRules;
   error?: string;
 } {
   const link = guestLinksByCode.get(code);
@@ -468,6 +521,9 @@ export function getGuestLinkInfo(code: string): {
     gameId: link.gameId,
     hostUsername: link.hostUsername,
     hostOnline: Boolean(link.hostSocket?.connected),
+    currency: link.currency,
+    stake: link.stake,
+    rules: link.rules,
   };
 }
 
@@ -479,17 +535,22 @@ export function handleCancelGuestLink(socket: MatchmakingSocket): void {
   destroyGuestLink(link, "CANCELLED", "The host cancelled this invite.");
 }
 
-export function handleCreateGuestLink(socket: MatchmakingSocket, payload: { gameId?: unknown }): void {
-  if (isSocketInOrEnteringMatch(socket)) return;
-  if (!payload || typeof payload.gameId !== "string" || !isValidGameId(payload.gameId)) {
-    socket.emit("inviteError", { message: "Invalid game for guest link." });
-    return;
-  }
-
+function finalizeCreateGuestLink(
+  socket: MatchmakingSocket,
+  gameId: string,
+  stake: number,
+  rules: FriendMatchRules,
+): void {
   const existingCode = guestLinksByUserId.get(socket.data.userId);
   if (existingCode) {
     const existing = guestLinksByCode.get(existingCode);
-    if (existing && existing.status === "PENDING" && existing.gameId === payload.gameId) {
+    if (
+      existing &&
+      existing.status === "PENDING" &&
+      existing.gameId === gameId &&
+      existing.stake === stake &&
+      areFriendMatchRulesEqual(existing.rules, rules)
+    ) {
       existing.hostSocket = socket;
       existing.hostUsername = socket.data.username;
       if (existing.reconnectTimer) {
@@ -513,7 +574,7 @@ export function handleCreateGuestLink(socket: MatchmakingSocket, payload: { game
   const ttlTimer = setTimeout(() => {
     const active = guestLinksByCode.get(code);
     if (active && active.status === "PENDING") {
-      destroyGuestLink(active, "EXPIRED", "Guest invite link expired or host is offline.");
+      destroyGuestLink(active, "EXPIRED", "Friend invite link expired or host is offline.");
     }
   }, ttlMs);
   unrefTimer(ttlTimer);
@@ -523,7 +584,10 @@ export function handleCreateGuestLink(socket: MatchmakingSocket, payload: { game
     hostUserId: socket.data.userId,
     hostUsername: socket.data.username,
     hostSocket: socket,
-    gameId: payload.gameId,
+    gameId,
+    currency: "COINS",
+    stake,
+    rules,
     status: "PENDING",
     createdAt: Date.now(),
     expiresAt,
@@ -536,16 +600,94 @@ export function handleCreateGuestLink(socket: MatchmakingSocket, payload: { game
   emitGuestLinkCreated(socket, link);
 }
 
-export function handleJoinGuestLink(socket: MatchmakingSocket, payload: { code?: unknown }): void {
+export function handleCreateGuestLink(
+  socket: MatchmakingSocket,
+  payload: {
+    gameId?: unknown;
+    currency?: unknown;
+    stake?: unknown;
+    rules?: unknown;
+    templateId?: unknown;
+    entryFee?: unknown;
+    isPaid?: unknown;
+  },
+): void | Promise<void> {
+  if (isSocketInOrEnteringMatch(socket)) return;
+  if (!payload || typeof payload.gameId !== "string" || !isValidGameId(payload.gameId)) {
+    socket.emit("inviteError", { message: "Invalid game for friend link." });
+    return;
+  }
+  if ("templateId" in payload || "entryFee" in payload || payload.isPaid) {
+    socket.emit("inviteError", { message: "Paid private friend challenges are prohibited." });
+    return;
+  }
+
+  const stakeResult = validateFriendMatchStake(payload.stake, {
+    isGuest: Boolean(socket.data.isGuest),
+    currency: payload.currency,
+  });
+  if (!stakeResult.ok) {
+    socket.emit("inviteError", { message: stakeResult.error });
+    return;
+  }
+
+  const rulesResult = validateFriendMatchRules(payload.gameId, payload.rules);
+  if (!rulesResult.ok) {
+    socket.emit("inviteError", { message: rulesResult.error });
+    return;
+  }
+
+  // Synchronous fast-path when stake === 0 preserves immediate event emission for
+  // free links and existing sync unit/integration callers.
+  if (stakeResult.stake === 0) {
+    finalizeCreateGuestLink(socket, payload.gameId, 0, rulesResult.rules);
+    return;
+  }
+
+  const fetchBalances = getBalancesOverrideForTests ?? getBalances;
+  return fetchBalances(socket.data.userId)
+    .then((balances) => {
+      if (!socket.connected || isSocketInOrEnteringMatch(socket)) return;
+      if (balances.coins < stakeResult.stake) {
+        socket.emit("inviteError", { message: "You do not have enough COINS for this stake." });
+        return;
+      }
+      finalizeCreateGuestLink(socket, payload.gameId as string, stakeResult.stake, rulesResult.rules);
+    })
+    .catch(() => {
+      if (socket.connected) {
+        socket.emit("inviteError", { message: "Could not verify COINS balance right now." });
+      }
+    });
+}
+
+export function handleJoinGuestLink(
+  socket: MatchmakingSocket,
+  payload: { code?: unknown; expectedStake?: unknown },
+): void {
   if (isSocketInOrEnteringMatch(socket)) return;
   if (!payload || typeof payload.code !== "string") {
-    socket.emit("inviteError", { message: "Invalid guest link code." });
+    socket.emit("inviteError", { message: "Invalid friend link code." });
     return;
   }
 
   const link = guestLinksByCode.get(payload.code);
   if (!link || link.status !== "PENDING") {
     socket.emit("inviteError", { message: "Guest invite link expired or host is offline." });
+    return;
+  }
+
+  if (link.stake > 0 && socket.data.isGuest) {
+    socket.emit("inviteError", { message: "Guests cannot wager COINS. Sign in to join this match." });
+    return;
+  }
+
+  if (
+    link.stake > 0 &&
+    typeof payload.expectedStake === "number" &&
+    payload.expectedStake !== link.stake
+  ) {
+    socket.emit("inviteError", { message: "Match Coins stake changed. Please refresh the invite link." });
     return;
   }
 

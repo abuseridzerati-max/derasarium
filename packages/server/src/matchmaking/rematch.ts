@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   REMATCH_OFFER_TTL_MS,
   REMATCH_POST_MATCH_WINDOW_MS,
+  type FriendMatchRules,
   type RematchEndedPayload,
   type RematchOfferedPayload,
   type RematchStartedPayload,
@@ -33,6 +34,7 @@ export type RematchLaunchParams = {
   seed: number;
   mode: RematchMode;
   previousMatchId?: string;
+  customRules?: FriendMatchRules;
 };
 
 export type RematchLaunchOutcome = {
@@ -56,6 +58,7 @@ export type OpenRematchWindowInput = {
   mode: string;
   currency: string;
   stake: number;
+  customRules?: FriendMatchRules;
   p1: RematchPlayerInput;
   p2: RematchPlayerInput;
 };
@@ -94,6 +97,7 @@ type RematchWindowState = {
   mode: RematchMode;
   currency: "COINS";
   stake: number;
+  customRules?: FriendMatchRules;
   players: [RematchPlayerState, RematchPlayerState];
   openedAt: number;
   windowExpiresAt: number;
@@ -252,6 +256,7 @@ export class RematchManager {
       mode: input.mode,
       currency: "COINS",
       stake: effectiveStake,
+      customRules: input.customRules,
       players: [
         { userId: input.p1.userId, username: input.p1.username, socket: input.p1.socket },
         { userId: input.p2.userId, username: input.p2.username, socket: input.p2.socket },
@@ -546,6 +551,7 @@ export class RematchManager {
         seed,
         mode: window.mode,
         previousMatchId: window.originalMatchId,
+        ...(window.customRules ? { customRules: window.customRules } : {}),
       });
     } catch {
       outcome = { matchId: null, errorMessage: "Could not start rematch." };

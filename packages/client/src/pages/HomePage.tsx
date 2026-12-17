@@ -3,14 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import AuthModal from '../components/AuthModal'
 import Footer from '../components/Footer'
-import LiveQueueList from '../components/LiveQueueList'
 import Navbar from '../components/Navbar'
 import RecentWinnersFeed from '../components/RecentWinnersFeed'
 import TrendingArena from '../components/TrendingArena'
 import { CoinIcon } from '../components/icons'
 
 type HomePageProps = {
-  onFindOpponent: (id: string, title: string, stake?: number, currency?: 'COINS') => void
   onOpenCompetitions: (id: string, title: string) => void
   loadingGameId: string | null
   onNavigateProfile: () => void
@@ -21,7 +19,6 @@ type HomePageProps = {
 }
 
 export default function HomePage({
-  onFindOpponent,
   onOpenCompetitions,
   loadingGameId,
   onNavigateProfile,
@@ -75,7 +72,6 @@ export default function HomePage({
             </div>
           </div>
         )}
-        <LiveQueueList onFindOpponent={onFindOpponent} onOpenCompetitions={onOpenCompetitions} />
         <RecentWinnersFeed limit={6} hideWhenEmpty />
         <TrendingArena
           onOpenCompetitions={onOpenCompetitions}

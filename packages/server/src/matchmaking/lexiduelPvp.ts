@@ -81,6 +81,7 @@ export class LexiDuelPvpRuntime {
     seed: number;
     locale?: string;
     durationMs?: number;
+    maxGuesses?: number;
     startGraceMs?: number;
     p1: { userId: string; username: string; socket?: MatchmakingSocket };
     p2: { userId: string; username: string; socket?: MatchmakingSocket };
@@ -110,7 +111,7 @@ export class LexiDuelPvpRuntime {
       seed: params.seed,
       locale: pack.locale,
       wordLength: pack.wordLength,
-      maxGuesses: LEXIDUEL_MAX_GUESSES,
+      maxGuesses: params.maxGuesses ?? LEXIDUEL_MAX_GUESSES,
       durationMs,
       targetWord,
       p1: {

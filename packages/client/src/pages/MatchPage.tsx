@@ -17,7 +17,7 @@ type MatchPageProps = {
   onNavigateHome: () => void
   onActiveMatchLoaded: (info: { gameId: string; title: string; matchId: string }) => void
   onClearActiveMatch: () => void
-  onFindNewOpponent: (gameId: string, title: string, stake?: number, currency?: 'COINS') => void
+  onInviteFriend: (gameId: string, title: string) => void
   onPlayPractice: (gameId: string, title: string) => void
 }
 
@@ -26,7 +26,7 @@ export default function MatchPage({
   onNavigateHome,
   onActiveMatchLoaded,
   onClearActiveMatch,
-  onFindNewOpponent,
+  onInviteFriend,
   onPlayPractice,
 }: MatchPageProps) {
   const { t } = useTranslation()
@@ -151,7 +151,7 @@ export default function MatchPage({
         onMatchResolved={onClearActiveMatch}
         onFindNewOpponent={() => {
           onClearActiveMatch()
-          onFindNewOpponent(match.gameId, title, match.stake, match.currency)
+          onInviteFriend(match.gameId, title)
         }}
         onPlayPractice={() => {
           onClearActiveMatch()
@@ -278,9 +278,16 @@ export default function MatchPage({
           <button
             type="button"
             className="ac-btn ac-btn--primary"
-            onClick={() => onFindNewOpponent(match.gameId, title, match.stake, match.currency)}
+            onClick={() => onInviteFriend(match.gameId, title)}
           >
-            Play Again
+            {t('friendMatch.playWithFriendShort', { defaultValue: 'Play with a Friend' })}
+          </button>
+          <button
+            type="button"
+            className="ac-btn ac-btn--secondary"
+            onClick={() => onPlayPractice(match.gameId, title)}
+          >
+            {t('gameHub.practiceMatchCta', { defaultValue: 'Practice Match' })}
           </button>
           <button type="button" className="ac-btn ac-btn--ghost" onClick={onNavigateHome}>
             Back to Lobby

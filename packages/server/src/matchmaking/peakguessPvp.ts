@@ -99,6 +99,7 @@ export class PeakGuessPvpRuntime {
     matchId: string;
     seed: number;
     locale?: string;
+    totalRounds?: number;
     roundDurationMs?: number;
     revealDurationMs?: number;
     startGraceMs?: number;
@@ -110,7 +111,8 @@ export class PeakGuessPvpRuntime {
 
     const locale = params.locale ?? PEAKGUESS_DEFAULT_LOCALE;
     const pack = getPeakGuessPack(locale);
-    const prompts = selectSeededPrompts(params.seed, pack.locale, PEAKGUESS_ROUNDS);
+    const totalRounds = params.totalRounds ?? PEAKGUESS_ROUNDS;
+    const prompts = selectSeededPrompts(params.seed, pack.locale, totalRounds);
     const roundDurationMs = params.roundDurationMs ?? PEAKGUESS_ROUND_MS;
     const revealDurationMs = params.revealDurationMs ?? PEAKGUESS_REVEAL_MS;
     const graceMs = params.startGraceMs ?? START_GRACE_MS;

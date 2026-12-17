@@ -12,10 +12,10 @@ import { formatSolveSeconds } from './lexiduelFormat'
 
 type LexiDuelPracticeProps = {
   onExit: () => void
-  onPlayMatch?: () => void
+  onPlayWithFriend?: () => void
 }
 
-export function LexiDuelPractice({ onExit, onPlayMatch }: LexiDuelPracticeProps) {
+export function LexiDuelPractice({ onExit, onPlayWithFriend }: LexiDuelPracticeProps) {
   const { t } = useTranslation()
   const [state, setState] = useState<LexiDuelPracticeState | null>(null)
   const [loading, setLoading] = useState(true)
@@ -228,9 +228,9 @@ export function LexiDuelPractice({ onExit, onPlayMatch }: LexiDuelPracticeProps)
               >
                 {t('lexiduel.playAgainBtn', { defaultValue: 'Play Another Word' })}
               </button>
-              {onPlayMatch && (
-                <button type="button" className="ac-btn ac-btn--secondary" onClick={onPlayMatch}>
-                  {t('lexiduel.find1v1Btn', { defaultValue: 'Find 1v1 Opponent' })}
+              {onPlayWithFriend && (
+                <button type="button" className="ac-btn ac-btn--secondary" onClick={onPlayWithFriend}>
+                  {t('gameHub.playWithFriendCta', { defaultValue: 'Play with a Friend (Invite Link)' })}
                 </button>
               )}
               <button type="button" className="ac-btn ac-btn--ghost" onClick={onExit}>

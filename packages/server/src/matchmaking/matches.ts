@@ -1,6 +1,6 @@
 import { logger } from '../utils/safeLogger';
 import { randomUUID } from "node:crypto";
-import type { MatchAbortCode, MatchLookupResponse, PlayerResult, SubmitScorePayload, TurnMatchEndReason, TurnMatchSeat } from "@fugluck/shared";
+import type { FriendMatchRules, MatchAbortCode, MatchLookupResponse, PlayerResult, SubmitScorePayload, TurnMatchEndReason, TurnMatchSeat } from "@fugluck/shared";
 import { asc, eq, or, sql } from "drizzle-orm";
 import { determineDisconnectOutcome, determineMatchOutcome, type SidedSubmission } from "../validation/matchOutcome";
 import { db } from "../db/client";
@@ -170,6 +170,7 @@ type MatchState = {
   resolutionAttempts: number;
   resolutionRetryTimer: ReturnType<typeof setTimeout> | null;
   rematchOfMatchId: string | null;
+  customRules?: FriendMatchRules;
 };
 
 export const MAX_TERMINAL_RESOLUTION_ATTEMPTS = 4;
@@ -591,6 +592,7 @@ async function emitResolved(
         finalStatus !== "ABORTED" &&
         finalStatus !== "VOIDED" &&
         finalStatus !== "INTERRUPTED" &&
+        match.customRules?.allowRematch !== false &&
         match.currency === "COINS" &&
         p1.userId !== p2.userId &&
         p1.socket.connected &&
@@ -603,6 +605,7 @@ async function emitResolved(
           mode: match.mode,
           currency: match.currency,
           stake: match.stake,
+          customRules: match.customRules,
           p1: { userId: p1.userId, username: p1.username, socket: p1.socket },
           p2: { userId: p2.userId, username: p2.username, socket: p2.socket },
         })
@@ -728,7 +731,12 @@ async function createMatchInternal(
   seed: number,
   requestedMatchId?: string,
   mode: LiveMatchMode = "PvP",
-  options?: { presenceGated?: boolean; suppressQueueErrorOnFailure?: boolean; rematchOfMatchId?: string | null },
+  options?: {
+    presenceGated?: boolean;
+    suppressQueueErrorOnFailure?: boolean;
+    rematchOfMatchId?: string | null;
+    customRules?: FriendMatchRules;
+  },
 ): Promise<CreateMatchOutcome> {
   if (a.currency !== "COINS" || b.currency !== "COINS" || a.currency !== b.currency || a.stake !== b.stake) {
     const message = "Only matching casual Coins settings are supported.";
@@ -792,6 +800,7 @@ async function createMatchInternal(
     resolutionAttempts: 0,
     resolutionRetryTimer: null,
     rematchOfMatchId: options?.rematchOfMatchId ?? null,
+    customRules: options?.customRules,
   };
 
   inFlightMatchUsers.add(a.userId);
@@ -833,8 +842,24 @@ async function createMatchInternal(
     matches.set(matchId, match);
     socketToMatch.set(a.socket, matchId);
     socketToMatch.set(b.socket, matchId);
-    a.socket.emit("matched", { matchId, gameId, seed, opponentUsername: b.username });
-    b.socket.emit("matched", { matchId, gameId, seed, opponentUsername: a.username });
+    a.socket.emit("matched", {
+      matchId,
+      gameId,
+      seed,
+      opponentUsername: b.username,
+      currency,
+      stake,
+      ...(match.customRules ? { rules: match.customRules } : {}),
+    });
+    b.socket.emit("matched", {
+      matchId,
+      gameId,
+      seed,
+      opponentUsername: a.username,
+      currency,
+      stake,
+      ...(match.customRules ? { rules: match.customRules } : {}),
+    });
 
     const isTurnBased = turnBasedPvpRuntime.isSupported(gameId);
     const isLexiDuel = lexiduelPvpRuntime.isSupported(gameId);
@@ -844,14 +869,27 @@ async function createMatchInternal(
         matchId,
         gameId,
         seed,
+        mode: mode === "Friend" ? "Friend" : mode === "Tournament" ? "Tournament" : "PvP",
         p1: { userId: a.userId, username: a.username, socket: a.socket },
         p2: { userId: b.userId, username: b.username, socket: b.socket },
+        ...(typeof match.customRules?.timeControlSec === "number"
+          ? { initialClockMs: match.customRules.timeControlSec * 1000 }
+          : {}),
+        ...(typeof match.customRules?.incrementSec === "number"
+          ? { incrementMs: match.customRules.incrementSec * 1000 }
+          : {}),
         onComplete: (winnerSeat, reason) => resolveTurnBasedMatch(matchId, winnerSeat, reason),
       });
     } else if (isLexiDuel) {
       lexiduelPvpRuntime.startSession({
         matchId,
         seed,
+        ...(typeof match.customRules?.durationSec === "number"
+          ? { durationMs: match.customRules.durationSec * 1000 }
+          : {}),
+        ...(typeof match.customRules?.maxGuesses === "number"
+          ? { maxGuesses: match.customRules.maxGuesses }
+          : {}),
         p1: { userId: a.userId, username: a.username, socket: a.socket },
         p2: { userId: b.userId, username: b.username, socket: b.socket },
         onComplete: (completion) => resolveLexiDuelMatch(matchId, completion),
@@ -860,6 +898,12 @@ async function createMatchInternal(
       peakguessPvpRuntime.startSession({
         matchId,
         seed,
+        ...(typeof match.customRules?.rounds === "number"
+          ? { totalRounds: match.customRules.rounds }
+          : {}),
+        ...(typeof match.customRules?.roundDurationSec === "number"
+          ? { roundDurationMs: match.customRules.roundDurationSec * 1000 }
+          : {}),
         p1: { userId: a.userId, username: a.username, socket: a.socket },
         p2: { userId: b.userId, username: b.username, socket: b.socket },
         onComplete: (completion) => resolvePeakGuessMatch(matchId, completion),
@@ -947,9 +991,27 @@ export async function createMatch(
   seed: number,
   requestedMatchId?: string,
   mode: LiveMatchMode = "PvP",
+  customRules?: FriendMatchRules,
 ): Promise<string | null> {
-  const result = await createMatchInternal(gameId, a, b, seed, requestedMatchId, mode, { presenceGated: false });
+  const result = await createMatchInternal(gameId, a, b, seed, requestedMatchId, mode, {
+    presenceGated: false,
+    customRules,
+  });
   return result.matchId;
+}
+
+export async function createMatchForFriend(
+  gameId: string,
+  a: QueueEntry,
+  b: QueueEntry,
+  seed: number,
+  customRules?: FriendMatchRules,
+): Promise<CreateMatchOutcome> {
+  return createMatchInternal(gameId, a, b, seed, undefined, "Friend", {
+    presenceGated: false,
+    suppressQueueErrorOnFailure: true,
+    customRules,
+  });
 }
 
 export async function resolveTurnBasedMatch(
@@ -1037,10 +1099,15 @@ export async function submitScore(socket: MatchmakingSocket, payload: SubmitScor
     return;
   }
 
+  const forfeitGraceMs =
+    typeof match.customRules?.forfeitGraceSec === "number"
+      ? match.customRules.forfeitGraceSec * 1000
+      : FORFEIT_GRACE_MS;
   match.forfeitTimer = setTimeout(() => {
     const active = matches.get(matchId);
     if (active) void emitResolved(active);
-  }, FORFEIT_GRACE_MS);
+  }, forfeitGraceMs);
+  unrefTimer(match.forfeitTimer);
 }
 
 async function executeDisconnectForfeit(match: MatchState, disconnected: MatchPlayer): Promise<void> {
@@ -1301,6 +1368,7 @@ export async function createMatchForRematch(params: RematchLaunchParams): Promis
     presenceGated: false,
     suppressQueueErrorOnFailure: true,
     rematchOfMatchId: params.previousMatchId ?? null,
+    customRules: params.customRules,
   });
 }
 

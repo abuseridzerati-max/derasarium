@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import type {
   ClientToServerEvents,
   CompetitionTemplate,
+  FriendMatchRules,
+  GuestLinkCreatedPayload,
   LexiDuelEndedPayload,
   LexiDuelErrorPayload,
   LexiDuelStatePayload,
@@ -51,8 +53,8 @@ export type MatchSocketMode =
   | { kind: 'competition'; templateId: string; template?: CompetitionTemplate }
   | { kind: 'sendInvite'; friendUserId: string }
   | { kind: 'acceptInvite'; inviteId: string }
-  | { kind: 'createGuest' }
-  | { kind: 'joinGuest'; code: string }
+  | { kind: 'createGuest'; stake?: number; rules?: FriendMatchRules }
+  | { kind: 'joinGuest'; code: string; expectedStake?: number; rules?: FriendMatchRules }
   | { kind: 'resume' }
 
 export type QueueEndedNotice = {
@@ -73,6 +75,7 @@ export type UseMatchSocketResult = {
   queueEnded: QueueEndedNotice | null
   waitingLabel: string | null
   guestLinkCode: string | null
+  guestLinkMeta: { stake: number; rules: FriendMatchRules } | null
   lobbyCounts: Record<string, number>
   queueEntries: QueueStateEntry[]
   rematchState: RematchState
@@ -135,6 +138,11 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
   const [queueEnded, setQueueEnded] = useState<QueueEndedNotice | null>(null)
   const [waitingLabel, setWaitingLabel] = useState<string | null>(null)
   const [guestLinkCode, setGuestLinkCode] = useState<string | null>(null)
+  const [guestLinkMeta, setGuestLinkMeta] = useState<{ stake: number; rules: FriendMatchRules } | null>(() =>
+    mode.kind === 'createGuest' && mode.rules
+      ? { stake: mode.stake ?? 0, rules: mode.rules }
+      : null,
+  )
   const [lobbyCounts, setLobbyCounts] = useState<Record<string, number>>({})
   const [queueEntries, setQueueEntries] = useState<QueueStateEntry[]>([])
   const [rematchState, setRematchState] = useState<RematchState>({ kind: 'idle' })
@@ -195,11 +203,19 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
         setWaitingLabel('Joining match…')
         socket.emit('respondInvite', { inviteId: mode.inviteId, accept: true })
       } else if (mode.kind === 'createGuest') {
-        setWaitingLabel('Creating shareable guest link…')
-        socket.emit('createGuestLink', { gameId })
+        setWaitingLabel('Creating shareable friend invite link…')
+        socket.emit('createGuestLink', {
+          gameId,
+          currency: 'COINS',
+          stake: mode.stake ?? 0,
+          ...(mode.rules ? { rules: mode.rules } : {}),
+        })
       } else if (mode.kind === 'joinGuest') {
-        setWaitingLabel('Joining guest match…')
-        socket.emit('joinGuestLink', { code: mode.code })
+        setWaitingLabel('Joining friend match…')
+        socket.emit('joinGuestLink', {
+          code: mode.code,
+          ...(typeof mode.expectedStake === 'number' ? { expectedStake: mode.expectedStake } : {}),
+        })
       } else {
         // The server checks authenticated sockets for an active match before
         // this callback runs and emits the authoritative matched payload when
@@ -267,10 +283,11 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
       }
     })
 
-    const onGuestLinkCreated = (payload: { code: string }) => {
+    const onGuestLinkCreated = (payload: GuestLinkCreatedPayload) => {
       if (hasMatchRef.current || resolutionMatchIdRef.current) return
       setGuestLinkCode(payload.code)
-      setWaitingLabel('Waiting for opponent to join via link…')
+      setGuestLinkMeta({ stake: payload.stake ?? 0, rules: payload.rules })
+      setWaitingLabel('Waiting for your friend to join via link…')
     }
 
     const onGuestLinkPending = (payload: { message: string }) => {
@@ -725,6 +742,7 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     queueEnded,
     waitingLabel,
     guestLinkCode,
+    guestLinkMeta,
     lobbyCounts,
     queueEntries,
     rematchState,
