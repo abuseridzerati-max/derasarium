@@ -9,6 +9,7 @@ Disallow: /invite/
 Disallow: /play/invite/
 Disallow: /tournaments/invite/
 Disallow: /admin
+Disallow: /partner
 Disallow: /profile
 Disallow: /wallet
 Disallow: /friends

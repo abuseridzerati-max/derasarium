@@ -26,6 +26,7 @@ import HomePage from './pages/HomePage'
 import { apiFetch, ApiError } from './lib/api'
 import { applyRouteSeoMetadata, resolveRouteSeoMetadata } from './lib/seo'
 import { recordSignupGameIntent } from './lib/analyticsAttribution'
+import { captureReferralFromSearch } from './lib/referralAttribution'
 
 const GameLoader = lazy(() => import('./game-loader/GameLoader'))
 const MatchLoader = lazy(() => import('./game-loader/MatchLoader'))
@@ -38,6 +39,7 @@ const FriendsPage = lazy(() => import('./pages/FriendsPage'))
 const HelpCenterPage = lazy(() => import('./pages/HelpCenterPage'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 const PolicyPage = lazy(() => import('./pages/PolicyPage'))
+const PartnerPortalPage = lazy(() => import('./pages/PartnerPortalPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'))
 const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'))
@@ -88,6 +90,7 @@ type View =
   | `private-tournament:${string}`
   | 'history'
   | 'profile'
+  | 'partner'
   | 'friends'
   | 'wallet'
   | 'login'
@@ -163,6 +166,7 @@ function getViewFromPath(pathname: string, search = ''): View {
   if (cleanPath === '/history') return 'history'
   if (cleanPath === '/leaderboards') return 'home'
   if (cleanPath === '/profile') return 'profile'
+  if (cleanPath === '/partner') return 'partner'
   if (cleanPath === '/friends') return 'friends'
   if (cleanPath === '/wallet') return 'wallet'
   if (cleanPath === '/login') return 'login'
@@ -205,6 +209,8 @@ function getPathForView(view: View): string {
       return '/history'
     case 'profile':
       return '/profile'
+    case 'partner':
+      return '/partner'
     case 'friends':
       return '/friends'
     case 'wallet':
@@ -288,10 +294,15 @@ function AppShell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Capture ?ref=<slug> on landing and persist in localStorage + cookie
+  useEffect(() => {
+    captureReferralFromSearch(window.location.search)
+  }, [])
+
   // If unauthenticated and navigating to protected player views, show login modal and remember destination.
   // /admin owns its separate operator login and must never be obscured by the player AuthModal.
   useEffect(() => {
-    const protectedViews: View[] = ['profile', 'friends', 'wallet', 'history']
+    const protectedViews: View[] = ['profile', 'friends', 'wallet', 'history', 'partner']
     if (!user && protectedViews.includes(view)) {
       setPendingRedirectView(view)
       setAuthModalMode('login')
@@ -694,9 +705,18 @@ function AppShell() {
           onNavigateHome={() => navigateTo('home')}
           onNavigateFriends={() => navigateTo('friends')}
           onNavigateWallet={() => navigateTo('wallet')}
+          onNavigatePartner={() => navigateTo('partner')}
           onNavigatePolicy={(path) => navigateTo(getViewFromPath(path))}
           onLaunchCompetition={handleLaunchCompetition}
           onOpenPrivateTournament={(code) => navigateTo(`private-tournament:${code}`)}
+        />
+      ) : view === 'partner' ? (
+        <PartnerPortalPage
+          onNavigateHome={() => navigateTo('home')}
+          onNavigateProfile={() => navigateTo('profile')}
+          onNavigateFriends={() => navigateTo('friends')}
+          onNavigateWallet={() => navigateTo('wallet')}
+          onNavigatePolicy={(path) => navigateTo(getViewFromPath(path))}
         />
       ) : view === 'wallet' ? (
         <WalletPage

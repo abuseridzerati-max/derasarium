@@ -14,6 +14,7 @@ export type Tab =
   | 'analytics'
   | 'live'
   | 'users'
+  | 'partners'
   | 'support'
   | 'matches'
   | 'ledger'

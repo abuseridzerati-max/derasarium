@@ -12,6 +12,7 @@ import { seedBracket } from './tournamentRules';
 import { allowedMockUser, isMockTemplate, stagingMockAction } from '../config/stagingMockCommercial';
 import { applyMatchRatingInTransaction } from '../ratings/ratingService';
 import { recordCompletedMatchAnalytics } from '../analytics/productEvents';
+import { accruePartnerCommissionsForSettledTournament } from '../partners/partnerService';
 
 function domainError(code:string){return Object.assign(new Error(code),{code});}
 const recoveryWarnings=new Set<string>();
@@ -209,6 +210,15 @@ export class TournamentService {
         await c.query("UPDATE competition_instances SET status='SETTLED',winner_user_id=$2,settled_at=COALESCE(settled_at,now()) WHERE id=$1",[id,root.winner_user_id]);
         await c.query("UPDATE competition_participants SET rank=CASE WHEN user_id=$2 THEN 1 ELSE rank END,prize_won_minor=CASE WHEN user_id=$2 THEN $3 ELSE 0 END,status=CASE WHEN status='FORFEITED' THEN status ELSE 'SUBMITTED' END WHERE instance_id=$1",[id,root.winner_user_id,terms.prizeMinor]);
         await c.query('UPDATE competition_instance_prizes SET awarded_user_id=$2 WHERE instance_id=$1 AND placement=1',[id,root.winner_user_id]);
+        await accruePartnerCommissionsForSettledTournament(c,{
+          tournamentId:id,
+          gameId:root.game_id,
+          provenance:root.provenance,
+          currency:isCoins?'COINS':'GEL',
+          entryFeeMinor:terms.entryMinor,
+          grossMarginMinor:terms.marginMinor,
+          participantCapacity:terms.capacity,
+        });
       });root.state='SETTLED';
     }
     if(root.state==='REFUNDING'){

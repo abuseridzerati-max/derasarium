@@ -51,6 +51,7 @@ import AdminOperationsView from './AdminOperationsView'
 import AdminLiveView from './AdminLiveView'
 import AdminSupportInboxView from './AdminSupportInboxView'
 import AdminAnalyticsView from './AdminAnalyticsView'
+import AdminPartnersView from './AdminPartnersView'
 
 const GAME_OPTIONS = [
   { id: '', label: 'All Games' },
@@ -107,6 +108,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
   const [liveLoading, setLiveLoading] = useState(false)
   const [supportUnreadCount, setSupportUnreadCount] = useState(0)
   const [supportRefreshNonce, setSupportRefreshNonce] = useState(0)
+  const [partnersRefreshNonce, setPartnersRefreshNonce] = useState(0)
   const [analyticsData, setAnalyticsData] = useState<AdminAnalyticsResponse | null>(null)
   const [analyticsRange, setAnalyticsRange] = useState<AnalyticsTimeRange>('30d')
   const [analyticsLoading, setAnalyticsLoading] = useState(false)
@@ -1096,6 +1098,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
               if (activeTab === 'ledger') fetchLedger()
               if (activeTab === 'audit') fetchAudit()
               if (activeTab === 'support') setSupportRefreshNonce((n) => n + 1)
+              if (activeTab === 'partners') setPartnersRefreshNonce((n) => n + 1)
             }}
             className="admin-refresh"
           >
@@ -1135,6 +1138,9 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
           </div>
           <div className="admin-nav-group"><span>PEOPLE</span>
             <NavButton id="users" active={activeTab} setActive={setActiveTab} label="Users" />
+            {hasPerm('PARTNERS_VIEW') && (
+              <NavButton id="partners" active={activeTab} setActive={setActiveTab} label="Partners" />
+            )}
             {hasPerm('SUPPORT_VIEW') && (
               <button
                 type="button"
@@ -1235,6 +1241,15 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
             refreshNonce={supportRefreshNonce}
             onInspectUser={hasPerm('USERS_VIEW') ? (userId) => void inspectUser(userId) : undefined}
             onUnreadCountChange={setSupportUnreadCount}
+          />
+        )}
+
+        {activeTab === 'partners' && hasPerm('PARTNERS_VIEW') && (
+          <AdminPartnersView
+            canManage={hasPerm('PARTNERS_MANAGE')}
+            refreshNonce={partnersRefreshNonce}
+            onStatus={setStatusMessage}
+            onError={setErrorMessage}
           />
         )}
 

@@ -15,6 +15,7 @@ export type SeoView =
   | 'faq'
   | 'history'
   | 'profile'
+  | 'partner'
   | 'friends'
   | 'wallet'
   | 'login'
@@ -263,6 +264,11 @@ export function resolveRouteSeoMetadata(
       return buildNoindexMetadata(
         'Player Profile | Fugluck',
         'View your Fugluck player stats, personal bests, and account details.',
+      )
+    case 'partner':
+      return buildNoindexMetadata(
+        'Partner Portal | Fugluck',
+        'Fugluck partner referral analytics, anonymized player activity, and monthly Net-10 commission statements.',
       )
     case 'wallet':
       return buildNoindexMetadata(

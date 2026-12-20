@@ -54,6 +54,7 @@ import {
   recordReturnActivity,
   recordSignupAnalytics,
 } from "../analytics/productEvents";
+import { getActivePartnerByUserId, resolveActivePartnerByCode } from "../partners/partnerService";
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,20}$/;
 
@@ -72,6 +73,12 @@ async function toPublicUser(user: User): Promise<PublicUser> {
   } catch (err) {
     logger.error("[auth] Failed to retrieve sandbox balance:", err);
   }
+  let isActivePartner = false;
+  try {
+    isActivePartner = Boolean(await getActivePartnerByUserId(user.id));
+  } catch (err) {
+    logger.warn("[auth] Failed to resolve active partner status:", err);
+  }
   return {
     id: user.id,
     username: user.username,
@@ -81,6 +88,8 @@ async function toPublicUser(user: User): Promise<PublicUser> {
     gamesPlayed: user.gamesPlayed,
     gamesWon: user.gamesWon,
     isEmailVerified: user.isEmailVerified ?? false,
+    isActivePartner,
+    referredByPartnerAttached: Boolean(user.referredByPartnerId),
     createdAt: user.createdAt.toISOString(),
     balances: {
       ...balances,
@@ -431,7 +440,16 @@ authRouter.post("/register/verify-code", registerVerifyCodeLimiter, async (req, 
 });
 
 authRouter.post("/signup", authLimiter, async (req, res) => {
-  const { username, password, email, acceptedPolicies, verificationToken, attributedGameId } = req.body ?? {};
+  const {
+    username,
+    password,
+    email,
+    acceptedPolicies,
+    verificationToken,
+    attributedGameId,
+    referralCode,
+    referralCodeSource,
+  } = req.body ?? {};
 
   // Validate all user-entered fields BEFORE consuming the email verification token
   // so players who hit a taken username or policy error can fix it without re-verifying.
@@ -500,6 +518,19 @@ authRouter.post("/signup", authLimiter, async (req, res) => {
     return;
   }
 
+  let attachedPartnerId: string | null = null;
+  if (typeof referralCode === "string" && referralCode.trim().length > 0) {
+    const matchedPartner = await resolveActivePartnerByCode(referralCode);
+    if (!matchedPartner) {
+      if (referralCodeSource === "manual") {
+        res.status(400).json({ error: "Referral or promo code is invalid or no longer active." });
+        return;
+      }
+    } else {
+      attachedPartnerId = matchedPartner.id;
+    }
+  }
+
   const clientIp = req.ip || req.socket.remoteAddress || "127.0.0.1";
   const userAgent = (req.headers["user-agent"] as string) || null;
   const passwordHash = await hashPassword(password);
@@ -531,6 +562,8 @@ authRouter.post("/signup", authLimiter, async (req, res) => {
           passwordHash,
           isEmailVerified: true,
           emailVerifiedAt: now,
+          referredByPartnerId: attachedPartnerId,
+          referredAt: attachedPartnerId ? now : null,
         })
         .returning();
 

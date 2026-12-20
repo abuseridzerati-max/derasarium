@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   GAME_MANIFESTS,
+  REFERRAL_POST_SIGNUP_WINDOW_MS,
   getGameTitle,
   type CompetitionTemplate,
   type PlayerGameRatingHistoryResponse,
@@ -15,7 +16,7 @@ import Navbar from '../components/Navbar'
 import { RatingBadge, RatingDeltaBadge, RatingSparkline } from '../components/RatingBadge'
 import { useAuth } from '../auth/AuthContext'
 import { useSupport } from '../support/SupportContext'
-import { apiFetch } from '../lib/api'
+import { apiFetch, ApiError } from '../lib/api'
 import { usePersonalBests } from '../lib/usePersonalBests'
 import { usePlayerRatings } from '../lib/usePlayerRatings'
 import '../components/competition.css'
@@ -26,6 +27,7 @@ type ProfilePageProps = {
   onNavigateHome: () => void
   onNavigateFriends?: () => void
   onNavigateWallet?: () => void
+  onNavigatePartner?: () => void
   onNavigatePolicy?: (path: string) => void
   onLaunchCompetition?: (gameId: string, template: CompetitionTemplate) => void
   onOpenPrivateTournament?: (inviteCode: string) => void
@@ -35,16 +37,20 @@ export default function ProfilePage({
   onNavigateHome,
   onNavigateFriends,
   onNavigateWallet,
+  onNavigatePartner,
   onNavigatePolicy,
   onLaunchCompetition,
   onOpenPrivateTournament,
 }: ProfilePageProps) {
   const { t } = useTranslation()
-  const { user } = useAuth()
+  const { user, refreshUser } = useAuth()
   const { openDrawer, unreadCount } = useSupport()
   const { bests } = usePersonalBests()
   const { ratings, summary: ratingSummary } = usePlayerRatings()
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false)
+  const [referralInput, setReferralInput] = useState('')
+  const [referralSubmitting, setReferralSubmitting] = useState(false)
+  const [referralFeedback, setReferralFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
   const [historyTab, setHistoryTab] = useState<ProfileHistoryTab>('matches')
   const [selectedRatingGameId, setSelectedRatingGameId] = useState<string | null>(null)
   const [ratingHistory, setRatingHistory] = useState<PlayerGameRatingHistoryResponse | null>(null)
@@ -110,6 +116,33 @@ export default function ProfilePage({
   }
 
   const winRate = user.gamesPlayed > 0 ? `${Math.round((user.gamesWon / user.gamesPlayed) * 100)}%` : '—'
+  const canAttachPostSignupReferral =
+    !user.referredByPartnerAttached &&
+    Date.now() - new Date(user.createdAt).getTime() < REFERRAL_POST_SIGNUP_WINDOW_MS
+
+  async function handleAttachReferral(e: React.FormEvent) {
+    e.preventDefault()
+    const code = referralInput.trim()
+    if (!code) return
+    setReferralSubmitting(true)
+    setReferralFeedback(null)
+    try {
+      await apiFetch('/api/users/me/referral', {
+        method: 'POST',
+        body: JSON.stringify({ referralCode: code }),
+      })
+      setReferralFeedback({ kind: 'ok', text: t('partner.referralAttachedSuccess') })
+      setReferralInput('')
+      await refreshUser()
+    } catch (err) {
+      setReferralFeedback({
+        kind: 'err',
+        text: err instanceof ApiError ? err.message : t('partner.referralAttachError'),
+      })
+    } finally {
+      setReferralSubmitting(false)
+    }
+  }
 
   return (
     <div className="ac-shell">
@@ -192,6 +225,16 @@ export default function ProfilePage({
           >
             {t('auth.changePassword', { defaultValue: 'Change Password' })}
           </button>
+          {user.isActivePartner && onNavigatePartner && (
+            <button
+              type="button"
+              className="ac-btn ac-btn--primary"
+              onClick={onNavigatePartner}
+              style={{ flex: '1 1 180px' }}
+            >
+              {t('partner.portalBtn')}
+            </button>
+          )}
           <button
             type="button"
             className="ac-btn ac-btn--ghost"
@@ -203,6 +246,48 @@ export default function ProfilePage({
               : t('support.openSupportChatBtn')}
           </button>
         </div>
+
+        {canAttachPostSignupReferral && (
+          <form
+            onSubmit={handleAttachReferral}
+            className="ac-panel"
+            style={{ marginBottom: 'var(--space-6)', display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}
+          >
+            <div>
+              <h2 style={{ margin: 0, fontSize: 'var(--font-size-md)' }}>{t('partner.attachCodeTitle')}</h2>
+              <p className="ac-text-muted" style={{ margin: '4px 0 0', fontSize: 'var(--font-size-xs)' }}>
+                {t('partner.attachCodeDesc')}
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
+              <input
+                type="text"
+                value={referralInput}
+                onChange={(e) => setReferralInput(e.target.value)}
+                placeholder={t('auth.referralCodePlaceholder')}
+                maxLength={32}
+                className="ac-input"
+                style={{ flex: '1 1 200px', fontFamily: 'var(--font-mono)' }}
+              />
+              <button
+                type="submit"
+                className="ac-btn ac-btn--primary ac-btn--sm"
+                disabled={referralSubmitting || referralInput.trim().length < 3}
+              >
+                {referralSubmitting ? t('common.pleaseWait') : t('partner.attachCodeBtn')}
+              </button>
+            </div>
+            {referralFeedback && (
+              <p
+                className={referralFeedback.kind === 'ok' ? 'ac-field-success' : 'ac-field-error'}
+                role={referralFeedback.kind === 'err' ? 'alert' : 'status'}
+                style={{ margin: 0, fontSize: 'var(--font-size-xs)' }}
+              >
+                {referralFeedback.text}
+              </p>
+            )}
+          </form>
+        )}
 
         <section style={{ marginBottom: 'var(--space-6)' }} aria-label={t('ratings.sectionTitle', { defaultValue: 'Game Ratings' })}>
           <div style={{ marginBottom: 'var(--space-3)' }}>

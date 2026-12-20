@@ -220,6 +220,64 @@ export async function ensureUserSchema() {
           CREATE INDEX IF NOT EXISTS idx_product_events_game_user_completed ON product_events (game_id, user_id, created_at DESC) WHERE (game_id IS NOT NULL AND event_name = 'match_completed');
           CREATE UNIQUE INDEX IF NOT EXISTS uq_product_events_dedupe_key ON product_events (dedupe_key) WHERE (dedupe_key IS NOT NULL);
         END IF;
+        CREATE TABLE IF NOT EXISTS partner_profiles (
+          id text PRIMARY KEY NOT NULL,
+          user_id text NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+          slug varchar(32) NOT NULL UNIQUE CONSTRAINT partner_profiles_slug_check CHECK (slug ~ '^[a-z0-9][a-z0-9_-]{2,31}$'),
+          promo_code varchar(24) NOT NULL UNIQUE CONSTRAINT partner_profiles_promo_code_check CHECK (promo_code ~ '^[A-Z0-9_-]{3,24}$'),
+          commission_rate_bps integer NOT NULL DEFAULT 500 CONSTRAINT partner_profiles_commission_rate_bps_check CHECK (commission_rate_bps >= 0 AND commission_rate_bps <= 5000),
+          status varchar(16) NOT NULL DEFAULT 'ACTIVE' CONSTRAINT partner_profiles_status_check CHECK (status IN ('ACTIVE', 'SUSPENDED')),
+          created_at timestamp with time zone NOT NULL DEFAULT now(),
+          updated_at timestamp with time zone NOT NULL DEFAULT now()
+        );
+        CREATE INDEX IF NOT EXISTS idx_partner_profiles_status ON partner_profiles (status, created_at DESC);
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by_partner_id text REFERENCES partner_profiles(id) ON DELETE SET NULL;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_at timestamp with time zone;
+        CREATE INDEX IF NOT EXISTS idx_users_referred_by_partner ON users (referred_by_partner_id, created_at DESC) WHERE (referred_by_partner_id IS NOT NULL);
+        IF to_regclass('public.competition_instances') IS NOT NULL THEN
+          CREATE TABLE IF NOT EXISTS partner_commission_ledger (
+            id text PRIMARY KEY NOT NULL,
+            partner_id text NOT NULL REFERENCES partner_profiles(id) ON DELETE RESTRICT,
+            player_user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            tournament_id text NOT NULL REFERENCES competition_instances(id) ON DELETE RESTRICT,
+            game_id text NOT NULL,
+            period_month varchar(7) NOT NULL CONSTRAINT partner_commission_ledger_period_month_check CHECK (period_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+            entry_fee_minor integer NOT NULL,
+            gross_rake_minor integer NOT NULL,
+            commission_minor integer NOT NULL,
+            funding_source varchar(24) NOT NULL CONSTRAINT partner_commission_ledger_funding_source_check CHECK (funding_source IN ('DEPOSIT_CASH', 'WALLET_WINNINGS')),
+            status varchar(24) NOT NULL DEFAULT 'ACCRUING' CONSTRAINT partner_commission_ledger_status_check CHECK (status IN ('ACCRUING', 'PENDING_AUDIT', 'VOIDED', 'PAID')),
+            void_reason text,
+            settled_at timestamp with time zone NOT NULL,
+            created_at timestamp with time zone NOT NULL DEFAULT now(),
+            CONSTRAINT partner_commission_ledger_amounts_check CHECK (entry_fee_minor > 0 AND gross_rake_minor >= 0 AND commission_minor >= 0 AND commission_minor <= entry_fee_minor),
+            CONSTRAINT partner_commission_ledger_void_reason_check CHECK ((status <> 'VOIDED') OR (void_reason IS NOT NULL AND length(trim(void_reason)) >= 3))
+          );
+          CREATE UNIQUE INDEX IF NOT EXISTS uq_partner_commission_tournament_player ON partner_commission_ledger (tournament_id, player_user_id);
+          CREATE INDEX IF NOT EXISTS idx_partner_commission_partner_period ON partner_commission_ledger (partner_id, period_month, settled_at DESC);
+          CREATE INDEX IF NOT EXISTS idx_partner_commission_partner_settled ON partner_commission_ledger (partner_id, settled_at DESC, id DESC);
+          CREATE INDEX IF NOT EXISTS idx_partner_commission_partner_player ON partner_commission_ledger (partner_id, player_user_id);
+        END IF;
+        CREATE TABLE IF NOT EXISTS partner_monthly_statements (
+          id text PRIMARY KEY NOT NULL,
+          partner_id text NOT NULL REFERENCES partner_profiles(id) ON DELETE RESTRICT,
+          period_month varchar(7) NOT NULL CONSTRAINT partner_monthly_statements_period_month_check CHECK (period_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+          settled_entry_fees_minor integer NOT NULL DEFAULT 0,
+          gross_rake_minor integer NOT NULL DEFAULT 0,
+          accrued_commission_minor integer NOT NULL DEFAULT 0,
+          voided_commission_minor integer NOT NULL DEFAULT 0,
+          net_payable_minor integer NOT NULL DEFAULT 0,
+          audit_ends_at timestamp with time zone NOT NULL,
+          status varchar(24) NOT NULL DEFAULT 'ACCRUING' CONSTRAINT partner_monthly_statements_status_check CHECK (status IN ('ACCRUING', 'PENDING_AUDIT', 'READY_FOR_PAYOUT', 'PAID')),
+          payout_reference varchar(128),
+          paid_at timestamp with time zone,
+          created_at timestamp with time zone NOT NULL DEFAULT now(),
+          updated_at timestamp with time zone NOT NULL DEFAULT now(),
+          CONSTRAINT partner_monthly_statements_amounts_check CHECK (settled_entry_fees_minor >= 0 AND gross_rake_minor >= 0 AND accrued_commission_minor >= 0 AND voided_commission_minor >= 0 AND voided_commission_minor <= accrued_commission_minor AND net_payable_minor = accrued_commission_minor - voided_commission_minor),
+          CONSTRAINT partner_monthly_statements_paid_check CHECK ((status <> 'PAID') OR (payout_reference IS NOT NULL AND length(trim(payout_reference)) >= 3 AND paid_at IS NOT NULL))
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_partner_monthly_statements_partner_month ON partner_monthly_statements (partner_id, period_month);
+        CREATE INDEX IF NOT EXISTS idx_partner_monthly_statements_status_month ON partner_monthly_statements (status, period_month DESC);
       END $$;
     `);
     schemaEnsured = true;

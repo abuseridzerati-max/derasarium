@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { CURRENT_POLICY_VERSIONS, type PublicUser, type SignupAcceptedPolicies } from '@fugluck/shared'
 import { apiFetch, ApiError } from '../lib/api'
 import { clearSignupGameIntent, readSignupGameIntent } from '../lib/analyticsAttribution'
+import { clearCapturedReferralCode, readCapturedReferralCode } from '../lib/referralAttribution'
 
 const AUTH_STORAGE_KEY = 'fugluck_auth_user'
 const LEGACY_AUTH_STORAGE_KEY = 'arcadeclash_auth_user'
@@ -43,6 +44,7 @@ type AuthContextValue = {
     email: string,
     acceptedPolicies?: SignupAcceptedPolicies,
     verificationToken?: string,
+    referral?: { code: string; source: 'manual' | 'auto' },
   ) => Promise<{ user: PublicUser; verificationMessage?: string }>
   logIn: (username: string, password: string) => Promise<void>
   logOut: () => Promise<void>
@@ -151,6 +153,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     email: string,
     acceptedPolicies?: SignupAcceptedPolicies,
     verificationToken?: string,
+    referral?: { code: string; source: 'manual' | 'auto' },
   ) {
     setError(null)
     const policies = acceptedPolicies ?? {
@@ -158,6 +161,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       privacyVersion: CURRENT_POLICY_VERSIONS.PRIVACY,
     }
     const attributedGameId = readSignupGameIntent()
+    const trimmedManualRef = referral?.code?.trim() || ''
+    const fallbackCapturedRef = !trimmedManualRef ? readCapturedReferralCode() : null
+    const effectiveReferralCode = trimmedManualRef || fallbackCapturedRef || ''
+    const effectiveReferralSource = trimmedManualRef ? (referral?.source ?? 'manual') : fallbackCapturedRef ? 'auto' : undefined
     try {
       const res = await apiFetch<{ user: PublicUser; verificationMessage?: string }>('/api/auth/signup', {
         method: 'POST',
@@ -168,9 +175,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           acceptedPolicies: policies,
           verificationToken,
           ...(attributedGameId ? { attributedGameId } : {}),
+          ...(effectiveReferralCode ? { referralCode: effectiveReferralCode, referralCodeSource: effectiveReferralSource } : {}),
         }),
       })
       clearSignupGameIntent()
+      clearCapturedReferralCode()
       updateUser(res.user)
       return res
     } catch (e) {

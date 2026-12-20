@@ -1,4 +1,4 @@
-import { boolean, bigserial, check, doublePrecision, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, boolean, bigserial, check, doublePrecision, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
 export const users = pgTable("users", {
@@ -14,6 +14,10 @@ export const users = pgTable("users", {
   statusReason: text("status_reason"),
   isEmailVerified: boolean("is_email_verified").notNull().default(false),
   emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+  referredByPartnerId: text("referred_by_partner_id").references((): AnyPgColumn => partnerProfiles.id, {
+    onDelete: "set null",
+  }),
+  referredAt: timestamp("referred_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -858,3 +862,149 @@ export const productEvents = pgTable(
 
 export type ProductEventRecord = typeof productEvents.$inferSelect;
 export type NewProductEventRecord = typeof productEvents.$inferInsert;
+
+// ===========================================================================
+// Partner Referral Attribution, Commission Ledger & Net-10 Statements (Migration 0023)
+// ===========================================================================
+
+export const partnerProfiles = pgTable(
+  "partner_profiles",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: "cascade" }),
+    slug: varchar("slug", { length: 32 }).notNull().unique(),
+    promoCode: varchar("promo_code", { length: 24 }).notNull().unique(),
+    commissionRateBps: integer("commission_rate_bps").notNull().default(500),
+    status: varchar("status", { length: 16 }).notNull().default("ACTIVE"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    statusIdx: index("idx_partner_profiles_status").on(t.status, t.createdAt),
+    slugCheck: check("partner_profiles_slug_check", sql`${t.slug} ~ '^[a-z0-9][a-z0-9_-]{2,31}$'`),
+    promoCodeCheck: check("partner_profiles_promo_code_check", sql`${t.promoCode} ~ '^[A-Z0-9_-]{3,24}$'`),
+    commissionRateCheck: check(
+      "partner_profiles_commission_rate_bps_check",
+      sql`${t.commissionRateBps} >= 0 and ${t.commissionRateBps} <= 5000`,
+    ),
+    statusCheck: check("partner_profiles_status_check", sql`${t.status} in ('ACTIVE', 'SUSPENDED')`),
+  }),
+);
+
+export const partnerCommissionLedger = pgTable(
+  "partner_commission_ledger",
+  {
+    id: text("id").primaryKey(),
+    partnerId: text("partner_id")
+      .notNull()
+      .references(() => partnerProfiles.id, { onDelete: "restrict" }),
+    playerUserId: text("player_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tournamentId: text("tournament_id")
+      .notNull()
+      .references(() => competitionInstances.id, { onDelete: "restrict" }),
+    gameId: text("game_id").notNull(),
+    periodMonth: varchar("period_month", { length: 7 }).notNull(),
+    entryFeeMinor: integer("entry_fee_minor").notNull(),
+    grossRakeMinor: integer("gross_rake_minor").notNull(),
+    commissionMinor: integer("commission_minor").notNull(),
+    fundingSource: varchar("funding_source", { length: 24 }).notNull(),
+    status: varchar("status", { length: 24 }).notNull().default("ACCRUING"),
+    voidReason: text("void_reason"),
+    settledAt: timestamp("settled_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    tournamentPlayerUnique: uniqueIndex("uq_partner_commission_tournament_player").on(
+      t.tournamentId,
+      t.playerUserId,
+    ),
+    partnerPeriodIdx: index("idx_partner_commission_partner_period").on(
+      t.partnerId,
+      t.periodMonth,
+      t.settledAt,
+    ),
+    partnerSettledIdx: index("idx_partner_commission_partner_settled").on(
+      t.partnerId,
+      t.settledAt,
+      t.id,
+    ),
+    partnerPlayerIdx: index("idx_partner_commission_partner_player").on(t.partnerId, t.playerUserId),
+    periodMonthCheck: check(
+      "partner_commission_ledger_period_month_check",
+      sql`${t.periodMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`,
+    ),
+    amountsCheck: check(
+      "partner_commission_ledger_amounts_check",
+      sql`${t.entryFeeMinor} > 0 and ${t.grossRakeMinor} >= 0 and ${t.commissionMinor} >= 0 and ${t.commissionMinor} <= ${t.entryFeeMinor}`,
+    ),
+    fundingSourceCheck: check(
+      "partner_commission_ledger_funding_source_check",
+      sql`${t.fundingSource} in ('DEPOSIT_CASH', 'WALLET_WINNINGS')`,
+    ),
+    statusCheck: check(
+      "partner_commission_ledger_status_check",
+      sql`${t.status} in ('ACCRUING', 'PENDING_AUDIT', 'VOIDED', 'PAID')`,
+    ),
+    voidReasonCheck: check(
+      "partner_commission_ledger_void_reason_check",
+      sql`(${t.status} <> 'VOIDED') or (${t.voidReason} is not null and length(trim(${t.voidReason})) >= 3)`,
+    ),
+  }),
+);
+
+export const partnerMonthlyStatements = pgTable(
+  "partner_monthly_statements",
+  {
+    id: text("id").primaryKey(),
+    partnerId: text("partner_id")
+      .notNull()
+      .references(() => partnerProfiles.id, { onDelete: "restrict" }),
+    periodMonth: varchar("period_month", { length: 7 }).notNull(),
+    settledEntryFeesMinor: integer("settled_entry_fees_minor").notNull().default(0),
+    grossRakeMinor: integer("gross_rake_minor").notNull().default(0),
+    accruedCommissionMinor: integer("accrued_commission_minor").notNull().default(0),
+    voidedCommissionMinor: integer("voided_commission_minor").notNull().default(0),
+    netPayableMinor: integer("net_payable_minor").notNull().default(0),
+    auditEndsAt: timestamp("audit_ends_at", { withTimezone: true }).notNull(),
+    status: varchar("status", { length: 24 }).notNull().default("ACCRUING"),
+    payoutReference: varchar("payout_reference", { length: 128 }),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    partnerMonthUnique: uniqueIndex("uq_partner_monthly_statements_partner_month").on(
+      t.partnerId,
+      t.periodMonth,
+    ),
+    statusMonthIdx: index("idx_partner_monthly_statements_status_month").on(t.status, t.periodMonth),
+    periodMonthCheck: check(
+      "partner_monthly_statements_period_month_check",
+      sql`${t.periodMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`,
+    ),
+    amountsCheck: check(
+      "partner_monthly_statements_amounts_check",
+      sql`${t.settledEntryFeesMinor} >= 0 and ${t.grossRakeMinor} >= 0 and ${t.accruedCommissionMinor} >= 0 and ${t.voidedCommissionMinor} >= 0 and ${t.voidedCommissionMinor} <= ${t.accruedCommissionMinor} and ${t.netPayableMinor} = ${t.accruedCommissionMinor} - ${t.voidedCommissionMinor}`,
+    ),
+    statusCheck: check(
+      "partner_monthly_statements_status_check",
+      sql`${t.status} in ('ACCRUING', 'PENDING_AUDIT', 'READY_FOR_PAYOUT', 'PAID')`,
+    ),
+    paidCheck: check(
+      "partner_monthly_statements_paid_check",
+      sql`(${t.status} <> 'PAID') or (${t.payoutReference} is not null and length(trim(${t.payoutReference})) >= 3 and ${t.paidAt} is not null)`,
+    ),
+  }),
+);
+
+export type PartnerProfileRecord = typeof partnerProfiles.$inferSelect;
+export type NewPartnerProfileRecord = typeof partnerProfiles.$inferInsert;
+export type PartnerCommissionLedgerRecord = typeof partnerCommissionLedger.$inferSelect;
+export type NewPartnerCommissionLedgerRecord = typeof partnerCommissionLedger.$inferInsert;
+export type PartnerMonthlyStatementRecord = typeof partnerMonthlyStatements.$inferSelect;
+export type NewPartnerMonthlyStatementRecord = typeof partnerMonthlyStatements.$inferInsert;

@@ -11,6 +11,8 @@ export type PublicUser = {
   gamesPlayed: number;
   gamesWon: number;
   isEmailVerified: boolean;
+  isActivePartner?: boolean;
+  referredByPartnerAttached?: boolean;
   createdAt: string;
   // Derived from the ledger at response time (see wallet/ledger.ts).
   balances: WalletBalances;

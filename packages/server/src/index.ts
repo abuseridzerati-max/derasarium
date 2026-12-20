@@ -13,6 +13,7 @@ import { friendsRouter } from "./routes/friends";
 import { leaderboardsRouter } from "./routes/leaderboards";
 import { lexiduelRouter } from "./routes/lexiduel";
 import { matchesRouter } from "./routes/matches";
+import { partnerRouter } from "./routes/partner";
 import { peakguessRouter } from "./routes/peakguess";
 import { supportRouter } from "./routes/support";
 import { usersRouter } from "./routes/users";
@@ -58,6 +59,7 @@ app.use("/api/leaderboards", leaderboardsRouter);
 app.use("/api/users", usersRouter);
 app.use("/api/competitions", competitionsRouter);
 app.use("/api/support", supportRouter);
+app.use("/api/partner", partnerRouter);
 app.use('/api/staging-mock-commercial', stagingMockCommercialRouter);
 app.use("/api/admin", adminRouter);
 

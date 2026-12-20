@@ -47,9 +47,10 @@ async function applyMigrations(pool: Pool): Promise<void> {
     "0020_match_history_indexes.sql",
     "0021_player_game_ratings.sql",
     "0022_product_analytics_events.sql",
+    "0023_partner_referrals_and_commissions.sql",
   ];
 
-  console.log("\nPhase 1: Applying migration chain (0000 -> 0022) to disposable database...\n");
+  console.log("\nPhase 1: Applying migration chain (0000 -> 0023) to disposable database...\n");
 
   const client = await pool.connect();
   try {
@@ -126,6 +127,7 @@ async function verifySchema(pool: Pool): Promise<void> {
     'private_tournaments',
     'player_game_ratings','player_rating_events',
     'product_events',
+    'partner_profiles','partner_commission_ledger','partner_monthly_statements',
   ];
 
   const tableRes = await pool.query(
@@ -603,6 +605,26 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("Check 'player_rating_events_distinct_players_check' exists", checkNames.has("player_rating_events.player_rating_events_distinct_players_check"));
   check("Check 'product_events_event_name_check' exists", checkNames.has("product_events.product_events_event_name_check"));
   check("Check 'product_events_metadata_object_check' exists", checkNames.has("product_events.product_events_metadata_object_check"));
+  check("Check 'partner_profiles_slug_check' exists", checkNames.has("partner_profiles.partner_profiles_slug_check"));
+  check("Check 'partner_profiles_promo_code_check' exists", checkNames.has("partner_profiles.partner_profiles_promo_code_check"));
+  check("Check 'partner_profiles_commission_rate_bps_check' exists", checkNames.has("partner_profiles.partner_profiles_commission_rate_bps_check"));
+  check("Check 'partner_profiles_status_check' exists", checkNames.has("partner_profiles.partner_profiles_status_check"));
+  check("Check 'partner_commission_ledger_period_month_check' exists", checkNames.has("partner_commission_ledger.partner_commission_ledger_period_month_check"));
+  check("Check 'partner_commission_ledger_amounts_check' exists", checkNames.has("partner_commission_ledger.partner_commission_ledger_amounts_check"));
+  check("Check 'partner_commission_ledger_funding_source_check' exists", checkNames.has("partner_commission_ledger.partner_commission_ledger_funding_source_check"));
+  check("Check 'partner_commission_ledger_status_check' exists", checkNames.has("partner_commission_ledger.partner_commission_ledger_status_check"));
+  check("Check 'partner_commission_ledger_void_reason_check' exists", checkNames.has("partner_commission_ledger.partner_commission_ledger_void_reason_check"));
+  check("Check 'partner_monthly_statements_period_month_check' exists", checkNames.has("partner_monthly_statements.partner_monthly_statements_period_month_check"));
+  check("Check 'partner_monthly_statements_amounts_check' exists", checkNames.has("partner_monthly_statements.partner_monthly_statements_amounts_check"));
+  check("Check 'partner_monthly_statements_status_check' exists", checkNames.has("partner_monthly_statements.partner_monthly_statements_status_check"));
+  check("Check 'partner_monthly_statements_paid_check' exists", checkNames.has("partner_monthly_statements.partner_monthly_statements_paid_check"));
+
+  const usersPartnerCols = await pool.query(
+    `SELECT column_name FROM information_schema.columns WHERE table_name = 'users' AND column_name IN ('referred_by_partner_id', 'referred_at')`,
+  );
+  const usersPartnerColSet = new Set(usersPartnerCols.rows.map((r: any) => r.column_name));
+  check("users has referred_by_partner_id column", usersPartnerColSet.has("referred_by_partner_id"));
+  check("users has referred_at column", usersPartnerColSet.has("referred_at"));
 
   // 5. Verify Indexes
   const idxRes = await pool.query(`
@@ -661,24 +683,34 @@ async function verifySchema(pool: Pool): Promise<void> {
   check("Index 'idx_product_events_user_event_created' exists on product_events", indexes.has("product_events.idx_product_events_user_event_created"));
   check("Partial index 'idx_product_events_game_user_completed' exists on product_events", indexes.has("product_events.idx_product_events_game_user_completed"));
   check("Unique partial index 'uq_product_events_dedupe_key' exists on product_events", indexes.has("product_events.uq_product_events_dedupe_key"));
+  check("Index 'idx_partner_profiles_status' exists on partner_profiles", indexes.has("partner_profiles.idx_partner_profiles_status"));
+  check("Partial index 'idx_users_referred_by_partner' exists on users", indexes.has("users.idx_users_referred_by_partner"));
+  check("Unique index 'uq_partner_commission_tournament_player' exists on partner_commission_ledger", indexes.has("partner_commission_ledger.uq_partner_commission_tournament_player"));
+  check("Index 'idx_partner_commission_partner_period' exists on partner_commission_ledger", indexes.has("partner_commission_ledger.idx_partner_commission_partner_period"));
+  check("Index 'idx_partner_commission_partner_settled' exists on partner_commission_ledger", indexes.has("partner_commission_ledger.idx_partner_commission_partner_settled"));
+  check("Index 'idx_partner_commission_partner_player' exists on partner_commission_ledger", indexes.has("partner_commission_ledger.idx_partner_commission_partner_player"));
+  check("Unique index 'uq_partner_monthly_statements_partner_month' exists on partner_monthly_statements", indexes.has("partner_monthly_statements.uq_partner_monthly_statements_partner_month"));
+  check("Index 'idx_partner_monthly_statements_status_month' exists on partner_monthly_statements", indexes.has("partner_monthly_statements.idx_partner_monthly_statements_status_month"));
 
   // 6. Verify Trigger & Function
   const triggerRes = await pool.query(`
     SELECT tgname, relname
     FROM pg_trigger t
     JOIN pg_class c ON t.tgrelid = c.oid
-    WHERE tgname IN ('ledger_non_negative_guard', 'sandbox_balance_non_negative_guard')
+    WHERE tgname IN ('ledger_non_negative_guard', 'sandbox_balance_non_negative_guard', 'trg_users_referral_guard')
   `);
   const triggers = new Set(triggerRes.rows.map((r: any) => `${r.relname}.${r.tgname}`));
   check("Trigger 'ledger_non_negative_guard' is attached to ledger_entries", triggers.has("ledger_entries.ledger_non_negative_guard"));
   check("Trigger 'sandbox_balance_non_negative_guard' is attached to sandbox_ledger_entries", triggers.has("sandbox_ledger_entries.sandbox_balance_non_negative_guard"));
+  check("Trigger 'trg_users_referral_guard' is attached to users", triggers.has("users.trg_users_referral_guard"));
 
   const procRes = await pool.query(`
-    SELECT proname FROM pg_proc WHERE proname IN ('enforce_non_negative_ledger_balance', 'enforce_non_negative_sandbox_balance')
+    SELECT proname FROM pg_proc WHERE proname IN ('enforce_non_negative_ledger_balance', 'enforce_non_negative_sandbox_balance', 'prevent_users_referral_overwrite_and_self_ref')
   `);
   const procs = new Set(procRes.rows.map((r: any) => r.proname));
   check("Trigger function 'enforce_non_negative_ledger_balance' exists", procs.has("enforce_non_negative_ledger_balance"));
   check("Trigger function 'enforce_non_negative_sandbox_balance' exists", procs.has("enforce_non_negative_sandbox_balance"));
+  check("Trigger function 'prevent_users_referral_overwrite_and_self_ref' exists", procs.has("prevent_users_referral_overwrite_and_self_ref"));
 
   // 7. Verify Platform Rake Account
   const rakeRes = await pool.query(`
@@ -1125,7 +1157,41 @@ async function verifySchema(pool: Pool): Promise<void> {
   }
   check("DML constraint: duplicate (match_id, user_id) in player_rating_events rejected", dupRatingEventRejected);
 
+  // 11i. Partner referrals, ledger, monthly statements & trigger smoke test
+  const partnerSmokeId = `ptn_smoke_${ts}`;
+  await pool.query(
+    `INSERT INTO partner_profiles (id, user_id, slug, promo_code, commission_rate_bps, status)
+     VALUES ($1, $2, $3, $4, 500, 'ACTIVE')`,
+    [partnerSmokeId, testUserId, `smoke_${String(ts).slice(-8)}`, `SMK_${String(ts).slice(-8)}`],
+  );
+  await pool.query(
+    `UPDATE users SET referred_by_partner_id = $1, referred_at = NOW() WHERE id = $2`,
+    [partnerSmokeId, testOpponentId],
+  );
+  await pool.query(
+    `INSERT INTO partner_commission_ledger (id, partner_id, player_user_id, tournament_id, game_id, period_month, entry_fee_minor, gross_rake_minor, commission_minor, funding_source, status, settled_at)
+     VALUES ($1, $2, $3, $4, 'space-blaster', '2026-12', 500, 100, 25, 'DEPOSIT_CASH', 'ACCRUING', NOW())`,
+    [`pcl_smoke_${ts}`, partnerSmokeId, testOpponentId, instId],
+  );
+  await pool.query(
+    `INSERT INTO partner_monthly_statements (id, partner_id, period_month, settled_entry_fees_minor, gross_rake_minor, accrued_commission_minor, voided_commission_minor, net_payable_minor, audit_ends_at, status)
+     VALUES ($1, $2, '2026-12', 500, 100, 25, 0, 25, '2027-01-11T00:00:00.000Z', 'ACCRUING')`,
+    [`pms_smoke_${ts}`, partnerSmokeId],
+  );
+  check("DML smoke: partner_profiles, partner_commission_ledger, and partner_monthly_statements rows inserted", true);
+
+  let selfReferralTriggerBlocked = false;
+  try {
+    await pool.query(`UPDATE users SET referred_by_partner_id = $1 WHERE id = $2`, [partnerSmokeId, testUserId]);
+  } catch {
+    selfReferralTriggerBlocked = true;
+  }
+  check("Trigger guard: self-referral on users rejected by trg_users_referral_guard", selfReferralTriggerBlocked);
+
   // Clean up smoke rows in proper foreign key order
+  await pool.query(`DELETE FROM partner_commission_ledger WHERE partner_id = $1`, [partnerSmokeId]);
+  await pool.query(`DELETE FROM partner_monthly_statements WHERE partner_id = $1`, [partnerSmokeId]);
+  await pool.query(`DELETE FROM partner_profiles WHERE id = $1`, [partnerSmokeId]);
   await pool.query(`DELETE FROM player_rating_events WHERE match_id = $1`, [matchCoinsId]);
   await pool.query(`DELETE FROM player_game_ratings WHERE user_id IN ($1, $2)`, [testUserId, testOpponentId]);
   await pool.query(`DELETE FROM private_tournaments WHERE id = $1`, [privSmokeId]);

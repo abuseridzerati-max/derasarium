@@ -19,6 +19,7 @@ import { buildLiveMonitorSnapshot } from "../matchmaking/liveMonitor";
 import { createRateLimiterMiddleware } from "../utils/rateLimiter";
 import { competitionAdminRouter } from "./adminCompetitions";
 import { adminSupportRouter } from "./adminSupport";
+import { adminPartnersRouter } from "./adminPartners";
 import { getOperationsTelemetry } from "../competitions/operationsTelemetry";
 import { getAppEnvironment, getRuntimeMode } from "../config/environment";
 import { getBuildRevision, getDeploymentIdentity } from '../config/deploymentIdentity';
@@ -110,6 +111,7 @@ adminRouter.use(requireOwnerAdmin);
 
 adminRouter.use("/competitions", competitionAdminRouter);
 adminRouter.use("/support", adminSupportRouter);
+adminRouter.use("/partners", adminPartnersRouter);
 
 adminRouter.get("/me", async (req, res) => {
   const user = await db.query.users.findFirst({ where: eq(users.id, req.userId!) });
@@ -190,7 +192,7 @@ adminRouter.get("/users", requirePermission("USERS_VIEW"), async (req, res) => {
   if (status.length > 0 && (status === "active" || status === "suspended" || status === "banned")) {
     conditions.push(eq(users.status, status));
   }
-  if (role.length > 0 && ["OWNER", "SUPER_ADMIN", "ADMIN", "MODERATOR", "SUPPORT", "user"].includes(role)) {
+  if (role.length > 0 && ["OWNER", "SUPER_ADMIN", "ADMIN", "MODERATOR", "SUPPORT", "partner", "user"].includes(role)) {
     conditions.push(eq(users.role, role));
   }
 

@@ -9,7 +9,7 @@
 - **Vercel Production Auto-Deploy is OFF:** `packages/client/vercel.json` sets `"git": { "deploymentEnabled": { "main": false } }`. Pushing to `main` does **not** auto-deploy Production.
 - **Render Auto-Deploy is OFF:** `render.yaml` sets `autoDeploy: false`. Backend deploys are always intentional.
 - **Real Money Hard-Disabled:** All `REAL_MONEY_*` switches must remain `false` (or unset) until external legal, payment-provider, and Production-isolation gates in [`LEGAL_REVIEW_REQUIRED.md`](LEGAL_REVIEW_REQUIRED.md) are formally closed.
-- **Startup Migration Identity Guard:** The server refuses to start if `drizzle.__drizzle_migrations` does not match all **23** expected migrations (`0000_early_marrow` → `0022_product_analytics_events`) by exact SHA-256 hash.
+- **Startup Migration Identity Guard:** The server refuses to start if `drizzle.__drizzle_migrations` does not match all **24** expected migrations (`0000_early_marrow` → `0023_partner_referrals_and_commissions`) by exact SHA-256 hash.
 
 ---
 
@@ -53,7 +53,7 @@
 
 ## 3. Database Backup & Migration Checklist
 
-Before deploying any schema change (including `0022_product_analytics_events`) to staging or Production:
+Before deploying any schema change (including `0023_partner_referrals_and_commissions`) to staging or Production:
 
 1. **Take a verified database backup** (provider snapshot + `pg_dump` verified against an isolated restore).
 2. **Confirm zero active authority runs or open reservations** via `/admin` → **Operations / Health**.
@@ -63,7 +63,7 @@ Before deploying any schema change (including `0022_product_analytics_events`) t
    ```
 4. **Verify migration identity & health** immediately after deploy:
    - `GET /api/health` returns `ok: true`, `database: "connected"`, `migrations: "match"`, and `commercial.moneyEnabled: false`.
-   - `GET /api/admin/operations` confirms `expectedCount: 23`, `appliedCount: 23`, `expectedHead: "0022_product_analytics_events"`.
+   - `GET /api/admin/operations` confirms `expectedCount: 24`, `appliedCount: 24`, `expectedHead: "0023_partner_referrals_and_commissions"`.
 
 ---
 

@@ -8,6 +8,7 @@ import {
 } from '@fugluck/shared'
 import { useAuth } from '../auth/AuthContext'
 import { ApiError } from '../lib/api'
+import { readCapturedReferralCode } from '../lib/referralAttribution'
 import { CheckIcon, CoinIcon, EyeIcon, EyeOffIcon } from './icons'
 
 type AuthModalMode = 'login' | 'signup' | 'forgot-password'
@@ -48,6 +49,10 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [agreeToTerms, setAgreeToTerms] = useState(false)
+  const [referralCode, setReferralCode] = useState(() => readCapturedReferralCode() ?? '')
+  const [referralCodeSource, setReferralCodeSource] = useState<'auto' | 'manual'>(() =>
+    readCapturedReferralCode() ? 'auto' : 'manual',
+  )
 
   // Step 1 email & Step 2 verification state
   const [email, setEmail] = useState('')
@@ -146,7 +151,14 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
     try {
       if (isVerifiedForCurrentEmail) {
         try {
-          await signUp(username, password, verifiedEmail, acceptedPolicies, verificationToken)
+          await signUp(
+            username,
+            password,
+            verifiedEmail,
+            acceptedPolicies,
+            verificationToken,
+            referralCode.trim() ? { code: referralCode.trim(), source: referralCodeSource } : undefined,
+          )
           onClose()
         } catch (err) {
           if (err instanceof ApiError && err.status === 400 && /verif/i.test(err.message)) {
@@ -244,6 +256,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
             privacyVersion: CURRENT_POLICY_VERSIONS.PRIVACY,
           },
           activeToken,
+          referralCode.trim() ? { code: referralCode.trim(), source: referralCodeSource } : undefined,
         )
         onClose()
       } catch (signupErr) {
@@ -649,6 +662,27 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                     <span>{t('auth.ruleMatch')}</span>
                   </div>
                 </div>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+                  <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+                    {t('auth.referralCodeLabel')}
+                  </span>
+                  <input
+                    name="referralCode"
+                    type="text"
+                    value={referralCode}
+                    onChange={(e) => {
+                      setReferralCode(e.target.value)
+                      setReferralCodeSource('manual')
+                      if (localError) setLocalError(null)
+                    }}
+                    placeholder={t('auth.referralCodePlaceholder')}
+                    maxLength={32}
+                    className="ac-input"
+                    style={{ fontFamily: 'var(--font-mono)' }}
+                  />
+                  <span className="ac-field-hint">{t('auth.referralCodeHint')}</span>
+                </label>
 
                 <label style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--space-2)', cursor: 'pointer' }}>
                   <input

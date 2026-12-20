@@ -1,4 +1,4 @@
-export type AdminRole = "OWNER" | "SUPER_ADMIN" | "ADMIN" | "MODERATOR" | "SUPPORT" | "user";
+export type AdminRole = "OWNER" | "SUPER_ADMIN" | "ADMIN" | "MODERATOR" | "SUPPORT" | "partner" | "user";
 
 export type AdminPermission =
   | "USERS_VIEW"
@@ -24,6 +24,8 @@ export type AdminPermission =
   | "SUPPORT_VIEW"
   | "SUPPORT_MANAGE"
   | "ANALYTICS_VIEW"
+  | "PARTNERS_VIEW"
+  | "PARTNERS_MANAGE"
   // Canonical lowercase aliases
   | "users.view"
   | "users.suspend"
@@ -49,7 +51,9 @@ export type AdminPermission =
   | "competitions.void"
   | "support.view"
   | "support.manage"
-  | "analytics.view";
+  | "analytics.view"
+  | "partners.view"
+  | "partners.manage";
 
 export const PERMISSION_ALIAS_MAP: Record<string, AdminPermission> = {
   "users.view": "USERS_VIEW",
@@ -82,6 +86,8 @@ export const PERMISSION_ALIAS_MAP: Record<string, AdminPermission> = {
   "support.view": "SUPPORT_VIEW",
   "support.manage": "SUPPORT_MANAGE",
   "analytics.view": "ANALYTICS_VIEW",
+  "partners.view": "PARTNERS_VIEW",
+  "partners.manage": "PARTNERS_MANAGE",
 };
 
 export const ALL_ADMIN_PERMISSIONS: AdminPermission[] = [
@@ -103,6 +109,8 @@ export const ALL_ADMIN_PERMISSIONS: AdminPermission[] = [
   "SUPPORT_VIEW",
   "SUPPORT_MANAGE",
   "ANALYTICS_VIEW",
+  "PARTNERS_VIEW",
+  "PARTNERS_MANAGE",
 ];
 
 export const ROLE_PERMISSIONS: Record<AdminRole, AdminPermission[]> = {
@@ -121,12 +129,13 @@ export const ROLE_PERMISSIONS: Record<AdminRole, AdminPermission[]> = {
     "SUPPORT_MANAGE",
   ],
   SUPPORT: ["USERS_VIEW", "MATCHES_VIEW", "WALLET_VIEW", "ADMIN_VIEW_AUDIT", "SUPPORT_VIEW", "SUPPORT_MANAGE"],
+  partner: [],
   user: [],
 };
 
 export function hasPermission(role: string, permission: AdminPermission): boolean {
   const normalizedRole = (role in ROLE_PERMISSIONS ? role : "user") as AdminRole;
-  if (normalizedRole === "user") return false;
+  if (normalizedRole === "user" || normalizedRole === "partner") return false;
   if (normalizedRole === "OWNER" || normalizedRole === "SUPER_ADMIN") return true;
   const canonicalPermission = PERMISSION_ALIAS_MAP[permission] ?? permission;
   return ROLE_PERMISSIONS[normalizedRole]?.includes(canonicalPermission) ?? false;

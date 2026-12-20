@@ -3,6 +3,7 @@ import { GAME_MANIFEST_MAP, type PersonalBestsResponse } from "@fugluck/shared";
 import { attachSession, requireAuth } from "../auth/middleware";
 import { pool } from "../db/client";
 import { getUserGameRatingHistory, getUserRatingsSummary } from "../ratings/ratingService";
+import { attachReferralToUserWithinWindow } from "../partners/partnerService";
 import { createRateLimiterMiddleware } from "../utils/rateLimiter";
 import { logger } from "../utils/safeLogger";
 
@@ -10,6 +11,12 @@ const personalBestsLimiter = createRateLimiterMiddleware({
   windowMs: 60 * 1000,
   maxRequests: 60,
   message: "Too many requests. Please wait a moment.",
+});
+
+const referralAttachLimiter = createRateLimiterMiddleware({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 10,
+  message: "Too many referral attachment attempts. Please wait 15 minutes.",
 });
 
 export const usersRouter = Router();
@@ -105,5 +112,32 @@ usersRouter.get("/me/ratings/:gameId/history", attachSession, requireAuth, perso
   } catch (err) {
     logger.error("[users] Failed to fetch rating history:", err);
     res.status(500).json({ error: "Failed to load rating history." });
+  }
+});
+
+/**
+ * POST /api/users/me/referral
+ * One-time post-signup referral code attachment within 24 hours of registration.
+ */
+usersRouter.post("/me/referral", attachSession, requireAuth, referralAttachLimiter, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const referralCode = typeof req.body?.referralCode === "string" ? req.body.referralCode : "";
+    const result = await attachReferralToUserWithinWindow({
+      userId: req.userId!,
+      referralCode,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({
+      success: true,
+      referredByPartnerAttached: true,
+      referredAt: result.referredAt,
+    });
+  } catch (err) {
+    logger.error("[users] Failed to attach referral code:", err);
+    res.status(500).json({ error: "Failed to attach referral code." });
   }
 });

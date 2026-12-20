@@ -36,6 +36,18 @@
       ]
     },
     {
+      "source": "/partner",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
+      "source": "/partner/(.*)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
       "source": "/login",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
