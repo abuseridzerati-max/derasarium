@@ -6,8 +6,8 @@ function resolveApiUrl(): string {
 
   if (typeof window !== 'undefined' && window.location) {
     const hostname = window.location.hostname
-    if (hostname === 'staging.fugluck.com') {
-      return 'https://api-staging.fugluck.com'
+    if (hostname === 'staging.derasarium.com') {
+      return 'https://api-staging.derasarium.com'
     }
     return `${window.location.protocol}//${hostname}:4000`
   }

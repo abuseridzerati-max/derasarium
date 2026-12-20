@@ -1,9 +1,9 @@
 # =============================================================================
-# Fugluck Staging Backend Service Specification (Render Blueprint)
+# Derasarium Staging Backend Service Specification (Render Blueprint)
 # =============================================================================
 services:
   - type: web
-    name: fugluck-api-staging
+    name: derasarium-api-staging
     runtime: node
     plan: free # Observed staging plan, not approved for commercial production.
     region: frankfurt
@@ -27,11 +27,11 @@ services:
       - key: JWT_SECRET
         sync: false # Set in Render Dashboard: Random 64+ char secret string
       - key: CLIENT_ORIGIN
-        value: https://staging.fugluck.com
+        value: https://staging.derasarium.com
       - key: ALLOWED_ORIGINS
-        value: https://staging.fugluck.com
+        value: https://staging.derasarium.com
       - key: APP_URL
-        value: https://staging.fugluck.com
+        value: https://staging.derasarium.com
       - key: COOKIE_SAMESITE
         value: lax
       - key: REAL_MONEY_ENABLED
@@ -45,4 +45,4 @@ services:
       - key: EMAIL_PROVIDER
         value: logger
       - key: EMAIL_FROM
-        value: Fugluck Staging <no-reply@fugluck.com>
+        value: Derasarium Staging <noreply@derasarium.com>

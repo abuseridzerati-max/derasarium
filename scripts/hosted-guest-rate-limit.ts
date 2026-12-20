@@ -3,7 +3,7 @@
 // No account, database credential, deposit, competition entry or provider action.
 const revision = process.argv[2];
 if (!revision || !/^[a-f0-9]{40}$/.test(revision)) throw Error('A full deployed revision is required');
-const base = 'https://api-staging.fugluck.com', origin = 'https://staging.fugluck.com';
+const base = 'https://api-staging.derasarium.com', origin = 'https://staging.derasarium.com';
 let passed = 0, failed = 0;
 const checks: { name: string, passed: boolean }[] = [];
 function check(name: string, ok: boolean) {
@@ -40,7 +40,7 @@ async function main() {
   }
   check('Forwarded spoof cannot bypass', (await post({ Forwarded: 'for=198.51.100.254;proto=https' })).status === 429);
   check('X-Real-IP spoof cannot bypass', (await post({ 'X-Real-IP': '198.51.100.254' })).status === 429);
-  check('Render hostname shares the same client/endpoint bucket', (await post({ 'X-Forwarded-For': '198.51.100.255' }, 'https://fugluck-api-staging.onrender.com')).status === 429);
+  check('Render hostname shares the same client/endpoint bucket', (await post({ 'X-Forwarded-For': '198.51.100.255' }, 'https://derasarium-api-staging.onrender.com')).status === 429);
   check('burst completes inside the configured one-minute window', Date.now() - started < 60_000);
   // Retry-After is operational: blocked calls do not prolong the rolling window.
   console.log('Waiting 61 seconds to verify legitimate issuance resumes.');

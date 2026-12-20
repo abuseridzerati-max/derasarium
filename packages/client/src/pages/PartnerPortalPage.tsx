@@ -4,7 +4,7 @@ import type {
   PartnerDashboardResponse,
   PartnerLedgerPageResponse,
   PartnerPlayersPageResponse,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import Footer from '../components/Footer'
 import Navbar from '../components/Navbar'
 import { useAuth } from '../auth/AuthContext'

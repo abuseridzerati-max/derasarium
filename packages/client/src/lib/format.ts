@@ -1,4 +1,4 @@
-import type { GameEngine } from '@fugluck/games'
+import type { GameEngine } from '@derasarium/games'
 
 export function engineLabel(engine: GameEngine): string {
   return engine

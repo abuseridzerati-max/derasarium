@@ -1,4 +1,4 @@
-import type { PeakGuessCategory, PeakGuessPromptPublic } from '@fugluck/shared'
+import type { PeakGuessCategory, PeakGuessPromptPublic } from '@derasarium/shared'
 
 export const LOG_SLIDER_RESOLUTION = 1000
 

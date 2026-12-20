@@ -1,5 +1,5 @@
 import { Router } from "express";
-import type { LobbyCountsPayload, QueueStateUpdatePayload } from "@fugluck/shared";
+import type { LobbyCountsPayload, QueueStateUpdatePayload } from "@derasarium/shared";
 import { createRateLimiterMiddleware } from "../utils/rateLimiter";
 import { getLobbyCountsSnapshot, getPublicQueueState } from "./queue";
 

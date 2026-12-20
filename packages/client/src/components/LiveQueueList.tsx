@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getGameTitle, type QueueStateEntry } from '@fugluck/shared'
+import { getGameTitle, type QueueStateEntry } from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import { buildLobbyCountSummaryItems, pickSwitchLobbyStake } from '../matchmaking/lobbyState'
 import { useLobbyCounts } from '../matchmaking/useLobbyCounts'

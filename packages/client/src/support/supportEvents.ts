@@ -1,4 +1,4 @@
-import type { SupportTypingPayload, SupportUpdatePayload } from '@fugluck/shared'
+import type { SupportTypingPayload, SupportUpdatePayload } from '@derasarium/shared'
 
 type SupportUpdateListener = (payload: SupportUpdatePayload) => void
 type SupportTypingListener = (payload: SupportTypingPayload) => void

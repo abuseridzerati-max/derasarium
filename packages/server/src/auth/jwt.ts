@@ -24,7 +24,7 @@ const EXPIRES_IN = "7d";
 const sessionScope = () => {
   const environment = getAppEnvironment();
   return environment === 'staging' || environment === 'production'
-    ? { issuer: `fugluck:${environment}`, audience: `fugluck:${environment}:api` } : {};
+    ? { issuer: `derasarium:${environment}`, audience: `derasarium:${environment}:api` } : {};
 };
 
 export type SessionTokenPayload = {
@@ -63,7 +63,7 @@ export function signSocketTicket(userId: string, session?: SessionTokenPayload):
   const environment = getAppEnvironment();
   return jwt.sign({ sub: userId, purpose: 'socket', credentialVersion: session?.credentialVersion,
     jti: session?.jti, sessionPurpose: session?.sessionPurpose, sessionExpiresAt: session?.exp }, JWT_SECRET, {
-    expiresIn: '60s', issuer: `fugluck:${environment}`, audience: `fugluck:${environment}:socket`,
+    expiresIn: '60s', issuer: `derasarium:${environment}`, audience: `derasarium:${environment}:socket`,
   });
 }
 
@@ -72,7 +72,7 @@ export function verifySocketTicket(token: unknown): SessionTokenPayload | null {
   try {
     const environment = getAppEnvironment();
     const payload = jwt.verify(token, JWT_SECRET, {
-      algorithms: ['HS256'], issuer: `fugluck:${environment}`, audience: `fugluck:${environment}:socket`,
+      algorithms: ['HS256'], issuer: `derasarium:${environment}`, audience: `derasarium:${environment}:socket`,
     }) as jwt.JwtPayload;
     return typeof payload.sub === 'string' && payload.purpose === 'socket' && typeof payload.exp === 'number' &&
       typeof payload.sessionExpiresAt === 'number' && payload.sessionExpiresAt > Date.now() / 1000 &&
@@ -85,14 +85,14 @@ export function verifySocketTicket(token: unknown): SessionTokenPayload | null {
 export const SESSION_COOKIE_NAME = "ac_session";
 export function signGuestTicket(): string {
   return jwt.sign({sub:`guest_${randomUUID()}`,purpose:'guest'},JWT_SECRET,{
-    expiresIn:EXPIRES_IN,issuer:`fugluck:${getAppEnvironment()}`,audience:`fugluck:${getAppEnvironment()}:guest`,
+    expiresIn:EXPIRES_IN,issuer:`derasarium:${getAppEnvironment()}`,audience:`derasarium:${getAppEnvironment()}:guest`,
   });
 }
 export function verifyGuestTicket(token: unknown): string | null {
   if(typeof token !== 'string') return null;
   try {
-    const payload=jwt.verify(token,JWT_SECRET,{algorithms:['HS256'],issuer:`fugluck:${getAppEnvironment()}`,
-      audience:`fugluck:${getAppEnvironment()}:guest`}) as jwt.JwtPayload;
+    const payload=jwt.verify(token,JWT_SECRET,{algorithms:['HS256'],issuer:`derasarium:${getAppEnvironment()}`,
+      audience:`derasarium:${getAppEnvironment()}:guest`}) as jwt.JwtPayload;
     return payload.purpose==='guest' && typeof payload.exp==='number' && typeof payload.sub==='string' &&
       /^guest_[a-f0-9-]{36}$/.test(payload.sub) ? payload.sub : null;
   } catch { return null; }
@@ -121,8 +121,8 @@ export function signEmailVerificationToken(email: string): string {
     JWT_SECRET,
     {
       expiresIn: EMAIL_VERIFICATION_TOKEN_TTL_SECONDS,
-      issuer: `fugluck:${environment}`,
-      audience: `fugluck:${environment}:email-verification`,
+      issuer: `derasarium:${environment}`,
+      audience: `derasarium:${environment}:email-verification`,
     },
   );
 }
@@ -133,8 +133,8 @@ export function verifyEmailVerificationToken(token: unknown): EmailVerificationT
     const environment = getAppEnvironment();
     const payload = jwt.verify(token, JWT_SECRET, {
       algorithms: ["HS256"],
-      issuer: `fugluck:${environment}`,
-      audience: `fugluck:${environment}:email-verification`,
+      issuer: `derasarium:${environment}`,
+      audience: `derasarium:${environment}:email-verification`,
     }) as jwt.JwtPayload;
     if (
       payload.purpose !== "email_registration_verified" ||

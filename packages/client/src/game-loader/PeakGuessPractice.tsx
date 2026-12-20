@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PEAKGUESS_ROUND_MS, type PeakGuessPracticeState } from '@fugluck/shared'
+import { PEAKGUESS_ROUND_MS, type PeakGuessPracticeState } from '@derasarium/shared'
 import { apiFetch, ApiError } from '../lib/api'
 import { PeakGuessBoard } from './PeakGuessBoard'
 import { formatPeakValue, formatTotalSeconds } from './peakguessFormat'

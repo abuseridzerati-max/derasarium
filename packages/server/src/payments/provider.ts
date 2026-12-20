@@ -1,4 +1,4 @@
-import type { ISO4217Currency } from '@fugluck/shared';
+import type { ISO4217Currency } from '@derasarium/shared';
 
 export type ProviderStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED';
 export type ProviderOperation = 'DEPOSIT' | 'PAYOUT' | 'REFUND';

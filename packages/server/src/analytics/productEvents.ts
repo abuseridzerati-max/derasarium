@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { GAME_MANIFEST_MAP, type ProductEventName } from "@fugluck/shared";
+import { GAME_MANIFEST_MAP, type ProductEventName } from "@derasarium/shared";
 import { db } from "../db/client";
 import { productEvents } from "../db/schema";
 import { logger } from "../utils/safeLogger";

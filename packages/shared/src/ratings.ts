@@ -150,7 +150,7 @@ export interface GlickoPairUpdateResult {
   p2: GlickoPlayerUpdate;
 }
 
-// Fugluck Dark Arena Rank Tiers — strictly obsidian/slate/emerald/gold/cyan, zero purple/pink.
+// Derasarium Dark Arena Rank Tiers — strictly obsidian/slate/emerald/gold/cyan, zero purple/pink.
 export const RATING_TIERS: readonly RatingTierInfo[] = [
   {
     id: "bronze",

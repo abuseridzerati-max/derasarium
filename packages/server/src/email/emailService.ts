@@ -2,7 +2,7 @@ import { Resend } from "resend";
 import { logger } from "../utils/safeLogger";
 import { isHostedEnvironment } from "../config/deploymentIdentity";
 
-// Transactional Email Service for Fugluck
+// Transactional Email Service for Derasarium
 // Uses the official Resend Node SDK when RESEND_API_KEY is configured,
 // with a safe offline fallback for local development and CI test suites.
 
@@ -61,7 +61,7 @@ export function getAppBaseUrl(): string {
 }
 
 export function getSenderEmail(): string {
-  return process.env.EMAIL_FROM || "Fugluck <no-reply@fugluck.com>";
+  return process.env.EMAIL_FROM || "Derasarium <noreply@derasarium.com>";
 }
 
 export function isEmailDeliveryConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -76,7 +76,7 @@ function wrapEmailLayout(title: string, bodyHtml: string, footerText: string): s
     <div style="background:#070a10;padding:32px 16px;font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f6fc;">
       <div style="max-width:520px;margin:0 auto;background:#0e1420;border:1px solid #222d42;border-radius:16px;padding:28px;">
         <div style="font-family:'Space Grotesk',Inter,system-ui,sans-serif;font-size:18px;font-weight:700;letter-spacing:-0.02em;color:#10b981;margin:0 0 18px;">
-          Fugluck
+          Derasarium
         </div>
         <h2 style="font-family:'Space Grotesk',Inter,system-ui,sans-serif;font-size:22px;font-weight:700;letter-spacing:-0.02em;color:#f3f6fc;margin:0 0 12px;">
           ${escapeHtml(title)}
@@ -98,13 +98,13 @@ export async function sendVerificationOtpEmail(
   code: string,
   expiresInMinutes = 10,
 ): Promise<EmailDeliveryResult> {
-  const subject = `${code} is your Fugluck verification code`;
-  const text = `Your Fugluck verification code is: ${code}\n\nEnter this 6-digit code to verify your email address and finish creating your account. This code expires in ${expiresInMinutes} minutes.\n\nIf you did not request this code, you can safely ignore this email.\n\n— Fugluck`;
+  const subject = `${code} is your Derasarium verification code`;
+  const text = `Your Derasarium verification code is: ${code}\n\nEnter this 6-digit code to verify your email address and finish creating your account. This code expires in ${expiresInMinutes} minutes.\n\nIf you did not request this code, you can safely ignore this email.\n\n— Derasarium`;
   const html = wrapEmailLayout(
     "Verify your email",
     `
       <p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 20px;">
-        Enter this 6-digit code to confirm your email address and finish creating your Fugluck account.
+        Enter this 6-digit code to confirm your email address and finish creating your Derasarium account.
       </p>
       <div style="background:#151d2e;border:1px solid rgba(16,185,129,0.36);border-radius:12px;padding:18px 20px;text-align:center;margin:0 0 20px;">
         <span style="font-family:'JetBrains Mono',ui-monospace,'SFMono-Regular',Consolas,Menlo,monospace;font-size:32px;font-weight:700;letter-spacing:0.28em;color:#34d399;padding-left:0.28em;">
@@ -139,16 +139,16 @@ export async function sendVerificationEmail(
   const baseUrl = getAppBaseUrl();
   const verifyUrl = `${baseUrl}/verify-email?token=${encodeURIComponent(rawToken)}`;
   const safeUsername = escapeHtml(username);
-  const subject = "Verify your Fugluck account";
-  const text = `Hello ${username},\n\nWelcome to Fugluck! Please verify your email address by clicking the link below:\n\n${verifyUrl}\n\nThis verification link expires in 24 hours.\n\nIf you did not register for a Fugluck account, you can safely ignore this email.\n\n— Fugluck`;
+  const subject = "Verify your Derasarium account";
+  const text = `Hello ${username},\n\nWelcome to Derasarium! Please verify your email address by clicking the link below:\n\n${verifyUrl}\n\nThis verification link expires in 24 hours.\n\nIf you did not register for a Derasarium account, you can safely ignore this email.\n\n— Derasarium`;
   const html = wrapEmailLayout(
-    "Verify your Fugluck account",
+    "Verify your Derasarium account",
     `
       <p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 12px;">
         Hello <strong style="color:#f3f6fc;">${safeUsername}</strong>,
       </p>
       <p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 24px;">
-        Confirm your email address to complete your Fugluck account setup:
+        Confirm your email address to complete your Derasarium account setup:
       </p>
       <p style="margin:0 0 24px;">
         <a href="${verifyUrl}" style="background:#10b981;color:#04130d;font-weight:700;font-size:14px;text-decoration:none;padding:12px 22px;border-radius:8px;display:inline-block;">
@@ -184,8 +184,8 @@ export async function sendPasswordResetEmail(
   const baseUrl = getAppBaseUrl();
   const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
   const safeUsername = escapeHtml(username);
-  const subject = "Reset your Fugluck password";
-  const text = `Hello ${username},\n\nWe received a request to reset your Fugluck account password. Click the link below to set a new password:\n\n${resetUrl}\n\nThis password reset link expires in 1 hour and can only be used once.\n\nIf you did not request a password reset, your account is still secure and you can ignore this email.\n\n— Fugluck`;
+  const subject = "Reset your Derasarium password";
+  const text = `Hello ${username},\n\nWe received a request to reset your Derasarium account password. Click the link below to set a new password:\n\n${resetUrl}\n\nThis password reset link expires in 1 hour and can only be used once.\n\nIf you did not request a password reset, your account is still secure and you can ignore this email.\n\n— Derasarium`;
   const html = wrapEmailLayout(
     "Reset your password",
     `
@@ -193,7 +193,7 @@ export async function sendPasswordResetEmail(
         Hello <strong style="color:#f3f6fc;">${safeUsername}</strong>,
       </p>
       <p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 24px;">
-        We received a request to reset your Fugluck password. Click below to choose a new password:
+        We received a request to reset your Derasarium password. Click below to choose a new password:
       </p>
       <p style="margin:0 0 24px;">
         <a href="${resetUrl}" style="background:#10b981;color:#04130d;font-weight:700;font-size:14px;text-decoration:none;padding:12px 22px;border-radius:8px;display:inline-block;">

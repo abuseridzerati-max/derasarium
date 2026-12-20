@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { mulberry32, LEXIDUEL_DEFAULT_LOCALE } from "@fugluck/shared";
+import { mulberry32, LEXIDUEL_DEFAULT_LOCALE } from "@derasarium/shared";
 
 export type LexiDuelWordPack = {
   locale: string;
@@ -84,7 +84,7 @@ export function getLexiDuelWordPack(locale: string = LEXIDUEL_DEFAULT_LOCALE): L
 
 /**
  * Deterministically picks the hidden target word for a match from its server seed.
- * Uses @fugluck/shared's mulberry32 PRNG so both players in the match always share
+ * Uses @derasarium/shared's mulberry32 PRNG so both players in the match always share
  * the exact same word without ever transmitting the word to either client.
  */
 export function selectSeededTargetWord(seed: number, locale: string = LEXIDUEL_DEFAULT_LOCALE): string {

@@ -1,13 +1,13 @@
-import { SpaceBlasterEngine } from "@fugluck/games/space-blaster/engine";
-import { CyberHopperEngine, type Obstacle as CyberHopperObstacle } from "@fugluck/games/cyber-hopper/engine";
-import { StackTowerEngine } from "@fugluck/games/stack-tower/engine";
-import { Blitz2048Engine } from "@fugluck/games/2048-blitz/engine";
-import { NeonSnakeEngine } from "@fugluck/games/neon-snake/engine";
-import { MinesweeperSprintEngine } from "@fugluck/games/minesweeper-sprint/engine";
-import { BrickBreakerEngine } from "@fugluck/games/brick-breaker/engine";
-import { BlitzChessEngine } from "@fugluck/games/blitz-chess/engine";
-import { Connect4Engine } from "@fugluck/games/connect-4/engine";
-import { CheckersEngine } from "@fugluck/games/checkers/engine";
+import { SpaceBlasterEngine } from "@derasarium/games/space-blaster/engine";
+import { CyberHopperEngine, type Obstacle as CyberHopperObstacle } from "@derasarium/games/cyber-hopper/engine";
+import { StackTowerEngine } from "@derasarium/games/stack-tower/engine";
+import { Blitz2048Engine } from "@derasarium/games/2048-blitz/engine";
+import { NeonSnakeEngine } from "@derasarium/games/neon-snake/engine";
+import { MinesweeperSprintEngine } from "@derasarium/games/minesweeper-sprint/engine";
+import { BrickBreakerEngine } from "@derasarium/games/brick-breaker/engine";
+import { BlitzChessEngine } from "@derasarium/games/blitz-chess/engine";
+import { Connect4Engine } from "@derasarium/games/connect-4/engine";
+import { CheckersEngine } from "@derasarium/games/checkers/engine";
 import {
   AUTHORITY_VERSION,
   BLITZ_2048_AUTHORITY_VERSION,
@@ -25,7 +25,7 @@ import {
   VIRTUAL_VIEWPORT,
   type AuthorityControls,
   type AuthoritySnapshot,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import type { ServerGamePlugin, ServerTieCandidate } from "./contract";
 export type { ServerGamePlugin, ServerTieCandidate } from "./contract";
 

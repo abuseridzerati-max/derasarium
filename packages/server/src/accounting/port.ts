@@ -1,10 +1,10 @@
-// Competition Accounting Port (Fugluck Competition Economy — Phase 2)
-// Implements FUGLUCK — FINAL COMPETITION DOMAIN CONTRACT
+// Competition Accounting Port (Derasarium Competition Economy — Phase 2)
+// Implements DERASARIUM — FINAL COMPETITION DOMAIN CONTRACT
 // Defines a provider-independent interface for all financial interactions of the Competition domain.
 // Competition logic must interact with money exclusively through this abstraction, never depending
 // directly on specific payment gateways, banks, wallets, or legacy virtual currencies.
 
-import type { MoneyAmount } from "@fugluck/shared";
+import type { MoneyAmount } from "@derasarium/shared";
 
 export interface ReserveEntryParams {
   competitionInstanceId: string;

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import Footer from '../components/Footer'
 import Navbar from '../components/Navbar'
 import LaunchModal from '../components/LaunchModal'
-import { GAME_MANIFESTS, type FriendMatchRules } from '@fugluck/shared'
+import { GAME_MANIFESTS, type FriendMatchRules } from '@derasarium/shared'
 
 type NotFoundPageProps = {
   onNavigateHome: () => void

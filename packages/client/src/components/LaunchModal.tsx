@@ -8,7 +8,7 @@ import {
   getFriendMatchRuleConfig,
   getGameManifest,
   type FriendMatchRules,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import AuthModal from './AuthModal'
 import { CoinIcon, GamepadIcon, LinkIcon, TrophyIcon } from './icons'

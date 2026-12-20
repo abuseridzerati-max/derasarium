@@ -239,7 +239,7 @@ export const policyAcceptances = pgTable(
 
 // ===========================================================================
 // Competition Domain Tables (Phase 1)
-// Implements FUGLUCK — FINAL COMPETITION DOMAIN CONTRACT
+// Implements DERASARIUM — FINAL COMPETITION DOMAIN CONTRACT
 // ===========================================================================
 
 export const competitionTemplates = pgTable(
@@ -395,7 +395,7 @@ export type NewCompetitionParticipantRecord = typeof competitionParticipants.$in
 
 // ===========================================================================
 // Sandbox Accounting Domain Tables (Phase 2)
-// Implements FUGLUCK — FINAL COMPETITION DOMAIN CONTRACT
+// Implements DERASARIUM — FINAL COMPETITION DOMAIN CONTRACT
 // Provides isolated, auditable, balanced accounting for sandbox competition
 // entry reservations, captures, releases, prize awards, and refunds.
 // ===========================================================================

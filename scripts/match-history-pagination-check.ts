@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
   HISTORY_DEFAULT_PAGE_SIZE,
   HISTORY_MAX_PAGE_SIZE,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import {
   decodeHistoryCursor,
   encodeHistoryCursor,

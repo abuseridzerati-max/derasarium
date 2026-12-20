@@ -36,7 +36,7 @@ export function generateSixDigitOtp(): string {
 export function hashEmailOtp(email: string, code: string): string {
   const normalizedEmail = normalizeEmailAddress(email);
   return createHmac("sha256", requireOtpSecret())
-    .update(`fugluck-email-otp-v1:${normalizedEmail}:${code}`)
+    .update(`derasarium-email-otp-v1:${normalizedEmail}:${code}`)
     .digest("hex");
 }
 

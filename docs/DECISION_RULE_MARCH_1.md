@@ -1,4 +1,4 @@
-# Fugluck Pre-Launch Decision Rule — March 1, 2027
+# Derasarium Pre-Launch Decision Rule — March 1, 2027
 
 - **Committed Date:** December 16, 2026
 - **Experiment Window:** January 10, 2027 → March 1, 2027 (7 full weeks)

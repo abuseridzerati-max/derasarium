@@ -14,7 +14,7 @@ import {
   type LexiDuelSeat,
   type LexiDuelStatePayload,
   type LexiDuelSyncPayload,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { getLexiDuelWordPack, selectSeededTargetWord } from "../lexiduel/dictionary";
 import {
   computeUniqueLetterScore,

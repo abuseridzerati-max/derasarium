@@ -1,4 +1,4 @@
-import { createSeededRandom, type RandomFn } from "@fugluck/shared";
+import { createSeededRandom, type RandomFn } from "@derasarium/shared";
 import {
   BLITZ_COLORS,
   BLITZ_DURATION_TICKS,

@@ -1,4 +1,4 @@
-# Fugluck — Deployment Runbook
+# Derasarium — Deployment Runbook
 
 > Frontend deploys to **Vercel** (`packages/client`), backend API & Socket.IO deploy to **Render** (`packages/server`), and PostgreSQL runs on **Supabase** (staging isolated in Frankfurt).
 
@@ -24,9 +24,9 @@
 | `NODE_ENV` | **Yes** | `production` | Sets Node runtime mode and secure cookie defaults |
 | `APP_ENV` | **Yes** | `staging` (deployment identity; independent of Node runtime mode) | Separates staging deployment identity from Node runtime mode |
 | `PORT` | Auto | `10000` (Render) / `4000` (local) | HTTP + Socket.IO listen port (`0.0.0.0`) |
-| `CLIENT_ORIGIN` | **Yes** | `https://staging.fugluck.com` | Primary CORS origin for credentialed cookies |
-| `ALLOWED_ORIGINS` | **Yes** | `https://staging.fugluck.com` | Comma-separated CORS & WebSocket origin allowlist |
-| `APP_URL` | **Yes** | `https://staging.fugluck.com` | Base URL for verification & password-reset links |
+| `CLIENT_ORIGIN` | **Yes** | `https://staging.derasarium.com` | Primary CORS origin for credentialed cookies |
+| `ALLOWED_ORIGINS` | **Yes** | `https://staging.derasarium.com` | Comma-separated CORS & WebSocket origin allowlist |
+| `APP_URL` | **Yes** | `https://staging.derasarium.com` | Base URL for verification & password-reset links |
 | `COOKIE_DOMAIN` | Optional | *(empty)* | Leave empty in hosted envs for host-only API cookies |
 | `COOKIE_SAMESITE` | Optional | `lax` | Cookie SameSite attribute (`lax` / `none`) |
 | `TRUST_PROXY` | Optional | `render` | Use `false` locally, `render` behind Render ingress |
@@ -39,13 +39,13 @@
 | `REAL_MONEY_COMPETITIONS_ENABLED` | Safety | `false` | Hard-disabled in this release |
 | `EMAIL_PROVIDER` | Optional | `logger` | `logger` (local/CI offline fallback) or `resend` (auto-active when `RESEND_API_KEY` is set) |
 | `RESEND_API_KEY` | Optional (Secret) | *(empty in CI)* | Resend API key (`re_...`) used by the `resend` SDK for signup OTP & password reset emails |
-| `EMAIL_FROM` | Optional | `Fugluck Staging <no-reply@fugluck.com>` | Sender address for transactional emails |
+| `EMAIL_FROM` | Optional | `Derasarium Staging <noreply@derasarium.com>` | Sender address for transactional emails |
 
 ### Frontend (`packages/client/.env.local` / Vercel)
 
 | Variable | Required | Staging Value | Notes |
 |---|---|---|---|
-| `VITE_API_URL` | **Yes** | `https://api-staging.fugluck.com` | Public backend API & Socket.IO origin |
+| `VITE_API_URL` | **Yes** | `https://api-staging.derasarium.com` | Public backend API & Socket.IO origin |
 | `VITE_APP_ENV` | Optional | `staging` | Client deployment identity |
 | `VITE_SHOW_SANDBOX_GEL` | Optional | `false` | Set `true` only to expose `TEST / SANDBOX GEL` UI to non-admin users |
 

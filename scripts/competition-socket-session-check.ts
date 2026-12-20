@@ -11,7 +11,7 @@ let passes=0,failures=0
 function check(label:string,condition:unknown){console.log(`${condition?'PASS':'FAIL'} ${label}`);condition?passes++:failures++}
 async function main(){
   process.env.APP_ENV='test';process.env.NODE_ENV='test'
-  process.env.DATABASE_URL='postgresql://unused@127.0.0.1:1/fugluck_socket_session_test'
+  process.env.DATABASE_URL='postgresql://unused@127.0.0.1:1/derasarium_socket_session_test'
   process.env.JWT_SECRET='socket-session-test-only-secret'
   const tokens=await import('../packages/server/src/auth/jwt')
   const {db,pool}=await import('../packages/server/src/db/client')
@@ -49,9 +49,9 @@ async function main(){
     check('socket proof cannot authenticate HTTP sessions',tokens.verifySessionToken(token)===null)
     check('ordinary session JWT cannot be used as a socket ticket',tokens.verifySocketTicket(tokens.signSessionToken({sub:'socket_fixture'}))===null)
     check('malformed and missing tickets are rejected',[null,undefined,123,'invalid',''].every(value=>tokens.verifySocketTicket(value)===null))
-    const forged=jwt.sign({sub:'socket_fixture',purpose:'socket'},'different-secret',{issuer:'fugluck:test',audience:'fugluck:test:socket',expiresIn:60})
+    const forged=jwt.sign({sub:'socket_fixture',purpose:'socket'},'different-secret',{issuer:'derasarium:test',audience:'derasarium:test:socket',expiresIn:60})
     check('forged socket ticket is rejected',tokens.verifySocketTicket(forged)===null)
-    const expired=jwt.sign({sub:'socket_fixture',purpose:'socket'},process.env.JWT_SECRET,{issuer:'fugluck:test',audience:'fugluck:test:socket',expiresIn:-1})
+    const expired=jwt.sign({sub:'socket_fixture',purpose:'socket'},process.env.JWT_SECRET,{issuer:'derasarium:test',audience:'derasarium:test:socket',expiresIn:-1})
     check('expired socket ticket is rejected',tokens.verifySocketTicket(expired)===null)
     process.env.APP_ENV='staging'
     check('socket tickets cannot cross deployment environments',tokens.verifySocketTicket(token)===null)
@@ -80,7 +80,7 @@ async function main(){
     const { GEL_KNOCKOUT_CONFIG_GAMES } = await import('../packages/server/src/competitions/tournamentPersistence')
     const { registerPresence, unregisterPresence } = await import('../packages/server/src/matchmaking/presence')
     const { getServerGamePlugin } = await import('../packages/server/src/games/registry')
-    const { getCertifiedGameIds } = await import('@fugluck/shared')
+    const { getCertifiedGameIds } = await import('@derasarium/shared')
 
     check(
       'GEL knockout config catalog stays scoped to migration 0013 CHECK-constrained games so pumpTournaments never crashes',
@@ -297,7 +297,7 @@ async function main(){
     // -------------------------------------------------------------------------
     // End-to-End Turn-Based Board Game Tournament -> Live 1v1 Human PvP Check
     // -------------------------------------------------------------------------
-    const { isTurnBasedPvpGame, TURN_BASED_PVP_GAME_IDS } = await import('@fugluck/shared')
+    const { isTurnBasedPvpGame, TURN_BASED_PVP_GAME_IDS } = await import('@derasarium/shared')
     const { turnBasedPvpRuntime } = await import('../packages/server/src/matchmaking/turnBasedPvp')
 
     check(

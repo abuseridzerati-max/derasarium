@@ -5,15 +5,15 @@ import type {
   TurnMatchResignPayload,
   TurnMatchSeat,
   TurnMatchStatePayload,
-} from "@fugluck/shared";
-import { Chess } from "@fugluck/games/blitz-chess/engine";
-import { findDropRow, findWinningCells, isBoardFull } from "@fugluck/games/connect-4/engine";
-import { BOARD_CELLS, COLS } from "@fugluck/games/connect-4/constants";
+} from "@derasarium/shared";
+import { Chess } from "@derasarium/games/blitz-chess/engine";
+import { findDropRow, findWinningCells, isBoardFull } from "@derasarium/games/connect-4/engine";
+import { BOARD_CELLS, COLS } from "@derasarium/games/connect-4/constants";
 import {
   applyCheckersMovePure,
   createInitialCheckersBoard,
   evaluateCheckersTerminal,
-} from "@fugluck/games/checkers/engine";
+} from "@derasarium/games/checkers/engine";
 import type { MatchmakingSocket } from "./socketAuth";
 import { logger } from "../utils/safeLogger";
 

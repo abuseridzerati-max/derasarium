@@ -1,7 +1,7 @@
 // Lightweight Web Audio API chess sound synthesizer (zero external audio files).
 // Safely guarded for Node / headless test environments.
 
-const MUTE_STORAGE_KEY = "fugluck_chess_muted";
+const MUTE_STORAGE_KEY = "derasarium_chess_muted";
 
 class ChessSoundSynthesizer {
   private ctx: AudioContext | null = null;

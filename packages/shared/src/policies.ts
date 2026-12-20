@@ -56,16 +56,16 @@ export type PolicyNavItem = {
   id: string;
   titleKey: string;
   path: string;
-  category: "FUGLUCK" | "HELP" | "LEGAL";
+  category: "DERASARIUM" | "HELP" | "LEGAL";
 };
 
 export const POLICY_NAV_ITEMS: PolicyNavItem[] = [
   // Product information
-  { id: "ABOUT", titleKey: "policies.nav.about", path: "/about", category: "FUGLUCK" },
-  { id: "HOW_IT_WORKS", titleKey: "policies.nav.howItWorks", path: "/how-it-works", category: "FUGLUCK" },
-  { id: "GAMES_SKILL", titleKey: "policies.nav.games", path: "/games-and-skill", category: "FUGLUCK" },
-  { id: "COMPETITIONS", titleKey: "policies.nav.competitions", path: "/competition-model", category: "FUGLUCK" },
-  { id: "ENTRY_PRIZES", titleKey: "policies.nav.entryPrizes", path: "/entry-fees-prizes", category: "FUGLUCK" },
+  { id: "ABOUT", titleKey: "policies.nav.about", path: "/about", category: "DERASARIUM" },
+  { id: "HOW_IT_WORKS", titleKey: "policies.nav.howItWorks", path: "/how-it-works", category: "DERASARIUM" },
+  { id: "GAMES_SKILL", titleKey: "policies.nav.games", path: "/games-and-skill", category: "DERASARIUM" },
+  { id: "COMPETITIONS", titleKey: "policies.nav.competitions", path: "/competition-model", category: "DERASARIUM" },
+  { id: "ENTRY_PRIZES", titleKey: "policies.nav.entryPrizes", path: "/entry-fees-prizes", category: "DERASARIUM" },
 
   // Help and contact
   { id: "HELP", titleKey: "policies.nav.help", path: "/help", category: "HELP" },

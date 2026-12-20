@@ -1,8 +1,8 @@
-// Competition State Machine (Fugluck Competition Economy — Phase 3)
-// Implements FUGLUCK — FINAL COMPETITION DOMAIN CONTRACT Section 12
+// Competition State Machine (Derasarium Competition Economy — Phase 3)
+// Implements DERASARIUM — FINAL COMPETITION DOMAIN CONTRACT Section 12
 // Enforces server-authoritative, legal state transitions for CompetitionInstances.
 
-import type { CompetitionStatus } from "@fugluck/shared";
+import type { CompetitionStatus } from "@derasarium/shared";
 
 export class InvalidStateTransitionError extends Error {
   constructor(public readonly currentStatus: CompetitionStatus, public readonly targetStatus: CompetitionStatus) {

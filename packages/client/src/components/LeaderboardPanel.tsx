@@ -6,7 +6,7 @@ import {
   type LeaderboardEntry,
   type LeaderboardResponse,
   type LeaderboardSort,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { apiFetch } from '../lib/api'
 import { TrophyIcon } from './icons'
 import { RatingBadge } from './RatingBadge'

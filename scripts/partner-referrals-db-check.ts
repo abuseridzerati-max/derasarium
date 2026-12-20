@@ -13,7 +13,7 @@ import {
   type PartnerDashboardResponse,
   type PartnerLedgerPageResponse,
   type PartnerPlayersPageResponse,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { pool } from "../packages/server/src/db/client";
 import { hashPassword } from "../packages/server/src/auth/password";
 import { SESSION_COOKIE_NAME, signEmailVerificationToken, signSessionToken } from "../packages/server/src/auth/jwt";

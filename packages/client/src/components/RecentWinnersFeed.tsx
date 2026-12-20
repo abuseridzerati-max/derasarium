@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getGameTitle, type RecentTournamentWinner, type RecentWinnersResponse } from '@fugluck/shared'
+import { getGameTitle, type RecentTournamentWinner, type RecentWinnersResponse } from '@derasarium/shared'
 import { apiFetch } from '../lib/api'
 import { CoinIcon, TrophyIcon } from './icons'
 

@@ -1,7 +1,7 @@
 import { logger } from '../utils/safeLogger';
 import { randomBytes } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
-import { AUTHORITY_CAP_TICKS, FIXED_TIMESTEP_SEC, LEXIDUEL_DURATION_MS, PEAKGUESS_REVEAL_MS, PEAKGUESS_ROUND_MS, PEAKGUESS_ROUNDS, type AuthorityBinding, type AuthorityControls, type AuthoritySnapshot, type AuthorityState, type TurnMatchEndReason, type TurnMatchSeat } from '@fugluck/shared';
+import { AUTHORITY_CAP_TICKS, FIXED_TIMESTEP_SEC, LEXIDUEL_DURATION_MS, PEAKGUESS_REVEAL_MS, PEAKGUESS_ROUND_MS, PEAKGUESS_ROUNDS, type AuthorityBinding, type AuthorityControls, type AuthoritySnapshot, type AuthorityState, type TurnMatchEndReason, type TurnMatchSeat } from '@derasarium/shared';
 import { getServerGamePlugin, type ServerGamePlugin } from '../games/registry';
 import type { MatchmakingSocket } from '../matchmaking/socketAuth';
 import { getOnlineSocket } from '../matchmaking/presence';

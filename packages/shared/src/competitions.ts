@@ -1,5 +1,5 @@
-// Competition Domain Types for Fugluck
-// Implements the frozen specification: FUGLUCK — FINAL COMPETITION DOMAIN CONTRACT.
+// Competition Domain Types for Derasarium
+// Implements the frozen specification: DERASARIUM — FINAL COMPETITION DOMAIN CONTRACT.
 // All monetary values in paid competitions are represented in integer minor units (tetri/cents).
 
 import type { ISO4217Currency } from "./money";

@@ -9,7 +9,7 @@ import {
   ALL_ADMIN_PERMISSIONS,
   hasPermission,
   PERMISSION_ALIAS_MAP,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 
 export type { AdminRole, AdminPermission };
 export { ROLE_PERMISSIONS, ALL_ADMIN_PERMISSIONS, hasPermission, PERMISSION_ALIAS_MAP };

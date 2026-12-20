@@ -1,4 +1,4 @@
-// Comprehensive Wallet Settlement Idempotency & Concurrency Audit Script for Fugluck.
+// Comprehensive Wallet Settlement Idempotency & Concurrency Audit Script for Derasarium.
 // Run only with an isolated TEST_DATABASE_URL.
 
 import "./require-disposable-test-database.ts";

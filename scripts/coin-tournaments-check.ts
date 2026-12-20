@@ -8,7 +8,7 @@ import { I18nextProvider } from 'react-i18next';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import { createServer } from 'node:http';
-import { TOURNAMENT_CAPACITIES } from '@fugluck/shared';
+import { TOURNAMENT_CAPACITIES } from '@derasarium/shared';
 import { pool } from '../packages/server/src/db/client';
 import { TournamentService } from '../packages/server/src/competitions/tournamentService';
 import { AuthorityStore } from '../packages/server/src/competitions/authorityStore';

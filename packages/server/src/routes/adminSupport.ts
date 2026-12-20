@@ -12,7 +12,7 @@ import {
   type SupportMessageItem,
   type SupportSenderRole,
   type SupportStatus,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { requirePermission } from "../auth/permissions";
 import { db } from "../db/client";
 import { adminAuditLogs, supportMessages, supportThreads, users } from "../db/schema";
@@ -534,7 +534,7 @@ adminSupportRouter.post("/threads/:id/messages", requirePermission("SUPPORT_MANA
 
   const playerMessageItem: SupportMessageItem = {
     ...staffMessageItem,
-    senderUsername: "Fugluck Support",
+    senderUsername: "Derasarium Support",
   };
 
   const basePayload = {

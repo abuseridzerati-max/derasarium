@@ -1,6 +1,6 @@
-import type { MatchLookupResponse, MatchResolvedPayload } from '@fugluck/shared'
+import type { MatchLookupResponse, MatchResolvedPayload } from '@derasarium/shared'
 
-export const ACTIVE_MATCH_STORAGE_KEY = 'fugluck_active_match'
+export const ACTIVE_MATCH_STORAGE_KEY = 'derasarium_active_match'
 export const LEGACY_ACTIVE_MATCH_STORAGE_KEY = 'arcadeclash_active_match'
 
 export type StorageLike = {

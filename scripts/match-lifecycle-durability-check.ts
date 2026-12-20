@@ -1,4 +1,4 @@
-// Comprehensive Match Lifecycle & Historical Persistence Audit Script for Fugluck.
+// Comprehensive Match Lifecycle & Historical Persistence Audit Script for Derasarium.
 // Run only with an isolated TEST_DATABASE_URL.
 
 import "./require-disposable-test-database.ts";

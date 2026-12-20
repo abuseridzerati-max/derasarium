@@ -607,7 +607,7 @@ export function formatMondayReviewMarkdown(
   const dateStr = report.generatedAt.slice(0, 10);
 
   const lines: string[] = [
-    `# Fugluck Monday Weekly Review — ${dateStr}`,
+    `# Derasarium Monday Weekly Review — ${dateStr}`,
     "",
     `- **Range:** ${rangeLabel} (${report.spanDays}d) · **Cohort:** ${cohortLabel}`,
     `- **March 1, 2027 Pass Bar:** D1 >${DECISION_RULE_THRESHOLDS.d1RetentionPct}% · D7 >${DECISION_RULE_THRESHOLDS.d7RetentionPct}% · Rematch Rate >${DECISION_RULE_THRESHOLDS.rematchRatePct}%`,

@@ -1,10 +1,10 @@
-import { getGameManifest } from '@fugluck/shared'
+import { getGameManifest } from '@derasarium/shared'
 
-export const PRODUCTION_ORIGIN = 'https://fugluck.com'
+export const PRODUCTION_ORIGIN = 'https://derasarium.com'
 
 export const PRODUCTION_HOSTS: ReadonlySet<string> = new Set([
-  'fugluck.com',
-  'www.fugluck.com',
+  'derasarium.com',
+  'www.derasarium.com',
 ])
 
 export type RobotsDirective = 'index, follow' | 'noindex, nofollow'
@@ -57,74 +57,74 @@ type KnownPolicySlug =
 
 const POLICY_SEO_METADATA = {
   about: {
-    title: 'About Fugluck | Fugluck',
+    title: 'About Derasarium | Derasarium',
     description:
-      'Overview of Fugluck, a browser-based competitive skill-gaming platform with solo practice, casual play, and platform-defined competitions.',
+      'Overview of Derasarium, a browser-based competitive skill-gaming platform with solo practice, casual play, and platform-defined competitions.',
   },
   'how-it-works': {
-    title: 'How Fugluck Works | Fugluck',
+    title: 'How Derasarium Works | Derasarium',
     description:
-      'How practice, casual 1v1 play, friend challenges, and structured server-authoritative competitions work on Fugluck.',
+      'How practice, casual 1v1 play, friend challenges, and structured server-authoritative competitions work on Derasarium.',
   },
   'competition-model': {
-    title: 'Competition Model | Fugluck',
+    title: 'Competition Model | Derasarium',
     description:
-      'How Fugluck defines competition formats, participant capacities, entry fees, predetermined prizes, and immutable competition instances.',
+      'How Derasarium defines competition formats, participant capacities, entry fees, predetermined prizes, and immutable competition instances.',
   },
   'entry-fees-prizes': {
-    title: 'Entry Fees and Predetermined Prizes | Fugluck',
+    title: 'Entry Fees and Predetermined Prizes | Derasarium',
     description:
-      'How Fugluck publishes competition entry fees and predetermined prize schedules transparently prior to entry.',
+      'How Derasarium publishes competition entry fees and predetermined prize schedules transparently prior to entry.',
   },
   'games-and-skill': {
-    title: 'Games and Skill Certification | Fugluck',
+    title: 'Games and Skill Certification | Derasarium',
     description:
-      'Details on skill-based gameplay, server-authoritative scoring, deterministic seeded engines, and game certification on Fugluck.',
+      'Details on skill-based gameplay, server-authoritative scoring, deterministic seeded engines, and game certification on Derasarium.',
   },
   coins: {
-    title: 'Coins — Free Virtual Points | Fugluck',
+    title: 'Coins — Free Virtual Points | Derasarium',
     description:
-      'How free virtual Coins work on Fugluck for casual matches and knockout tournaments, with zero real-world monetary value.',
+      'How free virtual Coins work on Derasarium for casual matches and knockout tournaments, with zero real-world monetary value.',
   },
   'test-gel': {
-    title: 'TEST / Sandbox GEL Notice | Fugluck',
+    title: 'TEST / Sandbox GEL Notice | Derasarium',
     description:
       'Information about simulated TEST / SANDBOX GEL values used solely for staging competition demonstrations with zero real-world value.',
   },
   'sandbox-notice': {
-    title: 'Sandbox & Test Money Notice | Fugluck',
+    title: 'Sandbox & Test Money Notice | Derasarium',
     description:
       'Clarification that simulated sandbox values on review builds have no cash value and no real-money payment rails are active.',
   },
   terms: {
-    title: 'Terms of Service | Fugluck',
+    title: 'Terms of Service | Derasarium',
     description:
-      'Draft Terms of Service covering account access, skill gameplay, competition rules, virtual Coins, and fair-play conduct on Fugluck.',
+      'Draft Terms of Service covering account access, skill gameplay, competition rules, virtual Coins, and fair-play conduct on Derasarium.',
   },
   privacy: {
-    title: 'Privacy Policy | Fugluck',
+    title: 'Privacy Policy | Derasarium',
     description:
-      'Draft Privacy Policy framework describing account, gameplay, security, and session data handling on Fugluck.',
+      'Draft Privacy Policy framework describing account, gameplay, security, and session data handling on Derasarium.',
   },
   rules: {
-    title: 'General Competition Rules | Fugluck',
+    title: 'General Competition Rules | Derasarium',
     description:
-      'Standard rules for Fugluck platform-defined competitions, including eligibility, scoring authority, ties, forfeits, and disconnects.',
+      'Standard rules for Derasarium platform-defined competitions, including eligibility, scoring authority, ties, forfeits, and disconnects.',
   },
   'fair-play': {
-    title: 'Fair Competition & Server Authority | Fugluck',
+    title: 'Fair Competition & Server Authority | Derasarium',
     description:
-      'How Fugluck server-authoritative game verification and anti-cheat rules protect fair competition.',
+      'How Derasarium server-authoritative game verification and anti-cheat rules protect fair competition.',
   },
   contact: {
-    title: 'Contact & Operator Information | Fugluck',
+    title: 'Contact & Operator Information | Derasarium',
     description:
-      'Contact status, technical support reporting guidelines, and operator publication details for Fugluck.',
+      'Contact status, technical support reporting guidelines, and operator publication details for Derasarium.',
   },
   legal: {
-    title: 'Legal & Policy Index | Fugluck',
+    title: 'Legal & Policy Index | Derasarium',
     description:
-      'Index of Fugluck product information pages, competition rules, and policy review drafts.',
+      'Index of Derasarium product information pages, competition rules, and policy review drafts.',
   },
 } satisfies Record<KnownPolicySlug, { title: string; description: string }>
 
@@ -141,8 +141,8 @@ function buildNoindexMetadata(title: string, description: string): RouteSeoMetad
 }
 
 const NOT_FOUND_METADATA: RouteSeoMetadata = buildNoindexMetadata(
-  'Page Not Found (404) | Fugluck',
-  'The requested page could not be found on Fugluck.',
+  'Page Not Found (404) | Derasarium',
+  'The requested page could not be found on Derasarium.',
 )
 
 export function isProductionHost(hostname: string): boolean {
@@ -169,8 +169,8 @@ export function resolveRouteSeoMetadata(
     }
     const url = `${PRODUCTION_ORIGIN}/games/${encodeURIComponent(gameId)}/competitions`
     return {
-      title: `${manifest.title} — Tournaments & 1v1 | Fugluck`,
-      description: `Play ${manifest.title} on Fugluck — ${manifest.tagline}. Solo practice, 1v1 matches, and Coins knockout tournaments.`,
+      title: `${manifest.title} — Tournaments & 1v1 | Derasarium`,
+      description: `Play ${manifest.title} on Derasarium — ${manifest.tagline}. Solo practice, 1v1 matches, and Coins knockout tournaments.`,
       canonicalUrl: url,
       ogUrl: url,
       robots: publicRobots,
@@ -195,100 +195,100 @@ export function resolveRouteSeoMetadata(
 
   if (view.startsWith('game:')) {
     return buildNoindexMetadata(
-      'Live Match | Fugluck',
-      'Active competitive match session on Fugluck.',
+      'Live Match | Derasarium',
+      'Active competitive match session on Derasarium.',
     )
   }
 
   if (view === 'private-tournament' || view.startsWith('private-tournament:')) {
     return buildNoindexMetadata(
-      'Private Tournament Invite | Fugluck',
-      'Join an invite-only private Coins knockout tournament on Fugluck.',
+      'Private Tournament Invite | Derasarium',
+      'Join an invite-only private Coins knockout tournament on Derasarium.',
     )
   }
 
   switch (view) {
     case 'home':
       return {
-        title: 'Fugluck — Competitive Browser Arcade & Skill Tournaments',
+        title: 'Derasarium — Competitive Browser Arcade & Skill Tournaments',
         description:
-          'Play 12 server-verified browser skill games on Fugluck. Practice solo, challenge friends, or enter free Coins 1v1 matches and knockout tournaments.',
+          'Play 12 server-verified browser skill games on Derasarium. Practice solo, challenge friends, or enter free Coins 1v1 matches and knockout tournaments.',
         canonicalUrl: HOME_OG_URL,
         ogUrl: HOME_OG_URL,
         robots: publicRobots,
       }
     case 'help':
       return {
-        title: 'Help Center & Player Guide | Fugluck',
+        title: 'Help Center & Player Guide | Derasarium',
         description:
-          'Learn how Fugluck works: solo practice, 1v1 matchmaking, friend challenges, free virtual Coins, knockout tournament rules, and fair-play verification.',
+          'Learn how Derasarium works: solo practice, 1v1 matchmaking, friend challenges, free virtual Coins, knockout tournament rules, and fair-play verification.',
         canonicalUrl: `${PRODUCTION_ORIGIN}/help`,
         ogUrl: `${PRODUCTION_ORIGIN}/help`,
         robots: publicRobots,
       }
     case 'faq':
       return {
-        title: 'Frequently Asked Questions | Fugluck',
+        title: 'Frequently Asked Questions | Derasarium',
         description:
-          'Answers to 42 common questions about Fugluck skill games, free virtual Coins, 1v1 matches, knockout brackets, account setup, and fair play.',
+          'Answers to 42 common questions about Derasarium skill games, free virtual Coins, 1v1 matches, knockout brackets, account setup, and fair play.',
         canonicalUrl: `${PRODUCTION_ORIGIN}/faq`,
         ogUrl: `${PRODUCTION_ORIGIN}/faq`,
         robots: publicRobots,
       }
     case 'admin':
       return buildNoindexMetadata(
-        'Admin Console | Fugluck',
-        'Fugluck operator administration console.',
+        'Admin Console | Derasarium',
+        'Derasarium operator administration console.',
       )
     case 'login':
       return buildNoindexMetadata(
-        'Log In | Fugluck',
-        'Sign in to your Fugluck account to join 1v1 matches and Coins knockout tournaments.',
+        'Log In | Derasarium',
+        'Sign in to your Derasarium account to join 1v1 matches and Coins knockout tournaments.',
       )
     case 'signup':
       return buildNoindexMetadata(
-        'Create Account | Fugluck',
-        'Create a free Fugluck account to receive 1,000 starter Coins and compete in skill tournaments.',
+        'Create Account | Derasarium',
+        'Create a free Derasarium account to receive 1,000 starter Coins and compete in skill tournaments.',
       )
     case 'verify-email':
       return buildNoindexMetadata(
-        'Verify Account | Fugluck',
-        'Email verification for your Fugluck account.',
+        'Verify Account | Derasarium',
+        'Email verification for your Derasarium account.',
       )
     case 'reset-password':
       return buildNoindexMetadata(
-        'Reset Password | Fugluck',
-        'Reset the password for your Fugluck account.',
+        'Reset Password | Derasarium',
+        'Reset the password for your Derasarium account.',
       )
     case 'profile':
       return buildNoindexMetadata(
-        'Player Profile | Fugluck',
-        'View your Fugluck player stats, personal bests, and account details.',
+        'Player Profile | Derasarium',
+        'View your Derasarium player stats, personal bests, and account details.',
       )
     case 'partner':
       return buildNoindexMetadata(
-        'Partner Portal | Fugluck',
-        'Fugluck partner referral analytics, anonymized player activity, and monthly Net-10 commission statements.',
+        'Partner Portal | Derasarium',
+        'Derasarium partner referral analytics, anonymized player activity, and monthly Net-10 commission statements.',
       )
     case 'wallet':
       return buildNoindexMetadata(
-        'Wallet & Coins Ledger | Fugluck',
-        'View your virtual Coins balance, monthly top-up schedule, and transaction history on Fugluck.',
+        'Wallet & Coins Ledger | Derasarium',
+        'View your virtual Coins balance, monthly top-up schedule, and transaction history on Derasarium.',
       )
     case 'friends':
       return buildNoindexMetadata(
-        'Friends & Challenges | Fugluck',
-        'Manage your Fugluck friends list and send 1v1 match invites.',
+        'Friends & Challenges | Derasarium',
+        'Manage your Derasarium friends list and send 1v1 match invites.',
       )
     case 'history':
       return buildNoindexMetadata(
-        'Competition History | Fugluck',
-        'Review your active entries and completed match results on Fugluck.',
+        'Competition History | Derasarium',
+        'Review your active entries and completed match results on Derasarium.',
       )
     case 'invite':
       return buildNoindexMetadata(
-        'Match Invite | Fugluck',
-        'Join a private 1v1 skill game invite on Fugluck.',
+        'Match Invite | Derasarium',
+        'Join a private 1v1 skill game invite on Derasarium.',
       )
     case 'not-found':
     default:

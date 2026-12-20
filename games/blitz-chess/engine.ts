@@ -9,7 +9,7 @@ import {
   type TurnBasedGameState,
   type TurnBasedMove,
   type TurnBasedOutcome,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import {
   AI_PIECE_VALUES,
   AI_RESPONSE_DELAY_TICKS,

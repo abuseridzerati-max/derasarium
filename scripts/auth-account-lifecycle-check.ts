@@ -55,7 +55,7 @@ function hashToken(rawToken: string): string {
 
 async function runAuthAccountLifecycleSuite(): Promise<void> {
   console.log("\n=======================================================");
-  console.log("Fugluck Complete Account & Auth Lifecycle Check");
+  console.log("Derasarium Complete Account & Auth Lifecycle Check");
   console.log("=======================================================\n");
 
   const runId = Date.now();

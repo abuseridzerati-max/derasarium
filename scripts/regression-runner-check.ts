@@ -6,7 +6,7 @@ import { classifyResult, discoverChecks, localTestDestination, runCheck, testEnv
 let passed = 0, failed = 0;
 function check(name: string, ok: boolean) { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); ok ? passed++ : failed++; }
 async function main() {
-  const directory = mkdtempSync(path.join(tmpdir(), 'fugluck-runner-test-'));
+  const directory = mkdtempSync(path.join(tmpdir(), 'derasarium-runner-test-'));
   try {
     writeFileSync(path.join(directory, 'b-check.ts'), ''); writeFileSync(path.join(directory, 'a-check.ts'), '');
     writeFileSync(path.join(directory, 'seed-admin.ts'), '');
@@ -16,11 +16,11 @@ async function main() {
     check('nonzero exit cannot be masked by passing assertions', classifyResult('PASS first\n', 1).status === 'FAIL');
     check('timeout cannot pass', classifyResult('PASS first\n', 0, true).status === 'FAIL');
     check('normal result counts exact assertion lines', classifyResult('PASS first\n  PASS second\n2 PASS, 0 FAIL\n', 0).passed === 2);
-    for (const url of ['postgresql://db.example.com/fugluck_test', 'postgresql://127.0.0.1/fugluck', 'postgresql://127.0.0.1/fugluck_test?host=db.example.com', 'postgresql://127.0.0.1/fugluck_test?database=production']) {
+    for (const url of ['postgresql://db.example.com/derasarium_test', 'postgresql://127.0.0.1/derasarium', 'postgresql://127.0.0.1/derasarium_test?host=db.example.com', 'postgresql://127.0.0.1/derasarium_test?database=production']) {
       let refused = false; try { localTestDestination(url); } catch { refused = true; }
       check('unsafe database destination/options refused', refused);
     }
-    check('explicit local test destination accepted structurally', localTestDestination('postgresql://127.0.0.1:55439/fugluck_local_test').port === 55439);
+    check('explicit local test destination accepted structurally', localTestDestination('postgresql://127.0.0.1:55439/derasarium_local_test').port === 55439);
     const env = testEnvironment(undefined, { ...process.env, NODE_OPTIONS: '--inspect', RESEND_API_KEY: 'hosted-secret', DATABASE_URL: 'postgresql://hosted/production', REAL_MONEY_ENABLED: 'true' });
     check('child environment cannot inherit hosted DB, email credentials or Node injection', !env.DATABASE_URL.includes('hosted') && env.RESEND_API_KEY === '' && !('NODE_OPTIONS' in env));
     check('child money gates remain disabled', env.REAL_MONEY_ENABLED === 'false' && env.REAL_MONEY_WITHDRAWALS_ENABLED === 'false');
@@ -33,7 +33,7 @@ async function main() {
     check('hung child is bounded by watchdog', (await runCheck(fixture, env, 1500)).timedOut);
   } finally {
     const actual = realpathSync(directory);
-    if (path.dirname(actual) !== realpathSync(tmpdir()) || !path.basename(actual).startsWith('fugluck-runner-test-')) {
+    if (path.dirname(actual) !== realpathSync(tmpdir()) || !path.basename(actual).startsWith('derasarium-runner-test-')) {
       throw Error('Refusing cleanup outside the owned temporary fixture');
     }
     rmSync(actual, { recursive: true });

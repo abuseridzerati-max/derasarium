@@ -1,4 +1,4 @@
-import { createSeededRandom, type RandomFn } from "@fugluck/shared";
+import { createSeededRandom, type RandomFn } from "@derasarium/shared";
 import {
   BASE_DROP_POINTS,
   BASE_SCREEN_Y,

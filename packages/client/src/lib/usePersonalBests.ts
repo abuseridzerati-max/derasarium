@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { PersonalBestsResponse } from '@fugluck/shared'
+import type { PersonalBestsResponse } from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch } from './api'
 

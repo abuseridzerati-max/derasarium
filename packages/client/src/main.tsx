@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import '@fugluck/theme/theme.css'
+import '@derasarium/theme/theme.css'
 import './styles/tokens.css'
 import './index.css'
 import './i18n'

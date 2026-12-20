@@ -1,47 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#121218"/>
-      <stop offset="100%" stop-color="#0a0a0f"/>
+      <stop offset="0%" stop-color="#0e1420"/>
+      <stop offset="100%" stop-color="#070a10"/>
     </linearGradient>
-    <linearGradient id="primaryGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#8b5cf6"/>
-      <stop offset="100%" stop-color="#6d28d9"/>
+    <linearGradient id="emeraldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#10b981"/>
     </linearGradient>
-    <linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#00f3ff"/>
-      <stop offset="100%" stop-color="#38bdf8"/>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fbbf24"/>
     </linearGradient>
-    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#fcd34d"/>
-      <stop offset="100%" stop-color="#d97706"/>
-    </linearGradient>
-    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="12" result="blur"/>
-      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
-    </filter>
   </defs>
 
-  <!-- Background squircle -->
+  <!-- Obsidian Arena Squircle -->
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <rect x="8" y="8" width="496" height="496" rx="104" fill="none" stroke="#26262f" stroke-width="8"/>
+  <rect x="10" y="10" width="492" height="492" rx="102" fill="none" stroke="#222d42" stroke-width="10"/>
+  <rect x="28" y="28" width="456" height="456" rx="86" fill="none" stroke="#10b981" stroke-width="4" stroke-opacity="0.32"/>
 
-  <!-- Glowing outer ring -->
-  <rect x="24" y="24" width="464" height="464" rx="92" fill="none" stroke="#7c3aed" stroke-width="6" opacity="0.5" filter="url(#glow)"/>
+  <!-- Geometric Derasarium 'D' Emblem -->
+  <path
+    fill-rule="evenodd"
+    clip-rule="evenodd"
+    d="M128 104h128c88 0 152 62 152 152s-64 152-152 152H128V104Zm66 64v176h60c50 0 84-34 84-88s-34-88-84-88h-60Z"
+    fill="url(#emeraldGrad)"
+  />
 
-  <!-- Stylized 'A' Emblem -->
-  <!-- Left Leg -->
-  <path d="M 160 390 L 235 120 L 277 120 L 202 390 Z" fill="url(#primaryGrad)"/>
-
-  <!-- Right Leg -->
-  <path d="M 352 390 L 277 120 L 235 120 L 310 390 Z" fill="url(#primaryGrad)"/>
-
-  <!-- Apex Gem Crest -->
-  <polygon points="256,90 280,140 232,140" fill="url(#cyanGrad)" filter="url(#glow)"/>
-
-  <!-- Center Crossbar (Dynamic Clash Blade) -->
-  <polygon points="175,290 337,290 315,325 197,325" fill="url(#goldGrad)"/>
-
-  <!-- Accent Core Orb -->
-  <circle cx="256" cy="220" r="22" fill="#00f3ff" filter="url(#glow)"/>
+  <!-- Gold Precision Accent Bar -->
+  <rect x="128" y="388" width="96" height="20" rx="6" fill="url(#goldGrad)"/>
 </svg>

@@ -1,5 +1,5 @@
 /**
- * Hardened Administrator Seeder for Fugluck
+ * Hardened Administrator Seeder for Derasarium
  *
  * Interactive Usage:
  *   npx tsx scripts/seed-admin.ts
@@ -151,7 +151,7 @@ export async function seedOwnerAdmin(
   // 4. Hash password with bcrypt
   const passwordHash = await hashPassword(password);
   const adminId = `usr_owner_${Date.now()}`;
-  const adminEmail = options?.email || `${trimmedUser}@fugluck.com`;
+  const adminEmail = options?.email || `${trimmedUser}@derasarium.com`;
 
   // 5. Insert single OWNER account
   await db.insert(users).values({
@@ -177,7 +177,7 @@ async function main() {
   const target = getSanitizedDbTarget();
 
   console.log("\n=======================================================");
-  console.log(`Fugluck Administrator Seeder [Target: ${target.host} / ${target.db}]`);
+  console.log(`Derasarium Administrator Seeder [Target: ${target.host} / ${target.db}]`);
   console.log("=======================================================");
 
   let username = args.username;

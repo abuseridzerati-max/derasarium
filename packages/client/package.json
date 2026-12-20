@@ -1,5 +1,5 @@
 {
-  "name": "@fugluck/client",
+  "name": "@derasarium/client",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -10,9 +10,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fugluck/games": "*",
-    "@fugluck/shared": "*",
-    "@fugluck/theme": "*",
+    "@derasarium/games": "*",
+    "@derasarium/shared": "*",
+    "@derasarium/theme": "*",
     "i18next": "^24.2.2",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",

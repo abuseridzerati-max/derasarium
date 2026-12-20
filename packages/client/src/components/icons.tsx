@@ -4,7 +4,9 @@ export function BrandMarkIcon({ size = 16, className }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
       <path
-        d="M5 4h14l-2.2 4.5H10.5l-1 2.2h6.8l-2 4.3H8.5L6.3 20H3.2L5 4Z"
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M4 3.5h8.2c5.15 0 8.8 3.55 8.8 8.5s-3.65 8.5-8.8 8.5H4V3.5Zm4.2 3.9v9.2h3.85c2.75 0 4.55-1.85 4.55-4.6s-1.8-4.6-4.55-4.6H8.2Z"
         fill="currentColor"
       />
     </svg>

@@ -1,6 +1,6 @@
-import { GAME_MANIFEST_MAP } from '@fugluck/shared'
+import { GAME_MANIFEST_MAP } from '@derasarium/shared'
 
-const SIGNUP_GAME_INTENT_KEY = 'fugluck_signup_game_intent'
+const SIGNUP_GAME_INTENT_KEY = 'derasarium_signup_game_intent'
 
 function normalizeGameId(gameId: unknown): string | null {
   if (typeof gameId !== 'string') return null

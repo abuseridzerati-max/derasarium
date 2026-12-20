@@ -1,5 +1,5 @@
-const REFERRAL_STORAGE_KEY = 'fugluck_referral_code'
-const REFERRAL_COOKIE_NAME = 'fugluck_ref'
+const REFERRAL_STORAGE_KEY = 'derasarium_referral_code'
+const REFERRAL_COOKIE_NAME = 'derasarium_ref'
 const REFERRAL_CODE_PATTERN = /^[A-Za-z0-9_-]{3,32}$/
 const REFERRAL_COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60
 

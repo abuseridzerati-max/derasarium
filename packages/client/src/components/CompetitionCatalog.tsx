@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getGameManifest, getGameTitle, type CompetitionTemplate } from '@fugluck/shared'
+import { getGameManifest, getGameTitle, type CompetitionTemplate } from '@derasarium/shared'
 import { apiFetch } from '../lib/api'
 import { useAuth } from '../auth/AuthContext'
 import { AuthorityCompetition, DISMISSED_COMPETITION_KEY, type CompetitionLobbyState } from '../game-loader/AuthorityCompetition'

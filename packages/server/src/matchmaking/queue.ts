@@ -1,6 +1,6 @@
 import { logger } from '../utils/safeLogger';
 import { randomInt } from "node:crypto";
-import { GAME_MANIFESTS, type JoinQueuePayload, type LobbyCountsPayload, type QueueStateEntry, type RatingTierId } from "@fugluck/shared";
+import { GAME_MANIFESTS, type JoinQueuePayload, type LobbyCountsPayload, type QueueStateEntry, type RatingTierId } from "@derasarium/shared";
 import type { MatchmakingSocket } from "./socketAuth";
 
 export type QueueRatingMeta = {

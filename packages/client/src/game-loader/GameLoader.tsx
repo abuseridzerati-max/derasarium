@@ -5,7 +5,7 @@ import {
   type GameModule,
   type GameModuleFactory,
   type GameOverPayload,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { LexiDuelPractice } from './LexiDuelPractice'
 import { PeakGuessPractice } from './PeakGuessPractice'
 import { LinkIcon } from '../components/icons'
@@ -50,7 +50,7 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
 
   useEffect(() => {
     const prevTitle = document.title
-    document.title = `Fugluck — Practice: ${gameTitle}`
+    document.title = `Derasarium — Practice: ${gameTitle}`
     return () => {
       document.title = prevTitle
     }

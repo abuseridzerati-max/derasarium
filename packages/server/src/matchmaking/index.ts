@@ -7,7 +7,7 @@ import { coinTournamentsEnabled, isCoinTemplate, knockoutEnabled, readProduct } 
 import { templateService } from '../competitions/templateService';
 import { isSupportedServerGame } from '../games/registry';
 import type { Server as HttpServer } from "node:http";
-import type { ClientToServerEvents, ServerToClientEvents } from "@fugluck/shared";
+import type { ClientToServerEvents, ServerToClientEvents } from "@derasarium/shared";
 import { Server, type DefaultEventsMap } from "socket.io";
 import {
   cancelInvitesForSocket,

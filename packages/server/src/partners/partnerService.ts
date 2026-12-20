@@ -29,7 +29,7 @@ import {
   type PartnerPlayersPageResponse,
   type PartnerStatementStatus,
   type PartnerStatus,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { pool } from "../db/client";
 
 export const ADVISORY_LOCK_PARTNER_NAMESPACE = 2094927187;
@@ -64,13 +64,13 @@ export function buildPartnerShareUrl(slug: string): string {
     process.env.APP_URL ||
     process.env.PUBLIC_APP_URL ||
     process.env.CLIENT_ORIGIN ||
-    "https://staging.fugluck.com"
+    "https://staging.derasarium.com"
   ).replace(/\/+$/, "");
   return `${base}/?ref=${encodeURIComponent(slug)}`;
 }
 
 export function buildOpaquePlayerRef(playerUserId: string): string {
-  return `plr_${createHash("sha256").update(`fugluck-partner-ref:${playerUserId}`).digest("hex").slice(0, 12)}`;
+  return `plr_${createHash("sha256").update(`derasarium-partner-ref:${playerUserId}`).digest("hex").slice(0, 12)}`;
 }
 
 function mapStatementRow(row: any): PartnerMonthlyStatementItem {

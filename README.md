@@ -1,6 +1,6 @@
-# Fugluck
+# Derasarium
 
-Fugluck is a competitive browser skill-gaming platform built on **Level 3 live server authority** — clients send control intent while the server owns physics, collisions, scoring, reconnects, and terminal outcomes.
+Derasarium is a competitive browser skill-gaming platform built on **Level 3 live server authority** — clients send control intent while the server owns physics, collisions, scoring, reconnects, and terminal outcomes.
 The platform enforces strict dual-currency isolation between free non-monetary **COINS** (casual play and 2/4/8/16-player Coins Knockout Tournaments) and simulated **TEST / SANDBOX GEL** (zero real-world value, hidden from public UI by default).
 Real-money payments, deposits, withdrawals, and commercial competitions remain hard-disabled (`REAL_MONEY_* = false`).
 
@@ -10,11 +10,11 @@ Real-money payments, deposits, withdrawals, and commercial competitions remain h
 
 | Path | Purpose |
 |---|---|
-| `packages/client/` | React 19 + Vite SPA (`@fugluck/client`), English UI copy (`en.json`), player UX, and `/admin` Operator Console. |
-| `packages/server/` | Express + Socket.IO + Drizzle ORM / PostgreSQL backend (`@fugluck/server`), Level 3 authority runtime, matchmaking, and double-entry ledgers. |
-| `packages/shared/` | Shared TypeScript protocol types, currency/tournament rules, game registry, and policy versions (`@fugluck/shared`). |
-| `packages/theme/` | Shared design tokens and category colors (`@fugluck/theme`). |
-| `games/` | 12 active `1280×720` fixed-timestep browser games (`@fugluck/games`), all Level 3 Competition-Certified; canonical manifest lives in `packages/shared/src/games/registry.ts`. |
+| `packages/client/` | React 19 + Vite SPA (`@derasarium/client`), English UI copy (`en.json`), player UX, and `/admin` Operator Console. |
+| `packages/server/` | Express + Socket.IO + Drizzle ORM / PostgreSQL backend (`@derasarium/server`), Level 3 authority runtime, matchmaking, and double-entry ledgers. |
+| `packages/shared/` | Shared TypeScript protocol types, currency/tournament rules, game registry, and policy versions (`@derasarium/shared`). |
+| `packages/theme/` | Shared design tokens and category colors (`@derasarium/theme`). |
+| `games/` | 12 active `1280×720` fixed-timestep browser games (`@derasarium/games`), all Level 3 Competition-Certified; canonical manifest lives in `packages/shared/src/games/registry.ts`. |
 | `scripts/` | Automated verification suites (`scripts/*-check.ts`, auto-discovered by `npm test`) covering schema parity, authority, accounting, security, tournaments, i18n, repo invariants, and UI contracts. |
 | `docs/` | Living engineering, deployment, and legal-readiness documentation. |
 
@@ -37,7 +37,7 @@ npm run db:migrate
 
 # 4. Run backend (port 4000) and frontend (port 5173) in separate terminals
 npm run start:server
-npm --workspace=@fugluck/client run dev
+npm --workspace=@derasarium/client run dev
 ```
 
 ### Verification Commands
@@ -47,7 +47,7 @@ npm --workspace=@fugluck/client run dev
 npm run typecheck
 
 # Client lint
-npm --workspace=@fugluck/client run lint
+npm --workspace=@derasarium/client run lint
 
 # Full isolated regression suite (auto-discovers all scripts/*-check.ts; requires explicit loopback TEST_DATABASE_URL)
 npm test

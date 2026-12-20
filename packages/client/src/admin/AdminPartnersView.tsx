@@ -5,7 +5,7 @@ import type {
   AdminPartnerSummaryItem,
   AdminPartnersOverviewResponse,
   PartnerStatus,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { apiFetch, ApiError } from '../lib/api'
 
 type AdminPartnersViewProps = {

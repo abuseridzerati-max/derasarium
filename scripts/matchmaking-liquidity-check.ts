@@ -3,7 +3,7 @@
 // Run: npx tsx scripts/matchmaking-liquidity-check.ts
 
 // Force unreachable DB URL before importing any server route module to prove zero DB polling.
-process.env.DATABASE_URL = "postgresql://unused@127.0.0.1:1/fugluck_application_unreachable";
+process.env.DATABASE_URL = "postgresql://unused@127.0.0.1:1/derasarium_application_unreachable";
 process.env.NODE_ENV = "test";
 process.env.APP_ENV = "test";
 process.env.JWT_SECRET ||= "local-regression-only-not-a-hosted-signing-key";

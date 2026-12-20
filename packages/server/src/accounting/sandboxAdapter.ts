@@ -1,13 +1,13 @@
-// Sandbox Accounting Adapter (Fugluck Competition Economy — Phase 2)
-// Implements FUGLUCK — FINAL COMPETITION DOMAIN CONTRACT
+// Sandbox Accounting Adapter (Derasarium Competition Economy — Phase 2)
+// Implements DERASARIUM — FINAL COMPETITION DOMAIN CONTRACT
 // Provides isolated, double-entry, balanced sandbox GEL accounting for development, QA,
 // and Revenue Service review without real payment provider integrations or real-world money.
 
 import crypto from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db, pool } from "../db/client";
-import type { MoneyAmount } from "@fugluck/shared";
-import { createMoney } from "@fugluck/shared";
+import type { MoneyAmount } from "@derasarium/shared";
+import { createMoney } from "@derasarium/shared";
 import type {
   CompetitionAccountingPort,
   ReserveEntryParams,

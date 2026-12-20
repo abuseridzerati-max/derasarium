@@ -2,7 +2,7 @@
 // outcome. Pure function, no I/O — matches.ts calls this once both sides are
 // known (both submitted, or the forfeit timer fired) and sends the result to
 // each socket.
-import type { MatchOutcome } from "@fugluck/shared";
+import type { MatchOutcome } from "@derasarium/shared";
 
 export type SidedSubmission = {
   score: number;

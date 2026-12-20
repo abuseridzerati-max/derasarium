@@ -15,7 +15,7 @@ import {
   type SupportChatDetail,
   type SupportChatMessageResponse,
   type SupportMessageItem,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import { SendIcon, SupportIcon } from '../components/icons'
 import { apiFetch, ApiError } from '../lib/api'

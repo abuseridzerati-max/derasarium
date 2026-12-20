@@ -7,7 +7,7 @@ import {
   type GameModule,
   type GameModuleFactory,
   type GameOverPayload,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { BrickBreakerEngine, type BrickBreakerInput } from "./engine";
 
 const COUNTDOWN_STEPS = ["3", "2", "1", "GO!"];

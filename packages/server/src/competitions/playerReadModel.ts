@@ -11,7 +11,7 @@ import {
   type PlayerTournamentView,
   type TournamentCapacity,
   type TournamentCardInfo,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { encodeHistoryCursor } from '../utils/cursorPagination'
 import { cycleFromRow } from './tournamentPersistence'
 import { qualificationView } from './tournamentQualification'

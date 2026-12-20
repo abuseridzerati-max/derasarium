@@ -11,7 +11,7 @@
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "DENY" },
         { "key": "Content-Security-Policy", "value": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
-        { "key": "Content-Security-Policy-Report-Only", "value": "default-src 'self'; script-src 'self' 'sha256-MJVw2NLHUSSPIIChPU/dPLKmj57UECxhWUobWxzv004='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api-staging.fugluck.com wss://api-staging.fugluck.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+        { "key": "Content-Security-Policy-Report-Only", "value": "default-src 'self'; script-src 'self' 'sha256-owVDajgdHnIQh7Dxcwm8j67xOME+eS5Ozw/Ka/c5Dwc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api-staging.derasarium.com wss://api-staging.derasarium.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
         { "key": "Strict-Transport-Security", "value": "max-age=15552000" },
         { "key": "Referrer-Policy", "value": "no-referrer" },
         { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }
@@ -172,7 +172,7 @@
       "has": [
         {
           "type": "host",
-          "value": "^staging\\.fugluck\\.com$"
+          "value": "^staging\\.derasarium\\.com$"
         }
       ],
       "headers": [

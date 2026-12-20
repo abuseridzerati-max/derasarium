@@ -17,7 +17,7 @@ import {
   type PeakGuessSeat,
   type PeakGuessStatePayload,
   type PeakGuessSyncPayload,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import {
   computeSummitAltitude,
   encodePeakGuessMatchScore,

@@ -4,13 +4,13 @@
     {
       "name": "client",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--workspace=@fugluck/client"],
+      "runtimeArgs": ["run", "dev", "--workspace=@derasarium/client"],
       "port": 5173
     },
     {
       "name": "server",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--workspace=@fugluck/server"],
+      "runtimeArgs": ["run", "dev", "--workspace=@derasarium/server"],
       "port": 4000
     }
   ]

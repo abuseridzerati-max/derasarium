@@ -46,7 +46,7 @@ import {
   CompetitionEligibilityView,
   formatGEL,
 } from './CompetitionAdminViews'
-import { GAME_MANIFESTS, type AdminPermission } from '@fugluck/shared'
+import { GAME_MANIFESTS, type AdminPermission } from '@derasarium/shared'
 import AdminOperationsView from './AdminOperationsView'
 import AdminLiveView from './AdminLiveView'
 import AdminSupportInboxView from './AdminSupportInboxView'
@@ -172,7 +172,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
   // Check Admin Session on Mount
   // ---------------------------------------------------------------------------
   useEffect(() => {
-    document.title = 'Fugluck — Operational Console'
+    document.title = 'Derasarium — Operational Console'
     checkAdminSession()
   }, [])
 
@@ -902,7 +902,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
         <div style={{ background: '#12131c', border: '1px solid #1e2030', borderRadius: '12px', padding: '36px', maxWidth: '440px', width: '100%', textAlign: 'center', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)' }}>
           <div style={{ fontSize: '36px', marginBottom: '12px' }}>🔒</div>
           <h2 style={{ fontSize: '20px', color: '#fbbf24', margin: '0 0 8px 0', letterSpacing: '0.05em', fontWeight: 700 }}>
-            FUGLUCK OPERATOR CONSOLE
+            DERASARIUM OPERATOR CONSOLE
           </h2>
           <p style={{ fontSize: '13px', color: '#94a3b8', lineHeight: 1.5, marginBottom: '24px' }}>
             Administrative authentication required. Access is protected by server-side IP lockouts and immutable audit logs.
@@ -1067,7 +1067,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
 
       {/* Global operations header */}
       <header className="admin-header">
-        <div className="admin-brand"><span>FUGLUCK</span><small>OPERATIONS</small></div>
+        <div className="admin-brand"><span>DERASARIUM</span><small>OPERATIONS</small></div>
         <form className="admin-global-search" onSubmit={e => { e.preventDefault(); setUserQuery(globalSearch); setActiveTab('users'); void fetchUsers(1, globalSearch) }}>
           <input aria-label="Search users" placeholder="Search username, email, or user ID" value={globalSearch} onChange={e => setGlobalSearch(e.target.value)} />
           <button type="submit">Search</button>

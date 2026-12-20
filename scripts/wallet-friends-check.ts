@@ -9,8 +9,8 @@ process.env.NODE_ENV = process.env.NODE_ENV || "test";
 
 import fs from "node:fs";
 import path from "node:path";
-import { SIGNUP_COIN_GRANT, type PublicUser } from "@fugluck/shared";
-import { getGameTitle } from "@fugluck/shared";
+import { SIGNUP_COIN_GRANT, type PublicUser } from "@derasarium/shared";
+import { getGameTitle } from "@derasarium/shared";
 import { activeGames, navFilters } from "../packages/client/src/mock/homeData";
 
 let failures = 0;
@@ -28,7 +28,7 @@ async function run() {
   console.log("wallet-friends-check");
 
   check("signup grant is 1000 coins", SIGNUP_COIN_GRANT === 1000);
-  const sharedWalletExports = await import("@fugluck/shared");
+  const sharedWalletExports = await import("@derasarium/shared");
   check("SIGNUP_COIN_GRANT is exported from shared wallet module", "SIGNUP_COIN_GRANT" in sharedWalletExports);
   check("no shared export advertises virtual purchase packs", !Object.keys(sharedWalletExports).some((key) => /packs/i.test(key)));
   check("wallet shared module exports clean currency helpers only", !Object.keys(sharedWalletExports).some((key) => /pack$/i.test(key)));
@@ -52,12 +52,12 @@ async function run() {
 
   // Auth Session Persistence & Token Storage Simulation
   const mockSessionToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.mockToken";
-  const mockAuthStorageKey = "fugluck_auth_token";
+  const mockAuthStorageKey = "derasarium_auth_token";
   const mockStorage: Record<string, string> = {};
   mockStorage[mockAuthStorageKey] = mockSessionToken;
 
-  check("Auth session token stores in localStorage mock", mockStorage["fugluck_auth_token"] === mockSessionToken);
-  check("Auth loading gate rehydrates user state prior to network sync", Boolean(mockStorage["fugluck_auth_token"]));
+  check("Auth session token stores in localStorage mock", mockStorage["derasarium_auth_token"] === mockSessionToken);
+  check("Auth loading gate rehydrates user state prior to network sync", Boolean(mockStorage["derasarium_auth_token"]));
 
   // Ledger Reason Key Format Verification
   const testMatchId = "match-unit-test-456";

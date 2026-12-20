@@ -43,7 +43,7 @@ export interface GameManifest {
   i18nKeyPrefix: string;
   /** Artwork / thumbnail key used by UI card and competition visual components. */
   thumbnail: string;
-  /** Relative module path inside `@fugluck/games`. */
+  /** Relative module path inside `@derasarium/games`. */
   modulePath: string;
   /** Server-authoritative rules version (required when `certified === true`). */
   authorityVersion?: string;

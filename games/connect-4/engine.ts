@@ -5,7 +5,7 @@ import {
   type TurnBasedGameState,
   type TurnBasedMove,
   type TurnBasedOutcome,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import {
   AI_RESPONSE_DELAY_TICKS,
   BLITZ_CLOCK_TICKS,

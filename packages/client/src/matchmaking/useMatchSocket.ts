@@ -23,7 +23,7 @@ import type {
   TurnMatchEndedPayload,
   TurnMatchErrorPayload,
   TurnMatchStatePayload,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { io, type Socket } from 'socket.io-client'
 import { API_URL } from '../lib/api'
 import { getGuestProof } from '../lib/guestId'

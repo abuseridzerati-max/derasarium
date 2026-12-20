@@ -1,4 +1,4 @@
-// Comprehensive File Upload Audit Test Script for Fugluck.
+// Comprehensive File Upload Audit Test Script for Derasarium.
 // Run: npx tsx scripts/file-upload-audit-check.ts
 
 import dotenv from "dotenv";

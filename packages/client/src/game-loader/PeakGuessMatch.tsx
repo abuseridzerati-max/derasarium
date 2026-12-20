@@ -6,7 +6,7 @@ import {
   type PeakGuessEndedPayload,
   type PeakGuessErrorPayload,
   type PeakGuessStatePayload,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { PeakGuessBoard } from './PeakGuessBoard'
 
 type PeakGuessMatchProps = {

@@ -1,6 +1,6 @@
 import React, { useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { CompetitionTemplate } from '@fugluck/shared'
+import type { CompetitionTemplate } from '@derasarium/shared'
 import { competitionResult, moneyLabel, type PlayerCompetition } from '../lib/competitionPresentation'
 import { getClientGamePlugin } from '../games/registry'
 

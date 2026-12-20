@@ -4,7 +4,7 @@ import {
   hasPermission,
   type SupportTypingPayload,
   type SupportUpdatePayload,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { verifySessionToken, type SessionTokenPayload } from "../auth/jwt";
 import { ADMIN_SESSION_COOKIE_NAME } from "../auth/middleware";
 import { sessionUser, trackSessionSocket } from "../auth/session";

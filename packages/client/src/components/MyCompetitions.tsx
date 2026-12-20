@@ -5,7 +5,7 @@ import {
   HISTORY_DEFAULT_PAGE_SIZE,
   type CompetitionTemplate,
   type MyCompetitionsResponse,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch } from '../lib/api'
 import {

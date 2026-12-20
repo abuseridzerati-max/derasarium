@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { getGameManifest } from '@fugluck/shared'
+import { getGameManifest } from '@derasarium/shared'
 
 type GameArtworkProps = {
   gameId: string

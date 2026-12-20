@@ -8,7 +8,7 @@ import {
   type AnalyticsGameRow,
   type AnalyticsPlatformOverview,
   type AnalyticsTimeRange,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { pool } from "../db/client";
 
 const DAY_MS = 86400_000;

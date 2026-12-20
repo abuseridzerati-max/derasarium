@@ -30,7 +30,7 @@ function walkClientFiles(dir: string): string[] {
 }
 
 async function runI18nAudit() {
-  console.log('\n--- Fugluck English-Only i18n Verification ---\n')
+  console.log('\n--- Derasarium English-Only i18n Verification ---\n')
 
   // Test 1: English Resource Integrity & Absence of Removed KA/RU Artifacts
   console.log('Test 1: English-Only Resources & Removed Locale Artifacts')

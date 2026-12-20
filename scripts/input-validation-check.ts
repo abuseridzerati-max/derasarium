@@ -1,6 +1,6 @@
 // Input boundary checks for usernames and server-owned competition eligibility.
 // Run: npx tsx scripts/input-validation-check.ts
-import { AUTHORITY_VERSION, CYBER_HOPPER_AUTHORITY_VERSION } from "@fugluck/shared";
+import { AUTHORITY_VERSION, CYBER_HOPPER_AUTHORITY_VERSION } from "@derasarium/shared";
 import { assertGameEligibleForCompetition, GameEligibilityError } from "../packages/server/src/competitions/templateService.ts";
 
 let failures = 0;

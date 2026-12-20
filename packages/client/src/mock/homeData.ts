@@ -1,4 +1,4 @@
-import { GAME_MANIFESTS, getAvailableGenres, type GameGenre } from '@fugluck/shared'
+import { GAME_MANIFESTS, getAvailableGenres, type GameGenre } from '@derasarium/shared'
 import { engineLabel } from '../lib/format'
 
 export type CatalogGame = {
@@ -8,7 +8,7 @@ export type CatalogGame = {
   tagline?: string
 }
 
-/** Derived from `GAME_MANIFESTS` in `@fugluck/shared`. */
+/** Derived from `GAME_MANIFESTS` in `@derasarium/shared`. */
 export const activeGames: CatalogGame[] = GAME_MANIFESTS.map((manifest) => ({
   id: manifest.id,
   title: manifest.title,

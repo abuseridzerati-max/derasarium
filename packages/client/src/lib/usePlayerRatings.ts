@@ -3,7 +3,7 @@ import type {
   PlayerGameRatingSummary,
   PlayerOverallRatingSummary,
   PlayerRatingsResponse,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch } from './api'
 

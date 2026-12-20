@@ -284,7 +284,7 @@ const allTierColorsClean = RATING_TIERS.every(
   (tier) => !forbiddenPurplePinkHex.test(tier.color) && !forbiddenPurplePinkHex.test(tier.bg) && !forbiddenPurplePinkHex.test(tier.border),
 );
 check(
-  "All 7 Fugluck rank tiers cover [100..3500] cleanly with zero purple/pink colors",
+  "All 7 Derasarium rank tiers cover [100..3500] cleanly with zero purple/pink colors",
   JSON.stringify(tierIds) === JSON.stringify(expectedTierIds) && boundaryChecks && allTierColorsClean,
   `tiers=${JSON.stringify(tierIds)}`,
 );

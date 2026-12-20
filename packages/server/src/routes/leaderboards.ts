@@ -8,7 +8,7 @@ import {
   type LeaderboardEntry,
   type LeaderboardResponse,
   type LeaderboardSort,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { pool } from "../db/client";
 import { createRateLimiterMiddleware } from "../utils/rateLimiter";
 import { logger } from "../utils/safeLogger";

@@ -1,4 +1,4 @@
-import { createSeededRandom, type RandomFn } from "@fugluck/shared";
+import { createSeededRandom, type RandomFn } from "@derasarium/shared";
 import {
   BOARD_CLEAR_BONUS,
   BOARD_HEIGHT,

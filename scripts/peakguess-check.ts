@@ -9,7 +9,7 @@ import {
   type PeakGuessPracticeState,
   type PeakGuessRoundResultPayload,
   type PeakGuessStatePayload,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { getServerGamePlugin } from "../packages/server/src/games/registry";
 import {
   computeSummitAltitude,

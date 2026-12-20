@@ -1,6 +1,6 @@
 /** Commercial competition candidate, exercised only against disposable databases. */
 import type { Pool, PoolClient } from 'pg';
-import { createMoney, isTestGelCompetitionCertified, type ISO4217Currency } from '@fugluck/shared';
+import { createMoney, isTestGelCompetitionCertified, type ISO4217Currency } from '@derasarium/shared';
 import type { CompetitionAccountingPort, ReserveEntryParams, ReserveEntryResult, ReleaseEntryParams,
   ReleaseEntryResult, CaptureEntryParams, CaptureEntryResult, SettleCompetitionParams,
   SettleCompetitionResult, RefundCompetitionParams, RefundCompetitionResult } from './port';

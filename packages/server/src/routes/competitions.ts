@@ -1,6 +1,6 @@
 import { logger } from '../utils/safeLogger';
-// Competition HTTP Routes (Fugluck Competition Economy — Phase 3)
-// Implements FUGLUCK — FINAL COMPETITION DOMAIN CONTRACT Sections 20 & 21
+// Competition HTTP Routes (Derasarium Competition Economy — Phase 3)
+// Implements DERASARIUM — FINAL COMPETITION DOMAIN CONTRACT Sections 20 & 21
 // Public read endpoints for templates and instances, and RBAC-protected administrative endpoints.
 
 import { Router } from "express";
@@ -26,7 +26,7 @@ import {
   readPrivateTournamentByCode,
 } from '../competitions/privateTournamentService';
 import { getBalances } from '../wallet/ledger';
-import type { RecentTournamentWinner, RecentWinnersResponse } from '@fugluck/shared';
+import type { RecentTournamentWinner, RecentWinnersResponse } from '@derasarium/shared';
 
 const competitionsLimiter = createRateLimiterMiddleware({
   windowMs: 60 * 1000,

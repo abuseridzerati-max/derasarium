@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ComponentType } from "react";
-import type { GameMode, GameModule, GameModuleFactory, GameOverPayload } from "@fugluck/shared";
+import type { GameMode, GameModule, GameModuleFactory, GameOverPayload } from "@derasarium/shared";
 import type { GamePluginComponentProps } from "./contract";
 
 /**

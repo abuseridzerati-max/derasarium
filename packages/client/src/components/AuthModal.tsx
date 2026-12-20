@@ -5,7 +5,7 @@ import {
   evaluatePasswordRequirements,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import { ApiError } from '../lib/api'
 import { readCapturedReferralCode } from '../lib/referralAttribution'

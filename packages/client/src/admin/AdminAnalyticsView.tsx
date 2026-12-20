@@ -7,7 +7,7 @@ import {
   type AnalyticsGameRow,
   type AnalyticsTimeRange,
   type DecisionRuleStatus,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { copyTextToClipboard } from '../lib/clipboard'
 
 const RANGE_OPTIONS: Array<{ id: AnalyticsTimeRange; label: string }> = [

@@ -6,13 +6,13 @@ import {
   type TurnMatchEndedPayload,
   type TurnMatchErrorPayload,
   type TurnMatchStatePayload,
-} from '@fugluck/shared'
-import { BlitzChessEngine, chessSounds } from '@fugluck/games/blitz-chess/engine'
-import { clientPointToSquare, clientPointToVirtual } from '@fugluck/games/blitz-chess/constants'
-import { Connect4Engine, connect4Sounds } from '@fugluck/games/connect-4/engine'
-import { clientPointToColumn, COLS } from '@fugluck/games/connect-4/constants'
-import { CheckersEngine, checkersSounds, ownerOfPiece } from '@fugluck/games/checkers/engine'
-import { clientPointToCheckersIndex } from '@fugluck/games/checkers/constants'
+} from '@derasarium/shared'
+import { BlitzChessEngine, chessSounds } from '@derasarium/games/blitz-chess/engine'
+import { clientPointToSquare, clientPointToVirtual } from '@derasarium/games/blitz-chess/constants'
+import { Connect4Engine, connect4Sounds } from '@derasarium/games/connect-4/engine'
+import { clientPointToColumn, COLS } from '@derasarium/games/connect-4/constants'
+import { CheckersEngine, checkersSounds, ownerOfPiece } from '@derasarium/games/checkers/engine'
+import { clientPointToCheckersIndex } from '@derasarium/games/checkers/constants'
 
 type TurnBasedPvpMatchProps = {
   match: MatchedPayload

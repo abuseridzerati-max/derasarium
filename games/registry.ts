@@ -1,4 +1,4 @@
-import { GAME_MANIFESTS, type GameGenre } from "@fugluck/shared";
+import { GAME_MANIFESTS, type GameGenre } from "@derasarium/shared";
 
 export type GameEngine = GameGenre;
 
@@ -9,7 +9,7 @@ export type GameRegistryEntry = {
   modulePath: string;
 };
 
-/** Derived from the single source-of-truth `GAME_MANIFESTS` registry in `@fugluck/shared`. */
+/** Derived from the single source-of-truth `GAME_MANIFESTS` registry in `@derasarium/shared`. */
 export const gameRegistry: GameRegistryEntry[] = GAME_MANIFESTS.map((manifest) => ({
   id: manifest.id,
   name: manifest.title,

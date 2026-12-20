@@ -7,7 +7,7 @@ import {
   type GameModule,
   type GameModuleFactory,
   type GameOverPayload,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { clientPointToSquare, clientPointToVirtual } from "./constants";
 import { BlitzChessEngine, chessSounds, type BlitzChessInput } from "./engine";
 

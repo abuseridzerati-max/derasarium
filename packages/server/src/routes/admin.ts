@@ -11,7 +11,7 @@ import { checkAdminLockout, recordFailedAdminLogin, resetAdminLockout } from "..
 import { db, pool } from "../db/client";
 import { sandboxAccountingAdapter } from "../accounting/sandboxAdapter";
 import { adminAuditLogs, ledgerEntries, matchesHistory, matchSettlements, users } from "../db/schema";
-import { SIGNUP_COIN_GRANT, isValidAnalyticsTimeRange, type AnalyticsTimeRange } from "@fugluck/shared";
+import { SIGNUP_COIN_GRANT, isValidAnalyticsTimeRange, type AnalyticsTimeRange } from "@derasarium/shared";
 import { getAdminFunnelAnalytics } from "../analytics/analyticsService";
 import { ensureMatchSettlementsTable, getBalances, lockWalletUsers } from "../wallet/ledger";
 import { getActiveMatchesSummary } from "../matchmaking/matches";

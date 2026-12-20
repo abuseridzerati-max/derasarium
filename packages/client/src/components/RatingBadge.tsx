@@ -5,7 +5,7 @@ import {
   getRatingTierById,
   type RatingHistoryEvent,
   type RatingTierId,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 
 type RatingBadgeProps = {
   rating: number

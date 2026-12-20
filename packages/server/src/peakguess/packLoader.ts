@@ -6,7 +6,7 @@ import {
   type PeakGuessCategory,
   type PeakGuessPromptPublic,
   type PeakGuessScoringMode,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 
 export type PeakGuessCategoryConfig = {
   label: string;

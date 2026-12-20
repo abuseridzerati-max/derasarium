@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { GAME_COMPETITION_CERTIFICATIONS, GAME_MANIFESTS } from '@fugluck/shared'
+import { GAME_COMPETITION_CERTIFICATIONS, GAME_MANIFESTS } from '@derasarium/shared'
 import type {
   CompetitionTemplateAdmin,
   CompetitionInstanceAdminDetail,

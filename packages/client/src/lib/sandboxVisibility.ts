@@ -1,4 +1,4 @@
-import type { PublicUser } from '@fugluck/shared'
+import type { PublicUser } from '@derasarium/shared'
 
 const SANDBOX_VISIBLE_ROLES = new Set(['OWNER', 'SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'SUPPORT'])
 

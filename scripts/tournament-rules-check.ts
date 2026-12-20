@@ -1,5 +1,5 @@
 import { COIN_TOURNAMENT_CONFIG_REVISION, COIN_TOURNAMENT_ENTRY_COINS, defaultTournamentConfig, freezeCoinTournamentTerms, freezeTournamentTerms, nextSpecialCycle, seedBracket, roundName, validateTournamentConfig } from '../packages/server/src/competitions/tournamentRules';
-import { COIN_STAKE_PRESETS, DEFAULT_COIN_ENTRY, MIN_COIN_WAGER, TOURNAMENT_CAPACITIES } from '@fugluck/shared';
+import { COIN_STAKE_PRESETS, DEFAULT_COIN_ENTRY, MIN_COIN_WAGER, TOURNAMENT_CAPACITIES } from '@derasarium/shared';
 let passes=0,failures=0;
 function check(label:string,ok:unknown){console.log(`${ok?'PASS':'FAIL'} ${label}`);ok?passes++:failures++;}
 function rejects(label:string,fn:()=>unknown){try{fn();check(label,false)}catch{check(label,true)}}

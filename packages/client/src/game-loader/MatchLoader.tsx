@@ -15,7 +15,7 @@ import {
   type MatchResolvedPayload,
   type PeakGuessEndedPayload,
   type PlayerResult,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import { canNativeShare, copyTextToClipboard } from '../lib/clipboard'
 import { useMatchSocket, type MatchSocketMode, type QueueEndedNotice, type RematchState } from '../matchmaking/useMatchSocket'
@@ -341,9 +341,9 @@ function LegacyMatchLoader({
   useEffect(() => {
     const prevTitle = document.title
     if (phase.kind === 'queued') {
-      document.title = `Fugluck — Matchmaking: ${gameTitle}`
+      document.title = `Derasarium — Matchmaking: ${gameTitle}`
     } else {
-      document.title = `Fugluck — Match: ${gameTitle}`
+      document.title = `Derasarium — Match: ${gameTitle}`
     }
     return () => {
       document.title = prevTitle
@@ -634,7 +634,7 @@ function LegacyMatchLoader({
                           const url = `${window.location.origin}/invite/${guestLinkCode}`
                           if (canNativeShare()) {
                             try {
-                              await navigator.share({ title: `Play ${gameTitle} on Fugluck`, url })
+                              await navigator.share({ title: `Play ${gameTitle} on Derasarium`, url })
                               return
                             } catch (err) {
                               if (err instanceof DOMException && err.name === 'AbortError') return

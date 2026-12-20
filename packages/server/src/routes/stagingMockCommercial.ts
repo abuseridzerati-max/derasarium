@@ -1,6 +1,6 @@
 /** Operator-authorized, staging-only HTTP harness. Never mounted as a real-money API. */
 import { Router, type Request, type Response, type NextFunction } from 'express';
-import { AUTHORITY_VERSION, CYBER_HOPPER_AUTHORITY_VERSION } from '@fugluck/shared';
+import { AUTHORITY_VERSION, CYBER_HOPPER_AUTHORITY_VERSION } from '@derasarium/shared';
 import { attachSession, requireAuth } from '../auth/middleware';
 import { pool } from '../db/client';
 import { createRateLimiterMiddleware } from '../utils/rateLimiter';
@@ -38,7 +38,7 @@ function testUser(req:Request,res:Response,next:NextFunction) {
   if(!allowedMockUser(req.userId!)||!validMockAuthorization(req.header('x-staging-mock-authorization'))) {
     res.status(403).json({error:'Staging mock authorization required'});return;
   }
-  if(req.method!=='GET' && (req.header('origin')!=='https://staging.fugluck.com'||
+  if(req.method!=='GET' && (req.header('origin')!=='https://staging.derasarium.com'||
     !req.is('application/json'))) {res.status(403).json({error:'Staging origin and JSON required'});return;}
   next();
 }

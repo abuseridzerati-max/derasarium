@@ -16,7 +16,7 @@ import {
   PRIVATE_TOURNAMENT_WAITING_MS,
   sanitizePrivateTournamentTitle,
   validatePrivateTournamentInput,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import {
   freezePrivateCoinTournamentTerms,
   isCoinTemplate,
@@ -194,9 +194,9 @@ check(
 );
 
 // 5. SEO noindex, nofollow & sitemap guards
-const seoMeta = resolveRouteSeoMetadata("private-tournament", "fugluck.com");
+const seoMeta = resolveRouteSeoMetadata("private-tournament", "derasarium.com");
 check(
-  "seo.ts resolves private-tournament route as noindex, nofollow with null canonicalUrl even on fugluck.com",
+  "seo.ts resolves private-tournament route as noindex, nofollow with null canonicalUrl even on derasarium.com",
   seoMeta.robots === "noindex, nofollow" && seoMeta.canonicalUrl === null,
   JSON.stringify(seoMeta),
 );

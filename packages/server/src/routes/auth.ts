@@ -1,5 +1,5 @@
 import { logger } from "../utils/safeLogger";
-import { CURRENT_POLICY_VERSIONS, type PolicyType, type PublicUser } from "@fugluck/shared";
+import { CURRENT_POLICY_VERSIONS, type PolicyType, type PublicUser } from "@derasarium/shared";
 import { createHash, randomUUID } from "node:crypto";
 import { and, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { Router } from "express";

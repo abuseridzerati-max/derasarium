@@ -1,4 +1,4 @@
-// Focused Phase 3 Competition Lifecycle Engine Verification for Fugluck
+// Focused Phase 3 Competition Lifecycle Engine Verification for Derasarium
 // Tests all 43 required lifecycle, queueing, concurrency, settlement, and recovery invariants.
 
 import "./require-disposable-test-database.ts";
@@ -44,7 +44,7 @@ function check(label: string, condition: boolean, detail?: string): void {
 }
 
 async function runPhase3LifecycleChecks(): Promise<void> {
-  console.log("=== Fugluck Competition Economy — Phase 3 Lifecycle Engine Check ===\n");
+  console.log("=== Derasarium Competition Economy — Phase 3 Lifecycle Engine Check ===\n");
 
   const cleanup = await tournamentTestDatabase();
   process.env.ENABLE_KNOCKOUT_TOURNAMENTS = 'false';

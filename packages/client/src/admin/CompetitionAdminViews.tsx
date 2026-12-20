@@ -1,5 +1,5 @@
 import React from 'react'
-import { GAME_MANIFESTS } from '@fugluck/shared'
+import { GAME_MANIFESTS } from '@derasarium/shared'
 import type {
   Tab,
   CompetitionOverviewMetrics,

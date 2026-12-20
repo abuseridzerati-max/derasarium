@@ -8,7 +8,7 @@ import {
   COIN_STAKE_PRESETS,
   GAME_MANIFESTS,
   SIGNUP_COIN_GRANT,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { expectedMigrations } from "../packages/server/src/config/migrationIdentity";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");

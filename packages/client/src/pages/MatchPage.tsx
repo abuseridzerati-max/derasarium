@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getGameTitle, type GameModuleFactory, type MatchLookupResponse } from '@fugluck/shared'
+import { getGameTitle, type GameModuleFactory, type MatchLookupResponse } from '@derasarium/shared'
 import MatchLoader from '../game-loader/MatchLoader'
 import { getClientGamePlugin } from '../games/registry'
 import { API_URL } from '../lib/api'

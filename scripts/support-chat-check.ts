@@ -23,7 +23,7 @@ import {
   SUPPORT_SUBJECT_MIN_LENGTH,
   validateSupportBody,
   validateSupportSubject,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let passed = 0;

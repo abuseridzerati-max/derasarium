@@ -8,8 +8,8 @@ import {
   getCertifiedGameIds,
   type AuthorityControls,
   type AuthoritySnapshot,
-} from "@fugluck/shared";
-import { gameRegistry } from "@fugluck/games";
+} from "@derasarium/shared";
+import { gameRegistry } from "@derasarium/games";
 import {
   CLIENT_GAME_PLUGINS,
   assertClientGamePluginsValid,
@@ -54,7 +54,7 @@ async function main() {
   );
 
   check(
-    "GAME_REGISTRY and @fugluck/games gameRegistry stay in sync with GAME_MANIFESTS",
+    "GAME_REGISTRY and @derasarium/games gameRegistry stay in sync with GAME_MANIFESTS",
     GAME_REGISTRY.map((g) => g.id).join(",") === GAME_MANIFESTS.map((m) => m.id).join(",") &&
       gameRegistry.map((g) => g.id).join(",") === GAME_MANIFESTS.map((m) => m.id).join(","),
   );

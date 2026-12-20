@@ -1,6 +1,6 @@
 import { logger } from '../utils/safeLogger';
-// Competition Template Service (Fugluck Competition Economy — Phase 3)
-// Implements FUGLUCK — FINAL COMPETITION DOMAIN CONTRACT Sections 2 & 3
+// Competition Template Service (Derasarium Competition Economy — Phase 3)
+// Implements DERASARIUM — FINAL COMPETITION DOMAIN CONTRACT Sections 2 & 3
 // Server-authoritative template management, eligibility enforcement, and validation.
 
 import { randomUUID } from "node:crypto";
@@ -11,13 +11,13 @@ import type {
   CompetitionTemplate,
   CompetitionTemplatePrize,
   ISO4217Currency,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import {
   AUTHORITY_VERSION,
   CYBER_HOPPER_AUTHORITY_VERSION,
   GAME_COMPETITION_CERTIFICATIONS,
   isTestGelCompetitionCertified,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { db } from "../db/client";
 import {
   competitionTemplatePrizes,

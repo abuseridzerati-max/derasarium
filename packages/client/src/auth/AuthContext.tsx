@@ -1,10 +1,10 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { CURRENT_POLICY_VERSIONS, type PublicUser, type SignupAcceptedPolicies } from '@fugluck/shared'
+import { CURRENT_POLICY_VERSIONS, type PublicUser, type SignupAcceptedPolicies } from '@derasarium/shared'
 import { apiFetch, ApiError } from '../lib/api'
 import { clearSignupGameIntent, readSignupGameIntent } from '../lib/analyticsAttribution'
 import { clearCapturedReferralCode, readCapturedReferralCode } from '../lib/referralAttribution'
 
-const AUTH_STORAGE_KEY = 'fugluck_auth_user'
+const AUTH_STORAGE_KEY = 'derasarium_auth_user'
 const LEGACY_AUTH_STORAGE_KEY = 'arcadeclash_auth_user'
 
 export type SendRegistrationCodePrecheck = {

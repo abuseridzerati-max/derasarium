@@ -12,7 +12,7 @@ import { pool } from '../packages/server/src/db/client';
 import { signSessionToken } from '../packages/server/src/auth/jwt';
 import { templateService, lifecycleEngine } from '../packages/server/src/competitions';
 import { SandboxAccountingAdapter } from '../packages/server/src/accounting/sandboxAdapter';
-import type { AuthorityBinding, AuthorityControls, AuthoritySnapshot } from '@fugluck/shared';
+import type { AuthorityBinding, AuthorityControls, AuthoritySnapshot } from '@derasarium/shared';
 
 let passes=0, failures=0;
 function check(label:string,ok:unknown) { console.log(`${ok?'PASS':'FAIL'} ${label}`); ok?passes++:failures++; }

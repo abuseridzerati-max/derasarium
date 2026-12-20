@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { POLICY_NAV_ITEMS } from '@fugluck/shared'
+import { POLICY_NAV_ITEMS } from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import { canViewSandboxGelUi } from '../lib/sandboxVisibility'
 import { BrandMarkIcon } from './icons'
@@ -15,7 +15,7 @@ export default function Footer({ onNavigate }: FooterProps) {
   )
   const showSandboxDisclaimer = (commercialMoneyEnabled || isStaffRole) && canViewSandboxGelUi(user)
   const columns = [
-    { id: 'FUGLUCK', heading: t('policies.footer.productHeading', 'Fugluck'), items: POLICY_NAV_ITEMS.filter((item) => item.category === 'FUGLUCK') },
+    { id: 'DERASARIUM', heading: t('policies.footer.productHeading', 'Derasarium'), items: POLICY_NAV_ITEMS.filter((item) => item.category === 'DERASARIUM') },
     { id: 'HELP', heading: t('policies.footer.helpHeading', 'Help'), items: POLICY_NAV_ITEMS.filter((item) => item.category === 'HELP') },
     { id: 'LEGAL', heading: t('policies.footer.legalHeading', 'Legal'), items: POLICY_NAV_ITEMS.filter((item) => item.category === 'LEGAL') },
   ]
@@ -34,7 +34,7 @@ export default function Footer({ onNavigate }: FooterProps) {
             <span className="ac-nav__brand-mark" aria-hidden="true">
               <BrandMarkIcon size={15} />
             </span>
-            <span>Fugluck</span>
+            <span>Derasarium</span>
           </a>
           <p>{t('footer.tagline')}</p>
         </div>

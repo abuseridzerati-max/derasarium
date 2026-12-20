@@ -36,7 +36,7 @@ async function main() {
     {
       id: testAdminId,
       username: `admin_${Date.now()}`,
-      email: `admin_${Date.now()}@test.fugluck.com`,
+      email: `admin_${Date.now()}@test.derasarium.com`,
       passwordHash: initialHash,
       role: "OWNER",
       status: "active",
@@ -44,7 +44,7 @@ async function main() {
     {
       id: testUserId,
       username: `standard_${Date.now()}`,
-      email: `user_${Date.now()}@test.fugluck.com`,
+      email: `user_${Date.now()}@test.derasarium.com`,
       passwordHash: initialHash,
       role: "user",
       status: "active",

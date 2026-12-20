@@ -1,4 +1,4 @@
-import type { MatchHistoryItem, MatchHistoryResponse, MatchLookupResponse, MatchOutcome } from "@fugluck/shared";
+import type { MatchHistoryItem, MatchHistoryResponse, MatchLookupResponse, MatchOutcome } from "@derasarium/shared";
 import { eq, inArray } from "drizzle-orm";
 import { Router, type Request } from "express";
 import { verifyGuestTicket } from "../auth/jwt";

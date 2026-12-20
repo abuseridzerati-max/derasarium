@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { GAME_MANIFEST_MAP, type PersonalBestsResponse } from "@fugluck/shared";
+import { GAME_MANIFEST_MAP, type PersonalBestsResponse } from "@derasarium/shared";
 import { attachSession, requireAuth } from "../auth/middleware";
 import { pool } from "../db/client";
 import { getUserGameRatingHistory, getUserRatingsSummary } from "../ratings/ratingService";

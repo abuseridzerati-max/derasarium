@@ -1,7 +1,7 @@
 /*
-  Fugluck Design System — Dark Competitive Gaming / Esports Arena
+  Derasarium Design System — Dark Competitive Gaming / Esports Arena
   Central tokens, typography, surfaces, layout shell, and reusable UI primitives.
-  Imported after @fugluck/theme/theme.css in main.tsx so all public surfaces
+  Imported after @derasarium/theme/theme.css in main.tsx so all public surfaces
   inherit this palette cleanly without modifying shared workspace packages.
 */
 

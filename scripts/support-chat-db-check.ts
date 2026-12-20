@@ -9,7 +9,7 @@ import cors from "cors";
 import express from "express";
 import { Server } from "socket.io";
 import { io as connectClient, type Socket as ClientSocket } from "socket.io-client";
-import type { SupportUpdatePayload } from "@fugluck/shared";
+import type { SupportUpdatePayload } from "@derasarium/shared";
 import { pool } from "../packages/server/src/db/client";
 import { hashPassword } from "../packages/server/src/auth/password";
 import { SESSION_COOKIE_NAME, signSessionToken } from "../packages/server/src/auth/jwt";
@@ -345,7 +345,7 @@ async function main() {
       ).catch(() => null);
 
       const staffReplyRes = await call(`/api/admin/support/threads/${threadId}/messages`, "POST", supportAdminCookie, {
-        message: "Live reply from Fugluck Support!",
+        message: "Live reply from Derasarium Support!",
       });
       const staffReplyJson = (await staffReplyRes.json()) as any;
       const playerEvt = await playerRecvPromise;
@@ -356,7 +356,7 @@ async function main() {
           staffReplyJson.assignedAdminId === supportStaffId &&
           Boolean(playerEvt) &&
           playerEvt?.message?.id === staffReplyJson.message?.id &&
-          playerEvt?.message?.body === "Live reply from Fugluck Support!",
+          playerEvt?.message?.body === "Live reply from Derasarium Support!",
         `evt=${JSON.stringify(playerEvt)}`,
       );
 

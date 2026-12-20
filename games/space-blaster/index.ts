@@ -7,7 +7,7 @@ import {
   type GameMode,
   type GameModule,
   type GameModuleFactory,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { SpaceBlasterEngine, type SpaceBlasterInput } from "./engine";
 
 const COUNTDOWN_STEPS = ["3", "2", "1", "GO!"];

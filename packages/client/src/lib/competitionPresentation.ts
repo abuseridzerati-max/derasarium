@@ -1,4 +1,4 @@
-import { getGameTitle, type CompetitionTemplate, type CompetitionStatus, type PlayerTournamentView } from '@fugluck/shared'
+import { getGameTitle, type CompetitionTemplate, type CompetitionStatus, type PlayerTournamentView } from '@derasarium/shared'
 
 export type PlayerCompetition = {
   tournament?:PlayerTournamentView;

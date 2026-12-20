@@ -11,7 +11,7 @@ import {
   CURRENT_POLICY_VERSIONS,
   GAME_MANIFESTS,
   type AdminAnalyticsResponse,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { pool } from "../packages/server/src/db/client";
 import { hashPassword } from "../packages/server/src/auth/password";
 import { SESSION_COOKIE_NAME, signSessionToken } from "../packages/server/src/auth/jwt";

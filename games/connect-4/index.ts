@@ -7,7 +7,7 @@ import {
   type GameModule,
   type GameModuleFactory,
   type GameOverPayload,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { clientPointToColumn, COLS } from "./constants";
 import { Connect4Engine, connect4Sounds, type Connect4Input } from "./engine";
 

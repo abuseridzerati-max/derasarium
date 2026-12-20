@@ -2,7 +2,7 @@ import { logger } from '../utils/safeLogger';
 import { randomInt, randomUUID, createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { Pool, type PoolClient } from 'pg';
-import { AUTHORITY_CAP_TICKS, createMoney, type ISO4217Currency, type AuthorityOutcome } from '@fugluck/shared';
+import { AUTHORITY_CAP_TICKS, createMoney, type ISO4217Currency, type AuthorityOutcome } from '@derasarium/shared';
 import { getServerGamePlugin } from '../games/registry';
 import { pool } from '../db/client';
 import { StagingMockAccountingRouter } from '../accounting/stagingMockRouter';

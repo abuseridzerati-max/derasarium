@@ -7,7 +7,7 @@ import {
   REMATCH_OFFER_TTL_MS as SHARED_OFFER_TTL_MS,
   REMATCH_POST_MATCH_WINDOW_MS as SHARED_WINDOW_MS,
   type MatchResolvedPayload,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import {
   REMATCH_OFFER_TTL_MS,
   REMATCH_POST_MATCH_WINDOW_MS,

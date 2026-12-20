@@ -17,7 +17,7 @@ import {
   type SupportStatus,
   type SupportTypingPayload,
   type SupportUpdatePayload,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import Avatar from '../components/Avatar'
 import { SendIcon } from '../components/icons'
 import { API_URL, apiFetch, ApiError } from '../lib/api'

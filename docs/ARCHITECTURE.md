@@ -1,4 +1,4 @@
-# Fugluck — Architecture
+# Derasarium — Architecture
 
 > Code is the source of truth. This document describes the currently built architecture verified in `packages/` and `games/`.
 
@@ -8,7 +8,7 @@
 
 For competition-certified games, gameplay is **not** validated by trusting browser-reported scores or end-of-run replay uploads:
 
-- **Client role:** Renders authoritative server snapshots on a letterboxed canonical `1280×720` canvas (`VIRTUAL_VIEWPORT` in `@fugluck/shared`) and emits permitted control intents.
+- **Client role:** Renders authoritative server snapshots on a letterboxed canonical `1280×720` canvas (`VIRTUAL_VIEWPORT` in `@derasarium/shared`) and emits permitted control intents.
 - **Server role (`packages/server/src/competitions/authorityRuntime.ts`):** Owns the 60 FPS fixed-timestep simulation, deterministic seed, collision detection, scoring, controller reconnect ownership, admission RTT/jitter checks, and terminal settlement handoff.
 - **Failure safety:** If infrastructure or lease uncertainty prevents a safe authoritative outcome, the runtime voids the match and releases/refunds entries rather than inventing a winner.
 - **Casual play:** Practice and casual 1v1 Coins matches run locally with client-reported scores and have zero authority over `TEST GEL` or monetary prizes.
@@ -26,7 +26,7 @@ All **12** registered games in `GAME_MANIFESTS` (`packages/shared/src/games/regi
 
 ## 3. Dual-Currency Isolation
 
-Fugluck maintains **strict schema, accounting, and UI separation** between its two currencies. No conversion path exists between them.
+Derasarium maintains **strict schema, accounting, and UI separation** between its two currencies. No conversion path exists between them.
 
 ### A. COINS (Free Non-Monetary Virtual Points)
 - **Ledger:** Append-only `ledger_entries` (`currency = 'COINS'`), serialized per user via PostgreSQL advisory lock (`lockWalletUsers`) and non-negative balance triggers.

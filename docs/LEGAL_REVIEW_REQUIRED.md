@@ -1,6 +1,6 @@
-# Fugluck — Legal, Regulatory & Launch Readiness Register
+# Derasarium — Legal, Regulatory & Launch Readiness Register
 
-> **Audience:** Fugluck product, engineering, and legal reviewers (internal only — do not render as public website copy).
+> **Audience:** Derasarium product, engineering, and legal reviewers (internal only — do not render as public website copy).
 > **Status:** Open external inputs required before commercial real-money launch. No legal classification, licence, regulator approval, or Revenue Service decision is claimed by this repository.
 
 Current active currencies in code are free non-monetary **COINS** (casual play and Coins Knockout Tournaments) and simulated **TEST / SANDBOX GEL** (zero real-world value). All real-money switches (`REAL_MONEY_*`) are hard-disabled.
@@ -11,7 +11,7 @@ Current active currencies in code are free non-monetary **COINS** (casual play a
 
 | Item | Current System Status | Open Legal / Compliance Determination | Action Needed Before Real-Money Launch |
 | :--- | :--- | :--- | :--- |
-| **Skill-Gaming Classification** | Level 3 server-authoritative competition runtime for certified games (`Space Blaster`, `Cyber Hopper`). | Formal jurisdictional classification of Fugluck games under skill-based gaming vs. prize gaming vs. gambling statutes in primary target markets (Georgia, EU, UK). | Obtain legal opinion letters per operating territory confirming skill-game status. |
+| **Skill-Gaming Classification** | Level 3 server-authoritative competition runtime for certified games (`Space Blaster`, `Cyber Hopper`). | Formal jurisdictional classification of Derasarium games under skill-based gaming vs. prize gaming vs. gambling statutes in primary target markets (Georgia, EU, UK). | Obtain legal opinion letters per operating territory confirming skill-game status. |
 | **Platform Licensing** | Code makes zero claims of specific gaming or lottery licenses. | Determine whether operating as a skill-gaming operator requires a specific licence, corporate registration, or regulatory notification. | Consult gaming regulatory counsel. |
 | **Tax Treatment of Winnings** | Double-entry PostgreSQL ledgers track entry fees and predetermined prizes. | Tax reporting and withholding obligations (local Georgian tax rules, DAC7 in EU, etc.) on player competition prizes. | Retain tax advisor for gaming platform reporting rules. |
 

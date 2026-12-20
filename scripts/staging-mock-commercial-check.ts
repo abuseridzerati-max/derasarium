@@ -12,8 +12,8 @@ const check=(name:string,ok:unknown)=>{console.log(`${ok?'PASS':'FAIL'} ${name}`
 const url='postgresql://postgres.gzfcucvxfzzjzjtgkwpd:fixture@aws-1-eu-central-1.pooler.supabase.com:5432/postgres?sslmode=require';
 const env:NodeJS.ProcessEnv={APP_ENV:'staging',NODE_ENV:'production',RENDER_SERVICE_ID:'srv-da2c50c9v7es73db3dkg',
   DATABASE_URL:url,DATABASE_TARGET_FINGERPRINT:getDatabaseTargetIdentity(url)!.fingerprint,DATABASE_REGION:'eu-central-1',
-  JWT_SECRET:'x'.repeat(64),GIT_SHA:'a'.repeat(40),CLIENT_ORIGIN:'https://staging.fugluck.com',
-  APP_URL:'https://staging.fugluck.com',ALLOWED_ORIGINS:'https://staging.fugluck.com',
+  JWT_SECRET:'x'.repeat(64),GIT_SHA:'a'.repeat(40),CLIENT_ORIGIN:'https://staging.derasarium.com',
+  APP_URL:'https://staging.derasarium.com',ALLOWED_ORIGINS:'https://staging.derasarium.com',
   STAGING_MOCK_COMMERCIAL_ENABLED:'true',STAGING_MOCK_DEPOSITS_ENABLED:'true',
   STAGING_MOCK_COMPETITIONS_ENABLED:'true',STAGING_MOCK_WITHDRAWALS_ENABLED:'true',
   STAGING_MOCK_AUTHORIZATION:'a'.repeat(64),STAGING_MOCK_PROVIDER_KEY:'b'.repeat(64),

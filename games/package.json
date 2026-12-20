@@ -1,5 +1,5 @@
 {
-  "name": "@fugluck/games",
+  "name": "@derasarium/games",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -73,7 +73,7 @@
     }
   },
   "dependencies": {
-    "@fugluck/shared": "*",
+    "@derasarium/shared": "*",
     "chess.js": "^1.4.0"
   }
 }

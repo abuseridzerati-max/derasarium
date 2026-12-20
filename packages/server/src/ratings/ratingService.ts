@@ -20,7 +20,7 @@ import {
   type RatingMatchOutcome,
   type RatingSource,
   type RatingTierId,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { pool } from "../db/client";
 
 export const ADVISORY_LOCK_RATING_NAMESPACE = 2094927186;

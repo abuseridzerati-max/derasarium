@@ -89,7 +89,7 @@ app.get("/api/health", async (_req, res) => {
 
 app.get("/", (_req, res) => {
   res.json({
-    name: "Fugluck API Server",
+    name: "Derasarium API Server",
     status: "online",
     health: "/api/health",
     endpoints: ["/api/auth", "/api/account", "/api/wallet", "/api/friends", "/api/matches", "/api/competitions", "/api/support"],

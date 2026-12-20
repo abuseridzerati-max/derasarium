@@ -5,7 +5,7 @@ import {
   getGameTitle,
   type CompetitionTemplate,
   type PrivateTournamentView,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import AuthModal from '../components/AuthModal'
 import Avatar from '../components/Avatar'
@@ -187,7 +187,7 @@ export default function PrivateTournamentPage({
     try {
       await navigator.share({
         title: tournament.title,
-        text: `Join my private ${getGameTitle(tournament.gameId)} tournament on Fugluck!`,
+        text: `Join my private ${getGameTitle(tournament.gameId)} tournament on Derasarium!`,
         url: inviteUrl,
       })
     } catch {

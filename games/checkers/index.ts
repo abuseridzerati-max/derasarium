@@ -7,7 +7,7 @@ import {
   type GameModule,
   type GameModuleFactory,
   type GameOverPayload,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { clientPointToCheckersIndex, clientPointToVirtual } from "./constants";
 import { CheckersEngine, checkersSounds, ownerOfPiece, type CheckersInput } from "./engine";
 

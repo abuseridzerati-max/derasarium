@@ -11,7 +11,7 @@ import {
   validatePrivateTournamentInput,
   type PrivateTournamentView,
   type TournamentCapacity,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch, ApiError } from '../lib/api'
 import { CompetitionDialog } from './CompetitionUI'

@@ -1,4 +1,4 @@
-import type { GameMode, GameModule, GameModuleFactory } from "@fugluck/shared";
+import type { GameMode, GameModule, GameModuleFactory } from "@derasarium/shared";
 
 /**
  * Minimal GameModule bridge for LexiDuel.

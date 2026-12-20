@@ -12,7 +12,7 @@ let passed = 0, failed = 0;
 function check(label: string, condition: unknown) { console.log(`${condition ? 'PASS' : 'FAIL'} ${label}`); condition ? passed++ : failed++; }
 const dbUrl = 'postgresql://postgres.gzfcucvxfzzjzjtgkwpd:fixture-secret@aws-1-eu-central-1.pooler.supabase.com:5432/postgres?sslmode=require';
 const fingerprint = getDatabaseTargetIdentity(dbUrl)!.fingerprint;
-const base = { APP_ENV: 'staging', NODE_ENV: 'production', DATABASE_URL: dbUrl, DATABASE_TARGET_FINGERPRINT: fingerprint, DATABASE_REGION: 'eu-central-1', JWT_SECRET: 'x'.repeat(64), GIT_SHA: 'a'.repeat(40), CLIENT_ORIGIN: 'https://staging.fugluck.com', ALLOWED_ORIGINS: 'https://staging.fugluck.com', APP_URL: 'https://staging.fugluck.com' };
+const base = { APP_ENV: 'staging', NODE_ENV: 'production', DATABASE_URL: dbUrl, DATABASE_TARGET_FINGERPRINT: fingerprint, DATABASE_REGION: 'eu-central-1', JWT_SECRET: 'x'.repeat(64), GIT_SHA: 'a'.repeat(40), CLIENT_ORIGIN: 'https://staging.derasarium.com', ALLOWED_ORIGINS: 'https://staging.derasarium.com', APP_URL: 'https://staging.derasarium.com' };
 const mockIds='11111111-1111-4111-8111-111111111111,22222222-2222-4222-8222-222222222222';
 const mockEnv={...base,RENDER_SERVICE_ID:'srv-da2c50c9v7es73db3dkg',STAGING_MOCK_COMMERCIAL_ENABLED:'true',
   STAGING_MOCK_DEPOSITS_ENABLED:'true',STAGING_MOCK_COMPETITIONS_ENABLED:'true',STAGING_MOCK_WITHDRAWALS_ENABLED:'true',
@@ -68,9 +68,9 @@ check('Explicit TLS downgrade is refused', invalid({ DATABASE_URL: dbUrl.replace
 const managedTlsUrl = connectionStringWithManagedTls(`${dbUrl}&application_name=safety-check`);
 check('Managing TLS preserves the selected database and other query parameters', new URL(managedTlsUrl).pathname === '/postgres' && new URL(managedTlsUrl).searchParams.get('application_name') === 'safety-check');
 check('The actual pg target retains the verified fingerprint', getDatabaseTargetIdentity(managedTlsUrl)?.fingerprint === fingerprint);
-check('Staging cannot share parent-domain cookies', invalid({ COOKIE_DOMAIN: '.fugluck.com' }));
-check('Staging cannot allow production browser origins', invalid({ ALLOWED_ORIGINS: 'https://www.fugluck.com' }));
-check('Staging cannot send account links to production', invalid({ APP_URL: 'https://www.fugluck.com' }));
+check('Staging cannot share parent-domain cookies', invalid({ COOKIE_DOMAIN: '.derasarium.com' }));
+check('Staging cannot allow production browser origins', invalid({ ALLOWED_ORIGINS: 'https://www.derasarium.com' }));
+check('Staging cannot send account links to production', invalid({ APP_URL: 'https://www.derasarium.com' }));
 check('Incorrect service identity is refused', invalid({ RENDER_SERVICE_ID: 'another-service' }));
 check('Missing region metadata is refused', invalid({ DATABASE_REGION: undefined }));
 check('Missing deployed revision is refused', invalid({ GIT_SHA: undefined }));
@@ -113,7 +113,7 @@ async function main() {
   check('Production token cannot authenticate in staging even with a reused key', jwt.verifySessionToken(productionToken) === null);
   check('Hosted cookies remain secure and host-only', jwt.getSessionCookieOptions().secure && jwt.getSessionCookieOptions().domain === undefined);
   process.env = originalEnv;
-  const refusedBoot = spawnSync(process.execPath, ['--import', 'tsx', 'packages/server/src/index.ts'], { env: { ...process.env, ...base, DATABASE_URL: 'postgresql://fixture:private-fixture@127.0.0.1:1/fugluck_safety_test' }, encoding: 'utf8', timeout: 15000 });
+  const refusedBoot = spawnSync(process.execPath, ['--import', 'tsx', 'packages/server/src/index.ts'], { env: { ...process.env, ...base, DATABASE_URL: 'postgresql://fixture:private-fixture@127.0.0.1:1/derasarium_safety_test' }, encoding: 'utf8', timeout: 15000 });
   const bootOutput = `${refusedBoot.stdout}${refusedBoot.stderr}`;
   check('Actual server process refuses an incorrect target before listening', refusedBoot.status !== 0 && bootOutput.includes('Startup configuration validation failed') && !bootOutput.includes('listening on'));
   check('Rejected boot does not leak connection credentials', !bootOutput.includes('private-fixture'));
@@ -122,9 +122,9 @@ async function main() {
   try { await enforceMigrationIdentity({ query: async () => ({ rows: rows.slice(1) }) }); } catch { refused = true; }
   check('Startup migration gate throws on incomplete history', refused);
   check('Startup accepts the complete migration history', (await enforceMigrationIdentity({ query: async () => ({ rows }) })).status === 'match');
-  const client = { VERCEL: '1', VERCEL_ENV: 'preview', VITE_APP_ENV: 'staging', VITE_API_URL: 'https://api-staging.fugluck.com', VERCEL_GIT_COMMIT_SHA: 'b'.repeat(40) };
+  const client = { VERCEL: '1', VERCEL_ENV: 'preview', VITE_APP_ENV: 'staging', VITE_API_URL: 'https://api-staging.derasarium.com', VERCEL_GIT_COMMIT_SHA: 'b'.repeat(40) };
   check('Staging client identity is explicit', getClientDeployment(client).environment === 'staging');
-  for (const [label, change] of Object.entries({ 'missing environment': { VITE_APP_ENV: undefined }, 'wrong API': { VITE_API_URL: 'https://api.fugluck.com' }, 'production promotion': { VERCEL_ENV: 'production' }, 'unaccepted production': { VITE_APP_ENV: 'production' }, 'missing revision': { VERCEL_GIT_COMMIT_SHA: undefined } })) {
+  for (const [label, change] of Object.entries({ 'missing environment': { VITE_APP_ENV: undefined }, 'wrong API': { VITE_API_URL: 'https://api.derasarium.com' }, 'production promotion': { VERCEL_ENV: 'production' }, 'unaccepted production': { VITE_APP_ENV: 'production' }, 'missing revision': { VERCEL_GIT_COMMIT_SHA: undefined } })) {
     let rejected = false; try { getClientDeployment({ ...client, ...change }); } catch { rejected = true; }
     check(`Client build rejects ${label}`, rejected);
   }

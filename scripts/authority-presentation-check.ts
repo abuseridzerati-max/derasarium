@@ -1,5 +1,5 @@
 import { AuthorityPresentation, distribution } from '../packages/client/src/game-loader/authorityPresentation'
-import type { AuthoritySnapshot } from '@fugluck/shared'
+import type { AuthoritySnapshot } from '@derasarium/shared'
 let passed=0,failed=0
 const check=(name:string,ok:unknown)=>{console.log(`${ok?'PASS':'FAIL'} ${name}`);ok?passed++:failed++}
 const sample=(seq:number,tick=seq*3):AuthoritySnapshot=>({sessionId:'session',epoch:1,seq,createdAt:seq*50,emittedAt:seq*50+1,serverTime:seq*50,startAt:0,deadline:180000,state:'ACTIVE',tickCount:tick,score:tick,gameOver:false,shipX:seq*10,shipY:620,bullets:[{id:1,x:10,y:500-seq*10,active:true}],asteroids:[]})

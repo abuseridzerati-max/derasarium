@@ -12,7 +12,7 @@ import {
   type RematchUnavailablePayload,
   type RematchWaitingPayload,
   type TurnMatchSeat,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 
 export { REMATCH_OFFER_TTL_MS, REMATCH_POST_MATCH_WINDOW_MS }
 

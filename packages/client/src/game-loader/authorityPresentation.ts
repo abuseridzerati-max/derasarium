@@ -1,4 +1,4 @@
-import type { AuthoritySnapshot } from '@fugluck/shared'
+import type { AuthoritySnapshot } from '@derasarium/shared'
 
 export function distribution(values: number[]) {
   const a=[...values].sort((x,y)=>x-y)

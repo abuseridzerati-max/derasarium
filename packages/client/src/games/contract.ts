@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { GameManifest, GameModuleFactory, GameOverPayload, GamePlayMode } from "@fugluck/shared";
+import type { GameManifest, GameModuleFactory, GameOverPayload, GamePlayMode } from "@derasarium/shared";
 
 export interface GamePluginMatchContext {
   seed: number;

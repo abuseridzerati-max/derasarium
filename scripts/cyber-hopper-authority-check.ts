@@ -13,7 +13,7 @@ import { pool } from '../packages/server/src/db/client';
 import { signSessionToken } from '../packages/server/src/auth/jwt';
 import { templateService, lifecycleEngine } from '../packages/server/src/competitions';
 import { SandboxAccountingAdapter } from '../packages/server/src/accounting/sandboxAdapter';
-import { CYBER_HOPPER_AUTHORITY_VERSION, type AuthorityBinding, type AuthorityControls, type AuthoritySnapshot } from '@fugluck/shared';
+import { CYBER_HOPPER_AUTHORITY_VERSION, type AuthorityBinding, type AuthorityControls, type AuthoritySnapshot } from '@derasarium/shared';
 
 let passes = 0, failures = 0;
 function check(label: string, ok: unknown) {

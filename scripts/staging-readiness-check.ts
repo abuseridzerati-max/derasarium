@@ -47,20 +47,20 @@ const validProdConfig = validateStartupConfig({
   PORT: "4000",
   NODE_ENV: "production",
   APP_ENV: "staging",
-  CLIENT_ORIGIN: "https://staging.fugluck.com",
-  ALLOWED_ORIGINS: 'https://staging.fugluck.com',
-  APP_URL: 'https://staging.fugluck.com',
+  CLIENT_ORIGIN: "https://staging.derasarium.com",
+  ALLOWED_ORIGINS: 'https://staging.derasarium.com',
+  APP_URL: 'https://staging.derasarium.com',
 });
 check("Accepts optimized Node production mode with explicit staging application environment", validProdConfig.valid === true);
 check("No errors on valid staging configuration", validProdConfig.errors.length === 0);
 const missingAppEnv = validateStartupConfig({
-  DATABASE_URL: "postgresql://user:pass@host:5432/fugluck_staging",
+  DATABASE_URL: "postgresql://user:pass@host:5432/derasarium_staging",
   JWT_SECRET: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
   NODE_ENV: "production",
 });
 check("Rejects production runtime when APP_ENV is missing", missingAppEnv.errors.some((e) => e.includes("APP_ENV")));
 const invalidAppEnv = validateStartupConfig({
-  DATABASE_URL: "postgresql://user:pass@host:5432/fugluck_staging",
+  DATABASE_URL: "postgresql://user:pass@host:5432/derasarium_staging",
   JWT_SECRET: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
   NODE_ENV: "production",
   APP_ENV: "prod",

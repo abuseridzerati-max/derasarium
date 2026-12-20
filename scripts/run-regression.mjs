@@ -5,11 +5,12 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const unreachableDatabase = 'postgresql://unused@127.0.0.1:1/fugluck_application_unreachable';
+const unreachableDatabase = 'postgresql://unused@127.0.0.1:1/derasarium_application_unreachable';
 // A reviewed allowlist is deliberately required for the database-free subset.
 // New checks run in the full suite, but cannot silently enter --read-only.
 const readOnlyChecks = new Set([
   'admin-console-check.ts', 'admin-security-check.ts', 'analytics-funnel-check.ts', 'authority-presentation-check.ts',
+  'brand-invariant-check.ts',
   'canvas-render-check.ts', 'competition-phase1-domain-check.ts', 'competition-socket-session-check.ts',
   'cors-audit-check.ts', 'determinism-check.ts', 'environment-safety-check.ts', 'file-upload-audit-check.ts',
   'friend-match-rules-check.ts', 'game-module-lifecycle-check.ts', 'game-plugin-contract-check.ts', 'i18n-check.ts', 'input-validation-check.ts',
@@ -38,11 +39,11 @@ export function localTestDestination(value) {
     throw Error('Regression refuses unreviewed database URL options.');
   }
   const database = decodeURIComponent(url.pathname.slice(1));
-  if (!/^(?:fugluck|arcadeclash)(?:_[a-z0-9]+)*_test$/.test(database)) throw Error('Regression requires an explicit disposable test database name.');
+  if (!/^(?:derasarium|arcadeclash)(?:_[a-z0-9]+)*_test$/.test(database)) throw Error('Regression requires an explicit disposable test database name.');
   return { url, database, port: Number(url.port || 5432) };
 }
 
-export function testEnvironment(testDatabaseUrl = 'postgresql://unused@127.0.0.1:1/fugluck_unreachable_test', source = process.env) {
+export function testEnvironment(testDatabaseUrl = 'postgresql://unused@127.0.0.1:1/derasarium_unreachable_test', source = process.env) {
   const env = {};
   for (const [key, value] of Object.entries(source)) {
     if (/^(path|systemroot|windir|temp|tmp|home|userprofile|localappdata|appdata|comspec|pathext|processor_architecture|number_of_processors)$/i.test(key)) env[key] = value;
@@ -66,7 +67,7 @@ export function testEnvironment(testDatabaseUrl = 'postgresql://unused@127.0.0.1
 
 export async function verifyLocalDatabase(value, expectedDirectory) {
   const destination = localTestDestination(value);
-  if (!expectedDirectory) throw Error('FUGLUCK_TEST_DATA_DIRECTORY must identify the disposable local PostgreSQL cluster.');
+  if (!expectedDirectory) throw Error('DERASARIUM_TEST_DATA_DIRECTORY must identify the disposable local PostgreSQL cluster.');
   const expected = realpathSync(expectedDirectory);
   const client = new pg.Client({ connectionString: value, connectionTimeoutMillis: 5000, query_timeout: 5000 });
   try {
@@ -110,7 +111,7 @@ export async function main(args = process.argv.slice(2)) {
   const inventory = discoverChecks();
   const selected = inventory.filter(file => !readOnly || readOnlyChecks.has(file));
   const skipped = inventory.filter(file => !selected.includes(file));
-  const database = readOnly ? null : await verifyLocalDatabase(process.env.TEST_DATABASE_URL, process.env.FUGLUCK_TEST_DATA_DIRECTORY);
+  const database = readOnly ? null : await verifyLocalDatabase(process.env.TEST_DATABASE_URL, process.env.DERASARIUM_TEST_DATA_DIRECTORY);
   const env = testEnvironment(readOnly ? undefined : process.env.TEST_DATABASE_URL);
   const outputDirectory = path.join(root, 'Temp', 'regression', new Date().toISOString().replace(/[:.]/g, '-'));
   mkdirSync(outputDirectory, { recursive: true });
@@ -134,5 +135,5 @@ export async function main(args = process.argv.slice(2)) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().catch(() => { console.error('Regression refused or interrupted. Verify the explicit loopback TEST_DATABASE_URL and FUGLUCK_TEST_DATA_DIRECTORY; no hosted target is permitted.'); process.exitCode = 1; });
+  main().catch(() => { console.error('Regression refused or interrupted. Verify the explicit loopback TEST_DATABASE_URL and DERASARIUM_TEST_DATA_DIRECTORY; no hosted target is permitted.'); process.exitCode = 1; });
 }

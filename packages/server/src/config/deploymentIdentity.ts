@@ -3,7 +3,7 @@ import { getAppEnvironment } from './environment';
 
 // Reviewed intended staging target; this is not evidence of a live connection.
 export const STAGING_DATABASE_PROJECT = 'gzfcucvxfzzjzjtgkwpd';
-export const STAGING_CLIENT_ORIGIN = 'https://staging.fugluck.com';
+export const STAGING_CLIENT_ORIGIN = 'https://staging.derasarium.com';
 
 /** Keep remaining query parameters well-formed when TLS is supplied to pg. */
 export function connectionStringWithManagedTls(value: string): string {

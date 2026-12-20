@@ -5,7 +5,7 @@ import type {
   LexiDuelOpponentRow,
   LexiDuelPlayerStatus,
   LexiDuelTileState,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { formatLexiClock, formatSolveSeconds } from './lexiduelFormat'
 import './lexiduel.css'
 

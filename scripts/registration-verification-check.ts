@@ -1,4 +1,4 @@
-// Registration Email Verification, Up-Front OTP, & Safe Fallback Check for Fugluck.
+// Registration Email Verification, Up-Front OTP, & Safe Fallback Check for Derasarium.
 // Run: npx tsx scripts/registration-verification-check.ts
 
 import dotenv from "dotenv";

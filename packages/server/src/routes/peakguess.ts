@@ -7,7 +7,7 @@ import {
   type PeakGuessPhase,
   type PeakGuessPracticeRoundResult,
   type PeakGuessPracticeState,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { computeSummitAltitude, scorePeakGuessRound } from "../peakguess/engine";
 import {
   getPeakGuessPack,

@@ -22,7 +22,7 @@ export function getAllowedOrigins(): string[] {
 
   // Production fallback if no ALLOWED_ORIGINS specified
   if (parsedOrigins.length === 0) {
-    return ["https://fugluck.com", "https://www.fugluck.com", "https://staging.fugluck.com"];
+    return ["https://derasarium.com", "https://www.derasarium.com", "https://staging.derasarium.com"];
   }
 
   return parsedOrigins;

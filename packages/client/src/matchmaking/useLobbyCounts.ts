@@ -6,7 +6,7 @@ import {
   type QueueStateEntry,
   type QueueStateUpdatePayload,
   type ServerToClientEvents,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { io, type Socket } from 'socket.io-client'
 import { API_URL, apiFetch } from '../lib/api'
 

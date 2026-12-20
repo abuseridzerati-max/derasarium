@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { getGameTitle, type ClientToServerEvents, type InviteReceivedPayload, type ServerToClientEvents } from '@fugluck/shared'
+import { getGameTitle, type ClientToServerEvents, type InviteReceivedPayload, type ServerToClientEvents } from '@derasarium/shared'
 import { io, type Socket } from 'socket.io-client'
 import { useAuth } from '../auth/AuthContext'
 import { API_URL } from '../lib/api'

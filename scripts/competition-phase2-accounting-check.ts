@@ -1,4 +1,4 @@
-// Focused Phase 2 Accounting Port & Sandbox Accounting Verification for Fugluck
+// Focused Phase 2 Accounting Port & Sandbox Accounting Verification for Derasarium
 // Tests all 24 required accounting, concurrency, idempotency, and isolation invariants.
 
 import "./require-disposable-test-database.ts";
@@ -26,7 +26,7 @@ function check(label: string, condition: boolean, detail?: string): void {
 }
 
 async function runPhase2AccountingChecks(): Promise<void> {
-  console.log("=== Fugluck Competition Economy — Phase 2 Accounting & Sandbox Adapter Check ===\n");
+  console.log("=== Derasarium Competition Economy — Phase 2 Accounting & Sandbox Adapter Check ===\n");
 
   const connectionString = process.env.DATABASE_URL!;
   const isLocalhost = connectionString.includes("localhost") || connectionString.includes("127.0.0.1");

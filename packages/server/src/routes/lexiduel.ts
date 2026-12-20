@@ -7,7 +7,7 @@ import {
   type LexiDuelGuessRow,
   type LexiDuelPlayerStatus,
   type LexiDuelPracticeState,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { getLexiDuelWordPack, selectSeededTargetWord } from "../lexiduel/dictionary";
 import { computeUniqueLetterScore, evaluateLexiDuelGuess } from "../lexiduel/engine";
 import { createRateLimiterMiddleware } from "../utils/rateLimiter";

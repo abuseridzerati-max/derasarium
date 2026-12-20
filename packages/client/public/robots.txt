@@ -17,4 +17,4 @@ Disallow: /history
 Disallow: /login
 Disallow: /signup
 
-Sitemap: https://fugluck.com/sitemap.xml
+Sitemap: https://derasarium.com/sitemap.xml

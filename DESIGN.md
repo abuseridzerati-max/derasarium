@@ -1,7 +1,7 @@
-# Fugluck Design System
+# Derasarium Design System
 
 Source of truth: `packages/client/src/styles/tokens.css` and `packages/client/index.html`.
-All public client surfaces inherit these tokens (imported after `@fugluck/theme/theme.css`).
+All public client surfaces inherit these tokens (imported after `@derasarium/theme/theme.css`).
 
 ## 1. Brand & Tone
 - **Aesthetic:** Dark-mode competitive arcade arena (obsidian canvas, crisp slate surfaces, emerald primary actions, gold currency/trophy highlights, zero purple/pink).
@@ -57,7 +57,7 @@ Loaded Google Fonts: `Space Grotesk` (`600, 700`), `Inter` (`400, 500, 600, 700`
 Type scale: `--font-size-xs` (`12px`), `sm` (`14px`), `base` (`15px`), `md` (`17px`), `lg` (`20px`), `xl` (`24px`), `2xl` (`30px`), `3xl` (`36px`), `4xl` (`44px`). Line heights: `--line-height-tight: 1.18`, `--line-height-normal: 1.55`.
 
 ## 4. Locked Layout & UX Rules
-- **Navbar (`packages/client/src/components/Navbar.tsx`):** Minimal 64px top bar. Left side is strictly the `Fugluck` brand button (navigates to `/`, resets home filters, scrolls to top, `aria-label="Fugluck Home"`). Right side holds balance chips and auth/user menu controls. No `Home`, `Leaderboards`, `Friends`, or `Invites` header links, and no language switcher. Enforced by `scripts/repo-invariants-check.ts` and `scripts/i18n-check.ts`.
+- **Navbar (`packages/client/src/components/Navbar.tsx`):** Minimal 64px top bar. Left side is strictly the `Derasarium` brand button (navigates to `/`, resets home filters, scrolls to top, `aria-label="Derasarium Home"`). Right side holds balance chips and auth/user menu controls. No `Home`, `Leaderboards`, `Friends`, or `Invites` header links, and no language switcher. Enforced by `scripts/repo-invariants-check.ts` and `scripts/i18n-check.ts`.
 - **Game Pre-Play Pages (`packages/client/src/pages/CompetitionsPage.tsx`):** Quick Play actions (`Solo Practice` / `Practice AI`, `1v1 PvP Match`, `Friend Match`) and Tournaments stay above the fold. The per-game Top 10 `LeaderboardPanel` (`limit={10}`, `lockedGameId={gameId}`) sits directly below Tournaments without blocking play controls.
 - **Post-Match PvP Final Reveal Hold (`MatchLoader.tsx`, `AuthorityCompetition.tsx`, `FinalRevealBanner.tsx`):** Never unmount a PvP board immediately when a completed match ends (`lexiduel`, `peakguess`, `blitz-chess`, `connect-4`, `checkers`). Freeze the board read-only for 3 seconds (`FINAL_REVEAL_HOLD_MS = 3000`) with the bottom non-blocking `FinalRevealBanner`, animated countdown bar, and click-only `"Continue"` button so players see the target word, Round 5 verified answer, or final board state before the result screen appears. Skip the hold on `CANCELLED` / `VOIDED` / `ABANDONED` or pre-play aborts.
 - **Game Viewports:** Fixed `1280x720` virtual canvas (`VIRTUAL_VIEWPORT`) letterboxed via `object-fit: contain` inside `.ac-game-shell__stage`.

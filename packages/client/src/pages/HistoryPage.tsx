@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { CompetitionTemplate } from '@fugluck/shared'
+import type { CompetitionTemplate } from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'

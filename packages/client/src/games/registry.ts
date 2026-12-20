@@ -1,4 +1,4 @@
-import { GAME_MANIFESTS, GAME_MANIFEST_MAP, type GameModuleFactory } from "@fugluck/shared";
+import { GAME_MANIFESTS, GAME_MANIFEST_MAP, type GameModuleFactory } from "@derasarium/shared";
 import type { ClientGamePlugin } from "./contract";
 import { createModulePluginComponent } from "./GameModuleHost";
 
@@ -24,40 +24,40 @@ function defineModulePlugin(
  * Add one entry here when registering a new game in GAME_MANIFESTS.
  */
 export const CLIENT_GAME_PLUGINS: Readonly<Record<string, ClientGamePlugin>> = {
-  "space-blaster": defineModulePlugin("space-blaster", () => import("@fugluck/games/space-blaster"), {
+  "space-blaster": defineModulePlugin("space-blaster", () => import("@derasarium/games/space-blaster"), {
     competitionControlsKey: "competition.blasterControls",
   }),
-  "cyber-hopper": defineModulePlugin("cyber-hopper", () => import("@fugluck/games/cyber-hopper"), {
+  "cyber-hopper": defineModulePlugin("cyber-hopper", () => import("@derasarium/games/cyber-hopper"), {
     competitionControlsKey: "competition.hopperControls",
   }),
-  "stack-tower": defineModulePlugin("stack-tower", () => import("@fugluck/games/stack-tower"), {
+  "stack-tower": defineModulePlugin("stack-tower", () => import("@derasarium/games/stack-tower"), {
     competitionControlsKey: "competition.stackTowerControls",
   }),
-  "2048-blitz": defineModulePlugin("2048-blitz", () => import("@fugluck/games/2048-blitz"), {
+  "2048-blitz": defineModulePlugin("2048-blitz", () => import("@derasarium/games/2048-blitz"), {
     competitionControlsKey: "competition.blitz2048Controls",
   }),
-  "neon-snake": defineModulePlugin("neon-snake", () => import("@fugluck/games/neon-snake"), {
+  "neon-snake": defineModulePlugin("neon-snake", () => import("@derasarium/games/neon-snake"), {
     competitionControlsKey: "competition.neonSnakeControls",
   }),
-  "minesweeper-sprint": defineModulePlugin("minesweeper-sprint", () => import("@fugluck/games/minesweeper-sprint"), {
+  "minesweeper-sprint": defineModulePlugin("minesweeper-sprint", () => import("@derasarium/games/minesweeper-sprint"), {
     competitionControlsKey: "competition.minesweeperControls",
   }),
-  "brick-breaker": defineModulePlugin("brick-breaker", () => import("@fugluck/games/brick-breaker"), {
+  "brick-breaker": defineModulePlugin("brick-breaker", () => import("@derasarium/games/brick-breaker"), {
     competitionControlsKey: "competition.brickBreakerControls",
   }),
-  "blitz-chess": defineModulePlugin("blitz-chess", () => import("@fugluck/games/blitz-chess"), {
+  "blitz-chess": defineModulePlugin("blitz-chess", () => import("@derasarium/games/blitz-chess"), {
     competitionControlsKey: "competition.blitzChessControls",
   }),
-  "connect-4": defineModulePlugin("connect-4", () => import("@fugluck/games/connect-4"), {
+  "connect-4": defineModulePlugin("connect-4", () => import("@derasarium/games/connect-4"), {
     competitionControlsKey: "competition.connect4Controls",
   }),
-  "checkers": defineModulePlugin("checkers", () => import("@fugluck/games/checkers"), {
+  "checkers": defineModulePlugin("checkers", () => import("@derasarium/games/checkers"), {
     competitionControlsKey: "competition.checkersControls",
   }),
-  "lexiduel": defineModulePlugin("lexiduel", () => import("@fugluck/games/lexiduel"), {
+  "lexiduel": defineModulePlugin("lexiduel", () => import("@derasarium/games/lexiduel"), {
     competitionControlsKey: "competition.lexiduelControls",
   }),
-  "peakguess": defineModulePlugin("peakguess", () => import("@fugluck/games/peakguess"), {
+  "peakguess": defineModulePlugin("peakguess", () => import("@derasarium/games/peakguess"), {
     competitionControlsKey: "competition.peakguessControls",
   }),
 };

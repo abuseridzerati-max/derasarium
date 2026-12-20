@@ -1,4 +1,4 @@
-import { formatFriendMatchRulesSummary, type FriendMatchRules } from '@fugluck/shared'
+import { formatFriendMatchRulesSummary, type FriendMatchRules } from '@derasarium/shared'
 import { CoinIcon, LinkIcon } from '../components/icons'
 
 export type InviteLandingProps = {

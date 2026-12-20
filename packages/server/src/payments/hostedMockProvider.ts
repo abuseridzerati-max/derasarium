@@ -1,7 +1,7 @@
 /** Durable staging-only mock provider facade: no network calls or external funds. */
 import { createHmac } from 'node:crypto';
 import type { Pool } from 'pg';
-import type { ISO4217Currency } from '@fugluck/shared';
+import type { ISO4217Currency } from '@derasarium/shared';
 import { stagingMockMode } from '../config/stagingMockCommercial';
 import { assertFinancialAmount, assertFinancialCurrency } from '../accounting/commercialLedger';
 import { MockPaymentProvider } from './mockProvider';

@@ -1,7 +1,7 @@
 // Lightweight Web Audio API Checkers sound synthesizer (zero external audio files).
 // Safely guarded for Node / headless test environments.
 
-const MUTE_STORAGE_KEY = "fugluck_checkers_muted";
+const MUTE_STORAGE_KEY = "derasarium_checkers_muted";
 
 class CheckersSoundSynthesizer {
   private ctx: AudioContext | null = null;

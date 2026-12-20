@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { getAvailableGenres } from '@fugluck/shared'
+import { getAvailableGenres } from '@derasarium/shared'
 import { CLIENT_GAME_PLUGIN_LIST } from '../games/registry'
 import { engineLabel } from '../lib/format'
 import { usePersonalBests } from '../lib/usePersonalBests'

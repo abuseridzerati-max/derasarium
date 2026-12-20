@@ -4,7 +4,7 @@ import {
   type LexiDuelGuessRow,
   type LexiDuelSeat,
   type LexiDuelTileState,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 
 /**
  * Standard duplicate-letter-accurate two-pass evaluation:

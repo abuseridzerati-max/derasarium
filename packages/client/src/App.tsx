@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { getGameTitle, type CompetitionTemplate, type FriendMatchRules, type GameModuleFactory, type InviteReceivedPayload, type MatchedPayload } from '@fugluck/shared'
+import { getGameTitle, type CompetitionTemplate, type FriendMatchRules, type GameModuleFactory, type InviteReceivedPayload, type MatchedPayload } from '@derasarium/shared'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 import AuthModal from './components/AuthModal'
 import LaunchModal from './components/LaunchModal'
@@ -464,7 +464,7 @@ function AppShell() {
 
   function handleFindOpponent(id: string, title: string, stake?: number, currency?: 'COINS') {
     setQueueNotice(null)
-    // Do NOT write fugluck_active_match while queued; persisted only on `matched`.
+    // Do NOT write derasarium_active_match while queued; persisted only on `matched`.
     return loadGame(id, title, 'match', { kind: 'queue', stake, currency })
   }
 

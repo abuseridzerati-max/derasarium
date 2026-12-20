@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ClientToServerEvents, ServerToClientEvents } from "@fugluck/shared";
+import type { ClientToServerEvents, ServerToClientEvents } from "@derasarium/shared";
 import type { DefaultEventsMap, Socket } from "socket.io";
 import { SESSION_COOKIE_NAME, verifySessionToken, verifySocketTicket, verifyGuestTicket } from "../auth/jwt";
 import { sessionUser, trackSessionSocket } from '../auth/session';

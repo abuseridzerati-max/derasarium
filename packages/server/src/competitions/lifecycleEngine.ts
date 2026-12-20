@@ -1,12 +1,12 @@
 import { logger } from '../utils/safeLogger';
-// Competition Lifecycle Engine (Fugluck Competition Economy — Phase 3)
-// Implements FUGLUCK — FINAL COMPETITION DOMAIN CONTRACT Sections 8, 13, 14, 15, 16, 17, 18, 19
+// Competition Lifecycle Engine (Derasarium Competition Economy — Phase 3)
+// Implements DERASARIUM — FINAL COMPETITION DOMAIN CONTRACT Sections 8, 13, 14, 15, 16, 17, 18, 19
 // Coordinates match creation, authority decisions, snapshotted prize settlement,
 // tie refunds, forfeit handling, cancellation, rematching, and crash recovery.
 
 import { randomInt, randomUUID } from "node:crypto";
 import { asc, eq, or } from "drizzle-orm";
-import type { ISO4217Currency } from "@fugluck/shared";
+import type { ISO4217Currency } from "@derasarium/shared";
 import type { CompetitionAccountingPort } from "../accounting/port";
 import { StagingMockAccountingRouter } from "../accounting/stagingMockRouter";
 import { db, pool } from "../db/client";

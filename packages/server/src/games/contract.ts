@@ -1,4 +1,4 @@
-import type { AuthorityControls, AuthoritySnapshot } from "@fugluck/shared";
+import type { AuthorityControls, AuthoritySnapshot } from "@derasarium/shared";
 
 export interface ServerTieCandidate {
   userId: string;

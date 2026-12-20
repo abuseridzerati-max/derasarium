@@ -8,7 +8,7 @@ import {
   type PrivateTournamentParticipantView,
   type PrivateTournamentView,
   type TournamentCapacity,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { pool } from "../db/client";
 import { getBalances } from "../wallet/ledger";
 import {

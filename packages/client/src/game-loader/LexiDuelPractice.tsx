@@ -5,7 +5,7 @@ import {
   LEXIDUEL_MAX_GUESSES,
   LEXIDUEL_WORD_LENGTH,
   type LexiDuelPracticeState,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { apiFetch, ApiError } from '../lib/api'
 import { LexiDuelBoard } from './LexiDuelBoard'
 import { formatSolveSeconds } from './lexiduelFormat'

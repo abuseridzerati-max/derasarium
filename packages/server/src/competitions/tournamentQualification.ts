@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import type { QualificationTrackView } from '@fugluck/shared';
+import type { QualificationTrackView } from '@derasarium/shared';
 import { pool } from '../db/client';
 import { currentTournamentConfig, ensureSpecialCycle, tournamentTx, type ProductRow } from './tournamentPersistence';
 

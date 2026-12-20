@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Pool, type PoolClient } from 'pg';
-import { GAME_COMPETITION_CERTIFICATIONS, getCertifiedGameIds, isCertifiedGame, type TournamentConfig, type TournamentTerms, type SpecialCycle, type CompetitionProduct, type TournamentCapacity } from '@fugluck/shared';
+import { GAME_COMPETITION_CERTIFICATIONS, getCertifiedGameIds, isCertifiedGame, type TournamentConfig, type TournamentTerms, type SpecialCycle, type CompetitionProduct, type TournamentCapacity } from '@derasarium/shared';
 import { pool } from '../db/client';
 import {
   COIN_TOURNAMENT_CONFIG_REVISION,

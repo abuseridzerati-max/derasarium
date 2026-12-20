@@ -9,7 +9,7 @@ import {
   type LexiDuelErrorPayload,
   type LexiDuelPracticeState,
   type LexiDuelStatePayload,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { getServerGamePlugin } from "../packages/server/src/games/registry";
 import {
   getLexiDuelWordPack,

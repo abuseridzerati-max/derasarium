@@ -1,6 +1,6 @@
 import { logger } from '../utils/safeLogger';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
-import { createMoney, type AuthorityOutcome, type TournamentTerms } from '@fugluck/shared';
+import { createMoney, type AuthorityOutcome, type TournamentTerms } from '@derasarium/shared';
 import { pool } from '../db/client';
 import type { CompetitionAccountingPort } from '../accounting/port';
 import { StagingMockAccountingRouter } from '../accounting/stagingMockRouter';

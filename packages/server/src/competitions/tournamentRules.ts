@@ -11,7 +11,7 @@ import {
   type TournamentTerms,
   type CompetitionProduct,
   type SpecialCycle,
-} from '@fugluck/shared';
+} from '@derasarium/shared';
 import { getServerGamePlugin } from '../games/registry';
 
 export function defaultTournamentConfig(gameId: string): TournamentConfig {

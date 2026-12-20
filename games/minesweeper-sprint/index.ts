@@ -7,7 +7,7 @@ import {
   type GameModule,
   type GameModuleFactory,
   type GameOverPayload,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { clientPointToMineCell } from "./constants";
 import { MinesweeperSprintEngine, type MinesweeperInput } from "./engine";
 

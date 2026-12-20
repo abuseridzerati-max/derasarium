@@ -1,6 +1,6 @@
 // Exercise real module initialization, ResizeObserver callbacks and teardown.
 // Engine-only tests cannot detect a host passing physical pixels into physics.
-import { VIRTUAL_VIEWPORT } from '@fugluck/shared';
+import { VIRTUAL_VIEWPORT } from '@derasarium/shared';
 import { SpaceBlasterModule } from '../games/space-blaster';
 import { SpaceBlasterEngine } from '../games/space-blaster/engine';
 import { CyberHopperModule } from '../games/cyber-hopper';

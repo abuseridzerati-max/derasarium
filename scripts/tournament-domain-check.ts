@@ -11,7 +11,7 @@ import { recordStandardQualification, qualificationView, replaceTournamentTicket
 import { readPlayerInstance, readTournamentCatalog } from '../packages/server/src/competitions/playerReadModel';
 import { templateService } from '../packages/server/src/competitions/templateService';
 import { defaultTournamentConfig, freezeTournamentTerms } from '../packages/server/src/competitions/tournamentRules';
-import { createMoney, TOURNAMENT_CAPACITIES } from '@fugluck/shared';
+import { createMoney, TOURNAMENT_CAPACITIES } from '@derasarium/shared';
 
 let passes=0,failures=0,cleanup:(()=>Promise<void>)|undefined;
 function check(label:string,ok:unknown){console.log(`${ok?'PASS':'FAIL'} ${label}`);ok?passes++:failures++;}

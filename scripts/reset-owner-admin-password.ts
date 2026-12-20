@@ -1,5 +1,5 @@
 /**
- * Controlled Local Owner/Admin Credential Recovery Script for Fugluck
+ * Controlled Local Owner/Admin Credential Recovery Script for Derasarium
  *
  * Interactive Usage (Preferred - No password in command history):
  *   npx tsx scripts/reset-owner-admin-password.ts --identifier <username|email>
@@ -135,7 +135,7 @@ export async function resetOwnerAdminPassword(
       await db.insert(users).values({
         id: ownerId,
         username: trimmedId,
-        email: `${trimmedId}@fugluck.com`,
+        email: `${trimmedId}@derasarium.com`,
         passwordHash: newHash,
         role: "OWNER",
         status: "active",
@@ -215,7 +215,7 @@ async function checkActiveLockouts(): Promise<{ ip: string; attempts: number; lo
 async function listAdminAccounts(): Promise<void> {
   const target = getSanitizedDbTarget();
   console.log("\n=======================================================");
-  console.log(`Fugluck Administrator Accounts [Target: ${target.host} / ${target.db}]`);
+  console.log(`Derasarium Administrator Accounts [Target: ${target.host} / ${target.db}]`);
   console.log("=======================================================");
 
   const allUsers = await db.query.users.findMany();
@@ -252,7 +252,7 @@ async function main() {
   }
 
   const target = getSanitizedDbTarget();
-  console.log("\n--- Fugluck Admin Credential Recovery Tool ---");
+  console.log("\n--- Derasarium Admin Credential Recovery Tool ---");
   console.log(`Database Target: host=${target.host} | database=${target.db}`);
 
   // Check active lockouts

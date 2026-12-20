@@ -6,7 +6,7 @@ import {
   PEAKGUESS_YEAR_MAX_ERROR_YEARS,
   type PeakGuessScoringMode,
   type PeakGuessSeat,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 
 export type PeakGuessScoreResult = {
   points: number;

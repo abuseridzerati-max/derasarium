@@ -1,4 +1,4 @@
-import { HISTORY_DEFAULT_PAGE_SIZE, HISTORY_MAX_PAGE_SIZE } from "@fugluck/shared";
+import { HISTORY_DEFAULT_PAGE_SIZE, HISTORY_MAX_PAGE_SIZE } from "@derasarium/shared";
 
 const MAX_CURSOR_LENGTH = 256;
 const MAX_CURSOR_ID_LENGTH = 128;

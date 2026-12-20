@@ -1,6 +1,6 @@
 // Deterministic engine and fixed-step scheduler checks. Reproducibility is a
 // gameplay property only; this suite does not retain or reconstruct input histories.
-import { createFixedTimestepLoop, FIXED_TIMESTEP_SEC } from "@fugluck/shared";
+import { createFixedTimestepLoop, FIXED_TIMESTEP_SEC } from "@derasarium/shared";
 import { SpaceBlasterEngine } from "../games/space-blaster/engine.ts";
 import { CyberHopperEngine } from "../games/cyber-hopper/engine.ts";
 import { StackTowerEngine } from "../games/stack-tower/engine.ts";

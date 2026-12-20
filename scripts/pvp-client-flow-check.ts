@@ -5,7 +5,7 @@
 // T20 (queueExpired, queueCancelled, queueError each clear marker and return to pre-launch with message),
 // T21 (lookup 404 -> generic not-found state, no match data used),
 // T22 (lookup returns finished match -> result screen state, game NOT started).
-import type { MatchLookupResponse } from "@fugluck/shared";
+import type { MatchLookupResponse } from "@derasarium/shared";
 
 let passed = 0;
 let failed = 0;
@@ -148,11 +148,11 @@ async function main() {
   console.log("\nT14: Stale queued marker without matchId is cleared on refresh");
   {
     const storage = createMemoryStorage({
-      fugluck_active_match: JSON.stringify({ id: "space-blaster", title: "Space Blaster" }),
+      derasarium_active_match: JSON.stringify({ id: "space-blaster", title: "Space Blaster" }),
     });
     const read = mod?.readActiveMatchMarker as ((s: StorageLike, ok: (id: string) => boolean) => any) | undefined;
     const restored = read ? read(storage, isValidGame) : "NOT_IMPLEMENTED";
-    const remaining = storage.getItem("fugluck_active_match");
+    const remaining = storage.getItem("derasarium_active_match");
     check(
       "T14: marker without matchId is cleared from storage and returns null (no Restoring hang)",
       typeof read === "function" && restored === null && remaining === null,
@@ -168,7 +168,7 @@ async function main() {
     const reduce = mod?.reduceQueueEvent as ((e: any, s: StorageLike) => any) | undefined;
     for (const evType of ["queueExpired", "queueCancelled", "queueError"] as const) {
       const storage = createMemoryStorage({
-        fugluck_active_match: JSON.stringify({ id: "space-blaster", title: "Space Blaster", matchId: "old-id" }),
+        derasarium_active_match: JSON.stringify({ id: "space-blaster", title: "Space Blaster", matchId: "old-id" }),
       });
       const out = reduce ? reduce({ type: evType, message: evType === "queueError" ? "Insufficient Coins." : undefined }, storage) : null;
       check(
@@ -178,9 +178,9 @@ async function main() {
             out.returnToPreLaunch === true &&
             typeof out.message === "string" &&
             out.message.trim().length > 0 &&
-            storage.getItem("fugluck_active_match") === null,
+            storage.getItem("derasarium_active_match") === null,
         ),
-        `out=${JSON.stringify(out)} remaining=${String(storage.getItem("fugluck_active_match"))}`,
+        `out=${JSON.stringify(out)} remaining=${String(storage.getItem("derasarium_active_match"))}`,
       );
     }
   }

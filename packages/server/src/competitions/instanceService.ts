@@ -1,6 +1,6 @@
 import { logger } from '../utils/safeLogger';
-// Competition Instance Service & Factory (Fugluck Competition Economy — Phase 3)
-// Implements FUGLUCK — FINAL COMPETITION DOMAIN CONTRACT Sections 4, 5, 6, 7
+// Competition Instance Service & Factory (Derasarium Competition Economy — Phase 3)
+// Implements DERASARIUM — FINAL COMPETITION DOMAIN CONTRACT Sections 4, 5, 6, 7
 // Manages continuous queueing, atomic registration, snapshotting, and final-seat concurrency.
 
 import { randomUUID } from "node:crypto";
@@ -12,9 +12,9 @@ import type {
   CompetitionParticipant,
   CompetitionStatus,
   ISO4217Currency,
-} from "@fugluck/shared";
-import { createMoney } from "@fugluck/shared";
-import { GAME_COMPETITION_CERTIFICATIONS } from "@fugluck/shared";
+} from "@derasarium/shared";
+import { createMoney } from "@derasarium/shared";
+import { GAME_COMPETITION_CERTIFICATIONS } from "@derasarium/shared";
 import type { CompetitionAccountingPort } from "../accounting/port";
 import { db, pool } from "../db/client";
 import {

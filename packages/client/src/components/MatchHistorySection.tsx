@@ -5,7 +5,7 @@ import {
   HISTORY_DEFAULT_PAGE_SIZE,
   type MatchHistoryItem,
   type MatchHistoryResponse,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch, ApiError } from '../lib/api'
 import { RatingDeltaBadge } from './RatingBadge'

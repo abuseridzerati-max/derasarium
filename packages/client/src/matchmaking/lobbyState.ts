@@ -1,4 +1,4 @@
-import { GAME_MANIFESTS, LOBBY_QUEUE_TIMEOUT_MS, type QueueStateEntry } from "@fugluck/shared";
+import { GAME_MANIFESTS, LOBBY_QUEUE_TIMEOUT_MS, type QueueStateEntry } from "@derasarium/shared";
 
 export const QUEUE_TIMEOUT_MS = LOBBY_QUEUE_TIMEOUT_MS;
 

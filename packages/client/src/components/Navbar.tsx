@@ -120,14 +120,14 @@ export default function Navbar({
           <button
             type="button"
             className="ac-nav__brand"
-            aria-label="Fugluck Home"
+            aria-label="Derasarium Home"
             aria-current={activePage === 'home' ? 'page' : undefined}
             onClick={handleBrandClick}
           >
             <span className="ac-nav__brand-mark" aria-hidden="true">
               <BrandMarkIcon size={16} />
             </span>
-            <span>Fugluck</span>
+            <span>Derasarium</span>
           </button>
         </div>
 

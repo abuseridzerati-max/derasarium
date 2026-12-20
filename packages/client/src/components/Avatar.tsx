@@ -1,4 +1,4 @@
-import { categoryColors } from '@fugluck/theme'
+import { categoryColors } from '@derasarium/theme'
 
 const PALETTE = Object.values(categoryColors)
 

@@ -1,4 +1,4 @@
-// Comprehensive CORS Audit Verification Script for Fugluck.
+// Comprehensive CORS Audit Verification Script for Derasarium.
 // Run: npx tsx scripts/cors-audit-check.ts
 
 import dotenv from "dotenv";
@@ -86,10 +86,10 @@ async function main() {
   console.log("\nTest 5: Production Environment Isolation Simulation");
 
   process.env.NODE_ENV = "production";
-  process.env.ALLOWED_ORIGINS = "https://fugluck.com, https://play.fugluck.com";
+  process.env.ALLOWED_ORIGINS = "https://derasarium.com, https://play.derasarium.com";
 
   const prodOrigins = getAllowedOrigins();
-  check("Production mode enforces explicit ALLOWED_ORIGINS env var", prodOrigins.includes("https://fugluck.com") && prodOrigins.includes("https://play.fugluck.com"));
+  check("Production mode enforces explicit ALLOWED_ORIGINS env var", prodOrigins.includes("https://derasarium.com") && prodOrigins.includes("https://play.derasarium.com"));
   check("Production mode excludes localhost by default when env var specified", !prodOrigins.includes("http://localhost:5173"));
 
   if (failures > 0) {

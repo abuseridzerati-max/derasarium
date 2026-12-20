@@ -1,5 +1,5 @@
 import { fixtureSession } from './security-test-session';
-// Fugluck Competition Economy — Phase 5 Automated Verification Suite
+// Derasarium Competition Economy — Phase 5 Automated Verification Suite
 // Tests all 40 requirements for the Sandbox Admin & Operations Console.
 // Run: npx tsx scripts/competition-phase5-admin-check.ts
 
@@ -50,7 +50,7 @@ function check(label: string, condition: boolean, detail?: string): void {
 }
 
 async function runPhase5AdminChecks(): Promise<void> {
-  console.log("=== Fugluck Competition Economy — Phase 5 Sandbox Admin & Operations Check ===\n");
+  console.log("=== Derasarium Competition Economy — Phase 5 Sandbox Admin & Operations Check ===\n");
 
   const connectionString = process.env.DATABASE_URL!;
   const isLocalhost = connectionString.includes("localhost") || connectionString.includes("127.0.0.1");
@@ -97,10 +97,10 @@ async function runPhase5AdminChecks(): Promise<void> {
          ($10, $11, $12, 'hash', 'user', 'active', true)
        ON CONFLICT (id) DO NOTHING`,
       [
-        adminUserId, adminUsername, `${adminUsername}@fugluck.test`,
-        modUserId, modUsername, `${modUsername}@fugluck.test`,
-        regularUserId, player1Username, `${player1Username}@fugluck.test`,
-        player2Id, player2Username, `${player2Username}@fugluck.test`,
+        adminUserId, adminUsername, `${adminUsername}@derasarium.test`,
+        modUserId, modUsername, `${modUsername}@derasarium.test`,
+        regularUserId, player1Username, `${player1Username}@derasarium.test`,
+        player2Id, player2Username, `${player2Username}@derasarium.test`,
       ],
     );
 

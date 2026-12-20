@@ -719,7 +719,7 @@ async function main() {
           cwd: process.cwd(),
           env: {
             ...process.env,
-            DATABASE_URL: "postgresql://unused@127.0.0.1:1/fugluck_application_unreachable",
+            DATABASE_URL: "postgresql://unused@127.0.0.1:1/derasarium_application_unreachable",
           },
           windowsHide: true,
           stdio: ["ignore", "pipe", "pipe"],

@@ -6,8 +6,8 @@ export type {
   AnalyticsGameRow,
   AnalyticsTimeRange,
   DecisionRuleEvaluation,
-} from '@fugluck/shared'
-import type { AdminRole } from '@fugluck/shared'
+} from '@derasarium/shared'
+import type { AdminRole } from '@derasarium/shared'
 
 export type Tab =
   | 'dashboard'

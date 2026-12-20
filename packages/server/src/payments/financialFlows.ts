@@ -1,7 +1,7 @@
 /** Server-side mock flows. Never credit a redirect or browser-submitted status. */
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import type { ISO4217Currency } from '@fugluck/shared';
+import type { ISO4217Currency } from '@derasarium/shared';
 import { CommercialLedger, assertFinancialAmount, assertFinancialCurrency } from '../accounting/commercialLedger';
 import type { PaymentProvider, ProviderEvent } from './provider';
 import { ProviderError } from './provider';

@@ -1,5 +1,5 @@
 // Disposable local PostgreSQL integration suite for Friend Match custom rules & Coins stakes.
-// Run: TEST_DATABASE_URL="postgresql://postgres@127.0.0.1:54329/fugluck_local_test" npx tsx scripts/friend-match-db-check.ts
+// Run: TEST_DATABASE_URL="postgresql://postgres@127.0.0.1:54329/derasarium_local_test" npx tsx scripts/friend-match-db-check.ts
 import "./require-disposable-test-database.ts";
 
 import { randomUUID } from "node:crypto";
@@ -9,7 +9,7 @@ import type {
   MatchedPayload,
   MatchResolvedPayload,
   TurnMatchStatePayload,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { tournamentTestDatabase } from "./tournament-test-database.ts";
 import { db } from "../packages/server/src/db/client.ts";
 import {

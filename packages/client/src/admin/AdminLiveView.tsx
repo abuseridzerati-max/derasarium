@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { GAME_MANIFESTS } from '@fugluck/shared'
+import { GAME_MANIFESTS } from '@derasarium/shared'
 import type { AdminLiveSnapshot, LiveActiveMatch, LiveUserStatus } from './adminTypes'
 
 const GAME_TITLES = new Map<string, string>(GAME_MANIFESTS.map((m) => [m.id, m.title]))

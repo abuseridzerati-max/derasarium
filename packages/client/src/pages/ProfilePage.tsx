@@ -6,7 +6,7 @@ import {
   getGameTitle,
   type CompetitionTemplate,
   type PlayerGameRatingHistoryResponse,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import Avatar from '../components/Avatar'
 import ChangePasswordModal from '../components/ChangePasswordModal'
 import Footer from '../components/Footer'

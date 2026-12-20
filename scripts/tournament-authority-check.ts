@@ -12,7 +12,7 @@ import { MockPaymentProvider } from '../packages/server/src/payments/mockProvide
 import { FinancialFlows } from '../packages/server/src/payments/financialFlows';
 import { ensureTournamentCatalog } from '../packages/server/src/competitions/tournamentPersistence';
 import { readPlayerInstance } from '../packages/server/src/competitions/playerReadModel';
-import type { AuthorityBinding, AuthoritySnapshot } from '@fugluck/shared';
+import type { AuthorityBinding, AuthoritySnapshot } from '@derasarium/shared';
 let passes=0,failures=0,cleanup:(()=>Promise<void>)|undefined;
 function check(label:string,ok:unknown){console.log(`${ok?'PASS':'FAIL'} ${label}`);ok?passes++:failures++;}
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));

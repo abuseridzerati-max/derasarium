@@ -1,7 +1,7 @@
 /** Candidate financial core. It is deliberately unavailable in hosted runtimes. */
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import type { ISO4217Currency } from '@fugluck/shared';
+import type { ISO4217Currency } from '@derasarium/shared';
 import { isHostedEnvironment } from '../config/deploymentIdentity';
 import { stagingMockMode } from '../config/stagingMockCommercial';
 

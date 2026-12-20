@@ -1,6 +1,6 @@
 {
-  "name": "Fugluck",
-  "short_name": "Fugluck",
+  "name": "Derasarium",
+  "short_name": "Derasarium",
   "icons": [
     {
       "src": "/favicon-16x16.png",
@@ -18,7 +18,7 @@
       "type": "image/png"
     }
   ],
-  "theme_color": "#0a0a0f",
-  "background_color": "#0a0a0f",
+  "theme_color": "#070a10",
+  "background_color": "#070a10",
   "display": "standalone"
 }

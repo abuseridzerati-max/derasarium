@@ -4,7 +4,7 @@ import {
   validateFriendMatchRules,
   validateFriendMatchStake,
   type FriendMatchRules,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { and, eq, or } from "drizzle-orm";
 import { db } from "../db/client";
 import { friendships } from "../db/schema";

@@ -1,4 +1,4 @@
-// Competition Module Barrel (Fugluck Competition Economy — Phase 3)
+// Competition Module Barrel (Derasarium Competition Economy — Phase 3)
 
 export * from "./stateMachine";
 export * from "./templateService";

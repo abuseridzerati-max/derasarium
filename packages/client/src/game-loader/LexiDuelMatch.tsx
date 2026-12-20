@@ -8,7 +8,7 @@ import {
   type LexiDuelErrorPayload,
   type LexiDuelStatePayload,
   type MatchedPayload,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { LexiDuelBoard } from './LexiDuelBoard'
 import { formatSolveSeconds } from './lexiduelFormat'
 

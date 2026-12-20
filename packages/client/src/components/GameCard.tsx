@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import { getGameManifest, type GameGenre, type PlayerGameRatingSummary } from '@fugluck/shared'
-import { categoryColors } from '@fugluck/theme'
+import { getGameManifest, type GameGenre, type PlayerGameRatingSummary } from '@derasarium/shared'
+import { categoryColors } from '@derasarium/theme'
 import { engineLabel } from '../lib/format'
 import GameArtwork from './GameArtwork'
 import { TrophyIcon } from './icons'

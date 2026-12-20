@@ -27,7 +27,7 @@ function check(label: string, condition: boolean, detail?: string): void {
 
 async function runLegalPolicyHelpSuite(): Promise<void> {
   console.log("\n=======================================================");
-  console.log("Fugluck Legal, Policies & Help Center Verification");
+  console.log("Derasarium Legal, Policies & Help Center Verification");
   console.log("=======================================================\n");
 
   // -------------------------------------------------------------------------
@@ -60,7 +60,7 @@ async function runLegalPolicyHelpSuite(): Promise<void> {
 
   check("POLICY_NAV_ITEMS has 14 mapped product, help, and legal routes", POLICY_NAV_ITEMS.length === 14);
   const categories = new Set(POLICY_NAV_ITEMS.map((item) => item.category));
-  check("POLICY_NAV_ITEMS contains FUGLUCK category", categories.has("FUGLUCK"));
+  check("POLICY_NAV_ITEMS contains DERASARIUM category", categories.has("DERASARIUM"));
   check("POLICY_NAV_ITEMS contains HELP category", categories.has("HELP"));
   check("POLICY_NAV_ITEMS contains LEGAL category", categories.has("LEGAL"));
   check("No obsolete navigation categories remain", !categories.has("PLAY_AND_MONEY" as never) && !categories.has("ACCOUNT_AND_SAFETY" as never));

@@ -1,4 +1,4 @@
-import { VIRTUAL_VIEWPORT } from "@fugluck/shared";
+import { VIRTUAL_VIEWPORT } from "@derasarium/shared";
 
 export const VIRTUAL_WIDTH = VIRTUAL_VIEWPORT.width; // 1280
 export const VIRTUAL_HEIGHT = VIRTUAL_VIEWPORT.height; // 720

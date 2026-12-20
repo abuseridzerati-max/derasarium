@@ -1,6 +1,6 @@
 import { apiFetch } from './api';
 
-const GUEST_PROOF_KEY = 'fugluck_guest_proof';
+const GUEST_PROOF_KEY = 'derasarium_guest_proof';
 let inFlightGuestProof: Promise<string> | undefined;
 
 export function getCachedGuestProof(): string | null {

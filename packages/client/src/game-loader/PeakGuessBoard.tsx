@@ -4,7 +4,7 @@ import type {
   PeakGuessPhase,
   PeakGuessPlayerRoundDetail,
   PeakGuessPromptPublic,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import {
   defaultPromptEstimate,
   formatCompactCityTick,

@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { io, type Socket } from 'socket.io-client'
-import { SpaceBlasterEngine } from '@fugluck/games/space-blaster/engine'
-import { CyberHopperEngine } from '@fugluck/games/cyber-hopper/engine'
-import { StackTowerEngine } from '@fugluck/games/stack-tower/engine'
-import { Blitz2048Engine } from '@fugluck/games/2048-blitz/engine'
-import { NeonSnakeEngine } from '@fugluck/games/neon-snake/engine'
-import { MinesweeperSprintEngine } from '@fugluck/games/minesweeper-sprint/engine'
-import { clientPointToMineCell } from '@fugluck/games/minesweeper-sprint/constants'
-import { BrickBreakerEngine } from '@fugluck/games/brick-breaker/engine'
-import { BlitzChessEngine } from '@fugluck/games/blitz-chess/engine'
-import { clientPointToSquare } from '@fugluck/games/blitz-chess/constants'
-import { Connect4Engine } from '@fugluck/games/connect-4/engine'
-import { clientPointToColumn, COLS as C4_COLS } from '@fugluck/games/connect-4/constants'
-import { CheckersEngine } from '@fugluck/games/checkers/engine'
-import { clientPointToCheckersIndex } from '@fugluck/games/checkers/constants'
+import { SpaceBlasterEngine } from '@derasarium/games/space-blaster/engine'
+import { CyberHopperEngine } from '@derasarium/games/cyber-hopper/engine'
+import { StackTowerEngine } from '@derasarium/games/stack-tower/engine'
+import { Blitz2048Engine } from '@derasarium/games/2048-blitz/engine'
+import { NeonSnakeEngine } from '@derasarium/games/neon-snake/engine'
+import { MinesweeperSprintEngine } from '@derasarium/games/minesweeper-sprint/engine'
+import { clientPointToMineCell } from '@derasarium/games/minesweeper-sprint/constants'
+import { BrickBreakerEngine } from '@derasarium/games/brick-breaker/engine'
+import { BlitzChessEngine } from '@derasarium/games/blitz-chess/engine'
+import { clientPointToSquare } from '@derasarium/games/blitz-chess/constants'
+import { Connect4Engine } from '@derasarium/games/connect-4/engine'
+import { clientPointToColumn, COLS as C4_COLS } from '@derasarium/games/connect-4/constants'
+import { CheckersEngine } from '@derasarium/games/checkers/engine'
+import { clientPointToCheckersIndex } from '@derasarium/games/checkers/constants'
 import type {
   AuthorityBinding,
   AuthoritySnapshot,
@@ -30,7 +30,7 @@ import type {
   TurnMatchEndedPayload,
   TurnMatchErrorPayload,
   TurnMatchStatePayload,
-} from '@fugluck/shared'
+} from '@derasarium/shared'
 import { useTranslation } from 'react-i18next'
 import { API_URL, apiFetch, ApiError } from '../lib/api'
 import { competitionErrorKey, moneyLabel, type PlayerCompetition } from '../lib/competitionPresentation'
@@ -44,7 +44,7 @@ import { LexiDuelMatch } from './LexiDuelMatch'
 import { PeakGuessMatch } from './PeakGuessMatch'
 import { TurnBasedPvpMatch } from './TurnBasedPvpMatch'
 
-export const DISMISSED_COMPETITION_KEY = 'fugluck_dismissed_competition'
+export const DISMISSED_COMPETITION_KEY = 'derasarium_dismissed_competition'
 
 /** Competition renderer: never calls engine.update and never submits a final score. */
 export type CompetitionLobbyState = { instance:PlayerCompetition|null; status:string; canCancel:boolean; cancel:()=>void; retry:()=>void }
@@ -99,7 +99,7 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
   const revealTimerRef = useRef<number | null>(null)
   const flushRevealRef = useRef<(() => void) | null>(null)
   const [diagnostics,setDiagnostics] = useState('')
-  const diagnosticEnabled=(import.meta.env.DEV||window.location.hostname==='staging.fugluck.com')&&new URLSearchParams(window.location.search).has('authorityDiagnostics')
+  const diagnosticEnabled=(import.meta.env.DEV||window.location.hostname==='staging.derasarium.com')&&new URLSearchParams(window.location.search).has('authorityDiagnostics')
   const diagnosticRequested=useRef(false)
   const firePulse=useRef(false)
   const { refreshUser, user } = useAuth()

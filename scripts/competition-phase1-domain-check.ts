@@ -1,4 +1,4 @@
-// Focused Phase 1 Domain & Invariant Verification for Fugluck Competition Economy
+// Focused Phase 1 Domain & Invariant Verification for Derasarium Competition Economy
 // Validates:
 // 1. MoneyAmount integer minor units & strict rejection of floats / negatives
 // 2. Currency validation & no conversion to virtual COINS
@@ -35,7 +35,7 @@ function check(label: string, condition: boolean, detail?: string): void {
   }
 }
 
-console.log("=== Fugluck Competition Economy — Phase 1 Domain & Type Safety Check ===\n");
+console.log("=== Derasarium Competition Economy — Phase 1 Domain & Type Safety Check ===\n");
 
 // ---------------------------------------------------------------------------
 // Section 1: MoneyAmount Type Safety & Minor Unit Arithmetic
@@ -211,7 +211,7 @@ check("Case A: Standard duel allows entry 500 and prize 900 (rake implied, not h
 
 // Case B: Promotional overlay (2 players, ₾5.00 entry each, ₾20.00 prize)
 // Note: Total entries = 1000, prize = 2000. In a pot model, this would violate pot = entries * fee.
-// Fugluck's model explicitly supports sponsored/promotional prize overlays.
+// Derasarium's model explicitly supports sponsored/promotional prize overlays.
 const caseBTemplate: CompetitionTemplate = {
   ...caseATemplate,
   id: "tmpl_case_b",

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import type { SupportUnreadSummary } from '@fugluck/shared'
+import type { SupportUnreadSummary } from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch } from '../lib/api'
 import { subscribeSupportSocketUpdate } from './supportEvents'

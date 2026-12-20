@@ -183,20 +183,20 @@
     "securityAudits": "Security Audit Checks"
   },
   "meta": {
-    "titleHome": "Fugluck — Home",
-    "titleProfile": "Fugluck — Profile",
-    "titleHistory": "Fugluck — History",
-    "titleFriends": "Fugluck — Friends",
-    "titleWallet": "Fugluck — Wallet",
-    "titleSettings": "Fugluck — Settings",
-    "titleLogin": "Fugluck — Log In",
-    "titleSignup": "Fugluck — Sign Up",
-    "titleAdmin": "Fugluck — Admin Console",
-    "titleNotFound": "Fugluck — 404 Page Not Found"
+    "titleHome": "Derasarium — Home",
+    "titleProfile": "Derasarium — Profile",
+    "titleHistory": "Derasarium — History",
+    "titleFriends": "Derasarium — Friends",
+    "titleWallet": "Derasarium — Wallet",
+    "titleSettings": "Derasarium — Settings",
+    "titleLogin": "Derasarium — Log In",
+    "titleSignup": "Derasarium — Sign Up",
+    "titleAdmin": "Derasarium — Admin Console",
+    "titleNotFound": "Derasarium — 404 Page Not Found"
   },
   "policies": {
     "nav": {
-      "about": "About Fugluck",
+      "about": "About Derasarium",
       "howItWorks": "How It Works",
       "games": "Games & Skill",
       "competitions": "Competitions",
@@ -212,7 +212,7 @@
       "legalIndex": "Legal & Policy Index"
     },
     "footer": {
-      "productHeading": "Fugluck",
+      "productHeading": "Derasarium",
       "helpHeading": "Help",
       "legalHeading": "Legal"
     }
@@ -486,7 +486,7 @@
   },
   "helpCenter": {
     "eyebrow": "OFFICIAL HELP CENTER • PLATFORM GUIDE & MASTER Q&A",
-    "title": "Fugluck Knowledge Base",
+    "title": "Derasarium Knowledge Base",
     "faqTitle": "Frequently Asked Questions",
     "subtitle": "Complete Player Guide, Platform Rules, Game Modes, Tournament Format, Fair Play Standards & 42-Question FAQ",
     "breadcrumbHome": "Home",
@@ -504,16 +504,16 @@
     "glossaryTermCol": "Term",
     "glossaryDefCol": "Plain-English Definition",
     "stillNeedHelpTitle": "Still need help?",
-    "stillNeedHelpBody": "If you need help with an account issue, suspected fair-play violation, or bug report, email [support@fugluck.com] with your username and relevant match details.",
+    "stillNeedHelpBody": "If you need help with an account issue, suspected fair-play violation, or bug report, email [support@derasarium.com] with your username and relevant match details.",
     "legalIndexLink": "Legal & Policy Index",
     "sections": {
       "s01": {
         "code": "SECTION 01",
-        "title": "About Fugluck & How It Works",
+        "title": "About Derasarium & How It Works",
         "shortTitle": "About & How It Works",
         "subtitle": "What the platform is, why it exists, and how a new player goes from first visit to tournament champion.",
         "summary": "Platform mission, skill-first philosophy, browser-native design, and the 4-step player journey (Q1–Q5).",
-        "intro": "Fugluck is a skill-based competitive browser arcade built for players who love fast, fair, head-to-head competition. Instead of heavy downloads, pay-to-win upgrades, or games of chance, Fugluck puts every player on an identical playing field directly inside their desktop or mobile browser. Whether you have two minutes for a quick reflex run or fifteen minutes for a full 16-player knockout bracket, every match is decided purely by your timing, accuracy, and composure.",
+        "intro": "Derasarium is a skill-based competitive browser arcade built for players who love fast, fair, head-to-head competition. Instead of heavy downloads, pay-to-win upgrades, or games of chance, Derasarium puts every player on an identical playing field directly inside their desktop or mobile browser. Whether you have two minutes for a quick reflex run or fifteen minutes for a full 16-player knockout bracket, every match is decided purely by your timing, accuracy, and composure.",
         "principlesTitle": "Our Core Principles",
         "principles": [
           "100% Skill-Based Competition: Outcomes are driven by player performance—never by random loot boxes, paid stat boosts, or luck-based mechanics.",
@@ -535,7 +535,7 @@
         "shortTitle": "Game Modes",
         "subtitle": "Understanding Practice, Casual 1v1, Friend Challenges, and Coins Knockout Tournaments.",
         "summary": "Side-by-side comparison and full walkthrough of Solo Practice, Casual 1v1, Friend Challenges, and Knockout Tournaments (Q6–Q10).",
-        "intro": "Every game card on Fugluck opens a unified Launch Menu that lets you choose how you want to play. Depending on whether a game is Tournament Certified or part of the Practice & Casual lineup, up to three distinct play paths are available.",
+        "intro": "Every game card on Derasarium opens a unified Launch Menu that lets you choose how you want to play. Depending on whether a game is Tournament Certified or part of the Practice & Casual lineup, up to three distinct play paths are available.",
         "tableHeaders": [
           "Mode",
           "Players",
@@ -609,7 +609,7 @@
         "shortTitle": "Coins & Wallet",
         "subtitle": "Everything you need to know about starter Coins, monthly top-ups, winning Coins, and balance rules.",
         "summary": "Starter 1,000 Coins, automatic monthly top-ups, earning Coins, transaction history, and strict no-cash-value rules (Q15–Q20).",
-        "intro": "Coins are Fugluck's free virtual competition points. They give every match and knockout bracket a clear sense of stakes and progression—without requiring players to spend real money. Your current balance is always visible in the top navigation bar, and clicking it opens your full Wallet.",
+        "intro": "Coins are Derasarium's free virtual competition points. They give every match and knockout bracket a clear sense of stakes and progression—without requiring players to spend real money. Your current balance is always visible in the top navigation bar, and clicking it opens your full Wallet.",
         "calloutTitle": "Important Policy: Free Virtual Points Only",
         "calloutBullets": [
           "Coins have zero real-world monetary value.",
@@ -623,7 +623,7 @@
         "shortTitle": "Knockout Tournaments",
         "subtitle": "Bracket sizes, entry fees, prize pools, registration locks, round timers, and disconnect rules.",
         "summary": "2, 4, 8, and 16-player bracket rules, prize pools, registration, cancellations, round timers, ties, and disconnects (Q21–Q27).",
-        "intro": "Coins Knockout Tournaments are the centerpiece of competitive play on Fugluck. Each tournament is a single-elimination bracket where players are paired head-to-head each round. Win your matchup to advance; win the final round to claim the tournament's Coin prize pool.",
+        "intro": "Coins Knockout Tournaments are the centerpiece of competitive play on Derasarium. Each tournament is a single-elimination bracket where players are paired head-to-head each round. Win your matchup to advance; win the final round to claim the tournament's Coin prize pool.",
         "tableTitle": "Standard Bracket Formats",
         "tableHeaders": [
           "Bracket Tier",
@@ -664,7 +664,7 @@
         "shortTitle": "Lobby & Friends",
         "subtitle": "How real-time opponent queues and instant private duel links work.",
         "summary": "Real-time opponent matching, instant shareable challenge links, adding friends, and etiquette (Q28–Q31).",
-        "intro": "You don't have to wait for a full 16-player bracket to play someone live. Fugluck offers two fast ways to jump into 1v1 action: the public Live Matchmaking Lobby on the Home page and private Instant Friend Challenge Links."
+        "intro": "You don't have to wait for a full 16-player bracket to play someone live. Derasarium offers two fast ways to jump into 1v1 action: the public Live Matchmaking Lobby on the Home page and private Instant Friend Challenge Links."
       },
       "s07": {
         "code": "SECTION 07",
@@ -672,7 +672,7 @@
         "shortTitle": "Fair Play",
         "subtitle": "How we protect competitive honesty and what we expect from every player.",
         "summary": "How we keep matches honest, prohibited behavior, enforcement, and reporting (Q32–Q35).",
-        "intro": "Competitive gaming only works when every player trusts the scoreboard. Fair play is the foundation of Fugluck, and we protect our tournaments through independent match verification and clear community rules.",
+        "intro": "Competitive gaming only works when every player trusts the scoreboard. Fair play is the foundation of Derasarium, and we protect our tournaments through independent match verification and clear community rules.",
         "calloutTitle": "Our Competitive Integrity Promise",
         "calloutBody": "Every Tournament Certified match is independently verified in a protected match environment rather than blindly trusting browser-reported scores. To keep our safeguards effective against cheaters, we do not publish the internal mechanics of our verification and detection systems."
       },
@@ -725,25 +725,25 @@
       {
         "id": "q1",
         "section": "s01",
-        "q": "Q1. What exactly is Fugluck?",
-        "a": "Fugluck is an online competitive arcade featuring fast-paced, skill-based browser games. Players can practice solo, challenge friends directly, match against other players in real time, and enter structured Coins Knockout Tournaments—all from a standard web browser."
+        "q": "Q1. What exactly is Derasarium?",
+        "a": "Derasarium is an online competitive arcade featuring fast-paced, skill-based browser games. Players can practice solo, challenge friends directly, match against other players in real time, and enter structured Coins Knockout Tournaments—all from a standard web browser."
       },
       {
         "id": "q2",
         "section": "s01",
-        "q": "Q2. Is Fugluck a gambling site or a game of chance?",
-        "a": "No. Fugluck is strictly a skill-based gaming platform. Every game rewards reflexes, precision, pattern recognition, or knowledge—not random chance. Furthermore, competitions operate using free virtual Coins that have no real-world monetary value and cannot be bought or cashed out."
+        "q": "Q2. Is Derasarium a gambling site or a game of chance?",
+        "a": "No. Derasarium is strictly a skill-based gaming platform. Every game rewards reflexes, precision, pattern recognition, or knowledge—not random chance. Furthermore, competitions operate using free virtual Coins that have no real-world monetary value and cannot be bought or cashed out."
       },
       {
         "id": "q3",
         "section": "s01",
         "q": "Q3. Do I have to download an app or install browser plugins?",
-        "a": "No. Every game on Fugluck runs natively inside modern desktop and mobile web browsers, including Chrome, Safari, Edge, and Firefox. There are no downloads, launchers, or third-party plugins required."
+        "a": "No. Every game on Derasarium runs natively inside modern desktop and mobile web browsers, including Chrome, Safari, Edge, and Firefox. There are no downloads, launchers, or third-party plugins required."
       },
       {
         "id": "q4",
         "section": "s01",
-        "q": "Q4. Is Fugluck free to play?",
+        "q": "Q4. Is Derasarium free to play?",
         "a": "Yes. Browsing the catalog, playing Solo Practice, creating an account, receiving your 1,000 starter Coins, and receiving automatic monthly Coin top-ups are all completely free."
       },
       {
@@ -917,7 +917,7 @@
       {
         "id": "q33",
         "section": "s07",
-        "q": "Q33. What behaviors are strictly prohibited on Fugluck?",
+        "q": "Q33. What behaviors are strictly prohibited on Derasarium?",
         "a": "The following actions violate our Fair Play Policy and are strictly forbidden:\n• Cheating & Automation: Using bots, scripts, macros, browser extensions, memory editors, or any third-party tool designed to gain an unfair advantage.\n• Multi-Accounting: Creating or operating multiple accounts to farm extra starter/monthly Coins or manipulate tournament brackets.\n• Collusion & Match-Fixing: Intentionally losing, feeding Coins to another account, or coordinating outcomes with other players.\n• Bug Exploitation: Deliberately abusing a technical glitch or unintended behavior instead of reporting it.\n• Harassment & Impersonation: Using offensive usernames, impersonating staff, or harassing other players."
       },
       {
@@ -930,7 +930,7 @@
         "id": "q35",
         "section": "s07",
         "q": "Q35. How do I report a suspected cheater or a game bug?",
-        "a": "Send an email to [support@fugluck.com] with your username, the opponent's username (if applicable), the game title, and the approximate date and time of the match. Every credible report is reviewed against official match records."
+        "a": "Send an email to [support@derasarium.com] with your username, the opponent's username (if applicable), the game title, and the approximate date and time of the match. Every credible report is reviewed against official match records."
       },
       {
         "id": "q36",
@@ -947,19 +947,19 @@
       {
         "id": "q38",
         "section": "s08",
-        "q": "Q38. Which language does Fugluck support?",
-        "a": "Fugluck is available in English (EN)."
+        "q": "Q38. Which language does Derasarium support?",
+        "a": "Derasarium is available in English (EN)."
       },
       {
         "id": "q39",
         "section": "s08",
         "q": "Q39. How can I delete my account or ask about my personal data?",
-        "a": "You can review our Privacy Policy and Terms of Service anytime via the Legal & Policy Index in the site footer. To request account deletion or a data inquiry, email [support@fugluck.com] from your registered email address."
+        "a": "You can review our Privacy Policy and Terms of Service anytime via the Legal & Policy Index in the site footer. To request account deletion or a data inquiry, email [support@derasarium.com] from your registered email address."
       },
       {
         "id": "q40",
         "section": "s09",
-        "q": "Q40. Which browsers and devices work best with Fugluck?",
+        "q": "Q40. Which browsers and devices work best with Derasarium?",
         "a": "For the smoothest frame rates and lowest input latency, use the latest version of Google Chrome, Microsoft Edge, Mozilla Firefox, or Apple Safari on desktop or mobile. Keep your browser updated so graphics acceleration and audio work reliably."
       },
       {
@@ -972,7 +972,7 @@
         "id": "q42",
         "section": "s09",
         "q": "Q42. I found a visual glitch, broken button, or translation typo. Where should I send it?",
-        "a": "We appreciate detailed bug reports! Email [support@fugluck.com] with a short description of what happened, which page or game you were on, your device/browser (for example, 'iPhone Safari' or 'Windows Chrome'), and a screenshot if possible."
+        "a": "We appreciate detailed bug reports! Email [support@derasarium.com] with a short description of what happened, which page or game you were on, your device/browser (for example, 'iPhone Safari' or 'Windows Chrome'), and a screenshot if possible."
       }
     ]
   },
@@ -1127,7 +1127,7 @@
   },
   "footer": {
     "tagline": "Competitive skill games, practice and platform-defined competitions.",
-    "coinsNotice": "Fugluck uses free, non-monetary virtual Coins for casual play and Coins Knockout Tournaments. No real money or cash prizes are active."
+    "coinsNotice": "Derasarium uses free, non-monetary virtual Coins for casual play and Coins Knockout Tournaments. No real money or cash prizes are active."
   },
   "walletUi": {
     "title": "Wallet & Balances",
@@ -1182,7 +1182,7 @@
     "completeBody": "Your password has been successfully updated. You can now log in with your new credentials.",
     "logInNow": "Log In Now",
     "chooseTitle": "Choose New Password",
-    "chooseSubtitle": "Set a strong password or passphrase for your Fugluck account.",
+    "chooseSubtitle": "Set a strong password or passphrase for your Derasarium account.",
     "newPassword": "New Password",
     "confirmPassword": "Confirm New Password",
     "ruleLength": "8 to 128 characters",
@@ -1455,23 +1455,23 @@
   },
   "support": {
     "fabLabel": "Support",
-    "openButtonAria": "Open Fugluck Support Chat",
+    "openButtonAria": "Open Derasarium Support Chat",
     "openSupportChatBtn": "Chat with Support",
     "unreadAria": "{{count}} unread support messages",
-    "chatTitle": "Fugluck Support",
+    "chatTitle": "Derasarium Support",
     "chatSubtitle": "Live support chat",
     "close": "Close support chat",
     "loading": "Loading conversation...",
     "sending": "Sending...",
     "welcomeMessage": "Hi! Need help with your account, a match, Coins, or a tournament? Send us a message below and our team will reply right here.",
     "quickTopicsLabel": "Optional topic",
-    "messagePlaceholder": "Message Fugluck Support...",
+    "messagePlaceholder": "Message Derasarium Support...",
     "sendAria": "Send message",
     "composerHint": "Enter to send · Shift+Enter for new line",
     "youLabel": "You",
-    "staffLabel": "Fugluck Support",
+    "staffLabel": "Derasarium Support",
     "seenReceipt": "Seen",
-    "typingIndicator": "Fugluck Support is typing...",
+    "typingIndicator": "Derasarium Support is typing...",
     "resolvedDivider": "Conversation marked resolved · Send a message anytime to continue",
     "today": "Today",
     "yesterday": "Yesterday",
@@ -1506,7 +1506,7 @@
     "loadError": "Could not load partner portal data. Please try again.",
     "signInRequired": "Please log in with your partner account to view your referral dashboard.",
     "accessRestrictedTitle": "Partner Access Required",
-    "accessRestrictedBody": "This portal is available only to accounts with an active Fugluck partner profile.",
+    "accessRestrictedBody": "This portal is available only to accounts with an active Derasarium partner profile. Contact partners@derasarium.com to inquire about partner access.",
     "backToHome": "Return to Home",
     "shareSectionLabel": "Referral links and promo code",
     "shareLinkLabel": "Shareable Referral Link (?ref)",

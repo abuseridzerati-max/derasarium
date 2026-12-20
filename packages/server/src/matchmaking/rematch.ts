@@ -10,7 +10,7 @@ import {
   type RematchUnavailablePayload,
   type RematchWaitingPayload,
   type TurnMatchSeat,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import type { MatchmakingSocket } from "./socketAuth";
 
 export { REMATCH_OFFER_TTL_MS, REMATCH_POST_MATCH_WINDOW_MS };

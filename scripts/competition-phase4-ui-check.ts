@@ -1,4 +1,4 @@
-// Phase 4 Player-Facing Sandbox Competition Experience & UI Integrity Check for Fugluck
+// Phase 4 Player-Facing Sandbox Competition Experience & UI Integrity Check for Derasarium
 // Verifies Phase 4 requirements plus catalog loading and initialization regressions.
 
 import "./require-disposable-test-database.ts";
@@ -35,7 +35,7 @@ function check(label: string, condition: boolean, detail?: string): void {
 }
 
 async function runPhase4UIChecks(): Promise<void> {
-  console.log("=== Fugluck Competition Economy — Phase 4 UI & Experience Check ===\n");
+  console.log("=== Derasarium Competition Economy — Phase 4 UI & Experience Check ===\n");
 
   const cleanup = await tournamentTestDatabase();
   process.env.ENABLE_KNOCKOUT_TOURNAMENTS = 'false';

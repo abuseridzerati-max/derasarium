@@ -1,5 +1,5 @@
 /*
-  LexiDuel — Original Fugluck Competitive Word Arena Styling
+  LexiDuel — Original Derasarium Competitive Word Arena Styling
   Palette: Obsidian Dark + Electric Cyan (exact) + Vivid Coral-Orange (misplaced) + Deep Slate (absent).
   Engineered with a unified centered shell and container-query square grid so HUD, board, and keyboard
   never overlap or clip on desktop, laptop, or mobile viewports.
@@ -353,7 +353,7 @@
   box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.18);
 }
 
-/* Distinct Fugluck tile evaluation states (non-NYT palette) */
+/* Distinct Derasarium tile evaluation states (non-NYT palette) */
 .ld-tile--correct {
   background: linear-gradient(155deg, #0891b2 0%, #06b6d4 100%);
   border-color: #67e8f9;

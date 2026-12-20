@@ -3,7 +3,7 @@
 // T32c (missing or unknown abortCode returns generic cancelled/refunded text, never raw server reason),
 // T32d (selectFinishedMatchCopy for ABORTED, VOIDED, INTERRUPTED returns en headline + refunded note),
 // T32e (all 8 game.* keys exist in en.json and none is empty).
-import type { MatchLookupResponse } from "@fugluck/shared";
+import type { MatchLookupResponse } from "@derasarium/shared";
 import en from "../packages/client/src/locales/en.json";
 import { selectFinishedMatchCopy, selectResolvedBanner } from "../packages/client/src/matchmaking/matchRouteState.ts";
 

@@ -1,7 +1,7 @@
 // Lightweight Web Audio API Connect 4 sound synthesizer (zero external audio files).
 // Safely guarded for Node / headless test environments.
 
-const MUTE_STORAGE_KEY = "fugluck_connect4_muted";
+const MUTE_STORAGE_KEY = "derasarium_connect4_muted";
 
 class Connect4SoundSynthesizer {
   private ctx: AudioContext | null = null;

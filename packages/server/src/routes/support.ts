@@ -17,7 +17,7 @@ import {
   type SupportSenderRole,
   type SupportStatus,
   type SupportThreadSummary,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { attachSession, requireAuth } from "../auth/middleware";
 import { db } from "../db/client";
 import { supportMessages, supportThreads, users } from "../db/schema";
@@ -157,7 +157,7 @@ supportRouter.get("/chat", supportReadLimiter, async (req, res) => {
     id: m.id,
     threadId: m.threadId,
     senderUserId: m.senderUserId,
-    senderUsername: m.senderRole === "STAFF" ? "Fugluck Support" : (m.senderUsername ?? null),
+    senderUsername: m.senderRole === "STAFF" ? "Derasarium Support" : (m.senderUsername ?? null),
     senderRole: m.senderRole as SupportSenderRole,
     body: m.body,
     createdAt: m.createdAt.toISOString(),
@@ -660,7 +660,7 @@ supportRouter.get("/threads/:id", supportReadLimiter, async (req, res) => {
     id: m.id,
     threadId: m.threadId,
     senderUserId: m.senderUserId,
-    senderUsername: m.senderRole === "STAFF" ? "Fugluck Support" : (m.senderUsername ?? null),
+    senderUsername: m.senderRole === "STAFF" ? "Derasarium Support" : (m.senderUsername ?? null),
     senderRole: m.senderRole as SupportSenderRole,
     body: m.body,
     createdAt: m.createdAt.toISOString(),

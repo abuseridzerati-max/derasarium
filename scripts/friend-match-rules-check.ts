@@ -13,10 +13,10 @@ import {
   validateFriendMatchRules,
   validateFriendMatchStake,
   type FriendMatchRules,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 
 // Force unreachable DB to prove this entire check is strictly DB-free.
-process.env.DATABASE_URL = "postgresql://unused@127.0.0.1:1/fugluck_application_unreachable";
+process.env.DATABASE_URL = "postgresql://unused@127.0.0.1:1/derasarium_application_unreachable";
 process.env.NODE_ENV = "test";
 process.env.APP_ENV = "test";
 process.env.JWT_SECRET = process.env.JWT_SECRET || "local-friend-rules-check-secret";

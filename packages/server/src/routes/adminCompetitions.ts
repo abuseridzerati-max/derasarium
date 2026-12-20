@@ -1,4 +1,4 @@
-// Competition Admin Router (Fugluck Competition Economy — Phase 5)
+// Competition Admin Router (Derasarium Competition Economy — Phase 5)
 // Operational and administrative management interface for the Competition domain.
 // Strictly sandbox GEL — zero real payments.
 
@@ -12,7 +12,7 @@ import {
   type CompetitionTemplate,
   type GameCompetitionEligibility,
   type ISO4217Currency,
-} from "@fugluck/shared";
+} from "@derasarium/shared";
 import { requirePermission } from "../auth/permissions";
 import { db, pool } from "../db/client";
 import { adminAuditLogs, competitionInstances, users } from "../db/schema";

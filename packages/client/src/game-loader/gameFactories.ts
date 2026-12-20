@@ -1,4 +1,4 @@
-import type { GameModuleFactory } from "@fugluck/shared";
+import type { GameModuleFactory } from "@derasarium/shared";
 import { CLIENT_GAME_PLUGINS } from "../games/registry";
 
 /** Derived from `CLIENT_GAME_PLUGINS` for backward compatibility. */

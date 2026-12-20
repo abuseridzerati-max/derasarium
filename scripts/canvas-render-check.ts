@@ -3,7 +3,7 @@
 //
 // Run: npx tsx scripts/canvas-render-check.ts
 
-import { VIRTUAL_VIEWPORT } from "@fugluck/shared";
+import { VIRTUAL_VIEWPORT } from "@derasarium/shared";
 import { SpaceBlasterEngine } from "../games/space-blaster/engine";
 import { CyberHopperEngine } from "../games/cyber-hopper/engine";
 import { StackTowerEngine } from "../games/stack-tower/engine";
