@@ -15,6 +15,7 @@ type GameCardProps = {
   certified?: boolean
   personalBest?: number
   playerRating?: PlayerGameRatingSummary
+  waitingCount?: number
   onOpenCompetitions?: () => void
   loading?: boolean
 }
@@ -28,6 +29,7 @@ export default function GameCard({
   certified,
   personalBest,
   playerRating,
+  waitingCount = 0,
   onOpenCompetitions,
   loading,
 }: GameCardProps) {
@@ -65,6 +67,12 @@ export default function GameCard({
             </span>
           )}
         </div>
+        {waitingCount > 0 && (
+          <span className="ac-waiting-pill ac-game-card__live-badge">
+            <span className="ac-live-dot ac-live-dot--pulse" aria-hidden="true" />
+            <span>{t('lobby.liveShort', { count: waitingCount, defaultValue: `${waitingCount} live` })}</span>
+          </span>
+        )}
       </div>
 
       <div className="ac-game-card__body">

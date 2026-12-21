@@ -242,6 +242,7 @@
     "waitingInGame": "{{count}} waiting in {{game}}",
     "inGameShort": "{{count}} in {{game}}",
     "waitingShort": "{{count}} waiting",
+    "liveShort": "{{count}} live",
     "otherActiveLobbies": "Active lobbies right now:"
   },
   "competition": {
@@ -1057,6 +1058,7 @@
     "colBestScore": "Best Score",
     "colWins": "Wins",
     "recentWinnersTitle": "Recent Tournament Winners",
+    "liveFeed": "Live",
     "recentWinnersEmpty": "No completed Coins tournaments yet — join a bracket to be the first champion!",
     "bracketSizeLabel": "{{count}}-Player",
     "personalBest": "Personal Best",

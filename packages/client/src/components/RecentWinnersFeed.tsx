@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getGameTitle, type RecentTournamentWinner, type RecentWinnersResponse } from '@derasarium/shared'
 import { apiFetch } from '../lib/api'
+import { formatRelativeTime } from '../lib/format'
 import { CoinIcon, TrophyIcon } from './icons'
 
 type RecentWinnersFeedProps = {
@@ -10,31 +11,66 @@ type RecentWinnersFeedProps = {
   hideWhenEmpty?: boolean
 }
 
+const WINNERS_REFRESH_INTERVAL_MS = 45_000
+const RELATIVE_TIME_TICK_MS = 30_000
+
 export default function RecentWinnersFeed({ limit = 8, gameId, hideWhenEmpty = false }: RecentWinnersFeedProps) {
   const { t, i18n } = useTranslation()
   const [winners, setWinners] = useState<RecentTournamentWinner[]>([])
   const [loaded, setLoaded] = useState(false)
+  const [nowMs, setNowMs] = useState(() => Date.now())
 
   useEffect(() => {
     let active = true
+    let inflight: AbortController | null = null
     const fetchLimit = gameId ? Math.max(limit, 25) : limit
-    apiFetch<RecentWinnersResponse>(`/api/competitions/recent-winners?limit=${fetchLimit}`)
-      .then((res) => {
-        if (!active) return
-        const list = Array.isArray(res.winners) ? res.winners : []
-        const scoped = gameId ? list.filter((w) => w.gameId === gameId).slice(0, limit) : list
-        setWinners(scoped)
+
+    function loadWinners(isBackgroundRefresh: boolean) {
+      inflight?.abort()
+      const controller = new AbortController()
+      inflight = controller
+      apiFetch<RecentWinnersResponse>(`/api/competitions/recent-winners?limit=${fetchLimit}`, {
+        signal: controller.signal,
       })
-      .catch(() => {
-        if (active) setWinners([])
-      })
-      .finally(() => {
-        if (active) setLoaded(true)
-      })
+        .then((res) => {
+          if (!active || inflight !== controller) return
+          const list = Array.isArray(res.winners) ? res.winners : []
+          const scoped = gameId ? list.filter((w) => w.gameId === gameId).slice(0, limit) : list
+          setWinners(scoped)
+          setNowMs(Date.now())
+        })
+        .catch(() => {
+          if (!active || inflight !== controller) return
+          if (!isBackgroundRefresh) setWinners([])
+        })
+        .finally(() => {
+          if (inflight === controller) inflight = null
+          if (active && !isBackgroundRefresh) setLoaded(true)
+        })
+    }
+
+    loadWinners(false)
+
+    const refreshInterval = window.setInterval(() => {
+      if (document.hidden || inflight) return
+      loadWinners(true)
+    }, WINNERS_REFRESH_INTERVAL_MS)
+
     return () => {
       active = false
+      window.clearInterval(refreshInterval)
+      inflight?.abort()
+      inflight = null
     }
   }, [limit, gameId])
+
+  useEffect(() => {
+    if (winners.length === 0) return
+    const tick = window.setInterval(() => {
+      setNowMs(Date.now())
+    }, RELATIVE_TIME_TICK_MS)
+    return () => window.clearInterval(tick)
+  }, [winners.length])
 
   if (hideWhenEmpty && (!loaded || winners.length === 0)) {
     return null
@@ -54,6 +90,10 @@ export default function RecentWinnersFeed({ limit = 8, gameId, hideWhenEmpty = f
             {t('leaderboards.recentWinnersTitle', { defaultValue: 'Recent Tournament Winners' })}
           </h2>
         </div>
+        <span className="ac-live-pill">
+          <span className="ac-live-dot ac-live-dot--pulse" aria-hidden="true" />
+          <span>{t('leaderboards.liveFeed', { defaultValue: 'Live' })}</span>
+        </span>
       </div>
 
       {!loaded ? (
@@ -66,21 +106,25 @@ export default function RecentWinnersFeed({ limit = 8, gameId, hideWhenEmpty = f
         </p>
       ) : (
         <div className="ac-winners-feed__strip">
-          {winners.map((winner, idx) => (
-            <div key={`${winner.username}-${winner.completedAt}-${idx}`} className="ac-winner-chip">
-              <div className="ac-winner-chip__top">
-                <strong className="ac-winner-chip__name">{winner.username}</strong>
-                <span className="ac-winner-chip__prize">
-                  <CoinIcon size={12} />+{winner.prizeCoins.toLocaleString(locale)}
-                </span>
+          {winners.map((winner, idx) => {
+            const relativeAge = formatRelativeTime(winner.completedAt, nowMs)
+            return (
+              <div key={`${winner.username}-${winner.completedAt}-${idx}`} className="ac-winner-chip">
+                <div className="ac-winner-chip__top">
+                  <strong className="ac-winner-chip__name">{winner.username}</strong>
+                  <span className="ac-winner-chip__prize">
+                    <CoinIcon size={12} />+{winner.prizeCoins.toLocaleString(locale)}
+                  </span>
+                </div>
+                <div className="ac-winner-chip__meta">
+                  <span>{getGameTitle(winner.gameId)}</span>
+                  <span>·</span>
+                  <span>{t('leaderboards.bracketSizeLabel', { count: winner.bracketSize, defaultValue: `${winner.bracketSize}-Player` })}</span>
+                  {relativeAge && <span className="ac-winner-chip__time">{relativeAge}</span>}
+                </div>
               </div>
-              <div className="ac-winner-chip__meta">
-                <span>{getGameTitle(winner.gameId)}</span>
-                <span>·</span>
-                <span>{t('leaderboards.bracketSizeLabel', { count: winner.bracketSize, defaultValue: `${winner.bracketSize}-Player` })}</span>
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </section>

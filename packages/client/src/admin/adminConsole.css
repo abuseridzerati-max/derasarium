@@ -191,11 +191,6 @@
   .admin-support-typing-dots span {
     animation: none;
   }
-  .admin-analytics-seg-btn,
-  .admin-analytics-copy-btn,
-  .admin-analytics-refresh-btn {
-    transition: none;
-  }
 }
 
 /* Admin Per-Game Funnel Analytics & Weekly Review (obsidian/slate/emerald/gold, zero purple/pink) */
@@ -206,21 +201,24 @@
 .admin-analytics-subtitle { margin: 4px 0 0; font-size: 12px; color: #8b9bb4; }
 .admin-analytics-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .admin-analytics-segmented { display: inline-flex; background: #070a10; border: 1px solid #222d42; border-radius: 8px; padding: 3px; gap: 3px; }
-.admin-analytics-seg-btn { border: 1px solid transparent; border-radius: 6px; background: transparent; color: #8b9bb4; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+.admin-analytics-seg-btn { border: 1px solid transparent; border-radius: 6px; background: transparent; color: #8b9bb4; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer; transition: background var(--transition-fast, 140ms cubic-bezier(0.16, 1, 0.3, 1)), color var(--transition-fast, 140ms cubic-bezier(0.16, 1, 0.3, 1)), transform var(--transition-fast, 140ms cubic-bezier(0.16, 1, 0.3, 1)); }
 .admin-analytics-seg-btn:hover:not(:disabled) { color: #f3f6fc; background: #151d2e; }
+.admin-analytics-seg-btn:active:not(:disabled) { transform: scale(0.975); }
 .admin-analytics-seg-btn.is-active { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.45); color: #34d399; font-weight: 700; }
-.admin-analytics-copy-btn { border: 1px solid #10b981; border-radius: 7px; background: #10b981; color: #04130d; padding: 8px 14px; font-size: 12px; font-weight: 800; cursor: pointer; transition: background 0.15s ease; }
+.admin-analytics-copy-btn { border: 1px solid #10b981; border-radius: 7px; background: #10b981; color: #04130d; padding: 8px 14px; font-size: 12px; font-weight: 800; cursor: pointer; transition: background var(--transition-fast, 140ms cubic-bezier(0.16, 1, 0.3, 1)), transform var(--transition-fast, 140ms cubic-bezier(0.16, 1, 0.3, 1)); }
 .admin-analytics-copy-btn:hover:not(:disabled) { background: #34d399; }
+.admin-analytics-copy-btn:active:not(:disabled) { transform: scale(0.985); }
 .admin-analytics-copy-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.admin-analytics-refresh-btn { border: 1px solid #334361; border-radius: 7px; background: #151d2e; color: #f3f6fc; padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer; transition: background 0.15s ease; }
+.admin-analytics-refresh-btn { border: 1px solid #334361; border-radius: 7px; background: #151d2e; color: #f3f6fc; padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer; transition: background var(--transition-fast, 140ms cubic-bezier(0.16, 1, 0.3, 1)), transform var(--transition-fast, 140ms cubic-bezier(0.16, 1, 0.3, 1)); }
 .admin-analytics-refresh-btn:hover:not(:disabled) { background: #1e293b; }
+.admin-analytics-refresh-btn:active:not(:disabled) { transform: scale(0.985); }
 .admin-analytics-refresh-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .admin-analytics-empty { padding: 32px 18px; border-radius: 10px; background: #0e1420; border: 1px solid #222d42; color: #8b9bb4; text-align: center; font-size: 13px; }
 
-.admin-analytics-rule-card { background: #0e1420; border: 1px solid #222d42; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
-.admin-analytics-rule-card--pass { border-color: rgba(16, 185, 129, 0.55); background: linear-gradient(180deg, rgba(16, 185, 129, 0.08), #0e1420 75%); }
-.admin-analytics-rule-card--miss { border-color: rgba(239, 68, 68, 0.45); background: linear-gradient(180deg, rgba(239, 68, 68, 0.07), #0e1420 75%); }
-.admin-analytics-rule-card--in_progress { border-color: rgba(245, 158, 11, 0.45); background: linear-gradient(180deg, rgba(245, 158, 11, 0.07), #0e1420 75%); }
+.admin-analytics-rule-card { background: #0e1420; border: 1px solid #222d42; border-radius: 10px; box-shadow: var(--shadow-card-inset, inset 0 1px 0 rgba(255, 255, 255, 0.04)); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.admin-analytics-rule-card--pass { border-color: rgba(16, 185, 129, 0.48); background: color-mix(in srgb, #10b981 7%, #0e1420); }
+.admin-analytics-rule-card--miss { border-color: rgba(239, 68, 68, 0.44); background: color-mix(in srgb, #ef4444 7%, #0e1420); }
+.admin-analytics-rule-card--in_progress { border-color: rgba(245, 158, 11, 0.44); background: color-mix(in srgb, #f59e0b 7%, #0e1420); }
 .admin-analytics-rule-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
 .admin-analytics-rule-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .admin-analytics-rule-date { font-size: 13px; color: #cbd5e1; }
@@ -273,3 +271,16 @@
 .admin-analytics-row-badge--progress { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fbbf24; }
 .admin-analytics-row-badge--miss { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4); color: #f87171; }
 .admin-analytics-row-badge--muted { background: #151d2e; border-color: #222d42; color: #8b9bb4; }
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-analytics-seg-btn,
+  .admin-analytics-copy-btn,
+  .admin-analytics-refresh-btn {
+    transition: none;
+  }
+  .admin-analytics-seg-btn:active:not(:disabled),
+  .admin-analytics-copy-btn:active:not(:disabled),
+  .admin-analytics-refresh-btn:active:not(:disabled) {
+    transform: none;
+  }
+}

@@ -229,16 +229,29 @@ export default function CompetitionCatalog({ gameId, currency = 'GEL', onClose, 
                     const tierKey = getTierTitleKey(view.capacity)
                     const tierLabel = tierKey ? t(tierKey, { defaultValue: getTierFallback(view.capacity) }) : getTierFallback(view.capacity)
                     const statusKey = available ? publicCompetitionStatus(view.status, view.joined, view.capacity) : 'unavailable'
+                    const isFilling = view.joined > 0 && statusKey === 'open'
+                    const statusModifier =
+                      isFilling
+                        ? 'is-filling'
+                        : statusKey === 'open'
+                          ? 'is-open'
+                          : statusKey === 'live'
+                            ? 'is-live'
+                            : statusKey === 'starting'
+                              ? 'is-waiting'
+                              : statusKey === 'full'
+                                ? 'is-full'
+                                : 'is-unavailable'
 
                     return (
                       <article
                         key={template.id}
-                        className={`competition-tier-card${room?.viewerJoined ? ' is-joined' : ''}`}
+                        className={`competition-tier-card${room?.viewerJoined ? ' is-joined' : ''}${isFilling ? ' is-filling' : ''}`}
                         aria-label={`${view.gameName} ${tierLabel}, ${t('competition.entry')} ${view.isFree ? t('competition.free') : formatCompetitionMoney(view.entryMinor, view.currency)}, ${t('competition.prize')} ${formatCompetitionMoney(view.prizeMinor, view.currency)}`}
                       >
                         <div className="competition-tier-card__top">
                           <span className="competition-tier-badge">{tierLabel}</span>
-                          <span className="competition-status">{t(`competition.status.${statusKey}`)}</span>
+                          <span className={`competition-status ${statusModifier}`}>{t(`competition.status.${statusKey}`)}</span>
                         </div>
 
                         {template.currency !== 'COINS' && (view.isFree || view.isPromo) && (

@@ -43,7 +43,7 @@ All public client surfaces inherit these tokens (imported after `@derasarium/the
 - **Radii:** `--radius-xs: 6px`, `--radius-sm: 8px`, `--radius-md: 12px`, `--radius-lg: 16px`, `--radius-xl: 20px`, `--radius-full: 9999px`.
 - **Elevation & focus:** `--shadow-sm`, `--shadow-elevate`, `--shadow-elevate-hover`, `--glow-primary`, `--focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-primary)`.
 - **Layout:** `--container-max: 1280px`, `--container-narrow: 760px`, `--container-gutter: clamp(1rem, 3vw, 2rem)`, `--navbar-height: 64px`, plus `--safe-top/right/bottom/left` env insets.
-- **Motion:** `--transition-fast: 140ms cubic-bezier(0.2, 0, 0, 1)`, `--transition-normal: 220ms cubic-bezier(0.2, 0, 0, 1)`.
+- **Motion:** `--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1)`, `--ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1)`, `--ease-in-quick: cubic-bezier(0.4, 0, 1, 1)`, `--transition-fast: 140ms cubic-bezier(0.16, 1, 0.3, 1)`, `--transition-normal: 220ms cubic-bezier(0.16, 1, 0.3, 1)`, `--transition-slow: 320ms cubic-bezier(0.16, 1, 0.3, 1)`.
 
 ## 3. Typography (`packages/client/index.html`)
 Loaded Google Fonts: `Space Grotesk` (`600, 700`), `Inter` (`400, 500, 600, 700`), `JetBrains Mono` (`500, 700`).

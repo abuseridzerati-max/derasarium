@@ -230,18 +230,17 @@ export default function FriendsPage({
 
       {inviteFor && (
         <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'color-mix(in srgb, var(--color-bg) 70%, transparent)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 40,
-          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('friends.inviteUserModalTitle', { username: inviteFor.username })}
+          className="ac-modal-backdrop"
           onClick={() => setInviteFor(null)}
         >
-          <div className="ac-panel" style={{ minWidth: 300, padding: 'var(--space-5)' }} onClick={(e) => e.stopPropagation()}>
+          <div
+            className="ac-panel ac-modal-panel"
+            style={{ maxWidth: 400, padding: 'var(--space-5)', boxShadow: 'var(--shadow-elevate-hover)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
             <h2 style={{ margin: '0 0 var(--space-4)' }}>
               {t('friends.inviteUserModalTitle', { username: inviteFor.username })}
             </h2>

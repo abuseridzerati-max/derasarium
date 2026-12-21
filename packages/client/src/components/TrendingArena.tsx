@@ -4,8 +4,9 @@ import { CLIENT_GAME_PLUGIN_LIST } from '../games/registry'
 import { engineLabel } from '../lib/format'
 import { usePersonalBests } from '../lib/usePersonalBests'
 import { usePlayerRatings } from '../lib/usePlayerRatings'
+import { useLobbyCounts } from '../matchmaking/useLobbyCounts'
 import GameCard from './GameCard'
-import { GamepadIcon, SearchIcon, TrophyIcon } from './icons'
+import { CloseIcon, GamepadIcon, SearchIcon, TrophyIcon } from './icons'
 
 type TrendingArenaProps = {
   onOpenCompetitions: (id: string, title: string) => void
@@ -29,6 +30,7 @@ export default function TrendingArena({
   const { t } = useTranslation()
   const { bests } = usePersonalBests()
   const { ratings } = usePlayerRatings()
+  const { counts } = useLobbyCounts()
 
   const trimmedQuery = searchQuery.trim().toLowerCase()
 
@@ -98,7 +100,7 @@ export default function TrendingArena({
                   title={t('common.clearSearch', { defaultValue: 'Clear search' })}
                   aria-label={t('common.clearSearch', { defaultValue: 'Clear search' })}
                 >
-                  ✕
+                  <CloseIcon size={12} />
                 </button>
               )}
             </label>
@@ -169,6 +171,7 @@ export default function TrendingArena({
                     certified
                     personalBest={bests[manifest.id]}
                     playerRating={ratings[manifest.id]}
+                    waitingCount={counts[manifest.id] ?? 0}
                     loading={loadingGameId === manifest.id}
                     onOpenCompetitions={() => onOpenCompetitions(manifest.id, manifest.title)}
                   />
@@ -200,6 +203,7 @@ export default function TrendingArena({
                     thumbnailKey={manifest.thumbnail}
                     personalBest={bests[manifest.id]}
                     playerRating={ratings[manifest.id]}
+                    waitingCount={counts[manifest.id] ?? 0}
                     loading={loadingGameId === manifest.id}
                     onOpenCompetitions={() => onOpenCompetitions(manifest.id, manifest.title)}
                   />

@@ -4,6 +4,7 @@ import { getGameTitle, type QueueStateEntry } from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import { buildLobbyCountSummaryItems, pickSwitchLobbyStake } from '../matchmaking/lobbyState'
 import { useLobbyCounts } from '../matchmaking/useLobbyCounts'
+import { BoltIcon, CloseIcon, PlayIcon } from './icons'
 import { RatingBadge } from './RatingBadge'
 
 type LiveQueueListProps = {
@@ -90,75 +91,21 @@ export default function LiveQueueList({ onFindOpponent, onOpenCompetitions }: Li
 
   return (
     <section
-      className={`ac-panel ac-lobby${isIdle ? ' ac-lobby--idle' : ''}`}
+      className={`ac-panel ac-lobby${isIdle ? ' ac-lobby--idle' : ''}${error ? ' has-error' : ''}`}
       aria-label={t('lobby.title', { defaultValue: 'Live Matchmaking Lobby' })}
-      style={{
-        padding: isIdle ? '12px 14px' : 'var(--space-5)',
-        marginBottom: 'var(--space-4)',
-        background: 'var(--color-surface)',
-        border: '1px solid var(--color-border)',
-        borderRadius: isIdle ? 'var(--radius-md)' : 'var(--radius-lg)',
-        position: 'relative',
-        overflow: 'hidden',
-      }}
     >
       {/* Header Bar */}
-      <div
-        className="ac-lobby__header"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 'var(--space-2)',
-          marginBottom: isIdle && !error ? 0 : 'var(--space-4)',
-          userSelect: 'none',
-        }}
-      >
-        <div className="ac-lobby__title-group" style={{ display: 'flex', alignItems: 'center', gap: isIdle ? '8px' : 'var(--space-3)', minWidth: 0 }}>
-          <div
-            className="ac-lobby__icon"
-            style={{
-              width: isIdle ? '24px' : '36px',
-              height: isIdle ? '24px' : '36px',
-              borderRadius: 'var(--radius-xs)',
-              background: 'var(--color-primary-subtle)',
-              border: '1px solid var(--color-primary-border)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: isIdle ? '12px' : '16px',
-              color: 'var(--color-primary-hover)',
-              flexShrink: 0,
-            }}
-          >
-            ⚡
+      <div className="ac-lobby__header">
+        <div className="ac-lobby__title-group">
+          <div className="ac-lobby__icon" aria-hidden="true">
+            <BoltIcon size={isIdle ? 13 : 16} />
           </div>
-          <div style={{ minWidth: 0 }}>
-            <h2
-              className="ac-lobby__title"
-              style={{
-                margin: 0,
-                fontSize: isIdle ? 'var(--font-size-sm, 0.875rem)' : 'var(--font-size-lg, 1.25rem)',
-                fontWeight: 'var(--font-weight-bold, 700)',
-                color: 'var(--color-text)',
-                letterSpacing: '-0.01em',
-                whiteSpace: isIdle ? 'nowrap' : undefined,
-                overflow: isIdle ? 'hidden' : undefined,
-                textOverflow: isIdle ? 'ellipsis' : undefined,
-              }}
-            >
+          <div className="ac-lobby__heading-copy">
+            <h2 className="ac-lobby__title">
               {t('lobby.title', { defaultValue: 'Live Matchmaking Lobby' })}
             </h2>
             {!isIdle && (
-              <p
-                className="ac-lobby__subtitle"
-                style={{
-                  margin: '2px 0 0 0',
-                  fontSize: 'var(--font-size-xs, 0.75rem)',
-                  color: 'var(--color-text-muted)',
-                }}
-              >
+              <p className="ac-lobby__subtitle">
                 {t('lobby.subtitle', {
                   defaultValue: 'Real-time arena queue — click Match to instantly join and play',
                 })}
@@ -168,33 +115,12 @@ export default function LiveQueueList({ onFindOpponent, onOpenCompetitions }: Li
         </div>
 
         <div
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            flexShrink: 0,
-            background: totalWaiting > 0 ? 'rgba(16, 185, 129, 0.14)' : 'rgba(255, 255, 255, 0.04)',
-            border: totalWaiting > 0 ? '1px solid rgba(16, 185, 129, 0.42)' : '1px solid var(--color-border)',
-            color: totalWaiting > 0 ? 'var(--color-primary-hover)' : 'var(--color-text-muted)',
-            padding: '3px 10px',
-            borderRadius: 'var(--radius-full, 9999px)',
-            fontSize: 'var(--font-size-xs, 0.75rem)',
-            fontFamily: 'var(--font-mono)',
-            fontVariantNumeric: 'tabular-nums',
-            fontWeight: 'var(--font-weight-bold, 700)',
-            whiteSpace: 'nowrap',
-          }}
+          className={`ac-lobby__total-badge${totalWaiting > 0 ? ' is-active' : ''}`}
           data-testid="live-lobby-total-badge"
         >
           <span
-            style={{
-              display: 'inline-block',
-              width: '8px',
-              height: '8px',
-              borderRadius: '50%',
-              background: totalWaiting > 0 ? 'var(--color-primary)' : 'var(--color-text-muted)',
-              boxShadow: totalWaiting > 0 ? '0 0 8px rgba(16, 185, 129, 0.75)' : 'none',
-            }}
+            className={`ac-live-dot${totalWaiting > 0 ? ' ac-live-dot--pulse' : ' ac-live-dot--idle'}`}
+            aria-hidden="true"
           />
           <span>
             {totalWaiting === 0
@@ -247,53 +173,22 @@ export default function LiveQueueList({ onFindOpponent, onOpenCompetitions }: Li
 
       {/* Error / Alert Banner */}
       {error && (
-        <div
-          role="alert"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 'var(--space-3)',
-            background: 'rgba(248, 113, 113, 0.12)',
-            border: '1px solid rgba(248, 113, 113, 0.3)',
-            color: 'var(--color-danger, #f87171)',
-            padding: 'var(--space-3) var(--space-4)',
-            borderRadius: 'var(--radius-md, 12px)',
-            marginTop: 'var(--space-3)',
-            marginBottom: 'var(--space-3)',
-            fontSize: 'var(--font-size-sm, 0.875rem)',
-          }}
-        >
+        <div role="alert" className="ac-lobby__error">
           <span>{error}</span>
           <button
             type="button"
+            className="ac-lobby__error-close"
             onClick={() => setError(null)}
             aria-label={t('common.close', { defaultValue: 'Close' })}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--color-danger, #f87171)',
-              cursor: 'pointer',
-              fontSize: '16px',
-              lineHeight: 1,
-              padding: '2px 6px',
-            }}
           >
-            ✕
+            <CloseIcon size={14} />
           </button>
         </div>
       )}
 
-      {/* Live Queue Cards */}
+      {/* Live Queue Entries */}
       {entries.length === 0 ? null : (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-            gap: 'var(--space-3)',
-            marginTop: 'var(--space-4)',
-          }}
-        >
+        <div className="ac-lobby__grid">
           {entries.map((entry) => {
             const isSelf = user?.id === entry.userId
             const gameTitle = getGameTitle(entry.gameId)
@@ -301,58 +196,17 @@ export default function LiveQueueList({ onFindOpponent, onOpenCompetitions }: Li
             return (
               <div
                 key={entry.socketId}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 'var(--space-3)',
-                  background: 'var(--color-surface-raised)',
-                  border: isSelf ? '1px solid var(--color-primary-border)' : '1px solid var(--color-border)',
-                  borderRadius: 'var(--radius-md, 12px)',
-                  padding: 'var(--space-3) var(--space-4)',
-                  transition: 'border-color var(--transition-fast, 120ms), box-shadow var(--transition-fast, 120ms)',
-                  position: 'relative',
-                }}
+                className={`ac-lobby__entry${isSelf ? ' ac-lobby__entry--self' : ''}`}
               >
                 {/* Player & Game Info */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', minWidth: 0 }}>
-                  <div
-                    style={{
-                      width: '40px',
-                      height: '40px',
-                      borderRadius: '50%',
-                      background: isSelf
-                        ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
-                        : 'linear-gradient(135deg, rgba(16, 185, 129, 0.28) 0%, rgba(56, 189, 248, 0.28) 100%)',
-                      border: isSelf ? '2px solid var(--color-primary-hover)' : '1px solid var(--color-border)',
-                      color: '#ffffff',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontWeight: 'var(--font-weight-bold, 700)',
-                      fontSize: 'var(--font-size-sm, 0.875rem)',
-                      flexShrink: 0,
-                      userSelect: 'none',
-                    }}
-                  >
+                <div className="ac-lobby__player">
+                  <div className={`ac-lobby__avatar${isSelf ? ' ac-lobby__avatar--self' : ''}`}>
                     {entry.username ? entry.username.slice(0, 2).toUpperCase() : '??'}
                   </div>
 
-                  <div style={{ minWidth: 0 }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        fontWeight: 'var(--font-weight-bold, 700)',
-                        fontSize: 'var(--font-size-sm, 0.875rem)',
-                        color: 'var(--color-text)',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{entry.username}</span>
+                  <div className="ac-lobby__identity">
+                    <div className="ac-lobby__name-row">
+                      <span className="ac-lobby__name">{entry.username}</span>
                       {typeof entry.rating === 'number' && (
                         <RatingBadge
                           rating={entry.rating}
@@ -362,35 +216,16 @@ export default function LiveQueueList({ onFindOpponent, onOpenCompetitions }: Li
                         />
                       )}
                       {isSelf && (
-                        <span
-                          style={{
-                            fontSize: 'var(--font-size-xs, 0.75rem)',
-                            color: 'var(--color-primary-hover)',
-                            fontWeight: 'var(--font-weight-medium, 500)',
-                            userSelect: 'none',
-                          }}
-                        >
+                        <span className="ac-lobby__you">
                           {t('lobby.you', { defaultValue: '(You)' })}
                         </span>
                       )}
                     </div>
 
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        fontSize: 'var(--font-size-xs, 0.75rem)',
-                        color: 'var(--color-text-muted)',
-                        marginTop: '2px',
-                        userSelect: 'none',
-                      }}
-                    >
-                      <span style={{ color: 'var(--color-text)', fontWeight: 'var(--font-weight-medium, 500)' }}>
-                        {gameTitle}
-                      </span>
+                    <div className="ac-lobby__meta">
+                      <span className="ac-lobby__game">{gameTitle}</span>
                       <span>·</span>
-                      <span style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}>
+                      <span className="ac-lobby__timer">
                         {t('lobby.searching', { time: formatTime(entry.queuedAt) })}
                       </span>
                     </div>
@@ -398,33 +233,9 @@ export default function LiveQueueList({ onFindOpponent, onOpenCompetitions }: Li
                 </div>
 
                 {/* Stake Pill & Primary Action */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexShrink: 0 }}>
+                <div className="ac-lobby__right">
                   <span
-                    style={{
-                      padding: '3px 8px',
-                      borderRadius: 'var(--radius-full, 9999px)',
-                      fontSize: 'var(--font-size-xs, 0.75rem)',
-                      fontFamily: 'var(--font-mono)',
-                      fontVariantNumeric: 'tabular-nums',
-                      fontWeight: 'var(--font-weight-bold, 700)',
-                      userSelect: 'none',
-                      background:
-                        entry.stake === 0
-                          ? 'rgba(148, 163, 184, 0.12)'
-                          : entry.currency === 'COINS'
-                          ? 'rgba(251, 191, 36, 0.12)'
-                          : 'rgba(56, 189, 248, 0.12)',
-                      border:
-                        entry.stake === 0
-                          ? '1px solid rgba(148, 163, 184, 0.25)'
-                          : entry.currency === 'COINS'
-                          ? '1px solid rgba(251, 191, 36, 0.25)'
-                          : '1px solid rgba(56, 189, 248, 0.25)',
-                      color:
-                        entry.stake === 0
-                          ? '#94a3b8'
-                          : 'var(--color-secondary, #fbbf24)',
-                    }}
+                    className={`ac-lobby__stake${entry.stake > 0 ? ' ac-lobby__stake--coins' : ''}`}
                   >
                     {entry.stake === 0
                       ? t('lobby.freePlay', { defaultValue: 'Free Play' })
@@ -434,28 +245,14 @@ export default function LiveQueueList({ onFindOpponent, onOpenCompetitions }: Li
                   {!isSelf ? (
                     <button
                       type="button"
-                      className="ac-btn ac-btn--primary"
-                      style={{
-                        padding: '4px 12px',
-                        fontSize: 'var(--font-size-xs, 0.75rem)',
-                        fontWeight: 'var(--font-weight-bold, 700)',
-                        height: '30px',
-                        userSelect: 'none',
-                      }}
+                      className="ac-btn ac-btn--primary ac-lobby__match-btn"
                       onClick={() => handleDirectMatch(entry)}
                     >
-                      ▶ {t('lobby.matchBtn', { defaultValue: 'Match' })}
+                      <PlayIcon size={11} />
+                      <span>{t('lobby.matchBtn', { defaultValue: 'Match' })}</span>
                     </button>
                   ) : (
-                    <span
-                      style={{
-                        fontSize: 'var(--font-size-xs, 0.75rem)',
-                        color: 'var(--color-primary-hover)',
-                        fontWeight: 'var(--font-weight-medium, 500)',
-                        padding: '4px 8px',
-                        userSelect: 'none',
-                      }}
-                    >
+                    <span className="ac-lobby__waiting-text">
                       {t('lobby.waitingOpponent', { defaultValue: 'Waiting…' })}
                     </span>
                   )}

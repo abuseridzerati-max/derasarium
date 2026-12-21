@@ -11,7 +11,7 @@ import {
 } from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import AuthModal from './AuthModal'
-import { CoinIcon, GamepadIcon, LinkIcon, TrophyIcon } from './icons'
+import { CloseIcon, CoinIcon, GamepadIcon, LinkIcon, TrophyIcon } from './icons'
 
 export type FriendMatchLaunchConfig = {
   stake: number
@@ -138,7 +138,7 @@ export default function LaunchModal({
               style={{ minWidth: 44, minHeight: 44, padding: 0, flexShrink: 0 }}
               aria-label={t('common.close', { defaultValue: 'Close' })}
             >
-              ✕
+              <CloseIcon size={16} />
             </button>
           </div>
 

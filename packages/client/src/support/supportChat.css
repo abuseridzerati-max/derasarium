@@ -29,6 +29,10 @@
   transform: translateY(-1px);
 }
 
+.ac-support-fab:active {
+  transform: scale(0.975);
+}
+
 .ac-support-fab:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
@@ -56,6 +60,17 @@
   line-height: 1;
 }
 
+@keyframes ac-sheet-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 /* Docked bottom-right floating live chat window on desktop (> 600px) — no blocking backdrop */
 .ac-support-chat {
   position: fixed;
@@ -72,6 +87,8 @@
   flex-direction: column;
   overflow: hidden;
   box-shadow: var(--shadow-elevate-hover);
+  transform-origin: bottom right;
+  animation: ac-sheet-enter 220ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
 }
 
 .ac-support-chat__header {
@@ -127,11 +144,23 @@
 }
 
 .ac-support-chat__online-dot {
+  position: relative;
   width: 7px;
   height: 7px;
   border-radius: var(--radius-full);
   background: var(--color-primary);
   flex-shrink: 0;
+}
+
+.ac-support-chat__online-dot::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  border: 1.5px solid var(--color-primary);
+  opacity: 0;
+  pointer-events: none;
+  animation: ac-live-pulse 2.2s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) infinite;
 }
 
 .ac-support-chat__close {
@@ -510,11 +539,15 @@
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background var(--transition-fast), opacity var(--transition-fast);
+  transition: background var(--transition-fast), opacity var(--transition-fast), transform var(--transition-fast);
 }
 
 .ac-support-composer__send:hover:not(:disabled) {
   background: var(--color-primary-hover);
+}
+
+.ac-support-composer__send:active:not(:disabled) {
+  transform: scale(0.95);
 }
 
 .ac-support-composer__send:disabled {
@@ -566,8 +599,19 @@
     transition: none;
   }
 
-  .ac-support-fab:hover {
+  .ac-support-fab:hover,
+  .ac-support-fab:active,
+  .ac-support-composer__send:active:not(:disabled) {
     transform: none;
+  }
+
+  .ac-support-chat {
+    animation: none;
+  }
+
+  .ac-support-chat__online-dot::after {
+    animation: none;
+    display: none;
   }
 
   .ac-support-typing-dots span {

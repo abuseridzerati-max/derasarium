@@ -395,6 +395,7 @@ export default function PrivateTournamentPage({
             ) : (
               <>
                 <div className="private-tourn-live-bar">
+                  <span className="ac-live-dot ac-live-dot--pulse" aria-hidden="true" />
                   <span className="competition-spinner competition-spinner--sm" aria-hidden="true" />
                   <span>
                     {lobbyStatus && lobbyStatus.startsWith('errors.')

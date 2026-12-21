@@ -10,7 +10,7 @@ import { useAuth } from '../auth/AuthContext'
 import { ApiError } from '../lib/api'
 import { readCapturedReferralCode } from '../lib/referralAttribution'
 import { isTurnstileConfigured } from '../lib/turnstile'
-import { CheckIcon, CoinIcon, EyeIcon, EyeOffIcon } from './icons'
+import { CheckIcon, CloseIcon, CoinIcon, EyeIcon, EyeOffIcon } from './icons'
 import TurnstileWidget from './TurnstileWidget'
 
 type AuthModalMode = 'login' | 'signup' | 'forgot-password'
@@ -365,7 +365,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                 className="ac-btn ac-btn--ghost"
                 style={{ padding: 0, minWidth: 44, minHeight: 44, flexShrink: 0 }}
               >
-                ×
+                <CloseIcon size={16} />
               </button>
             </div>
             <p className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', margin: '0 0 var(--space-4)' }}>
@@ -431,7 +431,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                 className="ac-btn ac-btn--ghost"
                 style={{ padding: 0, minWidth: 44, minHeight: 44, flexShrink: 0 }}
               >
-                ×
+                <CloseIcon size={16} />
               </button>
             </div>
 

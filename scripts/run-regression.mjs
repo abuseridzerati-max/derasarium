@@ -13,7 +13,7 @@ const readOnlyChecks = new Set([
   'brand-invariant-check.ts',
   'canvas-render-check.ts', 'cloudflare-turnstile-analytics-check.ts', 'competition-phase1-domain-check.ts', 'competition-socket-session-check.ts',
   'cors-audit-check.ts', 'determinism-check.ts', 'environment-safety-check.ts', 'file-upload-audit-check.ts',
-  'friend-match-rules-check.ts', 'game-module-lifecycle-check.ts', 'game-plugin-contract-check.ts', 'i18n-check.ts', 'input-validation-check.ts',
+  'friend-match-rules-check.ts', 'game-module-lifecycle-check.ts', 'game-plugin-contract-check.ts', 'i18n-check.ts', 'impeccable-ui-polish-check.ts', 'input-validation-check.ts',
   'match-history-pagination-check.ts', 'matchmaking-liquidity-check.ts',
   'password-policy-check.ts', 'password-security-check.ts', 'partner-referrals-check.ts', 'phase2-visual-invariants-check.ts', 'private-tournaments-check.ts', 'proxy-rate-limit-check.ts',
   'rate-limit-check.ts', 'ratings-check.ts', 'registration-verification-check.ts', 'regression-runner-check.ts',

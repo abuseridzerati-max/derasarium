@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { CompetitionTemplate } from '@derasarium/shared'
 import { competitionResult, moneyLabel, type PlayerCompetition } from '../lib/competitionPresentation'
 import { getClientGamePlugin } from '../games/registry'
+import { CloseIcon } from './icons'
 
 function formatCompetitionMoney(minor: number, currency = 'GEL'): string {
   if (currency === 'COINS') {
@@ -15,6 +16,7 @@ export function CompetitionPlayerSlots({ joined, capacity }: { joined: number; c
   const { t } = useTranslation()
   const safeCap = Math.max(1, capacity)
   const pct = Math.min(100, Math.max(0, Math.round((joined / safeCap) * 100)))
+  const isFilling = joined > 0 && joined < capacity
   return <div className="competition-players" aria-label={t('competition.playersCount', { joined, capacity })}>
     <div className="competition-progress-row">
       <span className="competition-progress-label">{t('competition.players')}</span>
@@ -28,7 +30,7 @@ export function CompetitionPlayerSlots({ joined, capacity }: { joined: number; c
       aria-valuemax={capacity}
       aria-label={t('competition.playersCount', { joined, capacity })}
     >
-      <div className="competition-progress-fill" style={{ width: `${pct}%` }} />
+      <div className={`competition-progress-fill${isFilling ? ' is-filling' : ''}`} style={{ width: `${pct}%` }} />
     </div>
   </div>
 }
@@ -53,7 +55,7 @@ export function CompetitionDialog({ title, onClose, children }: { title: string;
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus() }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
   }}>
-    <div className="competition-dialog-heading"><h2>{title}</h2><button type="button" className="ac-btn ac-btn--ghost" aria-label={t('common.close')} onClick={onClose}>×</button></div>{children}
+    <div className="competition-dialog-heading"><h2>{title}</h2><button type="button" className="ac-btn ac-btn--ghost" aria-label={t('common.close')} onClick={onClose}><CloseIcon size={16} /></button></div>{children}
   </dialog>
 }
 export function CompetitionRules({ template, defaultOpen = false }: { template: CompetitionTemplate; defaultOpen?: boolean }) {

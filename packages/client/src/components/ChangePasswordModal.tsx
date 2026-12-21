@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { evaluatePasswordRequirements, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
-import { EyeIcon, EyeOffIcon } from './icons'
+import { CloseIcon, EyeIcon, EyeOffIcon } from './icons'
 
 type ChangePasswordModalProps = {
   isOpen: boolean
@@ -110,7 +110,7 @@ export default function ChangePasswordModal({ isOpen, onClose }: ChangePasswordM
               flexShrink: 0,
             }}
           >
-            ×
+            <CloseIcon size={16} />
           </button>
         </div>
 
