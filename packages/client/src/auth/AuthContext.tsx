@@ -11,6 +11,7 @@ export type SendRegistrationCodePrecheck = {
   username?: string
   password?: string
   acceptedPolicies?: SignupAcceptedPolicies
+  turnstileToken?: string
 }
 
 export type SendRegistrationCodeResult = {
@@ -45,6 +46,7 @@ type AuthContextValue = {
     acceptedPolicies?: SignupAcceptedPolicies,
     verificationToken?: string,
     referral?: { code: string; source: 'manual' | 'auto' },
+    turnstileToken?: string,
   ) => Promise<{ user: PublicUser; verificationMessage?: string }>
   logIn: (username: string, password: string) => Promise<void>
   logOut: () => Promise<void>
@@ -122,6 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ...(precheck?.username !== undefined ? { username: precheck.username } : {}),
       ...(precheck?.password !== undefined ? { password: precheck.password } : {}),
       ...(precheck?.acceptedPolicies !== undefined ? { acceptedPolicies: precheck.acceptedPolicies } : {}),
+      ...(precheck?.turnstileToken ? { 'cf-turnstile-response': precheck.turnstileToken } : {}),
     }
     try {
       return await apiFetch<SendRegistrationCodeResult>('/api/auth/register/send-code', {
@@ -154,6 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     acceptedPolicies?: SignupAcceptedPolicies,
     verificationToken?: string,
     referral?: { code: string; source: 'manual' | 'auto' },
+    turnstileToken?: string,
   ) {
     setError(null)
     const policies = acceptedPolicies ?? {
@@ -176,6 +180,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           verificationToken,
           ...(attributedGameId ? { attributedGameId } : {}),
           ...(effectiveReferralCode ? { referralCode: effectiveReferralCode, referralCodeSource: effectiveReferralSource } : {}),
+          ...(turnstileToken ? { 'cf-turnstile-response': turnstileToken } : {}),
         }),
       })
       clearSignupGameIntent()

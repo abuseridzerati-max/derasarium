@@ -1,6 +1,6 @@
 import { logger } from "../utils/safeLogger";
 import { getAppEnvironment } from "./environment";
-import { validateDeploymentIdentity } from './deploymentIdentity';
+import { isHostedEnvironment, validateDeploymentIdentity } from './deploymentIdentity';
 import { validateCommercialSafety } from './commercialSafety';
 import { validateStagingMockConfig } from './stagingMockCommercial';
 import { assertServerGamePluginsValid } from '../games/registry';
@@ -59,6 +59,20 @@ export function validateStartupConfig(env: NodeJS.ProcessEnv = process.env): Sta
   const allowedOrigins = env.ALLOWED_ORIGINS;
   if (env.NODE_ENV === "production" && !clientOrigin && !allowedOrigins) {
     warnings.push("Neither CLIENT_ORIGIN nor ALLOWED_ORIGINS is set. Falling back to default production domains.");
+  }
+
+  // 5. Cloudflare Turnstile Config Validation
+  const rawTurnstileEnabled = (env.TURNSTILE_ENABLED ?? "").trim();
+  const turnstileEnabledLower = rawTurnstileEnabled.toLowerCase();
+  const turnstileSecret = (env.TURNSTILE_SECRET_KEY ?? "").trim();
+  if (rawTurnstileEnabled !== "" && turnstileEnabledLower !== "true" && turnstileEnabledLower !== "false") {
+    errors.push(`TURNSTILE_ENABLED must be 'true' or 'false' when set (received '${rawTurnstileEnabled}').`);
+  }
+  if (turnstileEnabledLower === "true" && turnstileSecret.length === 0) {
+    errors.push("TURNSTILE_SECRET_KEY is required when TURNSTILE_ENABLED is 'true'.");
+  }
+  if (isHostedEnvironment(env) && turnstileSecret.length === 0 && turnstileEnabledLower !== "true") {
+    warnings.push("TURNSTILE_SECRET_KEY is not configured in hosted environment; Cloudflare Turnstile verification is inactive.");
   }
 
   errors.push(...validateDeploymentIdentity(env), ...validateCommercialSafety(env), ...validateStagingMockConfig(env));

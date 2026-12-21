@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { GAME_MANIFEST_MAP, type PersonalBestsResponse } from "@derasarium/shared";
 import { attachSession, requireAuth } from "../auth/middleware";
+import { requireTurnstile } from "../auth/turnstile";
 import { pool } from "../db/client";
 import { getUserGameRatingHistory, getUserRatingsSummary } from "../ratings/ratingService";
 import { attachReferralToUserWithinWindow } from "../partners/partnerService";
@@ -119,7 +120,7 @@ usersRouter.get("/me/ratings/:gameId/history", attachSession, requireAuth, perso
  * POST /api/users/me/referral
  * One-time post-signup referral code attachment within 24 hours of registration.
  */
-usersRouter.post("/me/referral", attachSession, requireAuth, referralAttachLimiter, async (req, res) => {
+usersRouter.post("/me/referral", attachSession, requireAuth, referralAttachLimiter, requireTurnstile({ action: "referral" }), async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   try {
     const referralCode = typeof req.body?.referralCode === "string" ? req.body.referralCode : "";

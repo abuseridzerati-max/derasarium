@@ -29,6 +29,7 @@ import {
 } from "../auth/emailOtp";
 import { disconnectUserSessions, revokeSession } from "../auth/session";
 import { attachSession, requireAuth } from "../auth/middleware";
+import { requireTurnstile } from "../auth/turnstile";
 import { isHostedEnvironment } from "../config/deploymentIdentity";
 import { normalizeRateLimitIp } from "../config/trustedProxy";
 import { db } from "../db/client";
@@ -214,6 +215,7 @@ authRouter.post(
   "/register/send-code",
   registerSendCodeIpLimiter,
   registerSendCodeEmailLimiter,
+  requireTurnstile({ action: "register" }),
   async (req, res) => {
     const { email, username, password, acceptedPolicies } = req.body ?? {};
 
@@ -439,7 +441,7 @@ authRouter.post("/register/verify-code", registerVerifyCodeLimiter, async (req, 
   });
 });
 
-authRouter.post("/signup", authLimiter, async (req, res) => {
+authRouter.post("/signup", authLimiter, requireTurnstile({ action: "register" }), async (req, res) => {
   const {
     username,
     password,

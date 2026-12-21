@@ -10,6 +10,7 @@
     "regression-runner-check.ts",
     "analytics-funnel-check.ts",
     "analytics-funnel-db-check.ts",
+    "cloudflare-turnstile-analytics-check.ts",
     "friend-match-rules-check.ts",
     "friend-match-db-check.ts",
     "game-module-lifecycle-check.ts",

@@ -46,3 +46,7 @@ services:
         value: logger
       - key: EMAIL_FROM
         value: Derasarium Staging <noreply@derasarium.com>
+      - key: TURNSTILE_ENABLED
+        value: "true"
+      - key: TURNSTILE_SECRET_KEY
+        sync: false # Set in Render Dashboard: Cloudflare Turnstile widget secret key

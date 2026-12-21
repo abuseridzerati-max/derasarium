@@ -9,7 +9,9 @@ import {
 import { useAuth } from '../auth/AuthContext'
 import { ApiError } from '../lib/api'
 import { readCapturedReferralCode } from '../lib/referralAttribution'
+import { isTurnstileConfigured } from '../lib/turnstile'
 import { CheckIcon, CoinIcon, EyeIcon, EyeOffIcon } from './icons'
+import TurnstileWidget from './TurnstileWidget'
 
 type AuthModalMode = 'login' | 'signup' | 'forgot-password'
 type SignupStep = 'account' | 'verify'
@@ -70,6 +72,14 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
   const [submitting, setSubmitting] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
   const [infoMessage, setInfoMessage] = useState<string | null>(null)
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0)
+  const turnstileRequired = isTurnstileConfigured()
+
+  function resetTurnstile() {
+    setTurnstileToken(null)
+    setTurnstileResetSignal((prev) => prev + 1)
+  }
 
   useEffect(() => {
     const prevTitle = document.title
@@ -96,6 +106,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
     setInfoMessage(null)
     setShowPassword(false)
     setShowConfirmPassword(false)
+    resetTurnstile()
   }
 
   function goBackToAccountStep() {
@@ -103,6 +114,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
     setLocalError(null)
     setInfoMessage(null)
     setSignupStep('account')
+    resetTurnstile()
   }
 
   const trimmedEmail = email.trim().toLowerCase()
@@ -141,11 +153,16 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
       setLocalError(t('auth.termsRequired'))
       return
     }
+    if (turnstileRequired && !turnstileToken) {
+      setLocalError(t('auth.turnstileRequired'))
+      return
+    }
 
     const acceptedPolicies = {
       termsVersion: CURRENT_POLICY_VERSIONS.TERMS,
       privacyVersion: CURRENT_POLICY_VERSIONS.PRIVACY,
     }
+    const activeTurnstileToken = turnstileToken ?? undefined
 
     setSubmitting(true)
     try {
@@ -158,6 +175,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
             acceptedPolicies,
             verificationToken,
             referralCode.trim() ? { code: referralCode.trim(), source: referralCodeSource } : undefined,
+            activeTurnstileToken,
           )
           onClose()
         } catch (err) {
@@ -172,6 +190,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
         username,
         password,
         acceptedPolicies,
+        turnstileToken: activeTurnstileToken,
       })
       setVerifiedEmail(res.email)
       setEmail(res.email)
@@ -196,6 +215,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
       }
     } finally {
       setSubmitting(false)
+      resetTurnstile()
     }
   }
 
@@ -204,9 +224,16 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
     clearError()
     setLocalError(null)
     setInfoMessage(null)
+    if (turnstileRequired && !turnstileToken) {
+      setLocalError(t('auth.turnstileRequired'))
+      return
+    }
+    const activeTurnstileToken = turnstileToken ?? undefined
     setResending(true)
     try {
-      const res = await sendRegistrationCode(verifiedEmail)
+      const res = await sendRegistrationCode(verifiedEmail, {
+        turnstileToken: activeTurnstileToken,
+      })
       setResendCooldown(res.resendCooldownSeconds)
       setDevCode(res.devCode ?? null)
       setVerificationToken('')
@@ -218,6 +245,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
       }
     } finally {
       setResending(false)
+      resetTurnstile()
     }
   }
 
@@ -232,6 +260,11 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
       setLocalError(t('auth.codeInvalid'))
       return
     }
+    if (turnstileRequired && !turnstileToken) {
+      setLocalError(t('auth.turnstileRequired'))
+      return
+    }
+    const activeTurnstileToken = turnstileToken ?? undefined
 
     setSubmitting(true)
     try {
@@ -257,6 +290,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
           },
           activeToken,
           referralCode.trim() ? { code: referralCode.trim(), source: referralCodeSource } : undefined,
+          activeTurnstileToken,
         )
         onClose()
       } catch (signupErr) {
@@ -272,6 +306,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
       // error is surfaced via useAuth().error
     } finally {
       setSubmitting(false)
+      resetTurnstile()
     }
   }
 
@@ -716,6 +751,13 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                   </span>
                 </label>
 
+                <TurnstileWidget
+                  key="signup-account"
+                  action="register"
+                  onTokenChange={setTurnstileToken}
+                  resetSignal={turnstileResetSignal}
+                />
+
                 {displayedError && (
                   <p className="ac-field-error" role="alert" style={{ fontSize: 'var(--font-size-sm)' }}>
                     {displayedError}
@@ -725,7 +767,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                 <button
                   type="submit"
                   className="ac-btn ac-btn--primary"
-                  disabled={submitting || !canProceedAccountStep}
+                  disabled={submitting || !canProceedAccountStep || (turnstileRequired && !turnstileToken)}
                 >
                   {submitting
                     ? isVerifiedForCurrentEmail
@@ -796,6 +838,13 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                   </label>
                 )}
 
+                <TurnstileWidget
+                  key="signup-verify"
+                  action="register"
+                  onTokenChange={setTurnstileToken}
+                  resetSignal={turnstileResetSignal}
+                />
+
                 {infoMessage && (
                   <p className="ac-field-success" role="status" style={{ fontSize: 'var(--font-size-sm)' }}>
                     {infoMessage}
@@ -811,7 +860,11 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                 <button
                   type="submit"
                   className="ac-btn ac-btn--primary"
-                  disabled={submitting || (!isVerifiedForCurrentEmail && otpCode.length !== 6)}
+                  disabled={
+                    submitting ||
+                    (!isVerifiedForCurrentEmail && otpCode.length !== 6) ||
+                    (turnstileRequired && !turnstileToken)
+                  }
                 >
                   {submitting ? t('common.pleaseWait') : t('auth.verifyAndCreateAccount')}
                 </button>
@@ -829,7 +882,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                   <button
                     type="button"
                     onClick={() => void handleResendCode()}
-                    disabled={resendCooldown > 0 || resending}
+                    disabled={resendCooldown > 0 || resending || (turnstileRequired && !turnstileToken)}
                     className="ac-btn ac-btn--ghost ac-btn--sm"
                   >
                     {resending ? (

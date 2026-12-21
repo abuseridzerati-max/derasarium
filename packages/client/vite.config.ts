@@ -1,15 +1,17 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import { createCloudflareAnalyticsPlugin } from './cfAnalytics.ts'
 import { getClientDeployment } from './deploymentConfig.ts'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
-  const deployment = getClientDeployment({ ...loadEnv(mode, process.cwd(), ''), ...process.env });
+  const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env };
+  const deployment = getClientDeployment(env);
   return {
-  plugins: [react(), {
+  plugins: [react(), createCloudflareAnalyticsPlugin(env.VITE_CF_ANALYTICS_TOKEN), {
     name: 'derasarium-deployment-identity',
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'deployment.json', source: JSON.stringify({ ...deployment, apiOrigin: process.env.VITE_API_URL ?? loadEnv(mode, process.cwd(), '').VITE_API_URL ?? 'local', commercialMoneyEnabled: false }) });
+      this.emitFile({ type: 'asset', fileName: 'deployment.json', source: JSON.stringify({ ...deployment, apiOrigin: env.VITE_API_URL ?? 'local', commercialMoneyEnabled: false }) });
     },
   }],
   define: {

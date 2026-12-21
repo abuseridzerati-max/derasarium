@@ -24,6 +24,7 @@ const SENSITIVE_KEYS = new Set([
   "databaseurl", "serviceRoleKey".toLowerCase(), "jwtsecret", "webhooksecret", "clientsecret",
   "smtpPass".toLowerCase(), "stagingmockauthorization", "stagingmockproviderkey", "setcookie",
   "otp", "verificationcode", "emailverificationtoken", "confirmpassword", "devcode",
+  "cfturnstileresponse", "turnstiletoken", "turnstilesecretkey",
 ]);
 
 export function redactLogText(value: string): string {

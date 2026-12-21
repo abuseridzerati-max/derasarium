@@ -40,6 +40,8 @@
 | `EMAIL_PROVIDER` | Optional | `logger` | `logger` (local/CI offline fallback) or `resend` (auto-active when `RESEND_API_KEY` is set) |
 | `RESEND_API_KEY` | Optional (Secret) | *(empty in CI)* | Resend API key (`re_...`) used by the `resend` SDK for signup OTP & password reset emails |
 | `EMAIL_FROM` | Optional | `Derasarium Staging <noreply@derasarium.com>` | Sender address for transactional emails |
+| `TURNSTILE_ENABLED` | Optional | `true` | Enforces Cloudflare Turnstile verification (`true`/`false`); fails open locally only when unset |
+| `TURNSTILE_SECRET_KEY` | **Yes in Staging** (Secret) | *(Render Dashboard secret)* | Cloudflare Turnstile widget secret key for server-side `siteverify` on OTP, signup, and referral attach |
 
 ### Frontend (`packages/client/.env.local` / Vercel)
 
@@ -48,6 +50,8 @@
 | `VITE_API_URL` | **Yes** | `https://api-staging.derasarium.com` | Public backend API & Socket.IO origin |
 | `VITE_APP_ENV` | Optional | `staging` | Client deployment identity |
 | `VITE_SHOW_SANDBOX_GEL` | Optional | `false` | Set `true` only to expose `TEST / SANDBOX GEL` UI to non-admin users |
+| `VITE_TURNSTILE_SITE_KEY` | Optional | *(Vercel staging preview env)* | Public Cloudflare Turnstile Managed widget site key (omitted locally to hide widget) |
+| `VITE_CF_ANALYTICS_TOKEN` | Optional | *(Vercel staging preview env)* | Cookie-free Cloudflare Web Analytics token injected into `index.html` at build time when set |
 
 ---
 

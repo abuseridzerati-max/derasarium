@@ -14,9 +14,11 @@ import MatchHistorySection from '../components/MatchHistorySection'
 import MyCompetitions from '../components/MyCompetitions'
 import Navbar from '../components/Navbar'
 import { RatingBadge, RatingDeltaBadge, RatingSparkline } from '../components/RatingBadge'
+import TurnstileWidget from '../components/TurnstileWidget'
 import { useAuth } from '../auth/AuthContext'
 import { useSupport } from '../support/SupportContext'
 import { apiFetch, ApiError } from '../lib/api'
+import { isTurnstileConfigured } from '../lib/turnstile'
 import { usePersonalBests } from '../lib/usePersonalBests'
 import { usePlayerRatings } from '../lib/usePlayerRatings'
 import '../components/competition.css'
@@ -51,6 +53,9 @@ export default function ProfilePage({
   const [referralInput, setReferralInput] = useState('')
   const [referralSubmitting, setReferralSubmitting] = useState(false)
   const [referralFeedback, setReferralFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  const [referralTurnstileToken, setReferralTurnstileToken] = useState<string | null>(null)
+  const [referralTurnstileReset, setReferralTurnstileReset] = useState(0)
+  const referralTurnstileRequired = isTurnstileConfigured()
   const [historyTab, setHistoryTab] = useState<ProfileHistoryTab>('matches')
   const [selectedRatingGameId, setSelectedRatingGameId] = useState<string | null>(null)
   const [ratingHistory, setRatingHistory] = useState<PlayerGameRatingHistoryResponse | null>(null)
@@ -124,12 +129,20 @@ export default function ProfilePage({
     e.preventDefault()
     const code = referralInput.trim()
     if (!code) return
+    if (referralTurnstileRequired && !referralTurnstileToken) {
+      setReferralFeedback({ kind: 'err', text: t('auth.turnstileRequired') })
+      return
+    }
+    const activeToken = referralTurnstileToken ?? undefined
     setReferralSubmitting(true)
     setReferralFeedback(null)
     try {
       await apiFetch('/api/users/me/referral', {
         method: 'POST',
-        body: JSON.stringify({ referralCode: code }),
+        body: JSON.stringify({
+          referralCode: code,
+          ...(activeToken ? { 'cf-turnstile-response': activeToken } : {}),
+        }),
       })
       setReferralFeedback({ kind: 'ok', text: t('partner.referralAttachedSuccess') })
       setReferralInput('')
@@ -141,6 +154,8 @@ export default function ProfilePage({
       })
     } finally {
       setReferralSubmitting(false)
+      setReferralTurnstileToken(null)
+      setReferralTurnstileReset((prev) => prev + 1)
     }
   }
 
@@ -272,11 +287,20 @@ export default function ProfilePage({
               <button
                 type="submit"
                 className="ac-btn ac-btn--primary ac-btn--sm"
-                disabled={referralSubmitting || referralInput.trim().length < 3}
+                disabled={
+                  referralSubmitting ||
+                  referralInput.trim().length < 3 ||
+                  (referralTurnstileRequired && !referralTurnstileToken)
+                }
               >
                 {referralSubmitting ? t('common.pleaseWait') : t('partner.attachCodeBtn')}
               </button>
             </div>
+            <TurnstileWidget
+              action="referral"
+              onTokenChange={setReferralTurnstileToken}
+              resetSignal={referralTurnstileReset}
+            />
             {referralFeedback && (
               <p
                 className={referralFeedback.kind === 'ok' ? 'ac-field-success' : 'ac-field-error'}

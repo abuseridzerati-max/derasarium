@@ -75,7 +75,11 @@
     "notLoggedIn": "You're not logged in.",
     "referralCodeLabel": "Referral or Promo Code (optional)",
     "referralCodePlaceholder": "Enter code (e.g. NIKA2026)",
-    "referralCodeHint": "Attach a partner referral link or promo code permanently to your account."
+    "referralCodeHint": "Attach a partner referral link or promo code permanently to your account.",
+    "turnstileRequired": "Please complete the human verification check to continue.",
+    "turnstileExpired": "Verification check expired. Please verify again.",
+    "turnstileError": "Verification check could not load. Please retry.",
+    "turnstileRetry": "Retry"
   },
   "wallet": {
     "coinsLabel": "Coins (free)",
