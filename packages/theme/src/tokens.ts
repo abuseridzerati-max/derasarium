@@ -1,21 +1,27 @@
 // Mirrors the hex values in theme.css for canvas/WebGL games that can't use
-// CSS custom properties directly. Keep in sync with theme.css by hand.
+// CSS custom properties directly. Keep in sync with theme.css and DESIGN.md.
 export const colors = {
-  bg: "#0a0a0f",
-  surface: "#121218",
-  surfaceRaised: "#1a1a23",
-  border: "#26262f",
-  primary: "#7c3aed",
-  primaryHover: "#8b5cf6",
-  primaryActive: "#6d28d9",
-  secondary: "#fbbf24",
-  secondaryHover: "#fcd34d",
+  bg: "#070a10",
+  bgSubtle: "#0b1019",
+  surface: "#0e1420",
+  surfaceRaised: "#151d2e",
+  surfaceHover: "#1b263b",
+  border: "#222d42",
+  borderStrong: "#334361",
+  primary: "#10b981",
+  primaryHover: "#34d399",
+  primaryActive: "#059669",
+  onAccent: "#04130d",
+  secondary: "#f59e0b",
+  secondaryHover: "#fbbf24",
   secondaryActive: "#d97706",
-  success: "#34d399",
-  danger: "#f87171",
-  warning: "#fb923c",
-  text: "#f5f5f7",
-  textMuted: "#9a9aa8",
+  success: "#22c55e",
+  danger: "#ef4444",
+  warning: "#f59e0b",
+  info: "#38bdf8",
+  text: "#f3f6fc",
+  textSecondary: "#cbd5e1",
+  textMuted: "#8b9bb4",
 } as const;
 
 export type ThemeColorName = keyof typeof colors;
@@ -23,12 +29,12 @@ export type ThemeColorName = keyof typeof colors;
 // Per-engine tag color, keyed to match the GameEngine union in games/registry.ts.
 // Duplicated here (rather than imported) so this package never depends on games/.
 export const categoryColors = {
-  runner: "#34d399",
+  runner: "#22c55e",
   racer: "#38bdf8",
-  "arena-shooter": "#fb7185",
+  "arena-shooter": "#f43f5e",
   "falling-block": "#fb923c",
-  "physics-table": "#e879f9",
-  "turn-based-board": "#818cf8",
+  "physics-table": "#14b8a6",
+  "turn-based-board": "#60a5fa",
   "reflex-timing": "#a3e635",
   "word-trivia": "#22d3ee",
   quiz: "#22d3ee",

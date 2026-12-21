@@ -453,7 +453,7 @@ export default function LaunchModal({
 
                 <button
                   type="button"
-                  className="ac-btn ac-btn--secondary ac-launch-coprimary__btn"
+                  className="ac-btn ac-btn--neutral ac-launch-coprimary__btn"
                   data-testid="launch-modal-practice-cta"
                   onClick={() => {
                     onLaunchPractice()
@@ -489,7 +489,7 @@ export default function LaunchModal({
                   </div>
                   <button
                     type="button"
-                    className="ac-btn ac-btn--primary ac-launch-row__cta"
+                    className="ac-btn ac-btn--secondary ac-launch-row__cta"
                     onClick={() => {
                       onOpenCompetitions?.()
                       onClose()

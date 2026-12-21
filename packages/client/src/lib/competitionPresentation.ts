@@ -61,6 +61,30 @@ export function competitionErrorKey(code: string): string {
   if (code === 'CANCEL_REJECTED') return 'cannotLeave'
   return 'unavailable'
 }
+
+const CRITICAL_COMPETITION_STATUSES = new Set([
+  'connectionDelayed',
+  'reconnecting',
+  'connectionError',
+  'recovering',
+  'otherWindow',
+  'waitingRetry',
+])
+
+export function isCriticalCompetitionStatus(status: string): boolean {
+  return CRITICAL_COMPETITION_STATUSES.has(status)
+}
+
+export function resolveCompetitionErrorReason(
+  reason: string,
+  currency?: CompetitionTemplate['currency'],
+): string {
+  if (currency === 'COINS') {
+    if (reason === 'signIn') return 'signInCoins'
+    if (reason === 'insufficient') return 'insufficientCoins'
+  }
+  return reason
+}
 export function moneyLabel(minor: number, currency = 'GEL') {
   if (currency === 'COINS') return `${minor} COINS`
   return `${(minor / 100).toFixed(2)} ${currency}`

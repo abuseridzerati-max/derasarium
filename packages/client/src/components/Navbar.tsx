@@ -4,8 +4,8 @@ import { useAuth } from '../auth/AuthContext'
 import { canViewSandboxGelUi } from '../lib/sandboxVisibility'
 import AuthModal from './AuthModal'
 import Avatar from './Avatar'
+import BrandLockup from './BrandLockup'
 import {
-  BrandMarkIcon,
   ChevronRightIcon,
   CoinIcon,
   LogOutIcon,
@@ -124,10 +124,7 @@ export default function Navbar({
             aria-current={activePage === 'home' ? 'page' : undefined}
             onClick={handleBrandClick}
           >
-            <span className="ac-nav__brand-mark" aria-hidden="true">
-              <BrandMarkIcon size={16} />
-            </span>
-            <span>Derasarium</span>
+            <BrandLockup size="sm" />
           </button>
         </div>
 

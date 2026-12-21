@@ -3,7 +3,7 @@
 // and server defaults while keeping historical migrations 0000-0023 untouched.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expectedMigrations } from "../packages/server/src/config/migrationIdentity";
@@ -44,8 +44,37 @@ function isBinaryAsset(relPath: string): boolean {
   return /\.(?:png|jpe?g|ico|webp|gif|woff2?|ttf|otf|mp4|webm|pdf|zip)$/i.test(relPath);
 }
 
+const BANNED_TINT_HEXES = new Set([
+  "#ede9fe",
+  "#fce7f3",
+  "#ddd6fe",
+  "#fbcfe8",
+  "#c7d2fe",
+  "#d8b4fe",
+  "#c084fc",
+]);
+
+function isForbiddenRgb(r255: number, g255: number, b255: number): boolean {
+  const r = r255 / 255;
+  const g = g255 / 255;
+  const b = b255 / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  if (d < 0.1) return false;
+  const s = max === 0 ? 0 : d / max;
+  let h = 0;
+  if (max === r) h = ((g - b) / d) % 6;
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  h *= 60;
+  if (h < 0) h += 360;
+  // Purple/violet/indigo/magenta/pink hue band (235deg..345deg) with noticeable saturation
+  return s >= 0.25 && h >= 235 && h <= 345;
+}
+
 function isPurpleOrPinkHex(hex: string): boolean {
-  const clean = hex.replace(/^#/, "");
+  const clean = hex.replace(/^#/, "").toLowerCase();
   const full =
     clean.length === 3
       ? clean
@@ -54,22 +83,44 @@ function isPurpleOrPinkHex(hex: string): boolean {
           .join("")
       : clean;
   if (full.length !== 6) return false;
-  const r = parseInt(full.slice(0, 2), 16) / 255;
-  const g = parseInt(full.slice(2, 4), 16) / 255;
-  const b = parseInt(full.slice(4, 6), 16) / 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const d = max - min;
-  if (d === 0) return false;
-  const s = max === 0 ? 0 : d / max;
-  let h = 0;
-  if (max === r) h = ((g - b) / d) % 6;
-  else if (max === g) h = (b - r) / d + 2;
-  else h = (r - g) / d + 4;
-  h *= 60;
-  if (h < 0) h += 360;
-  // Purple/violet/magenta/pink hue band (250deg..345deg) with noticeable saturation
-  return s >= 0.25 && h >= 250 && h <= 345;
+  if (BANNED_TINT_HEXES.has(`#${full}`)) return true;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return isForbiddenRgb(r, g, b);
+}
+
+function walkColorFiles(dir: string): string[] {
+  const out: string[] = [];
+  if (!existsSync(dir)) return out;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name !== "node_modules" && entry.name !== "dist") {
+        out.push(...walkColorFiles(full));
+      }
+    } else if (/\.(?:ts|tsx|css)$/i.test(entry.name)) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+function findForbiddenColors(text: string): string[] {
+  const hits: string[] = [];
+  for (const m of text.matchAll(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g)) {
+    const raw = `#${m[1]}`;
+    if (isPurpleOrPinkHex(raw)) hits.push(raw);
+  }
+  for (const m of text.matchAll(/rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/gi)) {
+    const r = Number(m[1]);
+    const g = Number(m[2]);
+    const b = Number(m[3]);
+    if (r <= 255 && g <= 255 && b <= 255 && isForbiddenRgb(r, g, b)) {
+      hits.push(m[0]);
+    }
+  }
+  return Array.from(new Set(hits));
 }
 
 console.log("=== Derasarium Brand Invariant Check ===\n");
@@ -195,31 +246,56 @@ check(
   forbiddenSvgColors.length > 0 ? `forbidden colors: ${forbiddenSvgColors.join(", ")}` : undefined,
 );
 
-// 5. All 6 client PNG assets begin with genuine PNG magic bytes
-const pngFiles = [
-  "packages/client/public/favicon-16x16.png",
-  "packages/client/public/favicon-32x32.png",
-  "packages/client/public/apple-touch-icon.png",
-  "packages/client/public/icon-192.png",
-  "packages/client/public/icon-512.png",
-  "packages/client/public/og-image.png",
+// 5. All 6 client PNG assets begin with genuine PNG magic bytes and exact IHDR dimensions
+const expectedPngFiles: Array<[string, number, number]> = [
+  ["packages/client/public/favicon-16x16.png", 16, 16],
+  ["packages/client/public/favicon-32x32.png", 32, 32],
+  ["packages/client/public/apple-touch-icon.png", 180, 180],
+  ["packages/client/public/icon-192.png", 192, 192],
+  ["packages/client/public/icon-512.png", 512, 512],
+  ["packages/client/public/og-image.png", 1200, 630],
 ];
 const badPngs: string[] = [];
-for (const rel of pngFiles) {
+for (const [rel, expW, expH] of expectedPngFiles) {
   const full = path.join(root, rel);
   if (!existsSync(full)) {
     badPngs.push(`${rel} (missing)`);
     continue;
   }
-  const head = readFileSync(full).subarray(0, 8);
-  if (!head.equals(PNG_SIGNATURE)) {
-    badPngs.push(`${rel} (magic=${head.toString("hex")})`);
+  const buf = readFileSync(full);
+  if (buf.length < 24 || !buf.subarray(0, 8).equals(PNG_SIGNATURE)) {
+    badPngs.push(`${rel} (invalid signature)`);
+    continue;
+  }
+  const w = buf.readUInt32BE(16);
+  const h = buf.readUInt32BE(20);
+  if (w !== expW || h !== expH) {
+    badPngs.push(`${rel} (${w}x${h}, expected ${expW}x${expH})`);
   }
 }
 check(
-  "All 6 client PNG assets exist and start with valid PNG signature bytes (89 50 4E 47 0D 0A 1A 0A)",
+  "All 6 client PNG assets exist with valid PNG signature bytes and exact IHDR dimensions",
   badPngs.length === 0,
   badPngs.join("; "),
+);
+
+// 5b. Zero purple/pink/indigo/lavender colors across theme and client sources
+const colorAuditFiles = [
+  ...walkColorFiles(path.join(root, "packages/theme/src")),
+  ...walkColorFiles(path.join(root, "packages/client/src")),
+  path.join(root, "packages/client/public/favicon.svg"),
+];
+const colorViolations: string[] = [];
+for (const full of colorAuditFiles) {
+  const hits = findForbiddenColors(readFileSync(full, "utf8"));
+  if (hits.length > 0) {
+    colorViolations.push(`${path.relative(root, full).replace(/\\/g, "/")}: ${hits.join(", ")}`);
+  }
+}
+check(
+  "Zero purple/pink/indigo/lavender hex or rgb() values across packages/theme/src, packages/client/src, and favicon.svg",
+  colorViolations.length === 0,
+  colorViolations.slice(0, 8).join(" | "),
 );
 
 // 6. Server JWT, CORS, deployment identity, email sender, and root API metadata

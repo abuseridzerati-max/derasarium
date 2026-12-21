@@ -20,6 +20,7 @@ const readOnlyChecks = new Set([
   'rematch-challenge-check.ts',
   'repo-invariants-check.ts', 'request-logging-audit-check.ts', 'score-validation-check.ts', 'sql-injection-check.ts',
   'staging-readiness-check.ts', 'support-chat-check.ts', 'test-database-safety-check.ts', 'tournament-rules-check.ts',
+  'track-a-invariants-check.ts',
   'wallet-friends-check.ts', 'xss-audit-check.ts',
 ]);
 

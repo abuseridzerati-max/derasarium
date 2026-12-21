@@ -271,7 +271,7 @@ export default function MyCompetitions({
         >
           <CompetitionResult instance={resultError ? null : selected} userId={user?.id} onRetry={refreshResult} />
           <CompetitionBracket instance={selected} userId={user?.id} />
-          <CompetitionRules template={templateForInstance(selected)} />
+          <CompetitionRules template={templateForInstance(selected)} defaultOpen />
         </CompetitionDialog>
       )}
     </section>

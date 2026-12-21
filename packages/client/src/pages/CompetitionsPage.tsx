@@ -173,7 +173,7 @@ export default function CompetitionsPage({
 
                 <button
                   type="button"
-                  className="ac-btn ac-btn--secondary competition-game-hero__primary-btn"
+                  className="ac-btn ac-btn--neutral competition-game-hero__primary-btn"
                   data-testid="game-hub-practice-cta"
                   onClick={() => onPlayPractice(gameId, gameTitle)}
                 >
@@ -194,7 +194,7 @@ export default function CompetitionsPage({
             {activeMode === 'COINS' && (
               <button
                 type="button"
-                className="ac-btn ac-btn--primary"
+                className="ac-btn ac-btn--secondary"
                 onClick={() => {
                   if (!user) {
                     setPrivateAuthPrompt(true)

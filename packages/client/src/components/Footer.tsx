@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { POLICY_NAV_ITEMS } from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import { canViewSandboxGelUi } from '../lib/sandboxVisibility'
-import { BrandMarkIcon } from './icons'
+import BrandLockup from './BrandLockup'
 
 type FooterProps = { onNavigate: (path: string) => void }
 
@@ -31,10 +31,7 @@ export default function Footer({ onNavigate }: FooterProps) {
       <div className="site-footer__columns">
         <div className="site-footer__brand">
           <a className="site-footer__logo" href="/" onClick={(e) => handleLinkClick(e, '/')}>
-            <span className="ac-nav__brand-mark" aria-hidden="true">
-              <BrandMarkIcon size={15} />
-            </span>
-            <span>Derasarium</span>
+            <BrandLockup size="sm" />
           </a>
           <p>{t('footer.tagline')}</p>
         </div>

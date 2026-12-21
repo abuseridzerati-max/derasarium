@@ -52,6 +52,7 @@ import AdminLiveView from './AdminLiveView'
 import AdminSupportInboxView from './AdminSupportInboxView'
 import AdminAnalyticsView from './AdminAnalyticsView'
 import AdminPartnersView from './AdminPartnersView'
+import BrandLockup from '../components/BrandLockup'
 
 const GAME_OPTIONS = [
   { id: '', label: 'All Games' },
@@ -1067,7 +1068,9 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
 
       {/* Global operations header */}
       <header className="admin-header">
-        <div className="admin-brand"><span>DERASARIUM</span><small>OPERATIONS</small></div>
+        <div className="admin-brand">
+          <BrandLockup size="sm" subtitle="OPERATIONS" />
+        </div>
         <form className="admin-global-search" onSubmit={e => { e.preventDefault(); setUserQuery(globalSearch); setActiveTab('users'); void fetchUsers(1, globalSearch) }}>
           <input aria-label="Search users" placeholder="Search username, email, or user ID" value={globalSearch} onChange={e => setGlobalSearch(e.target.value)} />
           <button type="submit">Search</button>

@@ -18,6 +18,7 @@ import TurnstileWidget from '../components/TurnstileWidget'
 import { useAuth } from '../auth/AuthContext'
 import { useSupport } from '../support/SupportContext'
 import { apiFetch, ApiError } from '../lib/api'
+import { canViewSandboxGelUi } from '../lib/sandboxVisibility'
 import { isTurnstileConfigured } from '../lib/turnstile'
 import { usePersonalBests } from '../lib/usePersonalBests'
 import { usePlayerRatings } from '../lib/usePlayerRatings'
@@ -46,6 +47,7 @@ export default function ProfilePage({
 }: ProfilePageProps) {
   const { t } = useTranslation()
   const { user, refreshUser } = useAuth()
+  const showSandboxGel = canViewSandboxGelUi(user)
   const { openDrawer, unreadCount } = useSupport()
   const { bests } = usePersonalBests()
   const { ratings, summary: ratingSummary } = usePlayerRatings()
@@ -181,7 +183,12 @@ export default function ProfilePage({
 
         <div
           className="ac-panel"
-          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-5)', marginBottom: 'var(--space-5)' }}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: showSandboxGel ? '1fr 1fr' : 'repeat(auto-fit, minmax(150px, 1fr))',
+            gap: 'var(--space-5)',
+            marginBottom: 'var(--space-5)',
+          }}
         >
           <div>
             <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', marginBottom: 'var(--space-2)' }}>
@@ -194,17 +201,19 @@ export default function ProfilePage({
               {t('profileUi.casualVirtualTokens')}
             </div>
           </div>
-          <div>
-            <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', marginBottom: 'var(--space-2)' }}>
-              SANDBOX TEST GEL
+          {showSandboxGel && (
+            <div>
+              <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', marginBottom: 'var(--space-2)' }}>
+                SANDBOX TEST GEL
+              </div>
+              <div style={{ fontSize: 'var(--font-size-2xl)', fontWeight: 'var(--font-weight-bold)', color: '#10b981' }}>
+                TEST ₾{(((user.balances.sandboxGelMinor ?? 0)) / 100).toFixed(2)}
+              </div>
+              <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                {t('profileUi.simulatedTestFunds')}
+              </div>
             </div>
-            <div style={{ fontSize: 'var(--font-size-2xl)', fontWeight: 'var(--font-weight-bold)', color: '#10b981' }}>
-              TEST ₾{(((user.balances.sandboxGelMinor ?? 0)) / 100).toFixed(2)}
-            </div>
-            <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-              {t('profileUi.simulatedTestFunds')}
-            </div>
-          </div>
+          )}
           <div>
             <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', marginBottom: 'var(--space-2)' }}>
               {t('wallet.gamesPlayed')}

@@ -20,6 +20,11 @@ import { useAuth } from '../auth/AuthContext'
 import { canNativeShare, copyTextToClipboard } from '../lib/clipboard'
 import { useMatchSocket, type MatchSocketMode, type QueueEndedNotice, type RematchState } from '../matchmaking/useMatchSocket'
 import {
+  EXIT_CONFIRM_TIMEOUT_MS,
+  nextExitGuardStep,
+  requiresExitConfirmation,
+} from '../matchmaking/exitGuardState'
+import {
   formatRematchSeconds,
   getNextSeatLabelKey,
   shouldHoldFinalReveal,
@@ -165,6 +170,7 @@ function LegacyMatchLoader({
     disconnect,
   } = useMatchSocket(gameId, matchMode)
   const [phase, setPhase] = useState<Phase>({ kind: 'queued' })
+  const [confirmExit, setConfirmExit] = useState(false)
   const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [autoCopyStatus, setAutoCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [queueTimeout, setQueueTimeout] = useState<QueueTimeoutState>(() => createQueueTimeoutState(Date.now()))
@@ -355,9 +361,45 @@ function LegacyMatchLoader({
   }, [])
 
   const handleLeave = useCallback(() => {
+    setConfirmExit(false)
     disconnect()
     onExit()
   }, [disconnect, onExit])
+
+  const activeStakeMinor =
+    phase.kind === 'playing' || phase.kind === 'countdown' || phase.kind === 'awaiting-opponent'
+      ? (phase.match.stake ??
+          (matchMode.kind === 'queue' || matchMode.kind === 'createGuest'
+            ? matchMode.stake
+            : matchMode.kind === 'joinGuest'
+              ? matchMode.expectedStake
+              : 0) ??
+          0)
+      : 0
+
+  const needsExitConfirm = requiresExitConfirmation({
+    isActive: phase.kind === 'playing' || phase.kind === 'countdown' || phase.kind === 'awaiting-opponent',
+    stakeMinor: activeStakeMinor,
+  })
+
+  useEffect(() => {
+    if (!confirmExit) return
+    if (!needsExitConfirm) {
+      setConfirmExit(false)
+      return
+    }
+    const timer = window.setTimeout(() => setConfirmExit(false), EXIT_CONFIRM_TIMEOUT_MS)
+    return () => window.clearTimeout(timer)
+  }, [confirmExit, needsExitConfirm])
+
+  const handleExitClick = useCallback(() => {
+    const step = nextExitGuardStep({ armed: confirmExit, requiresConfirm: needsExitConfirm })
+    if (step === 'arm') {
+      setConfirmExit(true)
+      return
+    }
+    handleLeave()
+  }, [confirmExit, needsExitConfirm, handleLeave])
 
   const modeLabel =
     matchMode.kind === 'queue'
@@ -425,11 +467,13 @@ function LegacyMatchLoader({
         </span>
         <button
           type="button"
-          className="ac-btn ac-btn--ghost"
-          onClick={handleLeave}
+          className={`ac-btn ac-game-shell__exit-btn ${confirmExit ? 'ac-btn--danger-confirm' : 'ac-btn--ghost'}`}
+          onClick={handleExitClick}
           style={{ padding: 'var(--space-1) var(--space-4)', flexShrink: 0 }}
         >
-          Exit
+          {confirmExit
+            ? t('game.confirmExit', { defaultValue: 'Confirm Exit?' })
+            : t('game.exit', { defaultValue: 'Exit' })}
         </button>
       </div>
 

@@ -686,7 +686,7 @@ export function TurnBasedPvpMatch({
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
           <button
             type="button"
-            className="ac-btn ac-btn--ghost"
+            className="ac-btn ac-btn--ghost ac-turn-pvp__bar-btn"
             onClick={handleToggleMute}
             title={muted ? t('turnPvp.unmuteAudio') : t('turnPvp.muteAudio')}
             aria-label={muted ? t('turnPvp.unmuteAudio') : t('turnPvp.muteAudio')}
@@ -700,7 +700,7 @@ export function TurnBasedPvpMatch({
           </button>
           <button
             type="button"
-            className="ac-btn ac-btn--ghost"
+            className="ac-btn ac-btn--ghost ac-turn-pvp__bar-btn"
             disabled={isEnded}
             onClick={handleResignClick}
             style={{

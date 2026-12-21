@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type {
-  PartnerDashboardResponse,
-  PartnerLedgerPageResponse,
-  PartnerPlayersPageResponse,
+import {
+  getGameTitle,
+  type PartnerDashboardResponse,
+  type PartnerLedgerPageResponse,
+  type PartnerPlayersPageResponse,
 } from '@derasarium/shared'
 import Footer from '../components/Footer'
 import Navbar from '../components/Navbar'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch, ApiError } from '../lib/api'
+import { copyTextToClipboard } from '../lib/clipboard'
+import { formatPartnerStatusLabel } from '../lib/partnerPresentation'
 import './partner.css'
 
 type PartnerTab = 'players' | 'ledger'
@@ -44,13 +47,16 @@ export default function PartnerPortalPage({
   const [playersPage, setPlayersPage] = useState(1)
   const [playersData, setPlayersData] = useState<PartnerPlayersPageResponse | null>(null)
   const [playersLoading, setPlayersLoading] = useState(false)
+  const [playersError, setPlayersError] = useState<string | null>(null)
 
   const [ledgerPage, setLedgerPage] = useState(1)
   const [ledgerStatusFilter, setLedgerStatusFilter] = useState('')
   const [ledgerData, setLedgerData] = useState<PartnerLedgerPageResponse | null>(null)
   const [ledgerLoading, setLedgerLoading] = useState(false)
+  const [ledgerError, setLedgerError] = useState<string | null>(null)
 
   const [copiedTarget, setCopiedTarget] = useState<'url' | 'code' | null>(null)
+  const [copyError, setCopyError] = useState<string | null>(null)
 
   const loadDashboard = useCallback(async () => {
     setLoading(true)
@@ -72,29 +78,31 @@ export default function PartnerPortalPage({
 
   const loadPlayers = useCallback(async (page: number) => {
     setPlayersLoading(true)
+    setPlayersError(null)
     try {
       const res = await apiFetch<PartnerPlayersPageResponse>(`/api/partner/players?page=${page}&limit=20`)
       setPlayersData(res)
-    } catch {
-      // Surface via empty state or top banner
+    } catch (err) {
+      setPlayersError(err instanceof ApiError ? err.message : t('partner.playersLoadError'))
     } finally {
       setPlayersLoading(false)
     }
-  }, [])
+  }, [t])
 
   const loadLedger = useCallback(async (page: number, status: string) => {
     setLedgerLoading(true)
+    setLedgerError(null)
     try {
       const params = new URLSearchParams({ page: String(page), limit: '25' })
       if (status) params.set('status', status)
       const res = await apiFetch<PartnerLedgerPageResponse>(`/api/partner/ledger?${params.toString()}`)
       setLedgerData(res)
-    } catch {
-      // Surface via empty state
+    } catch (err) {
+      setLedgerError(err instanceof ApiError ? err.message : t('partner.ledgerLoadError'))
     } finally {
       setLedgerLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     if (!user) {
@@ -115,14 +123,19 @@ export default function PartnerPortalPage({
   }, [dashboard, ledgerPage, ledgerStatusFilter, loadLedger])
 
   async function handleCopy(text: string, target: 'url' | 'code') {
+    setCopyError(null)
     try {
-      await navigator.clipboard.writeText(text)
+      const ok = await copyTextToClipboard(text)
+      if (!ok) {
+        setCopyError(t('partner.copyFailed'))
+        return
+      }
       setCopiedTarget(target)
       window.setTimeout(() => {
         setCopiedTarget((prev) => (prev === target ? null : prev))
       }, 2000)
     } catch {
-      // Ignore clipboard permission errors
+      setCopyError(t('partner.copyFailed'))
     }
   }
 
@@ -218,6 +231,19 @@ export default function PartnerPortalPage({
                 </div>
               </div>
             </section>
+
+            {copyError && (
+              <div className="ac-partner-inline-error" role="alert">
+                <span>{copyError}</span>
+                <button
+                  type="button"
+                  className="ac-btn ac-btn--ghost ac-btn--sm"
+                  onClick={() => setCopyError(null)}
+                >
+                  {t('common.close')}
+                </button>
+              </div>
+            )}
 
             {/* Headline KPI Cards */}
             <section className="ac-partner-kpi-grid" aria-label={t('partner.kpiSectionLabel')}>
@@ -329,7 +355,9 @@ export default function PartnerPortalPage({
                           </td>
                           <td>
                             <span className={`ac-partner-badge ac-partner-badge--${stmt.status}`}>
-                              {stmt.status}
+                              {t(`partner.statuses.${stmt.status}`, {
+                                defaultValue: formatPartnerStatusLabel(stmt.status),
+                              })}
                             </span>
                           </td>
                           <td className="ac-partner-mono">
@@ -371,6 +399,18 @@ export default function PartnerPortalPage({
                   <p className="ac-partner-section__note" style={{ margin: 0 }}>
                     {t('partner.privacyNotice')}
                   </p>
+                  {playersError && (
+                    <div className="ac-partner-inline-error" role="alert">
+                      <span>{playersError}</span>
+                      <button
+                        type="button"
+                        className="ac-btn ac-btn--ghost ac-btn--sm"
+                        onClick={() => void loadPlayers(playersPage)}
+                      >
+                        {t('partner.retry')}
+                      </button>
+                    </div>
+                  )}
                   <div className="ac-partner-table-wrap">
                     <table className="ac-partner-table">
                       <thead>
@@ -461,12 +501,32 @@ export default function PartnerPortalPage({
                       style={{ width: 'auto', minWidth: 160 }}
                     >
                       <option value="">{t('partner.allStatuses')}</option>
-                      <option value="ACCRUING">ACCRUING</option>
-                      <option value="PENDING_AUDIT">PENDING_AUDIT</option>
-                      <option value="VOIDED">VOIDED</option>
-                      <option value="PAID">PAID</option>
+                      <option value="ACCRUING">
+                        {t('partner.statuses.ACCRUING', { defaultValue: formatPartnerStatusLabel('ACCRUING') })}
+                      </option>
+                      <option value="PENDING_AUDIT">
+                        {t('partner.statuses.PENDING_AUDIT', { defaultValue: formatPartnerStatusLabel('PENDING_AUDIT') })}
+                      </option>
+                      <option value="VOIDED">
+                        {t('partner.statuses.VOIDED', { defaultValue: formatPartnerStatusLabel('VOIDED') })}
+                      </option>
+                      <option value="PAID">
+                        {t('partner.statuses.PAID', { defaultValue: formatPartnerStatusLabel('PAID') })}
+                      </option>
                     </select>
                   </div>
+                  {ledgerError && (
+                    <div className="ac-partner-inline-error" role="alert">
+                      <span>{ledgerError}</span>
+                      <button
+                        type="button"
+                        className="ac-btn ac-btn--ghost ac-btn--sm"
+                        onClick={() => void loadLedger(ledgerPage, ledgerStatusFilter)}
+                      >
+                        {t('partner.retry')}
+                      </button>
+                    </div>
+                  )}
                   <div className="ac-partner-table-wrap">
                     <table className="ac-partner-table">
                       <thead>
@@ -501,7 +561,7 @@ export default function PartnerPortalPage({
                               </td>
                               <td>
                                 <div style={{ color: '#f3f6fc', fontWeight: 600 }}>{entry.tournamentTitle}</div>
-                                <div className="ac-partner-mono" style={{ fontSize: 11, color: '#8b9bb4' }}>{entry.gameId}</div>
+                                <div className="ac-partner-mono" style={{ fontSize: 11, color: '#8b9bb4' }}>{getGameTitle(entry.gameId)}</div>
                               </td>
                               <td className="ac-partner-mono">{entry.playerMaskedHandle}</td>
                               <td className="ac-partner-mono">{formatGelMinor(entry.entryFeeMinor)}</td>
@@ -511,7 +571,9 @@ export default function PartnerPortalPage({
                               <td className="ac-partner-mono">{entry.periodMonth}</td>
                               <td>
                                 <span className={`ac-partner-badge ac-partner-badge--${entry.status}`}>
-                                  {entry.status}
+                                  {t(`partner.statuses.${entry.status}`, {
+                                    defaultValue: formatPartnerStatusLabel(entry.status),
+                                  })}
                                 </span>
                                 {entry.voidReason && (
                                   <div style={{ fontSize: 11, color: '#fca5a5', marginTop: 4 }}>

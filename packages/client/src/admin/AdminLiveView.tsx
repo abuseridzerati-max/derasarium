@@ -127,9 +127,9 @@ function modeBadgeStyle(mode: LiveActiveMatch['mode']): CSSProperties {
       borderRadius: 999,
       fontSize: 11,
       fontWeight: 700,
-      background: 'rgba(168, 85, 247, 0.18)',
-      border: '1px solid rgba(192, 132, 252, 0.45)',
-      color: '#d8b4fe',
+      background: 'rgba(245, 158, 11, 0.16)',
+      border: '1px solid rgba(251, 191, 36, 0.45)',
+      color: '#fbbf24',
     }
   }
   if (mode === 'Friend') {

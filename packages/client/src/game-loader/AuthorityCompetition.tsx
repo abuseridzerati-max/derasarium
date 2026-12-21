@@ -33,7 +33,14 @@ import type {
 } from '@derasarium/shared'
 import { useTranslation } from 'react-i18next'
 import { API_URL, apiFetch, ApiError } from '../lib/api'
-import { competitionErrorKey, moneyLabel, type PlayerCompetition } from '../lib/competitionPresentation'
+import {
+  competitionErrorKey,
+  isCriticalCompetitionStatus,
+  moneyLabel,
+  resolveCompetitionErrorReason,
+  type PlayerCompetition,
+} from '../lib/competitionPresentation'
+import { EXIT_CONFIRM_TIMEOUT_MS, nextExitGuardStep } from '../matchmaking/exitGuardState'
 import { CompetitionPlayerSlots, CompetitionTerms, CompetitionRules, CompetitionResult, CompetitionBracket } from '../components/CompetitionUI'
 import '../components/competition.css'
 import { useAuth } from '../auth/AuthContext'
@@ -57,6 +64,7 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
   const activeInstanceIdRef = useRef<string | null>(null)
   const exitedRef = useRef(false)
   const [confirmForfeit, setConfirmForfeit] = useState(false)
+  const [confirmExit, setConfirmExit] = useState(false)
   const controls = useRef({ left:false,right:false,up:false,down:false,fire:false })
   const keyControls = useRef({ left:false,right:false,up:false,down:false,fire:false })
   const activePointers = useRef(new Map<number, 'left'|'right'|'up'|'down'|'fire'>())
@@ -108,6 +116,8 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
   const finish=useRef(onComplete);finish.current=onComplete
   const cancelled=useRef(onCancelled);cancelled.current=onCancelled
   const inviteCodeRef=useRef(inviteCode);inviteCodeRef.current=inviteCode
+  const currencyRef=useRef<CompetitionTemplate['currency'] | undefined>(template?.currency)
+  currencyRef.current=instance?.currency??template?.currency
   const triggerSend = useRef<(()=>void)|null>(null)
   const gameTitle = gameId === 'cyber-hopper' ? 'Cyber Hopper' : gameId === 'stack-tower' ? 'Stack Tower' : gameId === '2048-blitz' ? 'Seeded 2048 Blitz' : gameId === 'neon-snake' ? 'Neon Snake' : gameId === 'minesweeper-sprint' ? 'Minesweeper Sprint' : gameId === 'brick-breaker' ? 'Brick Breaker' : gameId === 'blitz-chess' ? 'Blitz Chess' : gameId === 'connect-4' ? 'Connect 4' : gameId === 'checkers' ? 'Checkers' : gameId === 'lexiduel' ? 'LexiDuel' : gameId === 'peakguess' ? 'PeakGuess' : 'Space Blaster'
   const syncBlasterControls = () => {
@@ -208,7 +218,7 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
         const timeout=window.setTimeout(()=>controller.abort(),6000)
         void apiFetch<{token:string}>('/api/auth/socket-ticket',{method:'POST',signal:controller.signal})
         .then(result=>{if(!disposed)callback({socketTicket:result.token})})
-        .catch(error=>{if(!disposed){authFailure=error instanceof ApiError&&[401,403].includes(error.status)?'errors.signIn':'connectionError';say(authFailure);callback({socketTicket:null})}})
+        .catch(error=>{if(!disposed){authFailure=error instanceof ApiError&&[401,403].includes(error.status)?`errors.${resolveCompetitionErrorReason('signIn',currencyRef.current)}`:'connectionError';say(authFailure);callback({socketTicket:null})}})
         .finally(()=>{window.clearTimeout(timeout);if(ticketRequest===controller)ticketRequest=null})},
     })
     connection.current=socket
@@ -320,7 +330,7 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
       setPeakError(p)
     })
     socket.on('competition:cancelled',()=>{clearRevealHold();complete=true;sessionStorage.removeItem(storageKey);setTerminal(true);setCanCancel(false);reportComplete();void readInstance();void refresh.current();cancelled.current?.()})
-    socket.on('competition:error',p=>say(`errors.${competitionErrorKey(p.code)}`))
+    socket.on('competition:error',p=>say(`errors.${resolveCompetitionErrorReason(competitionErrorKey(p.code),currencyRef.current)}`))
     socket.on('authority:error',p=>{
       if(complete)return
       if(['NOT_ACTIVE','INPUT_STALE','INPUT_SEQUENCE','ILLEGAL_READY'].includes(p.code))return
@@ -377,7 +387,7 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
       if(p.yourScore!==undefined){renderer.score=p.yourScore;const ctx=canvas.current?.getContext('2d');if(ctx)renderer.render(ctx)}
     })
     socket.on('disconnect',()=>{neutral();setActive(false);if(!complete)say('reconnecting')})
-    socket.on('connect_error',error=>say(authFailure??(error.message==='unauthorized'?'errors.signIn':'connectionError')))
+    socket.on('connect_error',error=>say(authFailure??(error.message==='unauthorized'?`errors.${resolveCompetitionErrorReason('signIn',currencyRef.current)}`:'connectionError')))
     const sendControls = () => {
       if(complete||!socket.connected||!binding.current||!snapshot||snapshot.state!=='ACTIVE')return
       if(diagnosticEnabled&&diagnosticRequested.current&&snapshot.startAt!==null&&snapshot.serverTime>=snapshot.startAt){
@@ -728,6 +738,7 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
       }
     }
     setConfirmForfeit(false)
+    setConfirmExit(false)
     setEnteredPlay(false)
     setHasSession(false)
     setActive(false)
@@ -758,9 +769,30 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
       setConfirmForfeit(false)
       return
     }
-    const timer = window.setTimeout(() => setConfirmForfeit(false), 4_000)
+    const timer = window.setTimeout(() => setConfirmForfeit(false), EXIT_CONFIRM_TIMEOUT_MS)
     return () => window.clearTimeout(timer)
   }, [confirmForfeit, active, terminal, isLivePvp])
+
+  useEffect(() => {
+    if (!confirmExit) return
+    if (!active || terminal || !isLivePvp) {
+      setConfirmExit(false)
+      return
+    }
+    const timer = window.setTimeout(() => setConfirmExit(false), EXIT_CONFIRM_TIMEOUT_MS)
+    return () => window.clearTimeout(timer)
+  }, [confirmExit, active, terminal, isLivePvp])
+
+  const handleLeaveClick = useCallback(() => {
+    const step = nextExitGuardStep({ armed: confirmExit, requiresConfirm: active && isLivePvp })
+    if (step === 'arm') {
+      setConfirmExit(true)
+      return
+    }
+    handleExit()
+  }, [confirmExit, active, isLivePvp, handleExit])
+
+  const statusIsCritical = isCriticalCompetitionStatus(status)
 
   useEffect(()=>{
     if(!isFullscreenActive)return
@@ -781,15 +813,22 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
         <div className="competition-play__header-left">
           <span className="competition-play__title">{gameTitle}</span>
           <span className="competition-play__badge">{tournamentBadge}</span>
-          {!isLivePvp&&!isStartingOrCountdown&&!isInterRoundWaiting&&!terminal&&<p role="status" className="competition-play__status-inline">{t(`competition.${status}`,{count:countdown,amount:moneyLabel(terms?.entryFeeMinor??0,terms?.currency)})}</p>}
+          {!terminal && (statusIsCritical || (!isLivePvp && !isStartingOrCountdown && !isInterRoundWaiting)) && (
+            <p
+              role={statusIsCritical ? 'alert' : 'status'}
+              aria-live={statusIsCritical ? 'assertive' : undefined}
+              className={`competition-play__status-inline${statusIsCritical ? ' is-critical' : ''}`}
+            >
+              {t(`competition.${status}`, { count: countdown, amount: moneyLabel(terms?.entryFeeMinor ?? 0, terms?.currency) })}
+            </p>
+          )}
         </div>
         {!terminal && (
           <div className="competition-play__header-actions">
             {active && !isLivePvp ? (
               <button
                 type="button"
-                className={`ac-btn ${confirmForfeit ? 'competition-play__forfeit-confirm' : 'ac-btn--secondary'}`}
-                style={{ padding: 'var(--space-1) var(--space-3)', minHeight: 34, fontSize: 12 }}
+                className={`ac-btn competition-play__header-btn ${confirmForfeit ? 'competition-play__forfeit-confirm' : 'ac-btn--secondary'}`}
                 onClick={handleArcadeForfeit}
               >
                 {t(confirmForfeit ? 'competition.forfeitConfirm' : 'competition.forfeit')}
@@ -797,11 +836,16 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
             ) : (
               <button
                 type="button"
-                className="ac-btn ac-btn--ghost"
-                style={{ padding: 'var(--space-1) var(--space-4)', minHeight: 34, fontSize: 12 }}
-                onClick={handleExit}
+                className={`ac-btn competition-play__header-btn ${confirmExit ? 'competition-play__forfeit-confirm' : 'ac-btn--ghost'}`}
+                onClick={handleLeaveClick}
               >
-                {t(active && isLivePvp ? 'competition.leaveActive' : 'competition.backToCompetitions')}
+                {t(
+                  confirmExit
+                    ? 'competition.confirmExit'
+                    : active && isLivePvp
+                      ? 'competition.leaveActive'
+                      : 'competition.backToCompetitions',
+                )}
               </button>
             )}
           </div>
@@ -853,6 +897,7 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
             state={pvpState}
             ended={pvpEnded}
             error={pvpError}
+            locked={Boolean(pendingReveal)}
             onSendMove={sendTurnMove}
             onResign={resignTurnMatch}
             onSync={syncTurnMatch}
@@ -1144,7 +1189,7 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
       )}
     </div>}
     {!isFullscreenActive&&active&&!isLivePvp&&<button type="button" className="ac-btn ac-btn--secondary" onClick={()=>{if(binding.current)connection.current?.emit('authority:forfeit',binding.current)}}>{t('competition.forfeit')}</button>}
-    {!isFullscreenActive&&<button type="button" className="ac-btn ac-btn--ghost" onClick={handleExit}>{t(active?'competition.leaveActive':'competition.backToCompetitions')}</button>}
+    {!isFullscreenActive&&<button type="button" className={`ac-btn ${confirmExit ? 'competition-play__forfeit-confirm' : 'ac-btn--ghost'}`} onClick={handleLeaveClick}>{t(confirmExit?'competition.confirmExit':active?'competition.leaveActive':'competition.backToCompetitions')}</button>}
     {!isFullscreenActive&&instance?.tournament&&<CompetitionBracket instance={instance} userId={user?.id}/>}
     {!isFullscreenActive&&template&&<CompetitionRules template={template}/>}
     {!isFullscreenActive&&diagnosticEnabled&&<details><summary>Staging connection diagnostics</summary>

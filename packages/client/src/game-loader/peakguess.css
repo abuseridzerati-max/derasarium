@@ -531,3 +531,17 @@
     transform: translateY(0);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-timer--urgent,
+  .pg-reveal-box {
+    animation: none;
+  }
+
+  .pg-summit-fill,
+  .pg-climber,
+  .pg-number-box,
+  .pg-step-btn {
+    transition: none;
+  }
+}

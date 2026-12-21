@@ -61,11 +61,11 @@ const ARTWORK_BY_KEY: Readonly<Record<string, () => ReactNode>> = {
       <rect x="92" y="142" width="136" height="38" fill="#1e293b" stroke="#38bdf8" strokeWidth="1.5" />
       <rect x="96" y="122" width="128" height="18" rx="2" fill="#10b981" stroke="#d1fae5" strokeWidth="1.2" />
       <rect x="104" y="102" width="112" height="18" rx="2" fill="#06b6d4" stroke="#cffafe" strokeWidth="1.2" />
-      <rect x="110" y="82" width="100" height="18" rx="2" fill="#8b5cf6" stroke="#ede9fe" strokeWidth="1.2" />
-      <rect x="114" y="62" width="92" height="18" rx="2" fill="#ec4899" stroke="#fce7f3" strokeWidth="1.2" />
+      <rect x="110" y="82" width="100" height="18" rx="2" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="1.2" />
+      <rect x="114" y="62" width="92" height="18" rx="2" fill="#fb923c" stroke="#ffedd5" strokeWidth="1.2" />
       <rect x="148" y="34" width="92" height="18" rx="2" fill="#f59e0b" stroke="#ffffff" strokeWidth="1.75" />
       <path d="M114 54v14M206 54v14" stroke="#34d399" strokeWidth="1.5" strokeDasharray="3 3" opacity="0.7" />
-      <rect x="220" y="108" width="22" height="14" rx="2" fill="#ec4899" opacity="0.45" transform="rotate(18 220 108)" />
+      <rect x="220" y="108" width="22" height="14" rx="2" fill="#fb923c" opacity="0.45" transform="rotate(18 220 108)" />
     </svg>
   ),
 
@@ -79,12 +79,12 @@ const ARTWORK_BY_KEY: Readonly<Record<string, () => ReactNode>> = {
       <rect x="201" y="26" width="24" height="30" rx="5" fill="#131d30" />
       <rect x="96" y="61" width="30" height="30" rx="5" fill="#131d30" />
       <rect x="131" y="61" width="30" height="30" rx="5" fill="#3a2710" stroke="#f59e0b" strokeWidth="1.5" />
-      <rect x="166" y="61" width="30" height="30" rx="5" fill="#3f1224" stroke="#f43f5e" strokeWidth="1.5" />
-      <rect x="201" y="61" width="24" height="30" rx="5" fill="#291445" stroke="#a855f7" strokeWidth="1.5" />
+      <rect x="166" y="61" width="30" height="30" rx="5" fill="#3b0d14" stroke="#f43f5e" strokeWidth="1.5" />
+      <rect x="201" y="61" width="24" height="30" rx="5" fill="#12302b" stroke="#14b8a6" strokeWidth="1.5" />
       <rect x="96" y="96" width="65" height="58" rx="7" fill="#0f3a36" stroke="#34d399" strokeWidth="2" />
       <text x="128" y="131" textAnchor="middle" fill="#ffffff" fontFamily="monospace" fontWeight="bold" fontSize="18">2048</text>
-      <rect x="166" y="96" width="30" height="30" rx="5" fill="#1d1b4b" stroke="#6366f1" strokeWidth="1.5" />
-      <rect x="201" y="96" width="24" height="30" rx="5" fill="#3b1236" stroke="#ec4899" strokeWidth="1.5" />
+      <rect x="166" y="96" width="30" height="30" rx="5" fill="#17253b" stroke="#60a5fa" strokeWidth="1.5" />
+      <rect x="201" y="96" width="24" height="30" rx="5" fill="#3a230f" stroke="#fb923c" strokeWidth="1.5" />
       <rect x="166" y="131" width="59" height="23" rx="5" fill="#131d30" stroke="#10b981" strokeOpacity="0.6" strokeWidth="1.2" />
     </svg>
   ),
@@ -105,8 +105,8 @@ const ARTWORK_BY_KEY: Readonly<Record<string, () => ReactNode>> = {
       <rect x="180" y="56" width="28" height="26" rx="5" fill="#34d399" stroke="#ffffff" strokeWidth="1.75" />
       <rect x="197" y="62" width="4" height="4" fill="#070a10" />
       <rect x="197" y="72" width="4" height="4" fill="#070a10" />
-      <circle cx="246" cy="69" r="13" fill="#ec4899" fillOpacity="0.28" />
-      <circle cx="246" cy="69" r="8" fill="#ec4899" />
+      <circle cx="246" cy="69" r="13" fill="#f43f5e" fillOpacity="0.28" />
+      <circle cx="246" cy="69" r="8" fill="#f43f5e" />
       <circle cx="243" cy="66" r="2.5" fill="#ffffff" />
       <circle cx="238" cy="126" r="10" fill="#f59e0b" fillOpacity="0.26" stroke="#fde047" strokeWidth="1.5" />
       <circle cx="238" cy="126" r="5" fill="#f59e0b" />
@@ -130,7 +130,7 @@ const ARTWORK_BY_KEY: Readonly<Record<string, () => ReactNode>> = {
         <rect x="56" y="72" width="38" height="36" rx="4" fill="#0d1526" stroke="#1e293b" strokeWidth="1.2" />
         <rect x="98" y="72" width="38" height="36" rx="4" fill="#0d1526" stroke="#1e293b" strokeWidth="1.2" />
         <text x="117" y="96" textAnchor="middle" fill="#f43f5e" fontFamily="monospace" fontWeight="bold" fontSize="18">3</text>
-        <rect x="140" y="72" width="38" height="36" rx="4" fill="#5c1426" stroke="#f43f5e" strokeWidth="1.75" />
+        <rect x="140" y="72" width="38" height="36" rx="4" fill="#3b0d14" stroke="#f43f5e" strokeWidth="1.75" />
         <circle cx="159" cy="90" r="10" fill="#f43f5e" fillOpacity="0.35" />
         <circle cx="159" cy="90" r="6" fill="#f43f5e" />
         <circle cx="157" cy="88" r="2" fill="#ffffff" />
@@ -154,15 +154,15 @@ const ARTWORK_BY_KEY: Readonly<Record<string, () => ReactNode>> = {
     <svg viewBox="0 0 320 180" fill="none" className="ac-game-art" aria-hidden="true">
       <rect width="320" height="180" fill="#070a10" />
       <rect x="26" y="14" width="268" height="152" rx="8" fill="#0a101d" stroke="#38bdf8" strokeOpacity="0.45" strokeWidth="1.75" />
-      <rect x="42" y="28" width="44" height="14" rx="2" fill="#7c3aed" stroke="#ddd6fe" strokeWidth="1.2" />
-      <rect x="92" y="28" width="44" height="14" rx="2" fill="#7c3aed" stroke="#ddd6fe" strokeWidth="1.2" />
-      <rect x="142" y="28" width="44" height="14" rx="2" fill="#7c3aed" stroke="#ddd6fe" strokeWidth="1.2" />
-      <rect x="192" y="28" width="44" height="14" rx="2" fill="#7c3aed" stroke="#ddd6fe" strokeWidth="1.2" />
-      <rect x="242" y="28" width="36" height="14" rx="2" fill="#7c3aed" stroke="#ddd6fe" strokeWidth="1.2" />
-      <rect x="42" y="48" width="44" height="14" rx="2" fill="#ec4899" stroke="#fbcfe8" strokeWidth="1.2" />
-      <rect x="92" y="48" width="44" height="14" rx="2" fill="#ec4899" stroke="#fbcfe8" strokeWidth="1.2" />
-      <rect x="192" y="48" width="44" height="14" rx="2" fill="#ec4899" stroke="#fbcfe8" strokeWidth="1.2" />
-      <rect x="242" y="48" width="36" height="14" rx="2" fill="#ec4899" stroke="#fbcfe8" strokeWidth="1.2" />
+      <rect x="42" y="28" width="44" height="14" rx="2" fill="#f59e0b" stroke="#fef3c7" strokeWidth="1.2" />
+      <rect x="92" y="28" width="44" height="14" rx="2" fill="#f59e0b" stroke="#fef3c7" strokeWidth="1.2" />
+      <rect x="142" y="28" width="44" height="14" rx="2" fill="#f59e0b" stroke="#fef3c7" strokeWidth="1.2" />
+      <rect x="192" y="28" width="44" height="14" rx="2" fill="#f59e0b" stroke="#fef3c7" strokeWidth="1.2" />
+      <rect x="242" y="28" width="36" height="14" rx="2" fill="#f59e0b" stroke="#fef3c7" strokeWidth="1.2" />
+      <rect x="42" y="48" width="44" height="14" rx="2" fill="#fb923c" stroke="#ffedd5" strokeWidth="1.2" />
+      <rect x="92" y="48" width="44" height="14" rx="2" fill="#fb923c" stroke="#ffedd5" strokeWidth="1.2" />
+      <rect x="192" y="48" width="44" height="14" rx="2" fill="#fb923c" stroke="#ffedd5" strokeWidth="1.2" />
+      <rect x="242" y="48" width="36" height="14" rx="2" fill="#fb923c" stroke="#ffedd5" strokeWidth="1.2" />
       <rect x="42" y="68" width="44" height="14" rx="2" fill="#06b6d4" stroke="#cffafe" strokeWidth="1.2" />
       <rect x="142" y="68" width="44" height="14" rx="2" fill="#10b981" stroke="#d1fae5" strokeWidth="1.2" />
       <rect x="242" y="68" width="36" height="14" rx="2" fill="#06b6d4" stroke="#cffafe" strokeWidth="1.2" />
@@ -176,7 +176,7 @@ const ARTWORK_BY_KEY: Readonly<Record<string, () => ReactNode>> = {
   'blitz-chess': () => (
     <svg viewBox="0 0 320 180" fill="none" className="ac-game-art" aria-hidden="true">
       <rect width="320" height="180" fill="#070a10" />
-      <rect x="86" y="16" width="148" height="148" rx="8" fill="#0d1422" stroke="#818cf8" strokeOpacity="0.55" strokeWidth="1.75" />
+      <rect x="86" y="16" width="148" height="148" rx="8" fill="#0d1422" stroke="#60a5fa" strokeOpacity="0.55" strokeWidth="1.75" />
       <g>
         <rect x="94" y="24" width="33" height="33" fill="#1e2c44" />
         <rect x="127" y="24" width="33" height="33" fill="#10192b" />
@@ -197,7 +197,7 @@ const ARTWORK_BY_KEY: Readonly<Record<string, () => ReactNode>> = {
       </g>
       <circle cx="176" cy="73" r="12" fill="#e2e8f0" stroke="#38bdf8" strokeWidth="1.75" />
       <text x="176" y="79" textAnchor="middle" fill="#09101a" fontFamily="sans-serif" fontWeight="bold" fontSize="18">♘</text>
-      <circle cx="143" cy="40" r="12" fill="#111827" stroke="#ec4899" strokeWidth="1.75" />
+      <circle cx="143" cy="40" r="12" fill="#111827" stroke="#f59e0b" strokeWidth="1.75" />
       <text x="143" y="46" textAnchor="middle" fill="#f8fafc" fontFamily="sans-serif" fontWeight="bold" fontSize="18">♚</text>
       <circle cx="110" cy="139" r="12" fill="#e2e8f0" stroke="#38bdf8" strokeWidth="1.75" />
       <text x="110" y="145" textAnchor="middle" fill="#09101a" fontFamily="sans-serif" fontWeight="bold" fontSize="18">♔</text>

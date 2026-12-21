@@ -535,7 +535,7 @@ export function InstanceDetailModal({
               </div>
             </div>
             <div style={{ backgroundColor: '#1e293b', padding: '10px 14px', borderRadius: '6px' }}>
-              <div style={{ fontSize: '12px', color: '#a855f7', fontWeight: 600, marginBottom: '6px' }}>
+              <div style={{ fontSize: '12px', color: '#fbbf24', fontWeight: 600, marginBottom: '6px' }}>
                 📋 CURRENT TEMPLATE VALUE
               </div>
               {currentTemplate ? (

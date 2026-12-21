@@ -133,7 +133,7 @@ export function CompetitionOverviewView({
 
         <div style={cardStyle}>
           <div style={labelStyle}>VERIFYING</div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: '#c084fc' }}>{metrics.verifyingInstancesCount}</div>
+          <div style={{ fontSize: '24px', fontWeight: 800, color: '#38bdf8' }}>{metrics.verifyingInstancesCount}</div>
           <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>Authority session and lifecycle records</div>
         </div>
 
@@ -177,7 +177,7 @@ export function CompetitionOverviewView({
 
         <div style={cardStyle}>
           <div style={labelStyle}>PROMOTIONAL SUBSIDIES</div>
-          <div style={{ fontSize: '22px', fontWeight: 800, color: '#c084fc' }}>{formatGEL(metrics.promotionalSubsidiesMinor)}</div>
+          <div style={{ fontSize: '22px', fontWeight: 800, color: '#fbbf24' }}>{formatGEL(metrics.promotionalSubsidiesMinor)}</div>
           <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>Platform overlay funded</div>
         </div>
 
@@ -301,7 +301,7 @@ export function CompetitionTemplatesView({
                     <td style={{ padding: '12px', fontSize: '11px' }}>
                       <div style={{ color: '#94a3b8' }}>Capacity Entries: <strong>{formatGEL(totalEntriesMinor)}</strong></div>
                       {subsidyMinor > 0 && (
-                        <div style={{ color: '#c084fc', fontWeight: 600 }}>Subsidy: +{formatGEL(subsidyMinor)}</div>
+                        <div style={{ color: '#fbbf24', fontWeight: 600 }}>Subsidy: +{formatGEL(subsidyMinor)}</div>
                       )}
                       {marginMinor > 0 && (
                         <div style={{ color: '#34d399', fontWeight: 600 }}>Margin: {formatGEL(marginMinor)}</div>
@@ -672,7 +672,7 @@ export function CompetitionAccountingView({
 
             <div style={cardStyle}>
               <div style={labelStyle}>PROMOTIONAL SUBSIDIES</div>
-              <div style={{ fontSize: '22px', fontWeight: 800, color: '#c084fc' }}>{formatGEL(summary.promotionalSubsidiesMinor)}</div>
+              <div style={{ fontSize: '22px', fontWeight: 800, color: '#fbbf24' }}>{formatGEL(summary.promotionalSubsidiesMinor)}</div>
               <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>Platform overlay paid</div>
             </div>
           </div>
@@ -814,11 +814,11 @@ export function CompetitionEligibilityView({
 }) {
   return (
     <div>
-      <div style={{ ...noticeBannerStyle, background: 'rgba(99, 102, 241, 0.1)', border: '1px solid rgba(99, 102, 241, 0.3)', color: '#c7d2fe' }}>
+      <div style={{ ...noticeBannerStyle, background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.36)', color: '#cbd5e1' }}>
         <div>
           <strong>TEST / SANDBOX ONLY:</strong> Level 3 TEST GEL competition authority is enabled for Space Blaster and Cyber Hopper. No real-money play is active.
         </div>
-        <span style={{ fontSize: '11px', fontWeight: 700, background: '#312e81', color: '#c7d2fe', padding: '3px 8px', borderRadius: '4px' }}>
+        <span style={{ fontSize: '11px', fontWeight: 700, background: '#064e3b', color: '#34d399', padding: '3px 8px', borderRadius: '4px' }}>
           2 GAMES ENABLED
         </span>
       </div>

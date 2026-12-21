@@ -1,14 +1,48 @@
 type IconProps = { size?: number; className?: string }
+type BrandMarkIconProps = IconProps & { variant?: 'duotone' | 'mono' }
 
-export function BrandMarkIcon({ size = 16, className }: IconProps) {
+export function BrandMarkIcon({ size = 24, className, variant = 'duotone' }: BrandMarkIconProps) {
+  if (variant === 'mono') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} aria-hidden="true">
+        <path
+          fillRule="evenodd"
+          clipRule="evenodd"
+          d="M8.5 7.5h8.2l6.8 6v5l-6.8 6H8.5V7.5Zm4.2 3.8v9.4h3.3l3.6-3.2v-3l-3.6-3.2h-3.3Z"
+          fill="currentColor"
+        />
+      </svg>
+    )
+  }
+
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} aria-hidden="true">
+      {/* Bevelled Obsidian/Slate Arena Shield */}
+      <polygon
+        points="8,2 24,2 30,8 30,24 24,30 8,30 2,24 2,8"
+        fill="#0e1420"
+        stroke="#222d42"
+        strokeWidth="1.75"
+      />
+      <polygon
+        points="9.2,4.2 22.8,4.2 27.8,9.2 27.8,22.8 22.8,27.8 9.2,27.8 4.2,22.8 4.2,9.2"
+        fill="#070a10"
+        stroke="#10b981"
+        strokeOpacity="0.34"
+        strokeWidth="1"
+      />
+      {/* Faceted Competitive Emerald 'D' Monogram */}
       <path
         fillRule="evenodd"
         clipRule="evenodd"
-        d="M4 3.5h8.2c5.15 0 8.8 3.55 8.8 8.5s-3.65 8.5-8.8 8.5H4V3.5Zm4.2 3.9v9.2h3.85c2.75 0 4.55-1.85 4.55-4.6s-1.8-4.6-4.55-4.6H8.2Z"
-        fill="currentColor"
+        d="M9.5 8.2h7.6l6.2 5.4v4.8l-6.2 5.4H9.5V8.2Zm3.9 3.6v8.4h3l3.1-2.8v-2.8l-3.1-2.8h-3Z"
+        fill="#10b981"
       />
+      {/* Emerald Highlight Edge */}
+      <path d="M9.5 8.2h7.6l6.2 5.4h-3.2l-3.7-3.2H9.5V8.2Z" fill="#34d399" />
+      {/* Championship Gold Apex Chevron Accent */}
+      <polygon points="9.5,24.8 17.4,24.8 15.8,26.6 9.5,26.6" fill="#f59e0b" />
+      <polygon points="18.6,24.8 21.4,24.8 19.8,26.6 17.1,26.6" fill="#fbbf24" />
     </svg>
   )
 }

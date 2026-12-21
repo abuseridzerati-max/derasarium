@@ -4,7 +4,14 @@ import { getGameManifest, getGameTitle, type CompetitionTemplate } from '@derasa
 import { apiFetch } from '../lib/api'
 import { useAuth } from '../auth/AuthContext'
 import { AuthorityCompetition, DISMISSED_COMPETITION_KEY, type CompetitionLobbyState } from '../game-loader/AuthorityCompetition'
-import { catalogPresentation, joinBlockReason, moneyLabel, publicCompetitionStatus, type CatalogRoom } from '../lib/competitionPresentation'
+import {
+  catalogPresentation,
+  joinBlockReason,
+  moneyLabel,
+  publicCompetitionStatus,
+  resolveCompetitionErrorReason,
+  type CatalogRoom,
+} from '../lib/competitionPresentation'
 import AuthModal from './AuthModal'
 import GameArtwork from './GameArtwork'
 import { TrophyIcon } from './icons'
@@ -46,6 +53,7 @@ export default function CompetitionCatalog({ gameId, currency = 'GEL', onClose, 
   const [auth, setAuth] = useState(false)
   const [joinError, setJoinError] = useState<{ templateId: string; reason: string } | null>(null)
   const [details, setDetails] = useState<CompetitionTemplate | null>(null)
+  const [pendingJoin, setPendingJoin] = useState<{ template: CompetitionTemplate; room?: CatalogRoom } | null>(null)
   const [activeTemplate, setActiveTemplate] = useState<CompetitionTemplate | null>(null)
   const activeTemplateRef = useRef(activeTemplate); activeTemplateRef.current = activeTemplate
   const activeCatalogRequest = useRef<AbortController | null>(null)
@@ -89,7 +97,7 @@ export default function CompetitionCatalog({ gameId, currency = 'GEL', onClose, 
     return () => { window.clearInterval(poll); activeCatalogRequest.current?.abort(); activeCatalogRequest.current = null }
   }, [gameId, currency, user?.id])
 
-  useEffect(() => { activeTemplateRef.current = null; setActiveTemplate(null); setJoinError(null); dismissedRoomIdsRef.current.clear() }, [user?.id, currency, gameId])
+  useEffect(() => { activeTemplateRef.current = null; setActiveTemplate(null); setJoinError(null); setPendingJoin(null); dismissedRoomIdsRef.current.clear() }, [user?.id, currency, gameId])
 
   function closePlay() {
     const closingTemplate = activeTemplateRef.current
@@ -108,6 +116,16 @@ export default function CompetitionCatalog({ gameId, currency = 'GEL', onClose, 
     loadTemplates(true)
   }
 
+  function proceedJoin(template: CompetitionTemplate, room?: CatalogRoom) {
+    setJoinError(null)
+    if (room?.id) dismissedRoomIdsRef.current.delete(room.id)
+    try { sessionStorage.removeItem(DISMISSED_COMPETITION_KEY) } catch { /* ignore */ }
+    if (room?.viewerJoined) sessionStorage.setItem(`authority:${template.id}`, room.id)
+    else sessionStorage.removeItem(`authority:${template.id}`)
+    activeTemplateRef.current = template
+    setActiveTemplate(template)
+  }
+
   function join(template: CompetitionTemplate, room?: CatalogRoom) {
     if (activeTemplateRef.current || authLoading) return
     if (!room?.viewerJoined) {
@@ -116,15 +134,21 @@ export default function CompetitionCatalog({ gameId, currency = 'GEL', onClose, 
         signedIn: Boolean(user), balanceMinor, entryMinor: template.entryFeeMinor,
         status: room?.status ?? 'PENDING_ENTRANTS', joined: room?.currentParticipants ?? 0, capacity: template.participantCapacity, sandbox: available
       })
-      if (reason) { setJoinError({ templateId: template.id, reason: reason === 'insufficient' && template.currency === 'COINS' ? 'insufficientCoins' : reason }); if (reason === 'signIn') setAuth(true); return }
+      if (reason) {
+        setJoinError({
+          templateId: template.id,
+          reason: resolveCompetitionErrorReason(reason, template.currency),
+        })
+        if (reason === 'signIn') setAuth(true)
+        return
+      }
+      if (template.entryFeeMinor > 0) {
+        setJoinError(null)
+        setPendingJoin({ template, room })
+        return
+      }
     }
-    setJoinError(null)
-    if (room?.id) dismissedRoomIdsRef.current.delete(room.id)
-    try { sessionStorage.removeItem(DISMISSED_COMPETITION_KEY) } catch { /* ignore */ }
-    if (room?.viewerJoined) sessionStorage.setItem(`authority:${template.id}`, room.id)
-    else sessionStorage.removeItem(`authority:${template.id}`)
-    activeTemplateRef.current = template
-    setActiveTemplate(template)
+    proceedJoin(template, room)
   }
 
   function catalog(lobby?: CompetitionLobbyState) {
@@ -298,7 +322,7 @@ export default function CompetitionCatalog({ gameId, currency = 'GEL', onClose, 
                                 {t('competition.leaveCompetition')}
                               </button>
                             )}
-                            {['waitingRetry', 'connectionError', 'errors.signIn'].includes(lobby.status) && (
+                            {['waitingRetry', 'connectionError', 'errors.signIn', 'errors.signInCoins'].includes(lobby.status) && (
                               <button type="button" className="competition-secondary" onClick={lobby.retry}>
                                 {t('competition.retry')}
                               </button>
@@ -321,6 +345,60 @@ export default function CompetitionCatalog({ gameId, currency = 'GEL', onClose, 
       )}
 
       {auth && <AuthModal initialMode="login" onClose={() => setAuth(false)} />}
+      {pendingJoin && (
+        <CompetitionDialog
+          title={t('competition.confirmJoinTitle', {
+            game: catalogPresentation(pendingJoin.template, pendingJoin.room).gameName,
+            defaultValue: `Confirm ${catalogPresentation(pendingJoin.template, pendingJoin.room).gameName} Entry`,
+          })}
+          onClose={() => setPendingJoin(null)}
+        >
+          <p className="ac-text-muted" style={{ margin: '0 0 12px', fontSize: 13 }}>
+            {catalogPresentation(pendingJoin.template, pendingJoin.room).gameName} ·{' '}
+            {getTierTitleKey(pendingJoin.template.participantCapacity)
+              ? t(getTierTitleKey(pendingJoin.template.participantCapacity), {
+                  defaultValue: getTierFallback(pendingJoin.template.participantCapacity),
+                })
+              : getTierFallback(pendingJoin.template.participantCapacity)}
+          </p>
+          <CompetitionTerms
+            entryMinor={pendingJoin.template.entryFeeMinor}
+            prizeMinor={pendingJoin.template.prizes?.find(p => p.placement === 1)?.amountMinor ?? 0}
+            currency={pendingJoin.template.currency}
+          />
+          <p className="competition-confirm-notice" role="note">
+            {t(
+              pendingJoin.template.currency === 'COINS'
+                ? 'competition.confirmJoinNoticeCoins'
+                : 'competition.confirmJoinNoticeGel',
+              { amount: formatCompetitionMoney(pendingJoin.template.entryFeeMinor, pendingJoin.template.currency) },
+            )}
+          </p>
+          <CompetitionRules template={pendingJoin.template} defaultOpen />
+          <div className="competition-dialog-actions">
+            <button type="button" className="ac-btn ac-btn--ghost" onClick={() => setPendingJoin(null)}>
+              {t('common.cancel')}
+            </button>
+            <button
+              type="button"
+              className="ac-btn ac-btn--primary"
+              data-testid="confirm-competition-join-btn"
+              disabled={authLoading || Boolean(activeTemplate)}
+              onClick={() => {
+                if (activeTemplateRef.current || authLoading) return
+                const target = pendingJoin
+                setPendingJoin(null)
+                proceedJoin(target.template, target.room)
+              }}
+            >
+              {t('competition.confirmJoinBtn', {
+                amount: formatCompetitionMoney(pendingJoin.template.entryFeeMinor, pendingJoin.template.currency),
+                defaultValue: `Confirm & Join (${formatCompetitionMoney(pendingJoin.template.entryFeeMinor, pendingJoin.template.currency)})`,
+              })}
+            </button>
+          </div>
+        </CompetitionDialog>
+      )}
       {details && (
         <CompetitionDialog title={t('competition.rulesDetails')} onClose={() => setDetails(null)}>
           <h3>{catalogPresentation(details).gameName}</h3>
@@ -329,7 +407,7 @@ export default function CompetitionCatalog({ gameId, currency = 'GEL', onClose, 
             prizeMinor={details.prizes?.find(p => p.placement === 1)?.amountMinor ?? 0}
             currency={details.currency}
           />
-          <CompetitionRules template={details} />
+          <CompetitionRules template={details} defaultOpen />
         </CompetitionDialog>
       )}
     </div>
