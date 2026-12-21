@@ -241,7 +241,7 @@ export default function AdminPartnersView({
           }}
         >
           <div>
-            <label style={{ display: 'block', fontSize: 11, color: '#8b9bb4', marginBottom: 4 }}>
+            <label style={{ display: 'block', fontSize: 12, color: '#8b9bb4', marginBottom: 4 }}>
               User ID / Username / Email
             </label>
             <input
@@ -253,7 +253,7 @@ export default function AdminPartnersView({
             />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: 11, color: '#8b9bb4', marginBottom: 4 }}>
+            <label style={{ display: 'block', fontSize: 12, color: '#8b9bb4', marginBottom: 4 }}>
               URL Slug (?ref=)
             </label>
             <input
@@ -265,7 +265,7 @@ export default function AdminPartnersView({
             />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: 11, color: '#8b9bb4', marginBottom: 4 }}>
+            <label style={{ display: 'block', fontSize: 12, color: '#8b9bb4', marginBottom: 4 }}>
               Promo Code (UPPERCASE)
             </label>
             <input
@@ -277,7 +277,7 @@ export default function AdminPartnersView({
             />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: 11, color: '#8b9bb4', marginBottom: 4 }}>
+            <label style={{ display: 'block', fontSize: 12, color: '#8b9bb4', marginBottom: 4 }}>
               Rate (bps, 500 = 5%)
             </label>
             <input
@@ -291,7 +291,7 @@ export default function AdminPartnersView({
             />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: 11, color: '#8b9bb4', marginBottom: 4 }}>
+            <label style={{ display: 'block', fontSize: 12, color: '#8b9bb4', marginBottom: 4 }}>
               Status
             </label>
             <select
@@ -304,7 +304,7 @@ export default function AdminPartnersView({
             </select>
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: 11, color: '#8b9bb4', marginBottom: 4 }}>
+            <label style={{ display: 'block', fontSize: 12, color: '#8b9bb4', marginBottom: 4 }}>
               Audit Reason
             </label>
             <input
@@ -365,7 +365,7 @@ export default function AdminPartnersView({
                   <tr key={p.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
                     <td style={{ padding: 10 }}>
                       <div style={{ fontWeight: 700, color: '#f3f6fc' }}>{p.username}</div>
-                      {p.email && <div style={{ fontSize: 11, color: '#8b9bb4' }}>{p.email}</div>}
+                      {p.email && <div style={{ fontSize: 12, color: '#8b9bb4' }}>{p.email}</div>}
                     </td>
                     <td style={{ padding: 10, fontFamily: 'var(--font-mono, monospace)' }}>
                       <div style={{ color: '#34d399' }}>?ref={p.slug}</div>
@@ -379,7 +379,7 @@ export default function AdminPartnersView({
                         style={{
                           padding: '2px 8px',
                           borderRadius: 999,
-                          fontSize: 10,
+                          fontSize: 12,
                           fontWeight: 700,
                           background: p.status === 'ACTIVE' ? 'rgba(16,185,129,0.16)' : 'rgba(239,68,68,0.16)',
                           color: p.status === 'ACTIVE' ? '#34d399' : '#fca5a5',
@@ -404,7 +404,7 @@ export default function AdminPartnersView({
                         <button
                           type="button"
                           onClick={() => populateEditForm(p)}
-                          style={{ background: '#151d2e', border: '1px solid #334361', color: '#f3f6fc', borderRadius: 4, padding: '4px 9px', fontSize: 11, cursor: 'pointer' }}
+                          style={{ background: '#151d2e', border: '1px solid #334361', color: '#f3f6fc', borderRadius: 4, padding: '4px 9px', fontSize: 12, cursor: 'pointer' }}
                         >
                           Edit
                         </button>
@@ -447,7 +447,7 @@ export default function AdminPartnersView({
                     <td style={{ padding: 10, fontFamily: 'var(--font-mono, monospace)' }}>{stmt.periodMonth}</td>
                     <td style={{ padding: 10 }}>
                       <div style={{ fontWeight: 600, color: '#f3f6fc' }}>{stmt.partnerUsername}</div>
-                      <div style={{ fontSize: 11, color: '#8b9bb4', fontFamily: 'var(--font-mono, monospace)' }}>?ref={stmt.partnerSlug}</div>
+                      <div style={{ fontSize: 12, color: '#8b9bb4', fontFamily: 'var(--font-mono, monospace)' }}>?ref={stmt.partnerSlug}</div>
                     </td>
                     <td style={{ padding: 10, fontFamily: 'var(--font-mono, monospace)' }}>{formatGelMinor(stmt.settledEntryFeesMinor)}</td>
                     <td style={{ padding: 10, fontFamily: 'var(--font-mono, monospace)' }}>{formatGelMinor(stmt.accruedCommissionMinor)}</td>
@@ -455,11 +455,11 @@ export default function AdminPartnersView({
                     <td style={{ padding: 10, fontFamily: 'var(--font-mono, monospace)', color: '#34d399', fontWeight: 700 }}>{formatGelMinor(stmt.netPayableMinor)}</td>
                     <td style={{ padding: 10, fontFamily: 'var(--font-mono, monospace)' }}>{new Date(stmt.auditEndsAt).toISOString().slice(0, 10)}</td>
                     <td style={{ padding: 10 }}>
-                      <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: 11, color: stmt.status === 'PAID' ? '#4ade80' : stmt.status === 'READY_FOR_PAYOUT' ? '#34d399' : '#fbbf24' }}>
+                      <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: 12, color: stmt.status === 'PAID' ? '#4ade80' : stmt.status === 'READY_FOR_PAYOUT' ? '#34d399' : '#fbbf24' }}>
                         {stmt.status}
                       </span>
                       {stmt.payoutReference && (
-                        <div style={{ fontSize: 10, color: '#8b9bb4', fontFamily: 'var(--font-mono, monospace)' }}>{stmt.payoutReference}</div>
+                        <div style={{ fontSize: 12, color: '#8b9bb4', fontFamily: 'var(--font-mono, monospace)' }}>{stmt.payoutReference}</div>
                       )}
                     </td>
                     <td style={{ padding: 10, textAlign: 'right' }}>
@@ -471,7 +471,7 @@ export default function AdminPartnersView({
                             setPayoutReference('')
                             setPayReason('')
                           }}
-                          style={{ background: '#10b981', color: '#04130d', border: 'none', borderRadius: 4, padding: '5px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                          style={{ background: '#10b981', color: '#04130d', border: 'none', borderRadius: 4, padding: '5px 10px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
                         >
                           Mark Paid
                         </button>
@@ -517,9 +517,9 @@ export default function AdminPartnersView({
                     <td style={{ padding: 10 }}>{row.playerUsername}</td>
                     <td style={{ padding: 10 }}>
                       <div>{row.tournamentTitle}</div>
-                      <div style={{ fontSize: 10, color: '#8b9bb4', fontFamily: 'var(--font-mono, monospace)' }}>{row.gameId} · {row.periodMonth}</div>
+                      <div style={{ fontSize: 12, color: '#8b9bb4', fontFamily: 'var(--font-mono, monospace)' }}>{row.gameId} · {row.periodMonth}</div>
                     </td>
-                    <td style={{ padding: 10, fontFamily: 'var(--font-mono, monospace)', fontSize: 11 }}>{row.fundingSource}</td>
+                    <td style={{ padding: 10, fontFamily: 'var(--font-mono, monospace)', fontSize: 12 }}>{row.fundingSource}</td>
                     <td style={{ padding: 10, fontFamily: 'var(--font-mono, monospace)' }}>
                       {formatGelMinor(row.entryFeeMinor)} &rarr;{' '}
                       <strong style={{ color: row.status === 'VOIDED' ? '#fca5a5' : '#34d399' }}>
@@ -527,8 +527,8 @@ export default function AdminPartnersView({
                       </strong>
                     </td>
                     <td style={{ padding: 10 }}>
-                      <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: 11 }}>{row.status}</span>
-                      {row.voidReason && <div style={{ fontSize: 10, color: '#fca5a5' }}>{row.voidReason}</div>}
+                      <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: 12 }}>{row.status}</span>
+                      {row.voidReason && <div style={{ fontSize: 12, color: '#fca5a5' }}>{row.voidReason}</div>}
                     </td>
                     <td style={{ padding: 10, textAlign: 'right' }}>
                       {canManage && (row.status === 'ACCRUING' || row.status === 'PENDING_AUDIT') && (
@@ -538,7 +538,7 @@ export default function AdminPartnersView({
                             setVoidTarget(row)
                             setVoidReason('')
                           }}
-                          style={{ background: '#7f1d1d', color: '#fecaca', border: '1px solid #991b1b', borderRadius: 4, padding: '4px 9px', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
+                          style={{ background: '#7f1d1d', color: '#fecaca', border: '1px solid #991b1b', borderRadius: 4, padding: '4px 9px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
                         >
                           Void
                         </button>

@@ -194,10 +194,10 @@ export default function ProfilePage({
             <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', marginBottom: 'var(--space-2)' }}>
               {t('wallet.coinsLabel')}
             </div>
-            <div style={{ fontSize: 'var(--font-size-2xl)', fontWeight: 'var(--font-weight-bold)', color: 'var(--color-secondary, #fbbf24)' }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', fontSize: 'var(--font-size-2xl)', fontWeight: 'var(--font-weight-bold)', color: 'var(--color-secondary, #fbbf24)' }}>
               {user.balances.coins.toLocaleString(currentLang)}
             </div>
-            <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+            <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)', marginTop: '2px' }}>
               {t('profileUi.casualVirtualTokens')}
             </div>
           </div>
@@ -206,10 +206,10 @@ export default function ProfilePage({
               <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', marginBottom: 'var(--space-2)' }}>
                 SANDBOX TEST GEL
               </div>
-              <div style={{ fontSize: 'var(--font-size-2xl)', fontWeight: 'var(--font-weight-bold)', color: '#10b981' }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', fontSize: 'var(--font-size-2xl)', fontWeight: 'var(--font-weight-bold)', color: '#10b981' }}>
                 TEST ₾{(((user.balances.sandboxGelMinor ?? 0)) / 100).toFixed(2)}
               </div>
-              <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+              <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)', marginTop: '2px' }}>
                 {t('profileUi.simulatedTestFunds')}
               </div>
             </div>
@@ -218,7 +218,7 @@ export default function ProfilePage({
             <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', marginBottom: 'var(--space-2)' }}>
               {t('wallet.gamesPlayed')}
             </div>
-            <div style={{ fontSize: 'var(--font-size-2xl)', fontWeight: 'var(--font-weight-bold)' }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', fontSize: 'var(--font-size-2xl)', fontWeight: 'var(--font-weight-bold)' }}>
               {user.gamesPlayed.toLocaleString(currentLang)}
             </div>
           </div>
@@ -226,7 +226,7 @@ export default function ProfilePage({
             <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', marginBottom: 'var(--space-2)' }}>
               {t('wallet.winRate')}
             </div>
-            <div style={{ fontSize: 'var(--font-size-2xl)', fontWeight: 'var(--font-weight-bold)' }}>{winRate}</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', fontSize: 'var(--font-size-2xl)', fontWeight: 'var(--font-weight-bold)' }}>{winRate}</div>
           </div>
         </div>
 
@@ -378,7 +378,7 @@ export default function ProfilePage({
                   <div key={manifest.id} className="ac-rating-card is-unrated">
                     <div className="ac-rating-card__head">
                       <span className="ac-rating-card__game">{manifest.title}</span>
-                      <span className="ac-text-muted" style={{ fontSize: '11px', fontFamily: 'var(--font-mono)' }}>
+                      <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)', fontFamily: 'var(--font-mono)' }}>
                         {t('ratings.unrated', { defaultValue: 'Unrated' })}
                       </span>
                     </div>
@@ -474,7 +474,7 @@ export default function ProfilePage({
                     gameTitle={getGameTitle(selectedRatingGameId)}
                   />
                   <div>
-                    <div className="ac-text-muted" style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>
+                    <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>
                       {t('ratings.recentHistoryTitle', { defaultValue: 'Recent Rated Matches' })}
                     </div>
                     <div className="ac-rating-events">

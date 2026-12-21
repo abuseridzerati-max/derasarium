@@ -302,7 +302,7 @@ export default function LaunchModal({
                     >
                       <span>{amount === 0 ? 'Free (0)' : `${amount.toLocaleString()}`}</span>
                       {!canAfford && (
-                        <span style={{ fontSize: '10px', lineHeight: 1.15, overflowWrap: 'anywhere', color: 'var(--color-danger)' }}>
+                        <span style={{ fontSize: 'var(--font-size-xs)', lineHeight: 1.15, overflowWrap: 'anywhere', color: 'var(--color-danger)' }}>
                           {user ? t('game.tooLow', { defaultValue: 'Too low' }) : t('launch.signUpRequired', { defaultValue: 'Sign up' })}
                         </span>
                       )}

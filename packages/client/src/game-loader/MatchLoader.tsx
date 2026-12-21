@@ -544,7 +544,7 @@ function LegacyMatchLoader({
                         color: '#10b981',
                         padding: '2px 8px',
                         borderRadius: 'var(--radius-full)',
-                        fontSize: '11px',
+                        fontSize: '12px',
                         fontWeight: 'bold',
                         letterSpacing: '1px',
                       }}
@@ -570,7 +570,7 @@ function LegacyMatchLoader({
                     }}
                   >
                     <div>
-                      <div style={{ fontSize: '10px', color: 'var(--color-text-muted)' }}>Entry Fee</div>
+                      <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Entry Fee</div>
                       <div style={{ fontWeight: 'bold' }}>
                         {matchMode.template?.entryFeeMinor === 0
                           ? 'FREE'
@@ -578,7 +578,7 @@ function LegacyMatchLoader({
                       </div>
                     </div>
                     <div>
-                      <div style={{ fontSize: '10px', color: 'var(--color-text-muted)' }}>Prize</div>
+                      <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Prize</div>
                       <div style={{ fontWeight: 'bold', color: '#10b981' }}>
                         TEST ₾{(((matchMode.template?.prizes?.[0]?.amountMinor ?? 900)) / 100).toFixed(2)}
                       </div>
@@ -592,7 +592,7 @@ function LegacyMatchLoader({
                     <p className="ac-text-muted" style={{ margin: 0, fontSize: 'var(--font-size-xs)' }}>
                       {waitingLabel ?? 'Waiting for competitor…'}
                     </p>
-                    <p style={{ margin: 'var(--space-2) 0 0', fontSize: '11px', color: 'var(--color-text-muted)' }}>
+                    <p style={{ margin: 'var(--space-2) 0 0', fontSize: '12px', color: 'var(--color-text-muted)' }}>
                       Your entry amount is reserved while you wait.
                     </p>
                   </div>
@@ -869,7 +869,7 @@ function LegacyMatchLoader({
                       color: '#000',
                       padding: '2px 8px',
                       borderRadius: 'var(--radius-full)',
-                      fontSize: '11px',
+                      fontSize: '12px',
                       fontWeight: 'bold',
                       letterSpacing: '1px',
                       marginBottom: 'var(--space-2)',
@@ -1225,7 +1225,7 @@ function ResolvedPanel({
           >
             {outcome === 'win' && (
               <div>
-                <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginBottom: 2 }}>
+                <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginBottom: 2 }}>
                   Competition Prize
                 </div>
                 <div style={{ fontSize: 'var(--font-size-xl)', fontWeight: 'bold', color: '#10b981' }}>
@@ -1235,7 +1235,7 @@ function ResolvedPanel({
             )}
             {outcome === 'loss' && (
               <div>
-                <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginBottom: 2 }}>
+                <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginBottom: 2 }}>
                   Prize
                 </div>
                 <div style={{ fontSize: 'var(--font-size-lg)', fontWeight: 'bold', color: 'var(--color-text-muted)' }}>
@@ -1245,13 +1245,13 @@ function ResolvedPanel({
             )}
             {outcome === 'draw' && (
               <div>
-                <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginBottom: 2 }}>
+                <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginBottom: 2 }}>
                   Entry Refunded
                 </div>
                 <div style={{ fontSize: 'var(--font-size-lg)', fontWeight: 'bold', color: '#fbbf24' }}>
                   {isFree ? 'FREE' : `TEST ₾${(entryFeeMinor / 100).toFixed(2)}`}
                 </div>
-                <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginTop: 2 }}>
+                <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: 2 }}>
                   No competition fee charged.
                 </div>
               </div>
@@ -1297,7 +1297,7 @@ function ResolvedPanel({
                           ? `${yourSummary.guessesUsed}/${maxGuesses} · ${formatSolveSeconds(yourSummary.solveTimeMs)}`
                           : `Score ${yourSummary.letterScore}`}
                       </div>
-                      <div className="ac-text-muted" style={{ fontSize: '11px' }}>
+                      <div className="ac-text-muted" style={{ fontSize: '12px' }}>
                         {yourSummary.solved ? 'Solved' : `${yourSummary.guessesUsed}/${maxGuesses} guesses`}
                       </div>
                     </div>
@@ -1308,7 +1308,7 @@ function ResolvedPanel({
                           ? `${oppSummary.guessesUsed}/${maxGuesses} · ${formatSolveSeconds(oppSummary.solveTimeMs)}`
                           : `Score ${oppSummary.letterScore}`}
                       </div>
-                      <div className="ac-text-muted" style={{ fontSize: '11px' }}>
+                      <div className="ac-text-muted" style={{ fontSize: '12px' }}>
                         {oppSummary.solved ? 'Solved' : `${oppSummary.guessesUsed}/${maxGuesses} guesses`}
                       </div>
                     </div>
@@ -1341,7 +1341,7 @@ function ResolvedPanel({
                       <div style={{ fontWeight: 700, fontSize: 'var(--font-size-xl)', fontFamily: 'var(--font-mono)', color: outcome === 'win' ? '#34d399' : undefined }}>
                         {yourSummary.totalScore.toLocaleString()} pts
                       </div>
-                      <div className="ac-text-muted" style={{ fontSize: '11px', fontFamily: 'var(--font-mono)' }}>
+                      <div className="ac-text-muted" style={{ fontSize: '12px', fontFamily: 'var(--font-mono)' }}>
                         ▲ {yourSummary.altitudeMeters.toLocaleString()}m · {formatTotalSeconds(yourSummary.totalResponseMs)}
                       </div>
                     </div>
@@ -1350,7 +1350,7 @@ function ResolvedPanel({
                       <div style={{ fontWeight: 700, fontSize: 'var(--font-size-xl)', fontFamily: 'var(--font-mono)', color: outcome === 'loss' ? '#34d399' : undefined }}>
                         {oppSummary.totalScore.toLocaleString()} pts
                       </div>
-                      <div className="ac-text-muted" style={{ fontSize: '11px', fontFamily: 'var(--font-mono)' }}>
+                      <div className="ac-text-muted" style={{ fontSize: '12px', fontFamily: 'var(--font-mono)' }}>
                         ▲ {oppSummary.altitudeMeters.toLocaleString()}m · {formatTotalSeconds(oppSummary.totalResponseMs)}
                       </div>
                     </div>
@@ -1497,13 +1497,13 @@ function ResolvedPanel({
                 }}
               >
                 <div>
-                  <div style={{ fontSize: '10px', color: 'var(--color-text-muted)' }}>Entry Fee</div>
+                  <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Entry Fee</div>
                   <div style={{ fontWeight: 'bold' }}>
                     {isFree ? 'FREE' : `TEST ₾${(entryFeeMinor / 100).toFixed(2)}`}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '10px', color: 'var(--color-text-muted)' }}>Prize</div>
+                  <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Prize</div>
                   <div style={{ fontWeight: 'bold', color: '#10b981' }}>
                     TEST ₾{(prizeMinor / 100).toFixed(2)}
                   </div>
@@ -1516,7 +1516,7 @@ function ResolvedPanel({
 
               {user && (user.balances.sandboxGelMinor ?? 0) < entryFeeMinor && !isFree && (
                 <div style={{ margin: 'var(--space-3) 0' }}>
-                  <p style={{ color: '#f87171', fontSize: '11px', margin: '0 0 var(--space-2)' }}>
+                  <p style={{ color: '#f87171', fontSize: '12px', margin: '0 0 var(--space-2)' }}>
                     You do not have enough Sandbox Test GEL to enter another competition.
                   </p>
                   <button
@@ -1535,7 +1535,7 @@ function ResolvedPanel({
                         setFaucetLoading(false)
                       }
                     }}
-                    style={{ fontSize: '11px', padding: '4px 10px' }}
+                    style={{ fontSize: '12px', padding: '4px 10px' }}
                   >
                     {faucetLoading ? 'Adding…' : '[ ADD TEST FUNDS ]'}
                   </button>

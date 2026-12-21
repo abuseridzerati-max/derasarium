@@ -22,7 +22,7 @@ const cardStyle: React.CSSProperties = {
 }
 
 const labelStyle: React.CSSProperties = {
-  fontSize: '11px',
+  fontSize: '12px',
   fontWeight: 700,
   color: '#94a3b8',
   letterSpacing: '0.05em',
@@ -85,7 +85,7 @@ export function CompetitionOverviewView({
         <div>
           <strong>🛡️ SANDBOX / TEST GEL ENVIRONMENT:</strong> All competitions, entry fees, and prize allocations operate strictly in simulated sandbox mode. Zero real payment rails or financial wagering exist.
         </div>
-        <span style={{ fontSize: '11px', fontWeight: 700, background: '#1e3a8a', color: '#bfdbfe', padding: '3px 8px', borderRadius: '4px' }}>
+        <span style={{ fontSize: '12px', fontWeight: 700, background: '#1e3a8a', color: '#bfdbfe', padding: '3px 8px', borderRadius: '4px' }}>
           NO REAL MONEY
         </span>
       </div>
@@ -112,15 +112,15 @@ export function CompetitionOverviewView({
         <div style={cardStyle}>
           <div style={labelStyle}>ACTIVE TEMPLATES</div>
           <div style={{ fontSize: '24px', fontWeight: 800, color: '#f8fafc' }}>
-            {metrics.enabledTemplatesCount} <span style={{ fontSize: '14px', color: '#64748b' }}>/ {metrics.totalTemplatesCount}</span>
+            {metrics.enabledTemplatesCount} <span style={{ fontSize: '14px', color: '#8b9bb4' }}>/ {metrics.totalTemplatesCount}</span>
           </div>
-          <div style={{ fontSize: '11px', color: '#34d399', marginTop: '4px' }}>Enabled for registration</div>
+          <div style={{ fontSize: '12px', color: '#34d399', marginTop: '4px' }}>Enabled for registration</div>
         </div>
 
         <div style={{ ...cardStyle, border: '1px solid #f59e0b' }}>
           <div style={{ ...labelStyle, color: '#fcd34d' }}>WAITING INSTANCES</div>
           <div style={{ fontSize: '24px', fontWeight: 800, color: '#fcd34d' }}>{metrics.waitingInstancesCount}</div>
-          <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>Pending entrants (Cancellable)</div>
+          <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>Pending entrants (Cancellable)</div>
         </div>
 
         <div style={{ ...cardStyle, border: '1px solid #3b82f6' }}>
@@ -128,27 +128,27 @@ export function CompetitionOverviewView({
           <div style={{ fontSize: '24px', fontWeight: 800, color: '#60a5fa' }}>
             {metrics.activeInstancesCount} <span style={{ fontSize: '14px', color: '#94a3b8' }}>({metrics.lockedInstancesCount} locked)</span>
           </div>
-          <div style={{ fontSize: '11px', color: '#93c5fd', marginTop: '4px' }}>Matches currently running</div>
+          <div style={{ fontSize: '12px', color: '#93c5fd', marginTop: '4px' }}>Matches currently running</div>
         </div>
 
         <div style={cardStyle}>
           <div style={labelStyle}>VERIFYING</div>
           <div style={{ fontSize: '24px', fontWeight: 800, color: '#38bdf8' }}>{metrics.verifyingInstancesCount}</div>
-          <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>Authority session and lifecycle records</div>
+          <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>Authority session and lifecycle records</div>
         </div>
 
         <div style={cardStyle}>
           <div style={labelStyle}>SETTLED TODAY</div>
           <div style={{ fontSize: '24px', fontWeight: 800, color: '#34d399' }}>{metrics.settledTodayCount}</div>
-          <div style={{ fontSize: '11px', color: '#34d399', marginTop: '4px' }}>Terminal & settled</div>
+          <div style={{ fontSize: '12px', color: '#34d399', marginTop: '4px' }}>Terminal & settled</div>
         </div>
 
         <div style={cardStyle}>
           <div style={labelStyle}>CANCELLED / VOIDED</div>
           <div style={{ fontSize: '24px', fontWeight: 800, color: '#fca5a5' }}>
-            {metrics.cancelledTodayCount} <span style={{ fontSize: '14px', color: '#64748b' }}>cxl / {metrics.voidedTodayCount} void</span>
+            {metrics.cancelledTodayCount} <span style={{ fontSize: '14px', color: '#8b9bb4' }}>cxl / {metrics.voidedTodayCount} void</span>
           </div>
-          <div style={{ fontSize: '11px', color: '#f87171', marginTop: '4px' }}>Refunded / released today</div>
+          <div style={{ fontSize: '12px', color: '#f87171', marginTop: '4px' }}>Refunded / released today</div>
         </div>
       </div>
 
@@ -160,31 +160,31 @@ export function CompetitionOverviewView({
         <div style={cardStyle}>
           <div style={labelStyle}>ENTRIES RESERVED</div>
           <div style={{ fontSize: '22px', fontWeight: 800, color: '#fcd34d' }}>{formatGEL(metrics.entriesReservedMinor)}</div>
-          <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>Pending seat holds</div>
+          <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>Pending seat holds</div>
         </div>
 
         <div style={cardStyle}>
           <div style={labelStyle}>ENTRIES CAPTURED (ESCROW)</div>
           <div style={{ fontSize: '22px', fontWeight: 800, color: '#60a5fa' }}>{formatGEL(metrics.entriesCapturedMinor)}</div>
-          <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>Locked & in-play matches</div>
+          <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>Locked & in-play matches</div>
         </div>
 
         <div style={cardStyle}>
           <div style={labelStyle}>PRIZES AWARDED</div>
           <div style={{ fontSize: '22px', fontWeight: 800, color: '#34d399' }}>{formatGEL(metrics.prizesAwardedMinor)}</div>
-          <div style={{ fontSize: '11px', color: '#34d399', marginTop: '4px' }}>Audited winner credits</div>
+          <div style={{ fontSize: '12px', color: '#34d399', marginTop: '4px' }}>Audited winner credits</div>
         </div>
 
         <div style={cardStyle}>
           <div style={labelStyle}>PROMOTIONAL SUBSIDIES</div>
           <div style={{ fontSize: '22px', fontWeight: 800, color: '#fbbf24' }}>{formatGEL(metrics.promotionalSubsidiesMinor)}</div>
-          <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>Platform overlay funded</div>
+          <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>Platform overlay funded</div>
         </div>
 
         <div style={cardStyle}>
           <div style={labelStyle}>PLATFORM MARGIN</div>
           <div style={{ fontSize: '22px', fontWeight: 800, color: '#f8fafc' }}>{formatGEL(metrics.platformMarginMinor)}</div>
-          <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>Retained sandbox margin</div>
+          <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>Retained sandbox margin</div>
         </div>
       </div>
 
@@ -259,7 +259,7 @@ export function CompetitionTemplatesView({
           <tbody>
             {templates.length === 0 ? (
               <tr>
-                <td colSpan={8} style={{ padding: '24px', textAlign: 'center', color: '#64748b' }}>
+                <td colSpan={8} style={{ padding: '24px', textAlign: 'center', color: '#8b9bb4' }}>
                   No competition templates defined.
                 </td>
               </tr>
@@ -275,12 +275,12 @@ export function CompetitionTemplatesView({
                   <tr key={t.id} style={{ borderBottom: '1px solid #1e2030' }}>
                     <td style={{ padding: '12px' }}>
                       <div style={{ fontWeight: 600, color: '#f1f5f9' }}>{t.title}</div>
-                      <div style={{ fontSize: '11px', color: '#64748b', fontFamily: 'monospace' }}>{t.id}</div>
-                      <div style={{ fontSize: '10px', color: '#94a3b8' }}>Rules: {t.rulesVersion} | {t.jurisdiction}</div>
+                      <div style={{ fontSize: '12px', color: '#8b9bb4', fontFamily: 'monospace' }}>{t.id}</div>
+                      <div style={{ fontSize: '12px', color: '#94a3b8' }}>Rules: {t.rulesVersion} | {t.jurisdiction}</div>
                     </td>
                     <td style={{ padding: '12px' }}>
                       <div style={{ color: '#cbd5e1', fontWeight: 500 }}>{t.gameId}</div>
-                      <div style={{ fontSize: '11px', color: '#94a3b8' }}>{t.format}</div>
+                      <div style={{ fontSize: '12px', color: '#94a3b8' }}>{t.format}</div>
                     </td>
                     <td style={{ padding: '12px', fontWeight: 600, color: '#f8fafc' }}>
                       {t.participantCapacity} players
@@ -293,12 +293,12 @@ export function CompetitionTemplatesView({
                         1st: {p1 ? formatGEL(p1.amountMinor) : 'None'}
                       </div>
                       {t.prizes && t.prizes.length > 1 && (
-                        <div style={{ fontSize: '11px', color: '#94a3b8' }}>
+                        <div style={{ fontSize: '12px', color: '#94a3b8' }}>
                           +{t.prizes.length - 1} more placement(s)
                         </div>
                       )}
                     </td>
-                    <td style={{ padding: '12px', fontSize: '11px' }}>
+                    <td style={{ padding: '12px', fontSize: '12px' }}>
                       <div style={{ color: '#94a3b8' }}>Capacity Entries: <strong>{formatGEL(totalEntriesMinor)}</strong></div>
                       {subsidyMinor > 0 && (
                         <div style={{ color: '#fbbf24', fontWeight: 600 }}>Subsidy: +{formatGEL(subsidyMinor)}</div>
@@ -312,7 +312,7 @@ export function CompetitionTemplatesView({
                         style={{
                           padding: '3px 8px',
                           borderRadius: '4px',
-                          fontSize: '11px',
+                          fontSize: '12px',
                           fontWeight: 600,
                           background: t.enabled ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)',
                           color: t.enabled ? '#34d399' : '#f87171',
@@ -450,7 +450,7 @@ export function CompetitionInstancesView({
           <tbody>
             {instances.length === 0 ? (
               <tr>
-                <td colSpan={8} style={{ padding: '24px', textAlign: 'center', color: '#64748b' }}>
+                <td colSpan={8} style={{ padding: '24px', textAlign: 'center', color: '#8b9bb4' }}>
                   No competition instances found.
                 </td>
               </tr>
@@ -466,18 +466,18 @@ export function CompetitionInstancesView({
                       <div style={{ fontFamily: 'monospace', fontWeight: 700, color: '#38bdf8' }}>
                         {inst.id}
                       </div>
-                      <div style={{ fontSize: '11px', color: '#cbd5e1' }}>{inst.templateTitle}</div>
+                      <div style={{ fontSize: '12px', color: '#cbd5e1' }}>{inst.templateTitle}</div>
                     </td>
                     <td style={{ padding: '12px' }}>
                       <div style={{ fontWeight: 600, color: '#f1f5f9' }}>{inst.gameId}</div>
-                      <div style={{ fontSize: '11px', color: '#94a3b8' }}>{inst.format}</div>
+                      <div style={{ fontSize: '12px', color: '#94a3b8' }}>{inst.format}</div>
                     </td>
                     <td style={{ padding: '12px' }}>
                       <span
                         style={{
                           padding: '3px 8px',
                           borderRadius: '4px',
-                          fontSize: '11px',
+                          fontSize: '12px',
                           fontWeight: 600,
                           background:
                             inst.status === 'SETTLED'
@@ -504,7 +504,7 @@ export function CompetitionInstancesView({
                       <span style={{ fontWeight: 600, color: inst.currentParticipants === inst.participantCapacity ? '#34d399' : '#f8fafc' }}>
                         {inst.currentParticipants}
                       </span>
-                      <span style={{ color: '#64748b' }}> / {inst.participantCapacity}</span>
+                      <span style={{ color: '#8b9bb4' }}> / {inst.participantCapacity}</span>
                     </td>
                     <td style={{ padding: '12px', fontWeight: 600, color: '#fbbf24' }}>
                       {formatGEL(inst.entryFeeMinor)}
@@ -512,7 +512,7 @@ export function CompetitionInstancesView({
                     <td style={{ padding: '12px', fontWeight: 600, color: '#38bdf8' }}>
                       {formatGEL(inst.totalPrizeMinor)}
                     </td>
-                    <td style={{ padding: '12px', fontSize: '11px', color: '#94a3b8' }}>
+                    <td style={{ padding: '12px', fontSize: '12px', color: '#94a3b8' }}>
                       {new Date(inst.createdAt).toLocaleString()}
                     </td>
                     <td style={{ padding: '12px', textAlign: 'right' }}>
@@ -543,7 +543,7 @@ export function CompetitionInstancesView({
                           </button>
                         )}
                         {isTerminal && (
-                          <span style={{ fontSize: '10px', color: '#64748b', fontStyle: 'italic' }}>Protected</span>
+                          <span style={{ fontSize: '12px', color: '#8b9bb4', fontStyle: 'italic' }}>Protected</span>
                         )}
                       </div>
                     </td>
@@ -631,49 +631,49 @@ export function CompetitionAccountingView({
             <div style={cardStyle}>
               <div style={labelStyle}>TOTAL FUNDING GRANTS</div>
               <div style={{ fontSize: '22px', fontWeight: 800, color: '#f8fafc' }}>{formatGEL(summary.totalFundingGrantsMinor)}</div>
-              <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>Simulated QA injections</div>
+              <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>Simulated QA injections</div>
             </div>
 
             <div style={cardStyle}>
               <div style={labelStyle}>AVAILABLE USER TEST FUNDS</div>
               <div style={{ fontSize: '22px', fontWeight: 800, color: '#34d399' }}>{formatGEL(summary.availableUserTestFundsMinor)}</div>
-              <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>User sandbox wallets</div>
+              <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>User sandbox wallets</div>
             </div>
 
             <div style={cardStyle}>
               <div style={labelStyle}>RESERVED ENTRY FUNDS</div>
               <div style={{ fontSize: '22px', fontWeight: 800, color: '#fcd34d' }}>{formatGEL(summary.reservedEntryFundsMinor)}</div>
-              <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>Pending competition holds</div>
+              <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>Pending competition holds</div>
             </div>
 
             <div style={cardStyle}>
               <div style={labelStyle}>CAPTURED ENTRIES / ESCROW</div>
               <div style={{ fontSize: '22px', fontWeight: 800, color: '#60a5fa' }}>{formatGEL(summary.capturedEntryFundsMinor)}</div>
-              <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>Escrowed in active matches</div>
+              <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>Escrowed in active matches</div>
             </div>
 
             <div style={cardStyle}>
               <div style={labelStyle}>PRIZE AWARDS</div>
               <div style={{ fontSize: '22px', fontWeight: 800, color: '#34d399' }}>{formatGEL(summary.prizeAwardsMinor)}</div>
-              <div style={{ fontSize: '11px', color: '#34d399', marginTop: '4px' }}>Settled contest prizes</div>
+              <div style={{ fontSize: '12px', color: '#34d399', marginTop: '4px' }}>Settled contest prizes</div>
             </div>
 
             <div style={cardStyle}>
               <div style={labelStyle}>TOTAL REFUNDS</div>
               <div style={{ fontSize: '22px', fontWeight: 800, color: '#fca5a5' }}>{formatGEL(summary.refundsMinor)}</div>
-              <div style={{ fontSize: '11px', color: '#f87171', marginTop: '4px' }}>Voided / cancelled returns</div>
+              <div style={{ fontSize: '12px', color: '#f87171', marginTop: '4px' }}>Voided / cancelled returns</div>
             </div>
 
             <div style={cardStyle}>
               <div style={labelStyle}>PLATFORM SANDBOX FEES</div>
               <div style={{ fontSize: '22px', fontWeight: 800, color: '#f8fafc' }}>{formatGEL(summary.platformFeesMinor)}</div>
-              <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>Retained margin</div>
+              <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>Retained margin</div>
             </div>
 
             <div style={cardStyle}>
               <div style={labelStyle}>PROMOTIONAL SUBSIDIES</div>
               <div style={{ fontSize: '22px', fontWeight: 800, color: '#fbbf24' }}>{formatGEL(summary.promotionalSubsidiesMinor)}</div>
-              <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>Platform overlay paid</div>
+              <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>Platform overlay paid</div>
             </div>
           </div>
 
@@ -743,7 +743,7 @@ export function CompetitionAccountingView({
           <tbody>
             {ledger.length === 0 ? (
               <tr>
-                <td colSpan={7} style={{ padding: '24px', textAlign: 'center', color: '#64748b' }}>
+                <td colSpan={7} style={{ padding: '24px', textAlign: 'center', color: '#8b9bb4' }}>
                   No ledger entries found.
                 </td>
               </tr>
@@ -751,14 +751,14 @@ export function CompetitionAccountingView({
               ledger.map((entry) => (
                 <tr key={entry.id} style={{ borderBottom: '1px solid #1e2030' }}>
                   <td style={{ padding: '10px' }}>
-                    <div style={{ fontFamily: 'monospace', color: '#64748b' }}>{entry.id.substring(0, 8)}...</div>
-                    <div style={{ color: '#94a3b8', fontSize: '10px' }}>{new Date(entry.createdAt).toLocaleString()}</div>
+                    <div style={{ fontFamily: 'monospace', color: '#8b9bb4' }}>{entry.id.substring(0, 8)}...</div>
+                    <div style={{ color: '#94a3b8', fontSize: '12px' }}>{new Date(entry.createdAt).toLocaleString()}</div>
                   </td>
                   <td style={{ padding: '10px', fontFamily: 'monospace', color: '#38bdf8' }}>
                     {entry.accountId}
                   </td>
                   <td style={{ padding: '10px' }}>
-                    <span style={{ padding: '2px 6px', borderRadius: '4px', background: '#1e293b', color: '#fbbf24', fontWeight: 600, fontSize: '10px' }}>
+                    <span style={{ padding: '2px 6px', borderRadius: '4px', background: '#1e293b', color: '#fbbf24', fontWeight: 600, fontSize: '12px' }}>
                       {entry.eventType}
                     </span>
                   </td>
@@ -818,7 +818,7 @@ export function CompetitionEligibilityView({
         <div>
           <strong>TEST / SANDBOX ONLY:</strong> Level 3 TEST GEL competition authority is enabled for Space Blaster and Cyber Hopper. No real-money play is active.
         </div>
-        <span style={{ fontSize: '11px', fontWeight: 700, background: '#064e3b', color: '#34d399', padding: '3px 8px', borderRadius: '4px' }}>
+        <span style={{ fontSize: '12px', fontWeight: 700, background: '#064e3b', color: '#34d399', padding: '3px 8px', borderRadius: '4px' }}>
           2 GAMES ENABLED
         </span>
       </div>
@@ -841,8 +841,8 @@ export function CompetitionEligibilityView({
                 <td style={{ padding: '12px' }}>
                   <div style={{ fontWeight: 700, color: '#f8fafc' }}>{g.gameId}</div>
                 </td>
-                <td style={{ padding: '12px', color: g.practice ? '#34d399' : '#64748b' }}>{g.practice ? 'Available' : 'Unavailable'}</td>
-                <td style={{ padding: '12px', color: g.casualCoins ? '#34d399' : '#64748b' }}>{g.casualCoins ? 'Available' : 'Unavailable'}</td>
+                <td style={{ padding: '12px', color: g.practice ? '#34d399' : '#8b9bb4' }}>{g.practice ? 'Available' : 'Unavailable'}</td>
+                <td style={{ padding: '12px', color: g.casualCoins ? '#34d399' : '#8b9bb4' }}>{g.casualCoins ? 'Available' : 'Unavailable'}</td>
                 <td style={{ padding: '12px', color: g.testGelEligible ? '#34d399' : '#fbbf24', fontWeight: 700 }}>{g.testGelEligible ? 'Level 3 certified' : g.status === 'OUT_OF_SCOPE' ? 'Outside current scope' : 'Not certified'}</td>
                 <td style={{ padding: '12px', fontFamily: 'monospace', color: '#cbd5e1' }}>{g.authorityVersion || '—'}</td>
                 <td style={{ padding: '12px', color: '#cbd5e1', fontSize: '12px' }}>

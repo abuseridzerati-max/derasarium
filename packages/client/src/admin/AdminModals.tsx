@@ -198,7 +198,7 @@ export function GrantCurrencyModal({
         <div style={{ background: '#181926', padding: '12px', borderRadius: '6px', marginBottom: '16px', border: '1px solid #282a36' }}>
           <div style={{ fontSize: '12px', color: '#94a3b8' }}>RECIPIENT</div>
           <div style={{ fontSize: '14px', color: '#f1f5f9', fontWeight: 500 }}>
-            {user.username} <span style={{ color: '#64748b', fontSize: '12px' }}>({user.id})</span>
+            {user.username} <span style={{ color: '#8b9bb4', fontSize: '12px' }}>({user.id})</span>
           </div>
           <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '4px' }}>
             Current Coins: <strong style={{ color: '#34d399' }}>{user.balances.coins}</strong>
@@ -284,14 +284,14 @@ export function UserDetailModal({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid #282a36', paddingBottom: '12px' }}>
           <div>
             <span style={{ fontSize: '18px', color: '#f8fafc', fontWeight: 600 }}>{user.username}</span>
-            <span style={{ marginLeft: '10px', background: '#1e293b', color: '#94a3b8', padding: '2px 8px', borderRadius: '4px', fontSize: '11px' }}>
+            <span style={{ marginLeft: '10px', background: '#1e293b', color: '#94a3b8', padding: '2px 8px', borderRadius: '4px', fontSize: '12px' }}>
               {user.role}
             </span>
             <span style={{
               marginLeft: '8px',
               padding: '2px 8px',
               borderRadius: '4px',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 500,
               background: user.status === 'banned' ? '#7f1d1d' : user.status === 'suspended' ? '#78350f' : '#064e3b',
               color: user.status === 'banned' ? '#fca5a5' : user.status === 'suspended' ? '#fcd34d' : '#6ee7b7',
@@ -392,14 +392,14 @@ export function UserDetailModal({
                     <tr key={m.id} style={{ borderBottom: '1px solid #1e2030' }}>
                       <td style={{ padding: '8px' }}>
                         <div style={{ fontWeight: 600 }}>{m.gameId}</div>
-                        <div style={{ fontSize: '10px', color: '#64748b' }}>{m.id}</div>
+                        <div style={{ fontSize: '12px', color: '#8b9bb4' }}>{m.id}</div>
                       </td>
                       <td style={{ padding: '8px' }}>{m.player1Id === user.id ? m.player2Id : m.player1Id}</td>
                       <td style={{ padding: '8px' }}>{m.stake} {m.currency}</td>
                       <td style={{ padding: '8px' }}>
                         <span style={{ color: m.status === 'VOIDED' ? '#f87171' : '#34d399' }}>{m.status}</span>
                       </td>
-                      <td style={{ padding: '8px', fontSize: '11px', color: '#94a3b8' }}>
+                      <td style={{ padding: '8px', fontSize: '12px', color: '#94a3b8' }}>
                         {new Date(m.createdAt).toLocaleDateString()}
                       </td>
                     </tr>
@@ -425,12 +425,12 @@ export function UserDetailModal({
                 <tbody>
                   {recentLedger.map((l) => (
                     <tr key={l.id} style={{ borderBottom: '1px solid #1e2030' }}>
-                      <td style={{ padding: '8px', fontSize: '11px', fontFamily: 'monospace' }}>{l.id}</td>
+                      <td style={{ padding: '8px', fontSize: '12px', fontFamily: 'monospace' }}>{l.id}</td>
                       <td style={{ padding: '8px', fontWeight: 'bold', color: l.amount >= 0 ? '#34d399' : '#f87171' }}>
                         {l.amount >= 0 ? `+${l.amount}` : l.amount} {l.currency}
                       </td>
                       <td style={{ padding: '8px', fontSize: '12px' }}>{l.reason}</td>
-                      <td style={{ padding: '8px', fontSize: '11px', color: '#94a3b8' }}>
+                      <td style={{ padding: '8px', fontSize: '12px', color: '#94a3b8' }}>
                         {new Date(l.createdAt).toLocaleDateString()}
                       </td>
                     </tr>
@@ -456,10 +456,10 @@ export function UserDetailModal({
                 <tbody>
                   {userAuditLogs.map((a) => (
                     <tr key={a.id} style={{ borderBottom: '1px solid #1e2030' }}>
-                      <td style={{ padding: '8px', fontSize: '11px', color: '#94a3b8' }}>{new Date(a.createdAt).toLocaleString()}</td>
+                      <td style={{ padding: '8px', fontSize: '12px', color: '#94a3b8' }}>{new Date(a.createdAt).toLocaleString()}</td>
                       <td style={{ padding: '8px' }}>{a.adminUserId}</td>
                       <td style={{ padding: '8px' }}>
-                        <span style={{ background: '#1e293b', color: '#fbbf24', padding: '2px 6px', borderRadius: '4px', fontSize: '10px' }}>
+                        <span style={{ background: '#1e293b', color: '#fbbf24', padding: '2px 6px', borderRadius: '4px', fontSize: '12px' }}>
                           {a.action}
                         </span>
                       </td>
@@ -496,7 +496,7 @@ export function MatchDetailModal({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid #282a36', paddingBottom: '12px' }}>
           <div>
             <span style={{ fontSize: '18px', color: '#f8fafc', fontWeight: 600 }}>Match: {match.gameId}</span>
-            <span style={{ marginLeft: '10px', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 500, background: match.status === 'VOIDED' ? '#7f1d1d' : '#064e3b', color: match.status === 'VOIDED' ? '#fca5a5' : '#6ee7b7' }}>
+            <span style={{ marginLeft: '10px', padding: '2px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 500, background: match.status === 'VOIDED' ? '#7f1d1d' : '#064e3b', color: match.status === 'VOIDED' ? '#fca5a5' : '#6ee7b7' }}>
               {match.status}
             </span>
           </div>
@@ -507,24 +507,24 @@ export function MatchDetailModal({
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '20px' }}>
           <div style={statCardStyle}>
             <div style={statLabelStyle}>MATCH ID</div>
-            <div style={{ fontSize: '11px', color: '#f1f5f9', fontFamily: 'monospace', wordBreak: 'break-all' }}>{match.id}</div>
+            <div style={{ fontSize: '12px', color: '#f1f5f9', fontFamily: 'monospace', wordBreak: 'break-all' }}>{match.id}</div>
           </div>
           <div style={statCardStyle}>
             <div style={statLabelStyle}>PLAYER 1</div>
             <div style={{ fontSize: '12px', color: '#f1f5f9' }}>{match.player1Id}</div>
-            <div style={{ fontSize: '11px', color: '#94a3b8' }}>Score: {match.scoreP1 ?? 'N/A'}</div>
+            <div style={{ fontSize: '12px', color: '#94a3b8' }}>Score: {match.scoreP1 ?? 'N/A'}</div>
           </div>
           <div style={statCardStyle}>
             <div style={statLabelStyle}>PLAYER 2</div>
             <div style={{ fontSize: '12px', color: '#f1f5f9' }}>{match.player2Id}</div>
-            <div style={{ fontSize: '11px', color: '#94a3b8' }}>Score: {match.scoreP2 ?? 'N/A'}</div>
+            <div style={{ fontSize: '12px', color: '#94a3b8' }}>Score: {match.scoreP2 ?? 'N/A'}</div>
           </div>
           <div style={statCardStyle}>
             <div style={statLabelStyle}>STAKE / POT</div>
             <div style={{ fontSize: '14px', fontWeight: 'bold', color: '#fbbf24' }}>
               {match.stake} {match.currency} {match.stake > 0 && `(Pot: ${match.stake * 2})`}
             </div>
-            <div style={{ fontSize: '11px', color: '#94a3b8' }}>Winner: {match.winnerId || 'Draw / None'}</div>
+            <div style={{ fontSize: '12px', color: '#94a3b8' }}>Winner: {match.winnerId || 'Draw / None'}</div>
           </div>
         </div>
 
@@ -538,7 +538,7 @@ export function MatchDetailModal({
               Settled At: {new Date(settlement.settledAt).toLocaleString()}
             </div>
           ) : (
-            <div style={{ fontSize: '12px', color: '#64748b' }}>No explicit settlement table row (standard resolution or guest match).</div>
+            <div style={{ fontSize: '12px', color: '#8b9bb4' }}>No explicit settlement table row (standard resolution or guest match).</div>
           )}
         </div>
 
@@ -565,7 +565,7 @@ export function MatchDetailModal({
                       {l.amount >= 0 ? `+${l.amount}` : l.amount} {l.currency}
                     </td>
                     <td style={{ padding: '8px', fontSize: '12px' }}>{l.reason}</td>
-                    <td style={{ padding: '8px', fontSize: '11px', color: '#94a3b8' }}>{new Date(l.createdAt).toLocaleTimeString()}</td>
+                    <td style={{ padding: '8px', fontSize: '12px', color: '#94a3b8' }}>{new Date(l.createdAt).toLocaleTimeString()}</td>
                   </tr>
                 ))}
               </tbody>
@@ -589,10 +589,10 @@ export function MatchDetailModal({
               <tbody>
                 {relatedAuditLogs.map((a) => (
                   <tr key={a.id} style={{ borderBottom: '1px solid #1e2030' }}>
-                    <td style={{ padding: '8px', fontSize: '11px', color: '#94a3b8' }}>{new Date(a.createdAt).toLocaleString()}</td>
+                    <td style={{ padding: '8px', fontSize: '12px', color: '#94a3b8' }}>{new Date(a.createdAt).toLocaleString()}</td>
                     <td style={{ padding: '8px' }}>{a.adminUserId}</td>
                     <td style={{ padding: '8px' }}>
-                      <span style={{ background: '#1e293b', color: '#fbbf24', padding: '2px 6px', borderRadius: '4px', fontSize: '10px' }}>
+                      <span style={{ background: '#1e293b', color: '#fbbf24', padding: '2px 6px', borderRadius: '4px', fontSize: '12px' }}>
                         {a.action}
                       </span>
                     </td>
@@ -663,7 +663,7 @@ const closeButtonStyle: React.CSSProperties = {
 
 const labelStyle: React.CSSProperties = {
   display: 'block',
-  fontSize: '11px',
+  fontSize: '12px',
   fontWeight: 600,
   color: '#94a3b8',
   letterSpacing: '0.05em',
@@ -720,7 +720,7 @@ const statCardStyle: React.CSSProperties = {
 }
 
 const statLabelStyle: React.CSSProperties = {
-  fontSize: '10px',
+  fontSize: '12px',
   fontWeight: 600,
   color: '#94a3b8',
   letterSpacing: '0.05em',
@@ -756,6 +756,6 @@ const miniTableHeaderStyle: React.CSSProperties = {
 const emptyTextStyle: React.CSSProperties = {
   padding: '16px',
   textAlign: 'center',
-  color: '#64748b',
+  color: '#8b9bb4',
   fontSize: '12px',
 }

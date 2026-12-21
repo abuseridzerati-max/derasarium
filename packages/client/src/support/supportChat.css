@@ -122,7 +122,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
@@ -212,7 +212,7 @@
   background: var(--color-surface);
   color: var(--color-text-secondary);
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
   cursor: pointer;
   transition: border-color var(--transition-fast), background var(--transition-fast), color var(--transition-fast);
@@ -244,7 +244,7 @@
   border: 1px solid var(--color-border);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--font-size-xs);
   letter-spacing: 0.03em;
 }
 
@@ -261,7 +261,7 @@
   background: var(--color-secondary-subtle);
   border: 1px solid var(--color-secondary-border);
   color: var(--color-secondary-hover);
-  font-size: 11px;
+  font-size: var(--font-size-xs);
   text-align: center;
 }
 
@@ -323,7 +323,7 @@
 }
 
 .ac-support-msg-sender {
-  font-size: 10px;
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-muted);
   margin: 0 0 3px 4px;
@@ -375,7 +375,7 @@
   gap: 6px;
   margin-top: 3px;
   padding: 0 2px;
-  font-size: 10px;
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
@@ -420,7 +420,7 @@
 }
 
 .ac-support-typing-text {
-  font-size: 11px;
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
@@ -455,7 +455,7 @@
   background: var(--color-primary-subtle);
   border: 1px solid var(--color-primary-border);
   color: var(--color-primary-hover);
-  font-size: 11px;
+  font-size: var(--font-size-xs);
 }
 
 .ac-support-selected-topic button {
@@ -464,7 +464,7 @@
   color: inherit;
   cursor: pointer;
   padding: 0;
-  font-size: 11px;
+  font-size: var(--font-size-xs);
   line-height: 1;
 }
 
@@ -531,7 +531,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 10px;
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
   padding: 0 2px;
 }

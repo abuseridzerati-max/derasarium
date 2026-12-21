@@ -561,7 +561,7 @@ export default function PartnerPortalPage({
                               </td>
                               <td>
                                 <div style={{ color: '#f3f6fc', fontWeight: 600 }}>{entry.tournamentTitle}</div>
-                                <div className="ac-partner-mono" style={{ fontSize: 11, color: '#8b9bb4' }}>{getGameTitle(entry.gameId)}</div>
+                                <div className="ac-partner-mono" style={{ fontSize: 'var(--font-size-xs)', color: '#8b9bb4' }}>{getGameTitle(entry.gameId)}</div>
                               </td>
                               <td className="ac-partner-mono">{entry.playerMaskedHandle}</td>
                               <td className="ac-partner-mono">{formatGelMinor(entry.entryFeeMinor)}</td>
@@ -576,7 +576,7 @@ export default function PartnerPortalPage({
                                   })}
                                 </span>
                                 {entry.voidReason && (
-                                  <div style={{ fontSize: 11, color: '#fca5a5', marginTop: 4 }}>
+                                  <div style={{ fontSize: 'var(--font-size-xs)', color: '#fca5a5', marginTop: 4 }}>
                                     {entry.voidReason}
                                   </div>
                                 )}

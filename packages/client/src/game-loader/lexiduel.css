@@ -93,8 +93,8 @@
 
 .ld-player-meta {
   font-family: var(--font-mono);
-  font-size: clamp(0.68rem, 1.8vw, 0.75rem);
-  line-height: 1.2;
+  font-size: var(--font-size-xs, 0.75rem);
+  line-height: 1.25;
   color: var(--color-text-muted, #8b9bb4);
   font-variant-numeric: tabular-nums;
   overflow: hidden;
@@ -158,10 +158,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs, 0.75rem);
   color: var(--color-text-muted, #8b9bb4);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   font-weight: 600;
 }
 
@@ -246,7 +246,7 @@
   justify-content: center;
   flex-wrap: nowrap;
   gap: clamp(0.45rem, 2.5vw, 0.95rem);
-  font-size: clamp(0.68rem, 1.9vw, 0.74rem);
+  font-size: var(--font-size-xs, 0.75rem);
   color: var(--color-text-muted, #8b9bb4);
   white-space: nowrap;
 }
@@ -371,7 +371,7 @@
 .ld-tile--absent {
   background: #141d2e;
   border-color: #24324c;
-  color: #64748b;
+  color: var(--color-text-muted, #8b9bb4);
 }
 
 .ld-tile--reveal {
@@ -379,7 +379,7 @@
 }
 
 .ld-tile--win {
-  animation: ld-win-bounce 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: ld-win-lift 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* ---------- On-Screen Mobile-First Keyboard (Symmetric 10-Column Grid) ---------- */
@@ -455,8 +455,8 @@
 }
 
 .ld-key--wide {
-  font-size: clamp(0.66rem, 1.9vw, 0.8rem);
-  letter-spacing: 0.03em;
+  font-size: clamp(0.75rem, 1.9vw, 0.8125rem);
+  letter-spacing: 0.02em;
 }
 
 .ld-key--submit {
@@ -484,9 +484,9 @@
 }
 
 .ld-key--absent {
-  background: #0c121e;
+  background: #0a0f1a;
   border-color: #1b2539;
-  color: #4d5d77;
+  color: var(--color-text-muted, #8b9bb4);
 }
 
 /* ---------- Footer Actions ---------- */
@@ -501,7 +501,7 @@
 }
 
 .ld-footer-hint {
-  font-size: 0.74rem;
+  font-size: var(--font-size-xs, 0.75rem);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -594,15 +594,15 @@
   }
 }
 
-@keyframes ld-win-bounce {
-  0%, 100% {
+@keyframes ld-win-lift {
+  0% {
     transform: translateY(0);
   }
-  40% {
-    transform: translateY(-10px);
+  45% {
+    transform: translateY(-7px);
   }
-  65% {
-    transform: translateY(2px);
+  100% {
+    transform: translateY(0);
   }
 }
 

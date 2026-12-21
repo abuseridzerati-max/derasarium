@@ -276,13 +276,13 @@ export function PeakGuessBoard({
 
               <div className={`pg-reveal-grid${reveal.opponent ? '' : ' pg-reveal-grid--solo'}`}>
                 <div className={`pg-reveal-cell${reveal.you.points >= 700 ? ' pg-reveal-cell--high' : ''}`}>
-                  <span className="ac-text-muted" style={{ fontSize: '0.72rem' }}>
+                  <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)' }}>
                     {yourLabel}
                   </span>
                   <strong style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem' }}>
                     {formatPeakValue(reveal.you.guess, prompt.unit)}
                   </strong>
-                  <span className="ac-text-muted" style={{ fontSize: '0.72rem' }}>
+                  <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)' }}>
                     {formatDelta(reveal.you.delta, prompt.unit)} · {(reveal.you.responseTimeMs / 1000).toFixed(1)}s
                   </span>
                   <span className={`pg-reveal-pts${reveal.you.points < 350 ? ' pg-reveal-pts--low' : ''}`}>
@@ -292,13 +292,13 @@ export function PeakGuessBoard({
 
                 {reveal.opponent && (
                   <div className={`pg-reveal-cell${reveal.opponent.points >= 700 ? ' pg-reveal-cell--high' : ''}`}>
-                    <span className="ac-text-muted" style={{ fontSize: '0.72rem' }}>
+                    <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)' }}>
                       {reveal.opponentUsername}
                     </span>
                     <strong style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem' }}>
                       {formatPeakValue(reveal.opponent.guess, prompt.unit)}
                     </strong>
-                    <span className="ac-text-muted" style={{ fontSize: '0.72rem' }}>
+                    <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)' }}>
                       {formatDelta(reveal.opponent.delta, prompt.unit)} · {(reveal.opponent.responseTimeMs / 1000).toFixed(1)}s
                     </span>
                     <span className={`pg-reveal-pts${reveal.opponent.points < 350 ? ' pg-reveal-pts--low' : ''}`}>
@@ -422,7 +422,7 @@ export function PeakGuessBoard({
       </div>
 
       <div className="pg-footer">
-        <span className="ac-text-muted" style={{ fontSize: '0.73rem' }}>
+        <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)' }}>
           {isLog
             ? t('peakguess.logScaleHint', { defaultValue: 'Logarithmic slider scale · Type exact value anytime' })
             : t('peakguess.inputHint', { defaultValue: 'Drag slider, tap steppers, or type directly' })}

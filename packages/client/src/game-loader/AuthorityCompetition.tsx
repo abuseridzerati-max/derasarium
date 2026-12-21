@@ -1196,7 +1196,7 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
       <p>Optional 24-second automated control check: alternating steering and held firing through the normal socket controls. Results remain server-owned.</p>
       <button disabled={terminal} onClick={()=>{diagnosticRequested.current=true}}>Run sustained control check</button>
       <button disabled={!active} onClick={()=>{connection.current?.disconnect();setTimeout(()=>connection.current?.connect(),500)}}>Check reconnect</button>
-      <pre data-testid="authority-diagnostics" style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontSize:11}}>{diagnostics}</pre>
+      <pre data-testid="authority-diagnostics" style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontSize:12}}>{diagnostics}</pre>
     </details>}
   </section></>
 }

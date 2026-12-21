@@ -211,10 +211,10 @@ body {
   display: inline-flex;
   align-items: center;
   font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-medium);
-  color: var(--tag-color, var(--color-primary));
-  background: color-mix(in srgb, var(--tag-color, var(--color-primary)) 20%, transparent);
-  border: 1px solid color-mix(in srgb, var(--tag-color, var(--color-primary)) 45%, transparent);
+  font-weight: var(--font-weight-semibold);
+  color: color-mix(in srgb, var(--tag-color, var(--color-primary)) 72%, #ffffff);
+  background: color-mix(in srgb, var(--tag-color, var(--color-primary)) 12%, var(--color-surface));
+  border: 1px solid color-mix(in srgb, var(--tag-color, var(--color-primary)) 40%, transparent);
   border-radius: var(--radius-full);
   padding: var(--space-1) var(--space-3);
 }

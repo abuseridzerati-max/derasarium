@@ -180,7 +180,7 @@ export default function WalletPage({
                 >
                   {faucetLoading ? 'Adding…' : user ? 'Add Test Funds' : 'Sign in to access test funds'}
                 </button>
-                <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
+                <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>
                   {user ? 'Adds +TEST ₾100.00 simulated sandbox funds.' : 'Sign in to view balances, history, and test-fund options.'}
                 </span>
               </div>

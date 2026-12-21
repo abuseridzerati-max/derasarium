@@ -35,7 +35,7 @@ const cardStyle: CSSProperties = {
 
 const kpiLabelStyle: CSSProperties = {
   color: '#94a3b8',
-  fontSize: 11,
+  fontSize: 12,
   fontWeight: 700,
   letterSpacing: '.06em',
   textTransform: 'uppercase',
@@ -59,7 +59,7 @@ const sectionHeaderStyle: CSSProperties = {
 const thStyle: CSSProperties = {
   textAlign: 'left',
   padding: '10px 12px',
-  fontSize: 11,
+  fontSize: 12,
   fontWeight: 700,
   letterSpacing: '.05em',
   textTransform: 'uppercase',
@@ -82,7 +82,7 @@ function statusBadgeStyle(status: LiveUserStatus): CSSProperties {
       display: 'inline-block',
       padding: '2px 8px',
       borderRadius: 999,
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       background: 'rgba(59, 130, 246, 0.18)',
       border: '1px solid rgba(96, 165, 250, 0.45)',
@@ -94,7 +94,7 @@ function statusBadgeStyle(status: LiveUserStatus): CSSProperties {
       display: 'inline-block',
       padding: '2px 8px',
       borderRadius: 999,
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       background: 'rgba(245, 158, 11, 0.16)',
       border: '1px solid rgba(251, 191, 36, 0.45)',
@@ -105,7 +105,7 @@ function statusBadgeStyle(status: LiveUserStatus): CSSProperties {
     display: 'inline-block',
     padding: '2px 8px',
     borderRadius: 999,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 700,
     background: 'rgba(16, 185, 129, 0.14)',
     border: '1px solid rgba(52, 211, 153, 0.4)',
@@ -125,7 +125,7 @@ function modeBadgeStyle(mode: LiveActiveMatch['mode']): CSSProperties {
       display: 'inline-block',
       padding: '2px 8px',
       borderRadius: 999,
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       background: 'rgba(245, 158, 11, 0.16)',
       border: '1px solid rgba(251, 191, 36, 0.45)',
@@ -137,7 +137,7 @@ function modeBadgeStyle(mode: LiveActiveMatch['mode']): CSSProperties {
       display: 'inline-block',
       padding: '2px 8px',
       borderRadius: 999,
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: 700,
       background: 'rgba(16, 185, 129, 0.16)',
       border: '1px solid rgba(52, 211, 153, 0.4)',
@@ -148,7 +148,7 @@ function modeBadgeStyle(mode: LiveActiveMatch['mode']): CSSProperties {
     display: 'inline-block',
     padding: '2px 8px',
     borderRadius: 999,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 700,
     background: 'rgba(59, 130, 246, 0.16)',
     border: '1px solid rgba(96, 165, 250, 0.4)',
@@ -205,7 +205,7 @@ export default function AdminLiveView({
             <h2 style={{ margin: 0, color: '#f8fafc', fontSize: 22 }}>Live Now</h2>
             <span
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 700,
                 color: '#6ee7b7',
                 background: 'rgba(16, 185, 129, 0.12)',
@@ -399,7 +399,7 @@ export default function AdminLiveView({
                           {statusLabel(user.status)}
                         </span>
                       </td>
-                      <td style={{ ...tdStyle, color: user.gameId ? '#e2e8f0' : '#64748b' }}>
+                      <td style={{ ...tdStyle, color: user.gameId ? '#e2e8f0' : '#8b9bb4' }}>
                         {getGameTitle(user.gameId)}
                       </td>
                     </tr>

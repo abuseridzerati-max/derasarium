@@ -917,7 +917,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
 
           <form onSubmit={handleAdminLogin} style={{ display: 'flex', flexDirection: 'column', gap: '16px', textAlign: 'left' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '11px', color: '#94a3b8', marginBottom: '6px', fontWeight: 600, letterSpacing: '0.05em' }}>
+              <label style={{ display: 'block', fontSize: '12px', color: '#94a3b8', marginBottom: '6px', fontWeight: 600, letterSpacing: '0.05em' }}>
                 ADMINISTRATOR USERNAME
               </label>
               <input
@@ -931,7 +931,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
               />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: '11px', color: '#94a3b8', marginBottom: '6px', fontWeight: 600, letterSpacing: '0.05em' }}>
+              <label style={{ display: 'block', fontSize: '12px', color: '#94a3b8', marginBottom: '6px', fontWeight: 600, letterSpacing: '0.05em' }}>
                 ADMINISTRATOR PASSWORD
               </label>
               <input
@@ -969,7 +969,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
             <button
               type="button"
               onClick={onNavigateHome}
-              style={{ background: 'transparent', color: '#64748b', border: 'none', cursor: 'pointer', fontSize: '12px', textDecoration: 'underline' }}
+              style={{ background: 'transparent', color: '#8b9bb4', border: 'none', cursor: 'pointer', fontSize: '12px', textDecoration: 'underline' }}
             >
               ← Return to Main Application
             </button>
@@ -1299,7 +1299,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
               <div style={kpiCardStyle}>
                 <div style={kpiLabelStyle}>TOTAL USERS</div>
                 <div style={{ fontSize: '26px', fontWeight: 800, color: '#f8fafc' }}>{metrics.registeredUsers.toLocaleString()}</div>
-                <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>
+                <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>
                   <span style={{ color: '#34d399' }}>{metrics.activeUsers} active</span> · <span style={{ color: '#fbbf24' }}>{metrics.suspendedUsers} susp</span> · <span style={{ color: '#f87171' }}>{metrics.bannedUsers} ban</span>
                 </div>
               </div>
@@ -1307,13 +1307,13 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
               <div style={{ ...kpiCardStyle, border: '1px solid #2563eb' }}>
                 <div style={{ ...kpiLabelStyle, color: '#60a5fa' }}>ACTIVE MATCHES NOW</div>
                 <div style={{ fontSize: '26px', fontWeight: 800, color: '#60a5fa' }}>{metrics.activeMatchesCount}</div>
-                <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>In progress on server</div>
+                <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>In progress on server</div>
               </div>
 
               <div style={kpiCardStyle}>
                 <div style={kpiLabelStyle}>COMPLETED MATCHES</div>
                 <div style={{ fontSize: '26px', fontWeight: 800, color: '#f8fafc' }}>{metrics.completedMatchesTotal.toLocaleString()}</div>
-                <div style={{ fontSize: '11px', color: '#34d399', marginTop: '4px' }}>+{metrics.matchesCompletedToday} completed today</div>
+                <div style={{ fontSize: '12px', color: '#34d399', marginTop: '4px' }}>+{metrics.matchesCompletedToday} completed today</div>
               </div>
 
               <div style={kpiCardStyle}>
@@ -1321,13 +1321,13 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
                 <div style={{ fontSize: '26px', fontWeight: 800, color: metrics.totalMatchesVoided > 0 ? '#fca5a5' : '#f8fafc' }}>
                   {metrics.totalMatchesVoided}
                 </div>
-                <div style={{ fontSize: '11px', color: '#f87171', marginTop: '4px' }}>{metrics.matchesVoidedToday} voided today</div>
+                <div style={{ fontSize: '12px', color: '#f87171', marginTop: '4px' }}>{metrics.matchesVoidedToday} voided today</div>
               </div>
 
               <div style={kpiCardStyle}>
                 <div style={kpiLabelStyle}>CIRCULATING COINS</div>
                 <div style={{ fontSize: '22px', fontWeight: 800, color: '#34d399' }}>{metrics.coinsCirculation.toLocaleString()}</div>
-                <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>Free-play aggregate</div>
+                <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>Free-play aggregate</div>
               </div>
             </div>
 
@@ -1416,7 +1416,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
                 <tbody>
                   {usersList.length === 0 ? (
                     <tr>
-                      <td colSpan={7} style={{ padding: '24px', textAlign: 'center', color: '#64748b' }}>
+                      <td colSpan={7} style={{ padding: '24px', textAlign: 'center', color: '#8b9bb4' }}>
                         No users matching criteria.
                       </td>
                     </tr>
@@ -1425,11 +1425,11 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
                       <tr key={u.id} style={{ borderBottom: '1px solid #1e2030' }}>
                         <td style={{ padding: '12px' }}>
                           <div style={{ fontWeight: 600, color: '#f1f5f9' }}>{u.username}</div>
-                          <div style={{ fontSize: '11px', color: '#64748b', fontFamily: 'monospace' }}>{u.id}</div>
-                          {u.email && <div style={{ fontSize: '11px', color: '#94a3b8' }}>{u.email}</div>}
+                          <div style={{ fontSize: '12px', color: '#8b9bb4', fontFamily: 'monospace' }}>{u.id}</div>
+                          {u.email && <div style={{ fontSize: '12px', color: '#94a3b8' }}>{u.email}</div>}
                         </td>
                         <td style={{ padding: '12px' }}>
-                          <span style={{ background: '#1e293b', color: '#cbd5e1', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 500 }}>
+                          <span style={{ background: '#1e293b', color: '#cbd5e1', padding: '2px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 500 }}>
                             {u.role}
                           </span>
                         </td>
@@ -1438,7 +1438,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
                             style={{
                               padding: '2px 8px',
                               borderRadius: '4px',
-                              fontSize: '11px',
+                              fontSize: '12px',
                               fontWeight: 600,
                               background: u.status === 'banned' ? '#7f1d1d' : u.status === 'suspended' ? '#78350f' : '#064e3b',
                               color: u.status === 'banned' ? '#fca5a5' : u.status === 'suspended' ? '#fcd34d' : '#6ee7b7',
@@ -1452,7 +1452,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
                         </td>
                         <td style={{ padding: '12px', whiteSpace: 'nowrap' }}>
                           <div><span style={{ color: '#93c5fd', fontWeight: 700 }}>{formatGEL(u.sandboxBalances.availableMinor)}</span> available</div>
-                          <div style={{ color: '#94a3b8', fontSize: 11 }}>{formatGEL(u.sandboxBalances.reservedMinor)} reserved</div>
+                          <div style={{ color: '#94a3b8', fontSize: 12 }}>{formatGEL(u.sandboxBalances.reservedMinor)} reserved</div>
                         </td>
                         <td style={{ padding: '12px', fontSize: '12px', color: '#94a3b8' }}>
                           {new Date(u.createdAt).toLocaleDateString()}
@@ -1585,7 +1585,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
                 <tbody>
                   {matchesList.length === 0 ? (
                     <tr>
-                      <td colSpan={7} style={{ padding: '24px', textAlign: 'center', color: '#64748b' }}>
+                      <td colSpan={7} style={{ padding: '24px', textAlign: 'center', color: '#8b9bb4' }}>
                         No matches found.
                       </td>
                     </tr>
@@ -1594,7 +1594,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
                       <tr key={m.id} style={{ borderBottom: '1px solid #1e2030' }}>
                         <td style={{ padding: '12px' }}>
                           <div style={{ fontWeight: 600, color: '#f1f5f9' }}>{m.gameId}</div>
-                          <div style={{ fontSize: '11px', color: '#64748b', fontFamily: 'monospace' }}>{m.id}</div>
+                          <div style={{ fontSize: '12px', color: '#8b9bb4', fontFamily: 'monospace' }}>{m.id}</div>
                         </td>
                         <td style={{ padding: '12px' }}>
                           <div>P1: <span style={{ color: '#cbd5e1' }}>{m.player1Id}</span> {m.scoreP1 != null && <strong style={{ color: '#38bdf8' }}>({m.scoreP1} pts)</strong>}</div>
@@ -1611,7 +1611,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
                             style={{
                               padding: '2px 8px',
                               borderRadius: '4px',
-                              fontSize: '11px',
+                              fontSize: '12px',
                               fontWeight: 600,
                               background: m.status === 'VOIDED' ? '#7f1d1d' : m.status === 'ACTIVE' ? '#1e3a8a' : '#064e3b',
                               color: m.status === 'VOIDED' ? '#fca5a5' : m.status === 'ACTIVE' ? '#93c5fd' : '#6ee7b7',
@@ -1620,7 +1620,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
                             {m.status}
                           </span>
                         </td>
-                        <td style={{ padding: '12px', fontSize: '11px', color: '#94a3b8' }}>
+                        <td style={{ padding: '12px', fontSize: '12px', color: '#94a3b8' }}>
                           {new Date(m.createdAt).toLocaleString()}
                         </td>
                         <td style={{ padding: '12px', textAlign: 'right' }}>
@@ -1719,7 +1719,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
                 <tbody>
                   {ledgerList.length === 0 ? (
                     <tr>
-                      <td colSpan={5} style={{ padding: '24px', textAlign: 'center', color: '#64748b' }}>
+                      <td colSpan={5} style={{ padding: '24px', textAlign: 'center', color: '#8b9bb4' }}>
                         No ledger entries found.
                       </td>
                     </tr>
@@ -1727,8 +1727,8 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
                     ledgerList.map((l) => (
                       <tr key={l.id} style={{ borderBottom: '1px solid #1e2030' }}>
                         <td style={{ padding: '12px' }}>
-                          <div style={{ fontSize: '11px', color: '#64748b', fontFamily: 'monospace' }}>{l.id}</div>
-                          <div style={{ fontSize: '11px', color: '#94a3b8' }}>{new Date(l.createdAt).toLocaleString()}</div>
+                          <div style={{ fontSize: '12px', color: '#8b9bb4', fontFamily: 'monospace' }}>{l.id}</div>
+                          <div style={{ fontSize: '12px', color: '#94a3b8' }}>{new Date(l.createdAt).toLocaleString()}</div>
                         </td>
                         <td style={{ padding: '12px', fontFamily: 'monospace', color: '#f1f5f9' }}>{l.userId}</td>
                         <td style={{ padding: '12px' }}>
@@ -1754,7 +1754,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
                                 padding: '4px 10px',
                                 borderRadius: '4px',
                                 cursor: 'pointer',
-                                fontSize: '11px',
+                                fontSize: '12px',
                               }}
                             >
                               Reverse
@@ -1895,7 +1895,7 @@ function NavButton({ id, active, setActive, label, activeWhen }: { id: Tab; acti
 
 function AuditTable({ logs, onViewDetails }: { logs: AuditItem[]; onViewDetails?: (log: AuditItem) => void }) {
   if (logs.length === 0) {
-    return <div style={{ padding: '24px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>No audit records found.</div>
+    return <div style={{ padding: '24px', textAlign: 'center', color: '#8b9bb4', fontSize: '13px' }}>No audit records found.</div>
   }
 
   return (
@@ -1914,17 +1914,17 @@ function AuditTable({ logs, onViewDetails }: { logs: AuditItem[]; onViewDetails?
       <tbody>
         {logs.map((log) => (
           <tr key={log.id} style={{ borderBottom: '1px solid #1e2030' }}>
-            <td style={{ padding: '12px', fontSize: '11px', color: '#94a3b8' }}>
+            <td style={{ padding: '12px', fontSize: '12px', color: '#94a3b8' }}>
               {new Date(log.createdAt).toLocaleString()}
             </td>
             <td style={{ padding: '12px', fontFamily: 'monospace', color: '#cbd5e1' }}>{log.adminUserId}</td>
             <td style={{ padding: '12px' }}>
-              <span style={{ background: '#1e293b', color: '#fbbf24', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 600 }}>
+              <span style={{ background: '#1e293b', color: '#fbbf24', padding: '2px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 600 }}>
                 {log.action}
               </span>
             </td>
             <td style={{ padding: '12px' }}>
-              <span style={{ color: '#94a3b8', fontSize: '11px' }}>{log.targetType}: </span>
+              <span style={{ color: '#94a3b8', fontSize: '12px' }}>{log.targetType}: </span>
               <span style={{ fontFamily: 'monospace', color: '#f1f5f9' }}>{log.targetId ?? 'N/A'}</span>
             </td>
             <td style={{ padding: '12px' }}>
@@ -1933,7 +1933,7 @@ function AuditTable({ logs, onViewDetails }: { logs: AuditItem[]; onViewDetails?
                   {log.amount >= 0 ? `+${log.amount}` : log.amount} {log.currency}
                 </span>
               ) : (
-                <span style={{ color: '#64748b' }}>—</span>
+                <span style={{ color: '#8b9bb4' }}>—</span>
               )}
             </td>
             <td style={{ padding: '12px', color: '#e2e8f0', fontSize: '12px' }}>{log.reason}</td>
@@ -1942,7 +1942,7 @@ function AuditTable({ logs, onViewDetails }: { logs: AuditItem[]; onViewDetails?
                 <button
                   type="button"
                   onClick={() => onViewDetails(log)}
-                  style={{ background: '#1e2030', border: '1px solid #334155', color: '#94a3b8', padding: '3px 8px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px' }}
+                  style={{ background: '#1e2030', border: '1px solid #334155', color: '#94a3b8', padding: '3px 8px', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}
                 >
                   Inspect
                 </button>
@@ -1963,7 +1963,7 @@ const kpiCardStyle: React.CSSProperties = {
 }
 
 const kpiLabelStyle: React.CSSProperties = {
-  fontSize: '11px',
+  fontSize: '12px',
   fontWeight: 700,
   color: '#94a3b8',
   letterSpacing: '0.05em',

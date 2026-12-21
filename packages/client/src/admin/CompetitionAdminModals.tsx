@@ -249,7 +249,7 @@ export function CreateTemplateModal({
 
           {/* Independent Economics Card */}
           <div style={{ backgroundColor: '#0f172a', padding: '12px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.08)', marginBottom: '16px' }}>
-            <div style={{ fontSize: '12px', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' }}>
+            <div style={{ fontSize: '12px', color: '#8b9bb4', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' }}>
               Informational Operational Economics
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
@@ -272,7 +272,7 @@ export function CreateTemplateModal({
                 <span style={{ fontWeight: 600 }}>-{formatGEL(subsidyMinor)}</span>
               </div>
             )}
-            <div style={{ fontSize: '11px', color: '#64748b', marginTop: '6px' }}>
+            <div style={{ fontSize: '12px', color: '#8b9bb4', marginTop: '6px' }}>
               Note: Entry fee and prize are independent. The server will not auto-adjust prizes based on entries.
             </div>
           </div>
@@ -518,7 +518,7 @@ export function InstanceDetailModal({
 
         {/* Snapshot vs Current Template Comparison */}
         <div style={{ backgroundColor: '#0f172a', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', padding: '14px', marginBottom: '16px' }}>
-          <div style={{ fontSize: '12px', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' }}>
+          <div style={{ fontSize: '12px', color: '#8b9bb4', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' }}>
             Immutable Snapshot vs Current Template Terms
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
@@ -577,7 +577,7 @@ export function InstanceDetailModal({
                   <td style={{ padding: '8px' }}>#{p.seatIndex + 1}</td>
                   <td style={{ padding: '8px', fontWeight: 600 }}>{p.username}</td>
                   <td style={{ padding: '8px' }}>
-                    <span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', backgroundColor: 'rgba(255,255,255,0.1)' }}>
+                    <span style={{ fontSize: '12px', padding: '2px 6px', borderRadius: '4px', backgroundColor: 'rgba(255,255,255,0.1)' }}>
                       {p.status}
                     </span>
                   </td>
@@ -592,7 +592,7 @@ export function InstanceDetailModal({
               ))}
               {participants.length === 0 && (
                 <tr>
-                  <td colSpan={6} style={{ padding: '16px', textAlign: 'center', color: '#64748b' }}>
+                  <td colSpan={6} style={{ padding: '16px', textAlign: 'center', color: '#8b9bb4' }}>
                     No registered participants.
                   </td>
                 </tr>
@@ -604,10 +604,10 @@ export function InstanceDetailModal({
         {/* Reconciliation Panel */}
         <div style={{ backgroundColor: '#0f172a', padding: '12px 16px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.08)', marginBottom: '20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12px', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            <span style={{ fontSize: '12px', color: '#8b9bb4', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
               Instance Accounting Reconciliation
             </span>
-            <span style={{ fontSize: '11px', fontWeight: 600, padding: '2px 8px', borderRadius: '10px', backgroundColor: reconciliation.reconciled ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)', color: reconciliation.reconciled ? '#34d399' : '#f87171' }}>
+            <span style={{ fontSize: '12px', fontWeight: 600, padding: '2px 8px', borderRadius: '10px', backgroundColor: reconciliation.reconciled ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)', color: reconciliation.reconciled ? '#34d399' : '#f87171' }}>
               {reconciliation.reconciled ? 'BALANCED (Zero Discrepancy)' : 'DISCREPANCY DETECTED'}
             </span>
           </div>
@@ -669,7 +669,7 @@ export function InstanceDetailModal({
               </button>
             )}
             {isTerminal && (
-              <span style={{ fontSize: '12px', color: '#64748b' }}>
+              <span style={{ fontSize: '12px', color: '#8b9bb4' }}>
                 Terminal instance. No operational state modifications allowed.
               </span>
             )}
