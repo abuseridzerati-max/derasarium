@@ -1,0 +1,264 @@
+.game-hub .competition-back-row {
+  margin-bottom: var(--space-4);
+}
+
+.game-hub .competition-back-link {
+  gap: var(--space-2);
+  min-height: 44px;
+  padding-inline: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.game-hub .competition-back-link svg {
+  rotate: 180deg;
+}
+
+.game-hub .competition-game-hero {
+  grid-template-columns: minmax(0, 29rem) minmax(0, 1fr);
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+  padding: 0 0 clamp(1.75rem, 4vw, 3rem);
+  margin-bottom: clamp(1.5rem, 3vw, 2.5rem);
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.game-hub .competition-game-hero__media {
+  width: 100%;
+  max-height: none;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.game-hub .competition-game-hero__info {
+  gap: var(--space-3);
+}
+
+.game-hub .competition-game-hero__info h1 {
+  font-size: clamp(2.5rem, 5.25vw, 4.5rem);
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.game-hub .competition-game-hero__tagline {
+  max-width: 48ch;
+  font-size: clamp(var(--font-size-base), 1.5vw, var(--font-size-md));
+  line-height: 1.55;
+}
+
+.game-hub .competition-game-hero__actions {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block: var(--space-2);
+}
+
+.game-hub .competition-game-hero__actions .ac-btn {
+  width: auto;
+  min-height: 48px;
+  gap: var(--space-2);
+  padding-inline: var(--space-5);
+  font-size: var(--font-size-sm);
+}
+
+.game-hub .competition-game-hero__controls {
+  max-width: 60ch;
+  padding: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.game-hub .competition-game-hero__controls strong {
+  color: var(--color-text-secondary);
+}
+
+.game-hub .competition-heading {
+  align-items: center;
+  margin-bottom: var(--space-4);
+}
+
+.game-hub .competition-heading h2 {
+  scroll-margin-top: calc(var(--navbar-height) + var(--space-4));
+  font-size: clamp(var(--font-size-2xl), 3.5vw, var(--font-size-3xl));
+}
+
+.game-hub .competition-heading__right > .ac-btn {
+  min-height: 44px;
+}
+
+.game-hub .competition-notice.is-coins {
+  gap: var(--space-2) var(--space-3);
+  justify-content: flex-start;
+  align-items: flex-start;
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  border-color: var(--color-border);
+  background: var(--color-bg-subtle);
+}
+
+.game-hub .competition-notice.is-coins > svg {
+  color: var(--color-secondary-hover);
+  flex: none;
+  margin-top: 2px;
+}
+
+.game-hub .competition-notice.is-coins > div {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+
+.game-hub .competition-tier-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.25rem), 1fr));
+  gap: var(--space-4);
+}
+
+.game-hub .competition-tier-card {
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+}
+
+.game-hub .competition-tier-card:hover {
+  border-color: var(--color-border-strong);
+  transform: none;
+}
+
+.game-hub .competition-tier-card.is-filling,
+.game-hub .competition-tier-card.is-joined {
+  border-color: var(--color-primary-border);
+}
+
+.game-hub .competition-tier-card__symbol {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--color-secondary-hover);
+  background: var(--color-secondary-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.game-hub .competition-tier-card__title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.game-hub .competition-tier-terms {
+  padding: var(--space-3) 0;
+  background: transparent;
+  border-block: 1px solid var(--color-border);
+  border-radius: 0;
+}
+
+.game-hub .competition-tier-terms dd {
+  margin-top: var(--space-1);
+  font-size: var(--font-size-md);
+  letter-spacing: -0.04em;
+}
+
+.game-hub .competition-tier-seats {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+
+.game-hub .competition-tier-seats__count {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.game-hub .competition-tier-seats__dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.game-hub .competition-tier-seats__dots > i {
+  flex: 0 0 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+}
+
+.game-hub .competition-tier-seats__dots > .is-occupied {
+  background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+}
+
+.game-hub .competition-tier-card__actions .ac-btn,
+.game-hub .competition-tier-rules-btn {
+  min-height: 44px;
+}
+
+.game-hub .competition-skeleton--compact {
+  height: 17rem;
+}
+
+.game-hub .ac-leaderboard {
+  margin-top: clamp(1.5rem, 3vw, 2.5rem);
+}
+
+.game-hub .ac-leaderboard--compact .ac-leaderboard__head {
+  margin-bottom: var(--space-2);
+}
+
+.game-hub .ac-leaderboard__head-row {
+  align-items: center;
+}
+
+.game-hub .ac-leaderboard__sort-btn {
+  min-height: 40px;
+}
+
+.game-hub .ac-leaderboard__empty-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.game-hub .ac-leaderboard__empty-inline p {
+  margin: 0;
+}
+
+.game-hub .ac-leaderboard__empty-inline a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-primary-hover);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (max-width: 55rem) {
+  .game-hub .competition-game-hero {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 38rem) {
+  .game-hub .competition-game-hero {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+}
+
+@media (max-width: 400px) {
+  .game-hub .competition-game-hero__actions .ac-btn {
+    padding-inline: var(--space-3);
+  }
+}

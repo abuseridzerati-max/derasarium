@@ -16,6 +16,7 @@ type LeaderboardPanelProps = {
   lockedGameId?: string
   gameTitle?: string
   limit?: number
+  tournamentsHref?: string
 }
 
 export default function LeaderboardPanel({
@@ -23,6 +24,7 @@ export default function LeaderboardPanel({
   lockedGameId,
   gameTitle,
   limit = 10,
+  tournamentsHref,
 }: LeaderboardPanelProps) {
   const { t } = useTranslation()
   const [selectedGame, setSelectedGame] = useState<string>(lockedGameId ?? initialGameId)
@@ -73,9 +75,11 @@ export default function LeaderboardPanel({
     sort === 'rating'
       ? t('leaderboards.ratingSubtitle', { defaultValue: 'Top players ranked by per-game Glicko-1 skill rating.' })
       : t('leaderboards.subtitle', { defaultValue: 'Top players ranked by highest verified score and tournament wins.' })
+  const isEmpty = !loading && !error && entries.length === 0
+  const compactEmpty = isEmpty && Boolean(tournamentsHref)
 
   return (
-    <section className="ac-panel ac-leaderboard" aria-label={heading}>
+    <section className={`ac-panel ac-leaderboard${compactEmpty ? ' ac-leaderboard--compact' : ''}`} aria-label={heading}>
       <div className="ac-leaderboard__head">
         <div className="ac-leaderboard__head-row">
           <div>
@@ -83,9 +87,7 @@ export default function LeaderboardPanel({
               <TrophyIcon size={16} />
               <h2 className="ac-section-title">{heading}</h2>
             </div>
-            <p className="ac-section-sub" style={{ marginTop: 4 }}>
-              {subtitle}
-            </p>
+            {!compactEmpty && <p className="ac-section-sub">{subtitle}</p>}
           </div>
 
           <div
@@ -146,15 +148,26 @@ export default function LeaderboardPanel({
           {t('leaderboards.loadError', { defaultValue: 'Could not load leaderboards. Please try again.' })}
         </div>
       ) : entries.length === 0 ? (
-        <div className="ac-leaderboard__empty">
-          {sort === 'rating'
-            ? t('leaderboards.emptyRatings', {
-                defaultValue: 'No rated matches recorded yet. Play a public 1v1 or tournament to claim #1!',
-              })
-            : t('leaderboards.empty', {
-                defaultValue: 'No verified scores recorded yet. Play a match or tournament to claim #1!',
-              })}
-        </div>
+        tournamentsHref ? (
+          <div className="ac-leaderboard__empty-inline">
+            <p role="status">
+              {sort === 'rating'
+                ? t('leaderboards.emptyRatingHub', { defaultValue: 'No ratings yet. Play a tournament to get ranked.' })
+                : t('leaderboards.emptyScoreHub', { defaultValue: 'No verified scores yet. Play a tournament to post a score.' })}
+            </p>
+            <a href={tournamentsHref}>{t('leaderboards.browseTournaments', { defaultValue: 'Browse tournaments' })}</a>
+          </div>
+        ) : (
+          <div className="ac-leaderboard__empty">
+            {sort === 'rating'
+              ? t('leaderboards.emptyRatings', {
+                  defaultValue: 'No rated matches recorded yet. Play a public 1v1 or tournament to claim #1!',
+                })
+              : t('leaderboards.empty', {
+                  defaultValue: 'No verified scores recorded yet. Play a match or tournament to claim #1!',
+                })}
+          </div>
+        )
       ) : (
         <div className="ac-leaderboard__table-wrap">
           <table className="ac-leaderboard__table">

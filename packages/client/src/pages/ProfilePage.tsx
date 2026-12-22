@@ -23,6 +23,7 @@ import { isTurnstileConfigured } from '../lib/turnstile'
 import { usePersonalBests } from '../lib/usePersonalBests'
 import { usePlayerRatings } from '../lib/usePlayerRatings'
 import '../components/competition.css'
+import '../styles/player-account.css'
 
 type ProfileHistoryTab = 'matches' | 'tournaments'
 
@@ -170,74 +171,66 @@ export default function ProfilePage({
         onNavigateFriends={onNavigateFriends}
         onNavigateWallet={onNavigateWallet}
       />
-      <main className="ac-main ac-main--narrow">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-5)', marginBottom: 'var(--space-8)' }}>
+      <main className="ac-main player-account player-account--profile">
+        <header className="player-account__heading player-account__identity">
           <Avatar username={user.username} size={72} />
           <div>
-            <h1 style={{ margin: 0, fontSize: 'var(--font-size-3xl)' }}>{user.username}</h1>
-            <p className="ac-text-muted" style={{ margin: 'var(--space-1) 0 0' }}>
+            <h1>{user.username}</h1>
+            <p>
               {t('profileUi.joined', { date: new Date(user.createdAt).toLocaleDateString(currentLang) })}
             </p>
           </div>
-        </div>
+        </header>
 
-        <div
-          className="ac-panel"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: showSandboxGel ? '1fr 1fr' : 'repeat(auto-fit, minmax(150px, 1fr))',
-            gap: 'var(--space-5)',
-            marginBottom: 'var(--space-5)',
-          }}
-        >
+        <dl className="player-account__metrics">
           <div>
-            <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', marginBottom: 'var(--space-2)' }}>
+            <dt>
               {t('wallet.coinsLabel')}
-            </div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', fontSize: 'var(--font-size-2xl)', fontWeight: 'var(--font-weight-bold)', color: 'var(--color-secondary, #fbbf24)' }}>
-              {user.balances.coins.toLocaleString(currentLang)}
-            </div>
-            <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+            </dt>
+            <dd className="player-account__metric-coins" style={{ fontVariantNumeric: 'tabular-nums' }}>
+              {user.balances.coins.toLocaleString(currentLang)} <span>COINS</span>
+            </dd>
+            <dd className="player-account__metric-note">
               {t('profileUi.casualVirtualTokens')}
-            </div>
+            </dd>
           </div>
           {showSandboxGel && (
             <div>
-              <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', marginBottom: 'var(--space-2)' }}>
+              <dt>
                 SANDBOX TEST GEL
-              </div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', fontSize: 'var(--font-size-2xl)', fontWeight: 'var(--font-weight-bold)', color: '#10b981' }}>
+              </dt>
+              <dd>
                 TEST ₾{(((user.balances.sandboxGelMinor ?? 0)) / 100).toFixed(2)}
-              </div>
-              <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+              </dd>
+              <dd className="player-account__metric-note">
                 {t('profileUi.simulatedTestFunds')}
-              </div>
+              </dd>
             </div>
           )}
           <div>
-            <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', marginBottom: 'var(--space-2)' }}>
+            <dt>
               {t('wallet.gamesPlayed')}
-            </div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', fontSize: 'var(--font-size-2xl)', fontWeight: 'var(--font-weight-bold)' }}>
+            </dt>
+            <dd>
               {user.gamesPlayed.toLocaleString(currentLang)}
-            </div>
+            </dd>
           </div>
           <div>
-            <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', marginBottom: 'var(--space-2)' }}>
+            <dt>
               {t('wallet.winRate')}
-            </div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', fontSize: 'var(--font-size-2xl)', fontWeight: 'var(--font-weight-bold)' }}>{winRate}</div>
+            </dt>
+            <dd>{winRate}</dd>
           </div>
-        </div>
+        </dl>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3)', marginBottom: 'var(--space-6)' }}>
+        <div className="player-account__profile-actions">
           {onNavigateWallet && (
-            <button type="button" className="ac-btn ac-btn--ghost" onClick={onNavigateWallet} style={{ flex: '1 1 180px' }}>
+            <button type="button" className="ac-btn ac-btn--ghost" onClick={onNavigateWallet}>
               {t('profileUi.viewWallet')}
             </button>
           )}
           {onNavigateFriends && (
-            <button type="button" className="ac-btn ac-btn--ghost" onClick={onNavigateFriends} style={{ flex: '1 1 180px' }}>
+            <button type="button" className="ac-btn ac-btn--ghost" onClick={onNavigateFriends}>
               {t('navigation.friends')}
             </button>
           )}
@@ -245,7 +238,6 @@ export default function ProfilePage({
             type="button"
             className="ac-btn ac-btn--ghost"
             onClick={() => setIsChangePasswordOpen(true)}
-            style={{ flex: '1 1 180px' }}
           >
             {t('auth.changePassword', { defaultValue: 'Change Password' })}
           </button>
@@ -254,7 +246,6 @@ export default function ProfilePage({
               type="button"
               className="ac-btn ac-btn--primary"
               onClick={onNavigatePartner}
-              style={{ flex: '1 1 180px' }}
             >
               {t('partner.portalBtn')}
             </button>
@@ -263,7 +254,6 @@ export default function ProfilePage({
             type="button"
             className="ac-btn ac-btn--ghost"
             onClick={() => openDrawer()}
-            style={{ flex: '1 1 180px' }}
           >
             {unreadCount > 0
               ? `${t('support.openSupportChatBtn')} (${unreadCount})`
@@ -322,17 +312,17 @@ export default function ProfilePage({
           </form>
         )}
 
-        <section style={{ marginBottom: 'var(--space-6)' }} aria-label={t('ratings.sectionTitle', { defaultValue: 'Game Ratings' })}>
-          <div style={{ marginBottom: 'var(--space-3)' }}>
-            <h2 style={{ fontSize: 'var(--font-size-xl)', margin: 0 }}>
+        <section className="player-account__section" aria-labelledby="profile-ratings-heading">
+          <header className="player-account__section-heading">
+            <h2 id="profile-ratings-heading">
               {t('ratings.sectionTitle', { defaultValue: 'Game Ratings' })}
             </h2>
-            <p className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)', margin: '4px 0 0' }}>
+            <p>
               {t('ratings.sectionSubtitle', {
                 defaultValue: 'Independent Chess.com-style Glicko-1 ratings earned from public 1v1 matches and knockout tournaments.',
               })}
             </p>
-          </div>
+          </header>
 
           {ratingSummary.ratedGamesCount > 0 && (
             <div className="ac-ratings-summary-bar">
@@ -515,8 +505,8 @@ export default function ProfilePage({
           )}
         </section>
 
-        <section style={{ marginBottom: 'var(--space-6)' }}>
-          <h2 style={{ fontSize: 'var(--font-size-xl)', margin: '0 0 var(--space-3)' }}>
+        <section className="player-account__section">
+          <h2 className="player-account__section-heading">
             {t('leaderboards.personalBestsTitle', { defaultValue: 'Personal Bests' })}
           </h2>
           <div className="ac-pb-grid">
@@ -534,7 +524,8 @@ export default function ProfilePage({
           </div>
         </section>
 
-        <section aria-label={t('game.matchHistory', { defaultValue: 'History' })}>
+        <section className="player-account__section" aria-labelledby="profile-history-heading">
+          <h2 className="player-account__section-heading" id="profile-history-heading">{t('historyPage.title')}</h2>
           <div className="history-tabs" role="tablist" aria-label={t('historyPage.tabs.label')}>
             <button
               type="button"

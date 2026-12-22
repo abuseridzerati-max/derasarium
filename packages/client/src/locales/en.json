@@ -6,7 +6,7 @@
     "close": "Close",
     "coins": "Coins",
     "loading": "Loading…",
-    "search": "Search games or genres…",
+    "search": "Search games",
     "back": "Back",
     "accept": "Accept",
     "reject": "Reject",
@@ -1022,10 +1022,10 @@
     "filters": {
       "all": "All",
       "runner": "Runner",
-      "arena-shooter": "Arena Shooter",
-      "reflex-timing": "Reflex Timing",
-      "turn-based-board": "Board Games",
-      "word-trivia": "Word Duel",
+      "arena-shooter": "Arcade",
+      "reflex-timing": "Reflex",
+      "turn-based-board": "Board",
+      "word-trivia": "Words & trivia",
       "quiz": "Quiz"
     },
     "howTournamentsWork": {
@@ -1036,7 +1036,18 @@
       "step2Desc": "Server-authoritative matches verify every score fairly.",
       "step3Title": "Win the Coin Pot",
       "step3Desc": "0% rake — the champion takes 100% of the virtual Coins."
-    }
+    },
+    "gamesLink": "Games",
+    "learnLink": "How it works",
+    "library": "All games",
+    "heroFirst": "Play solo.",
+    "heroSecond": "Challenge friends.",
+    "heroSub": "Quick games, head-to-head duels and knockout tournaments.",
+    "playNow": "Play now",
+    "choosePractice": "Choose a game to practice",
+    "chooseChallenge": "Choose a game to share",
+    "practiceHint": "Play on your own. No account needed.",
+    "inviteHint": "Pick a game to set the rules and create an invite link."
   },
   "onboarding": {
     "guestCoinsCallout": "Sign up free — start with 1,000 COINS"
@@ -1063,7 +1074,10 @@
     "bracketSizeLabel": "{{count}}-Player",
     "personalBest": "Personal Best",
     "personalBestsTitle": "Personal Bests",
-    "pbShort": "PB"
+    "pbShort": "PB",
+    "emptyRatingHub": "No ratings yet. Play a tournament to get ranked.",
+    "emptyScoreHub": "No verified scores yet. Play a tournament to post a score.",
+    "browseTournaments": "Browse tournaments"
   },
   "ratings": {
     "sectionTitle": "Game Ratings",
@@ -1108,14 +1122,14 @@
       "space-blaster": "WASD / Arrows to steer · Space to shoot · Survive & destroy waves (3 min cap)",
       "cyber-hopper": "WASD / Arrows to hop lanes · Dodge hovercars · Reach the top zone to score",
       "stack-tower": "Space / Enter / Down Arrow or Tap to drop · Align perfectly for combo bonus",
-      "2048-blitz": "Arrows / WASD or Swipe to merge tiles · 120s seeded blitz · Highest score wins",
+      "2048-blitz": "Arrows / WASD or Swipe to merge tiles · 120s blitz · Highest score wins",
       "neon-snake": "Arrows / WASD or Swipe to steer · Eat orbs to grow & grab timed bonus orbs",
       "minesweeper-sprint": "Click / Tap to reveal · Right-click, Shift+click, or Flag Mode to flag · 90s sprint",
       "brick-breaker": "Left / Right Arrows, A / D, or drag paddle · Chain brick combos & clear waves",
-      "blitz-chess": "Click / Tap a piece, then a highlighted square · 3+0 Blitz live PvP or seeded AI",
+      "blitz-chess": "Click / Tap a piece, then a highlighted square · 3+0 Blitz live PvP or AI",
       "connect-4": "Click / Tap a column, keys 1–7, or Arrows + Space · Connect 4 in a row to win",
       "checkers": "Click / Drag a piece to move or jump · Mandatory captures & multi-jumps · 3+0 Blitz",
-      "lexiduel": "Type or tap letters · 6 guesses · 3 min server-seeded duel · Fewest guesses (then fastest solve) wins",
+      "lexiduel": "Type or tap five letters, then press Enter. You have 3 minutes.",
       "peakguess": "Slide, step, or type your numeric estimate · 5 rounds × 15s · Closest accuracy climbs to the summit"
     },
     "practiceTitle": "PRACTICE",
@@ -1214,63 +1228,71 @@
     "backToLogin": "← Back to Log In"
   },
   "games": {
+    "spaceBlaster": {
+      "title": "Space Blaster",
+      "description": "Pilot your ship through waves of enemies. Dodge their fire and beat the high score."
+    },
+    "cyberHopper": {
+      "title": "Cyber Hopper",
+      "description": "Time each jump to slip through traffic and reach the other side."
+    },
     "stackTower": {
       "title": "Stack Tower",
-      "description": "Precision neon block stacking with perfect-drop combos",
+      "description": "Drop each block onto the tower. Stack it perfectly to keep your tower wide.",
       "controls": "Press Space, Enter, Down Arrow, or tap anywhere to drop the moving block.",
       "rules": "Drop each oscillating block cleanly onto the tower. Overhangs are sliced off; perfect drops keep full width and build streak bonus points. Missing completely ends the run."
     },
     "blitz2048": {
       "title": "Seeded 2048 Blitz",
-      "description": "120-second seeded 4x4 tile-merging blitz",
+      "description": "Slide matching tiles together and build the biggest number you can in two minutes.",
       "controls": "Use Arrow keys, WASD, swipe on canvas, or the on-screen D-pad to slide tiles.",
       "rules": "Merge matching tiles on a 4x4 grid to score points. Every player shares the exact same seeded tile spawns. The run ends when the 120-second blitz timer hits 0 or no valid moves remain."
     },
     "neonSnake": {
       "title": "Neon Snake",
-      "description": "Deterministic neon arena snake with speed tiers & bonus orbs",
+      "description": "Collect glowing orbs and grow longer. Dodge the walls and your own tail.",
       "controls": "Use Arrow keys, WASD, swipe on canvas, or the on-screen D-pad to steer.",
       "rules": "Collect neon orbs to grow (+100 pts) and speed up. Every 5th orb spawns a timed bonus orb (+300 pts). Avoid walls and your own tail until the 120-second timer expires."
     },
     "minesweeperSprint": {
       "title": "Minesweeper Sprint",
-      "description": "90-second seeded minefield sprint with fair safe starts",
+      "description": "Read the clues and clear the safe tiles before time runs out.",
       "controls": "Left-click or tap to reveal cells. Right-click, Shift+click, press F, or tap MODE to toggle Flag Mode.",
       "rules": "Clear safe cells on a seeded 14x10 minefield (+50 pts per safe cell revealed). Every match opens a guaranteed-safe starting pocket. Clearing the board awards +500 pts plus a speed bonus; hitting a mine or running out of time ends the run."
     },
     "brickBreaker": {
       "title": "Brick Breaker",
-      "description": "Deterministic neon paddle & armored brick wave breaker",
+      "description": "Keep the ball in play and smash through waves of bricks.",
       "controls": "Use Left / Right arrows, A / D, touch buttons, or drag directly on the canvas to steer the paddle.",
       "rules": "Deflect the ball to shatter armored and standard bricks (+50 pts per hit with combo multiplier, +100 pts per break, +500 wave clear bonus). Aim shots using the paddle edges. Run ends at 0 lives or when the 120-second timer expires."
     },
     "blitzChess": {
       "title": "Blitz Chess",
-      "description": "3+0 blitz chess — live 1v1 PvP or seeded tactical AI practice",
+      "description": "Three minutes per player. Checkmate your opponent before your clock runs out.",
       "controls": "Click or tap a piece to view legal moves, then click or tap a highlighted destination square.",
       "rules": "Play official 3+0 Blitz Chess (180 seconds per side) live 1v1 against human opponents or practice against a deterministic seeded tactical AI."
     },
     "connect4": {
       "title": "Connect 4",
-      "description": "Classic 7x6 tabletop Connect 4 — live 1v1 PvP or seeded tactical AI",
+      "description": "Drop your discs and connect four in a row before your rival does.",
       "controls": "Click or tap any column, press keys 1–7, or use Left/Right Arrows + Space/Enter to drop a disc.",
       "rules": "Drop discs into the 7x6 grid to connect 4 in a row horizontally, vertically, or diagonally. Play live 1v1 with 60-second Blitz clocks or score points in tournaments (+40 per 3-in-a-row threat, +1,000 + clock bonus for victory, +250 for draw)."
     },
     "checkers": {
       "title": "Checkers",
-      "description": "Classic 8x8 tabletop Checkers — live 1v1 PvP or seeded tactical AI",
+      "description": "Jump rival pieces and reach the far side to crown your kings.",
       "controls": "Click or drag a piece to a highlighted diagonal square. Captures and multi-jump chains are mandatory.",
       "rules": "Play official 8x8 Checkers (3+0 Blitz clocks) live 1v1 against human opponents or against a seeded tactical AI. Reach the back rank to crown a King (+150 pts), capture pieces (+80 pts), and win (+1,000 + clock bonus)."
     },
     "lexiduel": {
       "title": "LexiDuel",
-      "description": "3-minute 1v1 seeded 5-letter word duel — server-authoritative skill play",
+      "description": "Guess the hidden word in six tries. Fewer guesses win, and speed breaks a tie.",
       "controls": "Type on your keyboard or tap the on-screen letters, then press Enter to submit each 5-letter guess.",
       "rules": "Both players race to solve the exact same server-seeded 5-letter word within 6 guesses and 3 minutes. Fewest guesses wins; ties break by fastest server-measured solve time, or highest unique letter score if neither solves."
     },
     "peakguess": {
       "title": "PeakGuess",
-      "description": "5-round 1v1 global precision quiz — climb the summit with closest estimates",
+      "description": "Estimate the answers to five trivia questions. The closer your guess, the more you score.",
       "controls": "Drag the slider, tap quick-step buttons, or type your numeric estimate before the 15-second round clock runs out.",
       "rules": "Both players answer the exact same 5 server-seeded global numeric prompts across World Cities, Mountains, Rivers, and World History. Each round scores 0–1,000 points based on closeness accuracy. Highest total score wins; ties break by fastest cumulative response time."
     }
@@ -1396,11 +1418,11 @@
     "practiceSolo": "Solo Practice",
     "pvpMatchmaking": "1v1 PvP Match",
     "friendMatch": "Friend Match",
-    "tournamentsHeading": "{{game}} Tournaments",
-    "tournamentsSub": "Server-verified knockout brackets exclusively for {{game}}.",
+    "tournamentsHeading": "Tournaments",
+    "tournamentsSub": "Choose your bracket and play until one champion remains.",
     "quickPlayHeading": "Quick Play",
-    "playWithFriendCta": "Play with a Friend (Invite Link)",
-    "practiceMatchCta": "Practice Match",
+    "playWithFriendCta": "Challenge a friend",
+    "practiceMatchCta": "Practice",
     "findMatchCta": "Find Match",
     "waitingBadge_one": "{{count}} waiting now",
     "waitingBadge_other": "{{count}} waiting now",

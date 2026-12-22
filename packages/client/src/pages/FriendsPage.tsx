@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { FriendEntry } from '@derasarium/shared'
 import { gameRegistry } from '@derasarium/games'
+import Avatar from '../components/Avatar'
 import Footer from '../components/Footer'
 import Navbar from '../components/Navbar'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch, ApiError } from '../lib/api'
+import '../styles/player-account.css'
 
 type FriendsPageProps = {
   onNavigateHome: () => void
@@ -127,27 +129,23 @@ export default function FriendsPage({
         onNavigateWallet={onNavigateWallet}
         onNavigateFriends={() => {}}
       />
-      <main className="ac-main ac-main--narrow">
-        <h1 style={{ margin: '0 0 var(--space-2)', fontSize: 'var(--font-size-3xl)' }}>{t('friends.title')}</h1>
-        <p className="ac-text-muted" style={{ margin: '0 0 var(--space-6)' }}>
-          {t('friends.tagline')}
-        </p>
+      <main className="ac-main player-account">
+        <header className="player-account__heading">
+          <div>
+            <h1>{t('friends.title')}</h1>
+            <p>{t('friends.tagline')}</p>
+          </div>
+        </header>
 
-        <form onSubmit={sendRequest} style={{ display: 'flex', gap: 'var(--space-3)', marginBottom: 'var(--space-6)' }}>
+        <form onSubmit={sendRequest} className="player-account__add-friend">
           <input
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             placeholder={t('friends.usernamePlaceholder')}
+            aria-label={t('friends.usernamePlaceholder')}
             required
             minLength={3}
-            style={{
-              flex: 1,
-              background: 'var(--color-surface-raised)',
-              border: '1px solid var(--color-border)',
-              borderRadius: 'var(--radius-sm)',
-              padding: 'var(--space-3)',
-              color: 'var(--color-text)',
-            }}
+            className="ac-input"
           />
           <button type="submit" className="ac-btn ac-btn--primary">
             {t('friends.addFriendBtn')}
@@ -155,51 +153,50 @@ export default function FriendsPage({
         </form>
 
         {error && (
-          <div className="ac-panel" style={{ padding: 'var(--space-3) var(--space-4)', borderColor: 'var(--color-danger, #f87171)', marginBottom: 'var(--space-4)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ color: 'var(--color-danger, #f87171)' }}>{error}</span>
+          <div className="player-account__friend-error">
+            <span className="ac-field-error" role="alert">{error}</span>
             <button type="button" className="ac-btn ac-btn--ghost ac-btn--sm" onClick={refresh}>
-              Retry
+              {t('common.retry')}
             </button>
           </div>
         )}
 
         {loading ? (
-          <p className="ac-text-muted">{t('common.loading')}</p>
+          <p className="ac-text-muted" role="status">{t('common.loading')}</p>
         ) : (
-          <>
-            <Section title={t('friends.incomingRequests')}>
-              {incoming.length === 0 ? (
-                <Empty>{t('friends.noIncoming')}</Empty>
+          <div className="player-account__friends">
+            <Section title={t('friends.friendsSection')} className="player-account__roster">
+              {accepted.length === 0 ? (
+                <Empty>{t('friends.noFriends')}</Empty>
               ) : (
-                incoming.map((f) => (
-                  <Row key={f.friendshipId} label={f.username}>
-                    <button type="button" className="ac-btn ac-btn--primary" onClick={() => accept(f.friendshipId)}>
-                      {t('common.accept')}
+                accepted.map((f) => (
+                  <Row key={f.friendshipId} username={f.username}>
+                    <button type="button" className="ac-btn ac-btn--primary ac-btn--sm" onClick={() => setInviteFor(f)}>
+                      {t('friends.inviteToPlay')}
                     </button>
-                    <button type="button" className="ac-btn ac-btn--ghost" onClick={() => reject(f.friendshipId)}>
-                      {t('common.reject')}
+                    <button
+                      type="button"
+                      className="ac-btn ac-btn--ghost ac-btn--sm"
+                      onClick={() => removeFriend(f.friendshipId)}
+                    >
+                      Remove
                     </button>
                   </Row>
                 ))
               )}
             </Section>
 
-            <Section title={t('friends.friendsSection')}>
-              {accepted.length === 0 ? (
-                <Empty>{t('friends.noFriends')}</Empty>
+            <Section title={t('friends.incomingRequests')}>
+              {incoming.length === 0 ? (
+                <Empty>{t('friends.noIncoming')}</Empty>
               ) : (
-                accepted.map((f) => (
-                  <Row key={f.friendshipId} label={f.username}>
-                    <button type="button" className="ac-btn ac-btn--primary" onClick={() => setInviteFor(f)}>
-                      {t('friends.inviteToPlay')}
+                incoming.map((f) => (
+                  <Row key={f.friendshipId} username={f.username}>
+                    <button type="button" className="ac-btn ac-btn--primary ac-btn--sm" onClick={() => accept(f.friendshipId)}>
+                      {t('common.accept')}
                     </button>
-                    <button
-                      type="button"
-                      className="ac-btn ac-btn--ghost"
-                      style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-xs)' }}
-                      onClick={() => removeFriend(f.friendshipId)}
-                    >
-                      Remove
+                    <button type="button" className="ac-btn ac-btn--ghost ac-btn--sm" onClick={() => reject(f.friendshipId)}>
+                      {t('common.reject')}
                     </button>
                   </Row>
                 ))
@@ -211,20 +208,19 @@ export default function FriendsPage({
                 <Empty>{t('friends.noOutgoing')}</Empty>
               ) : (
                 outgoing.map((f) => (
-                  <Row key={f.friendshipId} label={t('friends.pendingLabel', { username: f.username })}>
+                  <Row key={f.friendshipId} username={f.username}>
                     <button
                       type="button"
-                      className="ac-btn ac-btn--ghost"
-                      style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-danger, #f87171)' }}
+                      className="ac-btn ac-btn--ghost ac-btn--sm"
                       onClick={() => cancelRequest(f.friendshipId)}
                     >
-                      Cancel
+                      {t('common.cancel')}
                     </button>
                   </Row>
                 ))
               )}
             </Section>
-          </>
+          </div>
         )}
       </main>
 
@@ -237,20 +233,18 @@ export default function FriendsPage({
           onClick={() => setInviteFor(null)}
         >
           <div
-            className="ac-panel ac-modal-panel"
-            style={{ maxWidth: 400, padding: 'var(--space-5)', boxShadow: 'var(--shadow-elevate-hover)' }}
+            className="ac-panel ac-modal-panel player-account__invite"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 style={{ margin: '0 0 var(--space-4)' }}>
+            <h2>
               {t('friends.inviteUserModalTitle', { username: inviteFor.username })}
             </h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+            <div className="player-account__invite-games">
               {gameRegistry.map((g) => (
                 <button
                   key={g.id}
                   type="button"
                   className="ac-btn ac-btn--ghost"
-                  style={{ justifyContent: 'flex-start' }}
                   onClick={() => {
                     onInviteFriend(inviteFor.userId, g.id, g.name)
                     setInviteFor(null)
@@ -263,7 +257,6 @@ export default function FriendsPage({
             <button
               type="button"
               className="ac-btn ac-btn--ghost"
-              style={{ marginTop: 'var(--space-4)', width: '100%' }}
               onClick={() => setInviteFor(null)}
             >
               {t('common.cancel')}
@@ -276,39 +269,31 @@ export default function FriendsPage({
   )
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, className, children }: { title: string; className?: string; children: React.ReactNode }) {
   return (
-    <section style={{ marginBottom: 'var(--space-6)' }}>
-      <h2 style={{ margin: '0 0 var(--space-3)', fontSize: 'var(--font-size-lg)' }}>{title}</h2>
-      <div className="ac-panel" style={{ padding: 'var(--space-2)' }}>
-        {children}
-      </div>
+    <section className={className}>
+      <h2>{title}</h2>
+      <div className="player-account__friend-list">{children}</div>
     </section>
   )
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
   return (
-    <p className="ac-text-muted" style={{ margin: 0, padding: 'var(--space-3)', fontSize: 'var(--font-size-sm)' }}>
+    <p className="ac-text-muted player-account__empty">
       {children}
     </p>
   )
 }
 
-function Row({ label, children }: { label: string; children?: React.ReactNode }) {
+function Row({ username, children }: { username: string; children: React.ReactNode }) {
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 'var(--space-3)',
-        padding: 'var(--space-3)',
-        borderBottom: '1px solid var(--color-border)',
-      }}
-    >
-      <span>{label}</span>
-      {children && <div style={{ display: 'flex', gap: 'var(--space-2)' }}>{children}</div>}
+    <div className="player-account__friend-row">
+      <div className="player-account__friend-name">
+        <Avatar username={username} size={32} />
+        <strong>{username}</strong>
+      </div>
+      <div className="player-account__friend-actions">{children}</div>
     </div>
   )
 }

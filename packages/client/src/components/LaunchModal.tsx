@@ -1,3 +1,4 @@
+import './competition.css'
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -241,122 +242,125 @@ export default function LaunchModal({
                 </div>
               )}
 
-              <div
-                style={{
-                  background: 'var(--color-surface-raised)',
-                  border: '1px solid var(--color-border)',
-                  padding: 'var(--space-3) var(--space-4)',
-                  borderRadius: 'var(--radius-sm)',
-                  marginBottom: 'var(--space-3)',
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 'var(--space-2)',
-                }}
-              >
-                <span style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)' }}>
-                  {t('launch.availableCoins', { defaultValue: 'Available COINS Balance:' })}
-                </span>
-                <strong
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    color: 'var(--color-secondary-hover)',
-                    fontFamily: 'var(--font-mono)',
-                    fontVariantNumeric: 'tabular-nums',
-                  }}
-                >
-                  <CoinIcon size={15} />
-                  {currentCoinBalance.toLocaleString()} COINS
-                </strong>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 'var(--space-2)', marginBottom: 'var(--space-3)' }}>
-                {COIN_STAKE_OPTIONS.map((amount) => {
-                  const canAfford = amount === 0 || (Boolean(user) && currentCoinBalance >= amount)
-                  const isSelected = selectedCoinStake === amount && !customInput
-
-                  return (
-                    <button
-                      key={amount}
-                      type="button"
-                      disabled={!canAfford}
-                      onClick={() => {
-                        setCustomInput('')
-                        setSelectedCoinStake(amount)
-                      }}
-                      className={`ac-btn ${isSelected ? 'ac-btn--primary' : 'ac-btn--ghost'}`}
+              {user && (
+                <>
+                  <div
+                    style={{
+                      background: 'var(--color-surface-raised)',
+                      border: '1px solid var(--color-border)',
+                      padding: 'var(--space-3) var(--space-4)',
+                      borderRadius: 'var(--radius-sm)',
+                      marginBottom: 'var(--space-3)',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 'var(--space-2)',
+                    }}
+                  >
+                    <span style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)' }}>
+                      {t('launch.availableCoins', { defaultValue: 'Available COINS Balance:' })}
+                    </span>
+                    <strong
                       style={{
-                        flexDirection: 'column',
-                        gap: 2,
-                        padding: 'var(--space-2)',
-                        minHeight: 44,
-                        minWidth: 0,
-                        whiteSpace: 'normal',
-                        textAlign: 'center',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        color: 'var(--color-secondary-hover)',
                         fontFamily: 'var(--font-mono)',
                         fontVariantNumeric: 'tabular-nums',
                       }}
                     >
-                      <span>{amount === 0 ? 'Free (0)' : `${amount.toLocaleString()}`}</span>
-                      {!canAfford && (
-                        <span style={{ fontSize: 'var(--font-size-xs)', lineHeight: 1.15, overflowWrap: 'anywhere', color: 'var(--color-danger)' }}>
-                          {user ? t('game.tooLow', { defaultValue: 'Too low' }) : t('launch.signUpRequired', { defaultValue: 'Sign up' })}
-                        </span>
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
+                      <CoinIcon size={15} />
+                      {currentCoinBalance.toLocaleString()} COINS
+                    </strong>
+                  </div>
 
-              <div style={{ marginBottom: 'var(--space-3)' }}>
-                <label
-                  htmlFor="custom-coins-input"
-                  style={{ fontSize: 'var(--font-size-xs)', display: 'block', color: 'var(--color-text-muted)', marginBottom: 6 }}
-                >
-                  {t('launch.customCoins', { defaultValue: 'Custom COINS Amount' })}
-                </label>
-                <input
-                  id="custom-coins-input"
-                  type="number"
-                  min={0}
-                  max={maxAllowedStake}
-                  disabled={!user}
-                  placeholder={user ? `0 – ${maxAllowedStake.toLocaleString()} COINS` : t('onboarding.guestCoinsCallout', { defaultValue: 'Sign up free — start with 1,000 COINS' })}
-                  value={customInput}
-                  onChange={(e) => {
-                    const val = e.target.value
-                    setCustomInput(val)
-                    if (!val.trim()) {
-                      setSelectedCoinStake(0)
-                      return
-                    }
-                    const num = Number.parseInt(val, 10)
-                    if (!Number.isNaN(num) && num >= 0) {
-                      setSelectedCoinStake(num)
-                    }
-                  }}
-                  style={{
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    padding: '0.625rem 0.85rem',
-                    borderRadius: 'var(--radius-sm)',
-                    background: 'var(--color-bg)',
-                    border: isCustomOutOfRange || isStakeExceeding ? '1px solid var(--color-danger)' : '1px solid var(--color-border)',
-                    color: 'var(--color-text)',
-                    fontSize: 'var(--font-size-sm)',
-                    fontFamily: 'var(--font-mono)',
-                    fontVariantNumeric: 'tabular-nums',
-                  }}
-                />
-                {(isCustomOutOfRange || isStakeExceeding) && (
-                  <span style={{ fontSize: '12px', color: 'var(--color-danger)', display: 'block', marginTop: 6 }}>
-                    Enter a whole number between 0 and {maxAllowedStake.toLocaleString()} COINS.
-                  </span>
-                )}
-              </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 'var(--space-2)', marginBottom: 'var(--space-3)' }}>
+                    {COIN_STAKE_OPTIONS.map((amount) => {
+                      const canAfford = amount === 0 || (Boolean(user) && currentCoinBalance >= amount)
+                      const isSelected = selectedCoinStake === amount && !customInput
+
+                      return (
+                        <button
+                          key={amount}
+                          type="button"
+                          disabled={!canAfford}
+                          onClick={() => {
+                            setCustomInput('')
+                            setSelectedCoinStake(amount)
+                          }}
+                          className={`ac-btn ${isSelected ? 'ac-btn--primary' : 'ac-btn--ghost'}`}
+                          style={{
+                            flexDirection: 'column',
+                            gap: 2,
+                            padding: 'var(--space-2)',
+                            minHeight: 44,
+                            minWidth: 0,
+                            whiteSpace: 'normal',
+                            textAlign: 'center',
+                            fontFamily: 'var(--font-mono)',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          <span>{amount === 0 ? 'Free (0)' : `${amount.toLocaleString()}`}</span>
+                          {!canAfford && (
+                            <span style={{ fontSize: 'var(--font-size-xs)', lineHeight: 1.15, overflowWrap: 'anywhere', color: 'var(--color-danger)' }}>
+                              {user ? t('game.tooLow', { defaultValue: 'Too low' }) : t('launch.signUpRequired', { defaultValue: 'Sign up' })}
+                            </span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  <div style={{ marginBottom: 'var(--space-3)' }}>
+                    <label
+                      htmlFor="custom-coins-input"
+                      style={{ fontSize: 'var(--font-size-xs)', display: 'block', color: 'var(--color-text-muted)', marginBottom: 6 }}
+                    >
+                      {t('launch.customCoins', { defaultValue: 'Custom COINS Amount' })}
+                    </label>
+                    <input
+                      id="custom-coins-input"
+                      type="number"
+                      min={0}
+                      max={maxAllowedStake}
+                      placeholder={`0 – ${maxAllowedStake.toLocaleString()} COINS`}
+                      value={customInput}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setCustomInput(val)
+                        if (!val.trim()) {
+                          setSelectedCoinStake(0)
+                          return
+                        }
+                        const num = Number.parseInt(val, 10)
+                        if (!Number.isNaN(num) && num >= 0) {
+                          setSelectedCoinStake(num)
+                        }
+                      }}
+                      style={{
+                        width: '100%',
+                        boxSizing: 'border-box',
+                        padding: '0.625rem 0.85rem',
+                        borderRadius: 'var(--radius-sm)',
+                        background: 'var(--color-bg)',
+                        border: isCustomOutOfRange || isStakeExceeding ? '1px solid var(--color-danger)' : '1px solid var(--color-border)',
+                        color: 'var(--color-text)',
+                        fontSize: 'var(--font-size-sm)',
+                        fontFamily: 'var(--font-mono)',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    />
+                    {(isCustomOutOfRange || isStakeExceeding) && (
+                      <span style={{ fontSize: '12px', color: 'var(--color-danger)', display: 'block', marginTop: 6 }}>
+                        Enter a whole number between 0 and {maxAllowedStake.toLocaleString()} COINS.
+                      </span>
+                    )}
+                  </div>
+                </>
+              )}
 
               {selectedCoinStake > 0 && canSubmit && (
                 <div className="ac-friend-pot-summary" role="status">

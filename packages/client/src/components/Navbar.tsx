@@ -7,6 +7,7 @@ import Avatar from './Avatar'
 import BrandLockup from './BrandLockup'
 import {
   ChevronRightIcon,
+  GamepadIcon,
   CoinIcon,
   LogOutIcon,
   UserIcon,
@@ -128,6 +129,12 @@ export default function Navbar({
           </button>
         </div>
 
+        <div className="arcade-nav">
+          <a href="/#arena-games" aria-current={activePage === 'home' ? 'page' : undefined}>
+            <GamepadIcon size={18} /> {t('home.gamesLink')}
+          </a>
+          <a href="/how-it-works">{t('home.learnLink')}</a>
+        </div>
         <div className="ac-nav__right">
           {user && (
             <button

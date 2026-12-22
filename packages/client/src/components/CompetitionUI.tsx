@@ -1,19 +1,24 @@
 import React, { useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CompetitionTemplate } from '@derasarium/shared'
-import { competitionResult, moneyLabel, type PlayerCompetition } from '../lib/competitionPresentation'
+import { competitionResult, moneyLabelForDisplay, type PlayerCompetition } from '../lib/competitionPresentation'
 import { getClientGamePlugin } from '../games/registry'
-import { CloseIcon } from './icons'
+import { CloseIcon, UsersIcon } from './icons'
 
-function formatCompetitionMoney(minor: number, currency = 'GEL'): string {
-  if (currency === 'COINS') {
-    return `${minor.toLocaleString()} COINS`
-  }
-  return moneyLabel(minor, currency)
-}
-
-export function CompetitionPlayerSlots({ joined, capacity }: { joined: number; capacity: number }) {
+export function CompetitionPlayerSlots({ joined, capacity, asDots }: { joined: number; capacity: number; asDots?: boolean }) {
   const { t } = useTranslation()
+  if (asDots) {
+    return (
+      <div className="competition-tier-seats">
+        <span className="competition-tier-seats__count">
+          <UsersIcon size={14} /> {t('competition.playersCount', { joined, capacity })}
+        </span>
+        <span className="competition-tier-seats__dots" aria-hidden="true">
+          {Array.from({ length: capacity }, (_, i) => <i key={i} className={i < joined ? 'is-occupied' : undefined} />)}
+        </span>
+      </div>
+    )
+  }
   const safeCap = Math.max(1, capacity)
   const pct = Math.min(100, Math.max(0, Math.round((joined / safeCap) * 100)))
   const isFilling = joined > 0 && joined < capacity
@@ -36,7 +41,7 @@ export function CompetitionPlayerSlots({ joined, capacity }: { joined: number; c
 }
 export function CompetitionTerms({ entryMinor, prizeMinor, currency = 'GEL' }: { entryMinor: number; prizeMinor: number; currency?: string }) {
   const { t } = useTranslation()
-  return <dl className="competition-terms"><div><dt>{t('competition.entry')}</dt><dd>{entryMinor === 0 ? t('competition.free') : formatCompetitionMoney(entryMinor, currency)}</dd></div><div><dt>{t('competition.prize')}</dt><dd>{formatCompetitionMoney(prizeMinor, currency)}</dd></div></dl>
+  return <dl className="competition-terms"><div><dt>{t('competition.entry')}</dt><dd>{entryMinor === 0 ? t('competition.free') : moneyLabelForDisplay(entryMinor, currency)}</dd></div><div><dt>{t('competition.prize')}</dt><dd>{moneyLabelForDisplay(prizeMinor, currency)}</dd></div></dl>
 }
 export function CompetitionGameVisual({ gameId }: { gameId: string }) {
   return <div className={`competition-visual ${gameId === 'cyber-hopper' ? 'is-hopper' : ''}`} aria-hidden="true">
@@ -96,8 +101,8 @@ export function CompetitionResult({ instance, userId, onRetry }: { instance: Pla
     <div className="competition-result-icon" aria-hidden="true">{icon}</div><h2>{t(`competition.results.${result.kind}`)}</h2>
     {result.kind === 'pending' ? <><p>{t('competition.resultPending')}</p>{onRetry && <button type="button" className="ac-btn ac-btn--secondary" onClick={onRetry}>{t('competition.retry')}</button>}</> : <>
       <dl className="competition-terms"><div><dt>{t('competition.yourScore')}</dt><dd>{result.yourScore ?? '—'}</dd></div><div><dt>{t('competition.opponentScore')}</dt><dd>{result.opponentScore ?? '—'}</dd></div></dl>
-      {'prizeMinor' in result && <p className="competition-award">{t('competition.prize')} <strong>{formatCompetitionMoney(result.prizeMinor ?? 0, result.currency)}</strong></p>}
-      {'returnedMinor' in result && <p>{result.returnedMinor === undefined ? t('competition.returnPending') : t('competition.entryReturned', { amount: formatCompetitionMoney(result.returnedMinor, result.currency) })}</p>}
+      {'prizeMinor' in result && <p className="competition-award">{t('competition.prize')} <strong>{moneyLabelForDisplay(result.prizeMinor ?? 0, result.currency)}</strong></p>}
+      {'returnedMinor' in result && <p>{result.returnedMinor === undefined ? t('competition.returnPending') : t('competition.entryReturned', { amount: moneyLabelForDisplay(result.returnedMinor, result.currency) })}</p>}
     </>}
   </section>
 }

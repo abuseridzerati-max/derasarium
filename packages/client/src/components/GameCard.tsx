@@ -1,9 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { getGameManifest, type GameGenre, type PlayerGameRatingSummary } from '@derasarium/shared'
-import { categoryColors } from '@derasarium/theme'
 import { engineLabel } from '../lib/format'
 import GameArtwork from './GameArtwork'
-import { TrophyIcon } from './icons'
+import { PlayIcon } from './icons'
 import { RatingBadge } from './RatingBadge'
 
 type GameCardProps = {
@@ -24,7 +23,6 @@ export default function GameCard({
   gameId,
   title,
   engine,
-  tagline,
   thumbnailKey,
   certified,
   personalBest,
@@ -36,7 +34,8 @@ export default function GameCard({
   const { t } = useTranslation()
   const manifest = getGameManifest(gameId)
   const isCertified = certified ?? manifest?.certified ?? false
-  const tagColor = categoryColors[engine]
+  const seconds = manifest?.matchConfig.defaultDurationSec
+  const duration = seconds && (seconds % 60 ? `${seconds} s` : `${seconds / 60} min`)
   const competitionsHref = `/games/${encodeURIComponent(gameId)}/competitions`
 
   return (
@@ -53,20 +52,6 @@ export default function GameCard({
     >
       <div className="ac-game-card__media">
         <GameArtwork gameId={gameId} thumbnailKey={thumbnailKey ?? manifest?.thumbnail} />
-        <div className="ac-game-card__badges">
-          <span
-            className="ac-tag"
-            style={{ ['--tag-color' as string]: tagColor, background: 'rgba(7, 10, 16, 0.84)' }}
-          >
-            {t(`home.filters.${engine}`, { defaultValue: engineLabel(engine) })}
-          </span>
-          {isCertified && (
-            <span className="ac-certified-badge" title={t('home.tournamentCertified')}>
-              <TrophyIcon size={11} />
-              <span>{t('home.certifiedBadge')}</span>
-            </span>
-          )}
-        </div>
         {waitingCount > 0 && (
           <span className="ac-waiting-pill ac-game-card__live-badge">
             <span className="ac-live-dot ac-live-dot--pulse" aria-hidden="true" />
@@ -97,15 +82,12 @@ export default function GameCard({
               </div>
             )}
           </div>
-          {tagline && <p className="ac-game-card__tagline" title={tagline}>{tagline}</p>}
+          <p className="arcade-caption">
+            <span>{t(`home.filters.${engine}`, { defaultValue: engineLabel(engine) })}</span>
+            {duration && <span>{duration}</span>}
+          </p>
         </div>
-
-        <div className="ac-game-card__actions">
-          <span className="ac-btn ac-btn--primary ac-btn--sm ac-game-card__play-btn">
-            <TrophyIcon size={13} />
-            <span>{t('common.play')}</span>
-          </span>
-        </div>
+        <span className="arcade-play" aria-hidden="true"><PlayIcon size={14} /></span>
       </div>
     </a>
   )

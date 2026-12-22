@@ -6,7 +6,7 @@ import { usePersonalBests } from '../lib/usePersonalBests'
 import { usePlayerRatings } from '../lib/usePlayerRatings'
 import { useLobbyCounts } from '../matchmaking/useLobbyCounts'
 import GameCard from './GameCard'
-import { CloseIcon, GamepadIcon, SearchIcon, TrophyIcon } from './icons'
+import { CloseIcon, GamepadIcon, SearchIcon } from './icons'
 
 type TrendingArenaProps = {
   onOpenCompetitions: (id: string, title: string) => void
@@ -48,7 +48,7 @@ export default function TrendingArena({
 
     if (trimmedQuery) {
       const titleMatches = manifest.title.toLowerCase().includes(trimmedQuery)
-      const genreMatches = manifest.genre.toLowerCase().includes(trimmedQuery)
+      const genreMatches = t(`home.filters.${manifest.genre}`).toLowerCase().includes(trimmedQuery)
       const taglineMatches = manifest.tagline.toLowerCase().includes(trimmedQuery)
       return Boolean(titleMatches || genreMatches || taglineMatches)
     }
@@ -61,6 +61,7 @@ export default function TrendingArena({
 
   return (
     <section id="arena-games" style={{ margin: '0 0 var(--space-8)' }}>
+      <h2 className="arcade-library-title">{t('home.library')}</h2>
       {(onSelectCategory || onSearchChange) && (
         <div className="ac-arena-toolbar" role="region" aria-label="Filter and search games">
           {onSelectCategory && (
@@ -83,10 +84,11 @@ export default function TrendingArena({
           )}
 
           {onSearchChange && (
-            <label className="ac-search ac-arena-toolbar__search">
+            <div className="ac-search ac-arena-toolbar__search">
               <SearchIcon size={15} />
               <input
-                type="text"
+                aria-label={t('common.search')}
+                type="search"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={t('common.search', { defaultValue: 'Search games…' })}
@@ -103,7 +105,7 @@ export default function TrendingArena({
                   <CloseIcon size={12} />
                 </button>
               )}
-            </label>
+            </div>
           )}
         </div>
       )}
@@ -148,17 +150,6 @@ export default function TrendingArena({
         <>
           {certifiedPlugins.length > 0 && (
             <div style={{ marginBottom: casualPlugins.length > 0 ? 'var(--space-6)' : 0 }}>
-              <div className="ac-section-head">
-                <div className="ac-section-title-group">
-                  <TrophyIcon size={16} />
-                  <h2 className="ac-section-title">{t('home.tournamentCertified')}</h2>
-                  <span className="ac-badge ac-badge--sandbox">{t('home.fairPlayVerified')}</span>
-                </div>
-                <p className="ac-section-sub">
-                  {t('home.certifiedSubtitle')}
-                </p>
-              </div>
-
               <div className="ac-game-grid ac-game-grid--certified">
                 {certifiedPlugins.map(({ manifest }) => (
                   <GameCard

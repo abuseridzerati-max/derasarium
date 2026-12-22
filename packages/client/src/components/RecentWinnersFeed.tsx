@@ -72,7 +72,15 @@ export default function RecentWinnersFeed({ limit = 8, gameId, hideWhenEmpty = f
     return () => window.clearInterval(tick)
   }, [winners.length])
 
-  if (hideWhenEmpty && (!loaded || winners.length === 0)) {
+  // Completed brackets are history. Keep one recent result per winner.
+  const seen = new Set<string>()
+  const recent = winners.filter((winner) => {
+    const age = nowMs - Date.parse(winner.completedAt)
+    if (!Number.isFinite(age) || age > 86_400_000 || seen.has(winner.username)) return false
+    seen.add(winner.username)
+    return true
+  })
+  if (hideWhenEmpty && (!loaded || recent.length === 0)) {
     return null
   }
 
@@ -90,23 +98,20 @@ export default function RecentWinnersFeed({ limit = 8, gameId, hideWhenEmpty = f
             {t('leaderboards.recentWinnersTitle', { defaultValue: 'Recent Tournament Winners' })}
           </h2>
         </div>
-        <span className="ac-live-pill">
-          <span className="ac-live-dot ac-live-dot--pulse" aria-hidden="true" />
-          <span>{t('leaderboards.liveFeed', { defaultValue: 'Live' })}</span>
-        </span>
+
       </div>
 
       {!loaded ? (
         <p className="ac-text-muted" style={{ margin: 0, fontSize: 'var(--font-size-xs)' }}>
           {t('common.loading', { defaultValue: 'Loading…' })}
         </p>
-      ) : winners.length === 0 ? (
+      ) : recent.length === 0 ? (
         <p className="ac-text-muted" style={{ margin: 0, fontSize: 'var(--font-size-xs)' }}>
           {t('leaderboards.recentWinnersEmpty', { defaultValue: 'No completed Coins tournaments yet — join a bracket to be the first champion!' })}
         </p>
       ) : (
         <div className="ac-winners-feed__strip">
-          {winners.map((winner, idx) => {
+          {recent.map((winner, idx) => {
             const relativeAge = formatRelativeTime(winner.completedAt, nowMs)
             return (
               <div key={`${winner.username}-${winner.completedAt}-${idx}`} className="ac-winner-chip">

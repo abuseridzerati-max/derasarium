@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { getGameManifest } from '@derasarium/shared'
 
 type GameArtworkProps = {
@@ -289,7 +289,7 @@ const ARTWORK_BY_KEY: Readonly<Record<string, () => ReactNode>> = {
       <text x="244" y="99" textAnchor="middle" fill="#03151e" fontFamily="monospace" fontWeight="bold" fontSize="18">E</text>
       {/* Mini timer pill & opponent indicator */}
       <rect x="118" y="122" width="84" height="24" rx="12" fill="#151d2e" stroke="#22d3ee" strokeOpacity="0.6" strokeWidth="1.2" />
-      <text x="160" y="138" textAnchor="middle" fill="#67e8f9" fontFamily="monospace" fontWeight="bold" fontSize="12">1v1 · 90s</text>
+      <text x="160" y="138" textAnchor="middle" fill="#67e8f9" fontFamily="monospace" fontWeight="bold" fontSize="12">1v1 · 3 min</text>
     </svg>
   ),
 
@@ -325,6 +325,10 @@ const ARTWORK_BY_KEY: Readonly<Record<string, () => ReactNode>> = {
 
 export default function GameArtwork({ gameId, thumbnailKey }: GameArtworkProps) {
   const key = thumbnailKey ?? getGameManifest(gameId)?.thumbnail ?? gameId
+  const [missing, setMissing] = useState<string>()
+  if (ARTWORK_BY_KEY[key] && missing !== key) {
+    return <img className="ac-game-art" src={`/covers/${key}.webp`} alt="" width={720} height={450} decoding="async" onError={() => setMissing(key)} />
+  }
   const render = ARTWORK_BY_KEY[key] ?? ARTWORK_BY_KEY['space-blaster']
   return <>{render()}</>
 }

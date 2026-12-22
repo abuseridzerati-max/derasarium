@@ -12,6 +12,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 (globalThis as unknown as { React: typeof React }).React = React;
 
 import { formatRelativeTime } from "../packages/client/src/lib/format";
+import { GAME_MANIFESTS } from "@derasarium/shared";
 import GameCard from "../packages/client/src/components/GameCard";
 import { BoltIcon, CloseIcon, PlayIcon } from "../packages/client/src/components/icons";
 
@@ -242,10 +243,18 @@ const privateTournSrc = readUtf8("packages/client/src/pages/PrivateTournamentPag
 
 const trendingWired =
   trendingSrc.includes("useLobbyCounts") && trendingSrc.includes("waitingCount={");
+check("Every game has a loadable cover and one accessible route without redundant Play or certification badges",
+  GAME_MANIFESTS.every(({id, title, genre}) => {
+    const html = renderToStaticMarkup(React.createElement(GameCard, {gameId: id, title, engine: genre}));
+    const src = "/covers/" + id + ".webp";
+    return html.includes(src) && html.includes("/games/" + id + "/competitions") &&
+      !/ac-certified-badge|ac-game-card__play-btn|1v1 · 90s/.test(html) &&
+      readFileSync(path.join(root,"packages/client/public",src)).toString("ascii", 8, 12) === "WEBP";
+  }));
 const winnersLiveWired =
   winnersSrc.includes("formatRelativeTime") &&
-  winnersSrc.includes("ac-live-pill") &&
-  winnersSrc.includes("ac-live-dot--pulse") &&
+  !winnersSrc.includes("ac-live-pill") &&
+  !winnersSrc.includes("leaderboards.liveFeed") &&
   winnersSrc.includes("AbortController") &&
   winnersSrc.includes("document.hidden") &&
   /45_000|45000/.test(winnersSrc) &&
@@ -260,7 +269,7 @@ const presenceWired =
   supportCss.includes("ac-live-pulse");
 
 check(
-  "[Vitality REQ-3] TrendingArena wires useLobbyCounts, RecentWinnersFeed has live timestamps & 45s visibility refresh, tournaments & presence pulse cleanly",
+  "[Vitality REQ-3] TrendingArena wires useLobbyCounts, RecentWinnersFeed has honest timestamps without LIVE labels & 45s visibility refresh, tournaments & presence pulse cleanly",
   trendingWired && winnersLiveWired && catalogLiveWired && presenceWired,
   JSON.stringify({ trendingWired, winnersLiveWired, catalogLiveWired, presenceWired }),
 );

@@ -89,6 +89,13 @@ export function moneyLabel(minor: number, currency = 'GEL') {
   if (currency === 'COINS') return `${minor} COINS`
   return `${(minor / 100).toFixed(2)} ${currency}`
 }
+export function moneyLabelForDisplay(minor: number, currency = 'GEL'): string {
+  if (currency === 'COINS') {
+    return `${minor.toLocaleString()} ${minor === 1 ? 'Coin' : 'Coins'}`
+  }
+  return moneyLabel(minor, currency)
+}
+
 export function catalogPresentation(template: CompetitionTemplate, room?: CatalogRoom) {
   // Existing open rooms own snapshotted terms; never derive a prize from entry fees.
   const terms = room ?? template

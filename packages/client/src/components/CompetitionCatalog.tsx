@@ -6,20 +6,17 @@ import { useAuth } from '../auth/AuthContext'
 import { AuthorityCompetition, DISMISSED_COMPETITION_KEY, type CompetitionLobbyState } from '../game-loader/AuthorityCompetition'
 import {
   catalogPresentation,
+  moneyLabelForDisplay,
   joinBlockReason,
-  moneyLabel,
   publicCompetitionStatus,
   resolveCompetitionErrorReason,
   type CatalogRoom,
 } from '../lib/competitionPresentation'
 import AuthModal from './AuthModal'
 import GameArtwork from './GameArtwork'
-import { TrophyIcon } from './icons'
+import { BoltIcon, TrophyIcon } from './icons'
 import { CompetitionDialog, CompetitionPlayerSlots, CompetitionRules, CompetitionTerms, CompetitionQualification } from './CompetitionUI'
 import './competition.css'
-
-const formatCompetitionMoney = (minor: number, currency = 'GEL') =>
-  currency === 'COINS' ? `${minor.toLocaleString()} COINS` : moneyLabel(minor, currency)
 
 const CATALOG_REQUEST_TIMEOUT_MS = 6_000
 
@@ -247,12 +244,15 @@ export default function CompetitionCatalog({ gameId, currency = 'GEL', onClose, 
                       <article
                         key={template.id}
                         className={`competition-tier-card${room?.viewerJoined ? ' is-joined' : ''}${isFilling ? ' is-filling' : ''}`}
-                        aria-label={`${view.gameName} ${tierLabel}, ${t('competition.entry')} ${view.isFree ? t('competition.free') : formatCompetitionMoney(view.entryMinor, view.currency)}, ${t('competition.prize')} ${formatCompetitionMoney(view.prizeMinor, view.currency)}`}
+                        aria-label={`${view.gameName} ${tierLabel}, ${t('competition.entry')} ${view.isFree ? t('competition.free') : moneyLabelForDisplay(view.entryMinor, view.currency)}, ${t('competition.prize')} ${moneyLabelForDisplay(view.prizeMinor, view.currency)}`}
                       >
                         <div className="competition-tier-card__top">
-                          <span className="competition-tier-badge">{tierLabel}</span>
+                          <span className="competition-tier-card__symbol">
+                            {view.capacity === 2 ? <BoltIcon size={18} /> : <TrophyIcon size={18} />}
+                          </span>
                           <span className={`competition-status ${statusModifier}`}>{t(`competition.status.${statusKey}`)}</span>
                         </div>
+                        <h3 className="competition-tier-card__title">{tierLabel}</h3>
 
                         {template.currency !== 'COINS' && (view.isFree || view.isPromo) && (
                           <span className="competition-badge">{t(view.isFree ? 'competition.free' : 'competition.promo')}</span>
@@ -261,16 +261,16 @@ export default function CompetitionCatalog({ gameId, currency = 'GEL', onClose, 
                         <dl className="competition-tier-terms">
                           <div>
                             <dt>{t('competition.entry')}</dt>
-                            <dd>{view.isFree ? t('competition.free') : formatCompetitionMoney(view.entryMinor, view.currency)}</dd>
+                            <dd>{view.isFree ? t('competition.free') : moneyLabelForDisplay(view.entryMinor, view.currency)}</dd>
                           </div>
                           <div>
                             <dt>{t('competition.prize')}</dt>
-                            <dd className="is-prize">{formatCompetitionMoney(view.prizeMinor, view.currency)}</dd>
+                            <dd className="is-prize">{moneyLabelForDisplay(view.prizeMinor, view.currency)}</dd>
                           </div>
                         </dl>
 
                         {roomsKnown ? (
-                          <CompetitionPlayerSlots joined={view.joined} capacity={view.capacity} />
+                          <CompetitionPlayerSlots joined={view.joined} capacity={view.capacity} asDots />
                         ) : (
                           <p className="ac-text-muted" style={{ margin: 0, fontSize: 12 }}>{t('competition.playersUnavailable')}</p>
                         )}
@@ -280,7 +280,7 @@ export default function CompetitionCatalog({ gameId, currency = 'GEL', onClose, 
                         <div className="competition-tier-card__actions">
                           <button
                             type="button"
-                            className={`ac-btn ac-btn--primary competition-primary${room?.viewerJoined ? ' is-joined' : ''}`}
+                            className={`ac-btn ${room?.viewerJoined || isFilling ? 'ac-btn--primary' : 'ac-btn--neutral'} competition-primary${room?.viewerJoined ? ' is-joined' : ''}`}
                             disabled={
                               authLoading ||
                               Boolean(activeTemplate) ||
@@ -312,7 +312,7 @@ export default function CompetitionCatalog({ gameId, currency = 'GEL', onClose, 
 
                         {joinError?.templateId === template.id && (
                           <p className="competition-feedback" role="status">
-                            {t(`competition.errors.${joinError.reason}`, { amount: formatCompetitionMoney(view.entryMinor, view.currency) })}
+                            {t(`competition.errors.${joinError.reason}`, { amount: moneyLabelForDisplay(view.entryMinor, view.currency) })}
                           </p>
                         )}
 
@@ -384,7 +384,7 @@ export default function CompetitionCatalog({ gameId, currency = 'GEL', onClose, 
               pendingJoin.template.currency === 'COINS'
                 ? 'competition.confirmJoinNoticeCoins'
                 : 'competition.confirmJoinNoticeGel',
-              { amount: formatCompetitionMoney(pendingJoin.template.entryFeeMinor, pendingJoin.template.currency) },
+              { amount: moneyLabelForDisplay(pendingJoin.template.entryFeeMinor, pendingJoin.template.currency) },
             )}
           </p>
           <CompetitionRules template={pendingJoin.template} defaultOpen />
@@ -405,8 +405,8 @@ export default function CompetitionCatalog({ gameId, currency = 'GEL', onClose, 
               }}
             >
               {t('competition.confirmJoinBtn', {
-                amount: formatCompetitionMoney(pendingJoin.template.entryFeeMinor, pendingJoin.template.currency),
-                defaultValue: `Confirm & Join (${formatCompetitionMoney(pendingJoin.template.entryFeeMinor, pendingJoin.template.currency)})`,
+                amount: moneyLabelForDisplay(pendingJoin.template.entryFeeMinor, pendingJoin.template.currency),
+                defaultValue: `Confirm & Join (${moneyLabelForDisplay(pendingJoin.template.entryFeeMinor, pendingJoin.template.currency)})`,
               })}
             </button>
           </div>

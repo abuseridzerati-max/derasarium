@@ -791,6 +791,8 @@ function AppShell() {
         />
       ) : (
         <HomePage
+          onPractice={handlePlayGame}
+          onChallenge={handleOpenFriendSetup}
           onOpenCompetitions={(id) => navigateToGameCompetitions(id)}
           loadingGameId={loadingGameId}
           onNavigateProfile={() => navigateTo('profile')}

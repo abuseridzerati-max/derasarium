@@ -5,6 +5,7 @@ import { categoryColors } from '@derasarium/theme'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import CompetitionCatalog from '../components/CompetitionCatalog'
+import { moneyLabelForDisplay } from '../lib/competitionPresentation'
 import CreatePrivateTournamentModal from '../components/CreatePrivateTournamentModal'
 import AuthModal from '../components/AuthModal'
 import GameArtwork from '../components/GameArtwork'
@@ -12,7 +13,7 @@ import LaunchModal from '../components/LaunchModal'
 import LeaderboardPanel from '../components/LeaderboardPanel'
 import { RatingBadge } from '../components/RatingBadge'
 import RecentWinnersFeed from '../components/RecentWinnersFeed'
-import { GamepadIcon, LinkIcon, TrophyIcon } from '../components/icons'
+import { ChevronRightIcon, CoinIcon, GamepadIcon, LinkIcon, TrophyIcon } from '../components/icons'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch } from '../lib/api'
 import { engineLabel } from '../lib/format'
@@ -20,6 +21,7 @@ import { canViewSandboxGelUi } from '../lib/sandboxVisibility'
 import { usePersonalBests } from '../lib/usePersonalBests'
 import { usePlayerRatings } from '../lib/usePlayerRatings'
 import '../components/competition.css'
+import '../components/game-hub.css'
 
 export default function CompetitionsPage({
   gameId,
@@ -99,7 +101,7 @@ export default function CompetitionsPage({
         onNavigateWallet={onNavigateWallet}
         onNavigateHistory={onNavigateHistory}
       />
-      <main className="competition-page ac-main">
+      <main className="competition-page ac-main game-hub">
         <div className="competition-back-row">
           <a
             href="/"
@@ -110,11 +112,12 @@ export default function CompetitionsPage({
               onNavigateHome()
             }}
           >
-            ← {t('gameHub.backToGames', { defaultValue: 'Back to Games' })}
+            <ChevronRightIcon size={14} />
+            {t('gameHub.backToGames', { defaultValue: 'Back to games' })}
           </a>
         </div>
 
-        <section className="competition-game-hero" aria-label={gameTitle}>
+        <section className="competition-game-hero" aria-labelledby="game-hub-title">
           <div className="competition-game-hero__media">
             <GameArtwork gameId={gameId} thumbnailKey={manifest?.thumbnail} />
           </div>
@@ -150,112 +153,116 @@ export default function CompetitionsPage({
               )}
             </div>
 
-            <h1>{gameTitle}</h1>
-            {manifest?.tagline && <p className="competition-game-hero__tagline">{manifest.tagline}</p>}
+            <h1 id="game-hub-title">{gameTitle}</h1>
+            {manifest?.tagline && <p className="competition-game-hero__tagline">{t(`${manifest.i18nKeyPrefix}.description`, { defaultValue: manifest.tagline })}</p>}
+
+            <div className="competition-game-hero__actions" role="group" aria-label={t('gameHub.quickPlayHeading', { defaultValue: 'Quick Play' })}>
+              <button
+                type="button"
+                className="ac-btn ac-btn--primary competition-game-hero__primary-btn"
+                data-testid="game-hub-invite-cta"
+                onClick={() => setShowFriendModal(true)}
+              >
+                <LinkIcon size={15} />
+                <span>{t('gameHub.playWithFriendCta', { defaultValue: 'Challenge a friend' })}</span>
+              </button>
+
+              <button
+                type="button"
+                className="ac-btn ac-btn--neutral competition-game-hero__primary-btn"
+                data-testid="game-hub-practice-cta"
+                onClick={() => onPlayPractice(gameId, gameTitle)}
+              >
+                <GamepadIcon size={15} />
+                <span>{t('gameHub.practiceMatchCta', { defaultValue: 'Practice' })}</span>
+              </button>
+            </div>
             {controlsHint && (
               <p className="competition-game-hero__controls">
                 <strong>{t('launch.howToPlayLabel', { defaultValue: 'Controls:' })}</strong>{' '}
                 <span>{controlsHint}</span>
               </p>
             )}
-
-            <div className="competition-game-hero__actions" role="group" aria-label={t('gameHub.quickPlayHeading', { defaultValue: 'Quick Play' })}>
-              <div className="competition-game-hero__primary-pair">
-                <button
-                  type="button"
-                  className="ac-btn ac-btn--primary competition-game-hero__primary-btn"
-                  data-testid="game-hub-invite-cta"
-                  onClick={() => setShowFriendModal(true)}
-                >
-                  <LinkIcon size={15} />
-                  <span>{t('gameHub.playWithFriendCta', { defaultValue: 'Play with a Friend (Invite Link)' })}</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="ac-btn ac-btn--neutral competition-game-hero__primary-btn"
-                  data-testid="game-hub-practice-cta"
-                  onClick={() => onPlayPractice(gameId, gameTitle)}
-                >
-                  <GamepadIcon size={15} />
-                  <span>{t('gameHub.practiceMatchCta', { defaultValue: 'Practice Match' })}</span>
-                </button>
-              </div>
-            </div>
           </div>
         </section>
 
-        <header className="competition-heading">
-          <div>
-            <h2>{t('gameHub.tournamentsHeading', { game: gameTitle, defaultValue: `${gameTitle} Tournaments` })}</h2>
-            <p>{t('gameHub.tournamentsSub', { game: gameTitle, defaultValue: `Server-verified knockout brackets exclusively for ${gameTitle}.` })}</p>
-          </div>
-          <div className="competition-heading__right">
-            {activeMode === 'COINS' && (
-              <button
-                type="button"
-                className="ac-btn ac-btn--secondary"
-                onClick={() => {
-                  if (!user) {
-                    setPrivateAuthPrompt(true)
-                    return
-                  }
-                  setShowCreatePrivateModal(true)
-                }}
-              >
-                <TrophyIcon size={14} />
-                <span>{t('competition.private.createBtn')}</span>
-              </button>
-            )}
-            {showSandboxGel && (
-              <div className="competition-filters" role="group" aria-label={t('competition.title')}>
-                {(['COINS', 'GEL'] as const).map((next) => (
-                  <button
-                    key={next}
-                    type="button"
-                    aria-pressed={activeMode === next}
-                    className={`ac-pill${activeMode === next ? ' ac-pill--active' : ''}`}
-                    onClick={() => setMode(next)}
-                  >
-                    {t(`competition.modes.${next}`)}
-                  </button>
-                ))}
+        <section className="game-hub__tournaments" aria-labelledby="game-hub-tournaments">
+          <header className="competition-heading">
+            <div>
+              <h2 id="game-hub-tournaments" tabIndex={-1}>{t('gameHub.tournamentsHeading', { defaultValue: 'Tournaments' })}</h2>
+              <p>{t('gameHub.tournamentsSub', { defaultValue: 'Join a server-verified knockout bracket.' })}</p>
+            </div>
+            <div className="competition-heading__right">
+              {activeMode === 'COINS' && (
+                <button
+                  type="button"
+                  className="ac-btn ac-btn--neutral"
+                  onClick={() => {
+                    if (!user) {
+                      setPrivateAuthPrompt(true)
+                      return
+                    }
+                    setShowCreatePrivateModal(true)
+                  }}
+                >
+                  <TrophyIcon size={14} />
+                  <span>{t('competition.private.createBtn')}</span>
+                </button>
+              )}
+              {showSandboxGel && (
+                <div className="competition-filters" role="group" aria-label={t('competition.title')}>
+                  {(['COINS', 'GEL'] as const).map((next) => (
+                    <button
+                      key={next}
+                      type="button"
+                      aria-pressed={activeMode === next}
+                      className={`ac-pill${activeMode === next ? ' ac-pill--active' : ''}`}
+                      onClick={() => setMode(next)}
+                    >
+                      {t(`competition.modes.${next}`)}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </header>
+
+          {activeMode === 'COINS' ? (
+            <aside className="competition-notice is-coins">
+              <CoinIcon size={16} />
+              <div>
+                <strong>{t('competition.coinsLabel')}</strong>
+                <p>{t('competition.coinsNotice')}</p>
               </div>
-            )}
-          </div>
-        </header>
+              {user && <span className="competition-coins-balance">{moneyLabelForDisplay(user.balances.coins, 'COINS')}</span>}
+            </aside>
+          ) : (
+            <aside className="competition-notice">
+              <div>
+                <strong>{t('competition.testLabel')}</strong>
+                <p>{t('competition.testNotice')}</p>
+              </div>
+              {user && (
+                <button type="button" className="ac-btn ac-btn--secondary" disabled={funding} onClick={addTestFunds}>
+                  {t(funding ? 'competition.addingTestFunds' : 'competition.addTestFunds')}
+                </button>
+              )}
+            </aside>
+          )}
 
+          {activeMode === 'GEL' && fundingError && <p role="alert">{t('competition.fundsError')}</p>}
+
+          <CompetitionCatalog currency={activeMode} gameId={gameId} hideGameHeader />
+        </section>
+
+        <LeaderboardPanel
+          initialGameId={gameId}
+          lockedGameId={gameId}
+          gameTitle={gameTitle}
+          limit={10}
+          tournamentsHref="#game-hub-tournaments"
+        />
         <RecentWinnersFeed limit={6} gameId={gameId} hideWhenEmpty />
-
-        {activeMode === 'COINS' ? (
-          <aside className="competition-notice is-coins">
-            <div>
-              <strong>{t('competition.coinsLabel')}</strong>
-              <p>{t('competition.coinsNotice')}</p>
-            </div>
-            {user && <span className="competition-coins-balance">{user.balances.coins.toLocaleString()} COINS</span>}
-          </aside>
-        ) : (
-          <aside className="competition-notice">
-            <div>
-              <strong>{t('competition.testLabel')}</strong>
-              <p>{t('competition.testNotice')}</p>
-            </div>
-            {user && (
-              <button type="button" className="ac-btn ac-btn--secondary" disabled={funding} onClick={addTestFunds}>
-                {t(funding ? 'competition.addingTestFunds' : 'competition.addTestFunds')}
-              </button>
-            )}
-          </aside>
-        )}
-
-        {activeMode === 'GEL' && fundingError && <p role="alert">{t('competition.fundsError')}</p>}
-
-        <CompetitionCatalog currency={activeMode} gameId={gameId} hideGameHeader />
-
-        <div style={{ marginTop: 'var(--space-6)' }}>
-          <LeaderboardPanel initialGameId={gameId} lockedGameId={gameId} gameTitle={gameTitle} limit={10} />
-        </div>
       </main>
       <Footer onNavigate={onNavigatePolicy ?? onNavigateHome} />
 

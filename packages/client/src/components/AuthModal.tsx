@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   CURRENT_POLICY_VERSIONS,
@@ -12,6 +12,7 @@ import { readCapturedReferralCode } from '../lib/referralAttribution'
 import { isTurnstileConfigured } from '../lib/turnstile'
 import { CheckIcon, CloseIcon, CoinIcon, EyeIcon, EyeOffIcon } from './icons'
 import TurnstileWidget from './TurnstileWidget'
+import '../styles/player-account.css'
 
 type AuthModalMode = 'login' | 'signup' | 'forgot-password'
 type SignupStep = 'account' | 'verify'
@@ -26,10 +27,20 @@ type AuthModalProps = {
 
 export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
   const { t } = useTranslation()
+  const dialogTitleId = useId()
+  const signupUsernameId = useId()
+  const usernameHintId = useId()
+  const signupEmailId = useId()
+  const emailErrorId = useId()
+  const passwordRulesId = useId()
+  const passwordMatchId = useId()
+  const referralHintId = useId()
   const loginPasswordId = useId()
   const signupPasswordId = useId()
   const signupConfirmId = useId()
   const otpInputId = useId()
+  const otpPromptId = useId()
+  const panelRef = useRef<HTMLDivElement>(null)
 
   const {
     sendRegistrationCode,
@@ -52,6 +63,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [agreeToTerms, setAgreeToTerms] = useState(false)
   const [referralCode, setReferralCode] = useState(() => readCapturedReferralCode() ?? '')
+  const [referralExpanded, setReferralExpanded] = useState(() => Boolean(referralCode))
   const [referralCodeSource, setReferralCodeSource] = useState<'auto' | 'manual'>(() =>
     readCapturedReferralCode() ? 'auto' : 'manual',
   )
@@ -120,6 +132,8 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
   const trimmedEmail = email.trim().toLowerCase()
   const isEmailValid = trimmedEmail.length > 0 && trimmedEmail.length <= 255 && EMAIL_PATTERN.test(trimmedEmail)
   const isUsernameValid = USERNAME_PATTERN.test(username)
+  const showUsernameError = username.length > 0 && !isUsernameValid
+  const showEmailError = email.length > 0 && !isEmailValid
   const passwordReq = evaluatePasswordRequirements(password)
   const passwordsMatch = password.length > 0 && password === confirmPassword
   const showConfirmMismatch = confirmPassword.length > 0 && !passwordsMatch
@@ -344,37 +358,62 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
   }
 
   const displayedError = localError || error
+  const title = mode === 'forgot-password'
+    ? 'Reset password'
+    : mode === 'signup' ? t('auth.signupTitle') : t('auth.loginTitle')
+
+  function handleDialogKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Escape') {
+      event.stopPropagation()
+      onClose()
+      return
+    }
+    if (event.key !== 'Tab' || !panelRef.current) return
+
+    const focusable = Array.from(panelRef.current.querySelectorAll<HTMLElement>(
+      'button, input, a[href], summary, iframe',
+    )).filter((element) => !element.matches(':disabled, [tabindex="-1"]') && element.getClientRects().length > 0)
+    const first = focusable[0]
+    const last = focusable.at(-1)
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last?.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first?.focus()
+    }
+  }
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={mode === 'signup' ? t('auth.signupTitle') : t('auth.loginTitle')}
-      className="ac-modal-backdrop ac-modal-backdrop--high"
+      aria-labelledby={dialogTitleId}
+      className="ac-modal-backdrop ac-modal-backdrop--high player-auth-backdrop"
       onClick={onClose}
+      onKeyDown={handleDialogKeyDown}
     >
-      <div className="ac-panel ac-modal-panel" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+      <div ref={panelRef} className={`ac-panel ac-modal-panel player-auth${mode === 'signup' && signupStep === 'account' ? ' player-auth--signup' : ''}`} onClick={(e) => e.stopPropagation()}>
+        <header className="player-auth__header">
+          <h2 id={dialogTitleId}>{title}</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('common.close', { defaultValue: 'Close' })}
+            className="ac-btn ac-btn--ghost player-auth__close"
+          >
+            <CloseIcon size={16} />
+          </button>
+        </header>
         {mode === 'forgot-password' ? (
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-2)' }}>
-              <h2 style={{ margin: 0 }}>Reset Password</h2>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label={t('common.close', { defaultValue: 'Close' })}
-                className="ac-btn ac-btn--ghost"
-                style={{ padding: 0, minWidth: 44, minHeight: 44, flexShrink: 0 }}
-              >
-                <CloseIcon size={16} />
-              </button>
-            </div>
             <p className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', margin: '0 0 var(--space-4)' }}>
               Enter your email or username and we will send you a link to reset your password.
             </p>
 
-            <form onSubmit={handleForgotSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+            <form onSubmit={handleForgotSubmit} className="player-auth__form">
+              <label className="player-auth__field">
+                <span>
                   Email or Username
                 </span>
                 <input
@@ -412,40 +451,25 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
             <button
               type="button"
               onClick={() => switchMode('login')}
-              className="ac-link--secondary"
-              style={{ background: 'none', border: 'none', cursor: 'pointer', marginTop: 'var(--space-4)', padding: 0 }}
+              className="ac-link--secondary player-auth__switch"
             >
               ← Back to Log In
             </button>
           </div>
         ) : (
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: mode === 'signup' ? 'var(--space-3)' : 'var(--space-5)' }}>
-              <h2 style={{ margin: 0 }}>
-                {mode === 'signup' ? t('auth.signupTitle') : t('auth.loginTitle')}
-              </h2>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label={t('common.close', { defaultValue: 'Close' })}
-                className="ac-btn ac-btn--ghost"
-                style={{ padding: 0, minWidth: 44, minHeight: 44, flexShrink: 0 }}
-              >
-                <CloseIcon size={16} />
-              </button>
-            </div>
-
             {mode === 'signup' && (
               <>
-                <div className="ac-guest-coins-callout" style={{ marginBottom: 'var(--space-4)' }} role="note">
-                  <div className="ac-guest-coins-callout__text">
-                    <CoinIcon size={15} />
+                {signupStep === 'account' && (
+                  <p className="player-auth__coins">
+                    <CoinIcon size={16} />
                     <span>{t('onboarding.guestCoinsCallout', { defaultValue: 'Sign up free — start with 1,000 COINS' })}</span>
-                  </div>
-                </div>
+                  </p>
+                )}
 
                 <ol className="ac-auth-steps" aria-label="Registration steps">
                   <li
+                    aria-current={signupStep === 'account' ? 'step' : undefined}
                     className={`ac-auth-step ${
                       signupStep === 'account' ? 'ac-auth-step--active' : 'ac-auth-step--done'
                     }`}
@@ -453,7 +477,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                     <span className="ac-auth-step__num">{signupStep === 'account' ? '1' : '✓'}</span>
                     <span>{t('auth.stepAccount')}</span>
                   </li>
-                  <li className={`ac-auth-step ${signupStep === 'verify' ? 'ac-auth-step--active' : ''}`}>
+                  <li aria-current={signupStep === 'verify' ? 'step' : undefined} className={`ac-auth-step ${signupStep === 'verify' ? 'ac-auth-step--active' : ''}`}>
                     <span className="ac-auth-step__num">2</span>
                     <span>{t('auth.stepVerify')}</span>
                   </li>
@@ -462,9 +486,9 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
             )}
 
             {mode === 'login' ? (
-              <form onSubmit={handleLoginSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                  <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+              <form onSubmit={handleLoginSubmit} className="player-auth__form">
+                <label className="player-auth__field">
+                  <span>
                     {t('auth.username')}
                   </span>
                   <input
@@ -480,23 +504,15 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                   />
                 </label>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <label htmlFor={loginPasswordId} className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+                <div className="player-auth__field">
+                  <div className="player-auth__label-row">
+                    <label htmlFor={loginPasswordId}>
                       {t('auth.password')}
                     </label>
                     <button
                       type="button"
                       onClick={() => switchMode('forgot-password')}
-                      className="ac-link--secondary"
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        cursor: 'pointer',
-                        fontSize: 'var(--font-size-xs)',
-                        padding: 0,
-                        color: 'var(--color-secondary)',
-                      }}
+                      className="ac-link--secondary player-auth__text-action"
                     >
                       Forgot password?
                     </button>
@@ -536,13 +552,16 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                 </button>
               </form>
             ) : signupStep === 'account' ? (
-              <form onSubmit={handleAccountStepSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                  <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+              <form onSubmit={handleAccountStepSubmit} className="player-auth__form player-auth__form--account">
+                <div className="player-auth__field">
+                  <label htmlFor={signupUsernameId}>
                     {t('auth.username')}
-                  </span>
+                  </label>
                   <input
+                    id={signupUsernameId}
                     name="username"
+                    aria-describedby={usernameHintId}
+                    aria-invalid={showUsernameError || undefined}
                     autoComplete="username"
                     value={username}
                     onChange={(e) => {
@@ -553,19 +572,22 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                     minLength={3}
                     maxLength={20}
                     autoFocus
-                    className={`ac-input ${username.length > 0 && !isUsernameValid ? 'ac-input--error' : ''}`}
+                    className={`ac-input ${showUsernameError ? 'ac-input--error' : ''}`}
                   />
-                  <span className={username.length > 0 && !isUsernameValid ? 'ac-field-error' : 'ac-field-hint'}>
+                  <span id={usernameHintId} className={showUsernameError ? 'ac-field-error' : 'ac-field-hint'}>
                     {t('auth.usernameHint')}
                   </span>
-                </label>
+                </div>
 
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                  <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+                <div className="player-auth__field">
+                  <label htmlFor={signupEmailId}>
                     {t('auth.email')}
-                  </span>
+                  </label>
                   <input
+                    id={signupEmailId}
                     name="email"
+                    aria-invalid={showEmailError || undefined}
+                    aria-describedby={showEmailError ? emailErrorId : undefined}
                     autoComplete="email"
                     type="email"
                     value={email}
@@ -585,10 +607,10 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                     placeholder="name@example.com"
                     required
                     maxLength={255}
-                    className={`ac-input ${email.length > 0 && !isEmailValid ? 'ac-input--error' : ''}`}
+                    className={`ac-input ${showEmailError ? 'ac-input--error' : ''}`}
                   />
-                  {email.length > 0 && !isEmailValid && (
-                    <span className="ac-field-error">{t('auth.emailRequired')}</span>
+                  {showEmailError && (
+                    <span className="ac-field-error" id={emailErrorId}>{t('auth.emailRequired')}</span>
                   )}
                   {isVerifiedForCurrentEmail && (
                     <div className="ac-auth-verified-chip">
@@ -601,15 +623,16 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                       </span>
                     </div>
                   )}
-                </label>
+                </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                  <label htmlFor={signupPasswordId} className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+                <div className="player-auth__field">
+                  <label htmlFor={signupPasswordId}>
                     {t('auth.password')}
                   </label>
                   <div className="ac-password-wrap">
                     <input
                       id={signupPasswordId}
+                      aria-describedby={passwordRulesId}
                       name="password"
                       autoComplete="new-password"
                       type={showPassword ? 'text' : 'password'}
@@ -635,13 +658,15 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                  <label htmlFor={signupConfirmId} className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+                <div className="player-auth__field">
+                  <label htmlFor={signupConfirmId}>
                     {t('auth.confirmPassword')}
                   </label>
                   <div className="ac-password-wrap">
                     <input
                       id={signupConfirmId}
+                      aria-describedby={passwordMatchId}
+                      aria-invalid={showConfirmMismatch || undefined}
                       name="confirmPassword"
                       autoComplete="new-password"
                       type={showConfirmPassword ? 'text' : 'password'}
@@ -663,15 +688,9 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                       {showConfirmPassword ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
                     </button>
                   </div>
-                  {showConfirmMismatch && (
-                    <span className="ac-field-error">{t('auth.passwordsMismatch')}</span>
-                  )}
-                  {confirmPassword.length > 0 && passwordsMatch && (
-                    <span className="ac-field-success">{t('auth.passwordsMatch')}</span>
-                  )}
                 </div>
 
-                <div className="ac-auth-checklist" aria-label="Password requirements">
+                <div id={passwordRulesId} className="ac-auth-checklist" aria-label="Password requirements">
                   <div className={`ac-auth-checklist__item ${passwordReq.minLength && passwordReq.maxLength ? 'ac-auth-checklist__item--met' : ''}`}>
                     <span>{passwordReq.minLength && passwordReq.maxLength ? '✓' : '○'}</span>
                     <span>{t('auth.ruleLength')}</span>
@@ -685,6 +704,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                     <span>{t('auth.ruleNotSimple')}</span>
                   </div>
                   <div
+                    id={passwordMatchId}
                     className={`ac-auth-checklist__item ${
                       passwordsMatch
                         ? 'ac-auth-checklist__item--met'
@@ -694,46 +714,49 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                     }`}
                   >
                     <span>{passwordsMatch ? '✓' : '○'}</span>
-                    <span>{t('auth.ruleMatch')}</span>
+                    <span>{showConfirmMismatch ? t('auth.passwordsMismatch') : t('auth.ruleMatch')}</span>
                   </div>
                 </div>
 
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                  <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
-                    {t('auth.referralCodeLabel')}
-                  </span>
-                  <input
-                    name="referralCode"
-                    type="text"
-                    value={referralCode}
-                    onChange={(e) => {
-                      setReferralCode(e.target.value)
-                      setReferralCodeSource('manual')
-                      if (localError) setLocalError(null)
-                    }}
-                    placeholder={t('auth.referralCodePlaceholder')}
-                    maxLength={32}
-                    className="ac-input"
-                    style={{ fontFamily: 'var(--font-mono)' }}
-                  />
-                  <span className="ac-field-hint">{t('auth.referralCodeHint')}</span>
-                </label>
+                <details
+                  className="player-auth__referral"
+                  open={referralExpanded}
+                  onToggle={(event) => setReferralExpanded(event.currentTarget.open)}
+                >
+                  <summary>{t('auth.referralCodeLabel')}</summary>
+                  <label className="player-auth__field">
+                    <input
+                      name="referralCode"
+                      type="text"
+                      aria-label={t('auth.referralCodeLabel')}
+                      aria-describedby={referralHintId}
+                      value={referralCode}
+                      onChange={(e) => {
+                        setReferralCode(e.target.value)
+                        setReferralCodeSource('manual')
+                        if (localError) setLocalError(null)
+                      }}
+                      placeholder={t('auth.referralCodePlaceholder')}
+                      maxLength={32}
+                      className="ac-input"
+                    />
+                    <span id={referralHintId} className="ac-field-hint">{t('auth.referralCodeHint')}</span>
+                  </label>
+                </details>
 
-                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--space-2)', cursor: 'pointer' }}>
+                <label className="player-auth__terms">
                   <input
                     type="checkbox"
                     checked={agreeToTerms}
                     onChange={(e) => setAgreeToTerms(e.target.checked)}
                     required
-                    style={{ marginTop: 3, accentColor: 'var(--color-primary)', cursor: 'pointer' }}
                   />
-                  <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)', lineHeight: 1.4 }}>
+                  <span>
                     I agree to the{' '}
                     <a
                       href="/terms"
                       target="_blank"
                       rel="noopener noreferrer"
-                      style={{ color: 'var(--color-primary-hover)', textDecoration: 'underline' }}
                       onClick={(e) => e.stopPropagation()}
                     >
                       Terms of Service
@@ -743,7 +766,6 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                       href="/privacy"
                       target="_blank"
                       rel="noopener noreferrer"
-                      style={{ color: 'var(--color-primary-hover)', textDecoration: 'underline' }}
                       onClick={(e) => e.stopPropagation()}
                     >
                       Privacy Policy
@@ -779,7 +801,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                 </button>
               </form>
             ) : (
-              <form onSubmit={handleVerifyAndSignup} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+              <form onSubmit={handleVerifyAndSignup} className="player-auth__form">
                 {isVerifiedForCurrentEmail ? (
                   <div className="ac-auth-verified-chip">
                     <span className="ac-auth-verified-chip__email" title={verifiedEmail}>
@@ -791,7 +813,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                     </span>
                   </div>
                 ) : (
-                  <p className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', margin: 0 }}>
+                  <p id={otpPromptId} className="ac-text-muted player-auth__code-prompt">
                     {t('auth.codePrompt', { email: verifiedEmail })}
                   </p>
                 )}
@@ -813,13 +835,14 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                 )}
 
                 {!isVerifiedForCurrentEmail && (
-                  <label htmlFor={otpInputId} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                    <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)' }}>
+                  <label htmlFor={otpInputId} className="player-auth__field">
+                    <span>
                       {t('auth.codeLabel')}
                     </span>
                     <input
                       id={otpInputId}
                       name="otp"
+                      aria-describedby={otpPromptId}
                       type="text"
                       inputMode="numeric"
                       autoComplete="one-time-code"
@@ -873,8 +896,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
                   <button
                     type="button"
                     onClick={goBackToAccountStep}
-                    className="ac-link--secondary"
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 'var(--font-size-xs)' }}
+                    className="ac-link--secondary player-auth__text-action"
                   >
                     {t('auth.editDetails')}
                   </button>
@@ -902,8 +924,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
             <button
               type="button"
               onClick={() => switchMode(mode === 'signup' ? 'login' : 'signup')}
-              className="ac-link--secondary"
-              style={{ background: 'none', border: 'none', cursor: 'pointer', marginTop: 'var(--space-4)', padding: 0 }}
+              className="ac-link--secondary player-auth__switch"
             >
               {mode === 'signup' ? t('auth.alreadyHaveAccount') : t('auth.dontHaveAccount')}
             </button>

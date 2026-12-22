@@ -9,6 +9,7 @@ import MatchHistorySection from '../components/MatchHistorySection'
 import CreatePrivateTournamentModal from '../components/CreatePrivateTournamentModal'
 import { TrophyIcon } from '../components/icons'
 import '../components/competition.css'
+import '../styles/player-account.css'
 
 type HistoryTab = 'tournaments' | 'matches'
 
@@ -46,8 +47,8 @@ export default function HistoryPage({
         onNavigateWallet={onNavigateWallet}
         onNavigateHistory={onNavigateHistory}
       />
-      <main className="competition-page ac-main">
-        <header className="competition-heading">
+      <main className="ac-main player-account player-account--history">
+        <header className="player-account__heading">
           <div>
             <h1>{t('historyPage.title')}</h1>
             <p>{t('historyPage.subtitle')}</p>

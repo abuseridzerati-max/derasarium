@@ -6,6 +6,7 @@ import { CoinIcon } from '../components/icons'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch, ApiError } from '../lib/api'
 import { canViewSandboxGelUi } from '../lib/sandboxVisibility'
+import '../styles/player-account.css'
 
 export type LedgerHistoryItem = {
   id: string
@@ -106,40 +107,35 @@ export default function WalletPage({
         onNavigateProfile={onNavigateProfile ?? onNavigateHome}
         onNavigateFriends={onNavigateFriends}
       />
-      <main className="ac-main">
-        <header style={{ marginBottom: 'var(--space-5)' }}>
-          <h1 style={{ margin: '0 0 var(--space-1)', fontSize: 'var(--font-size-2xl)' }}>
-            {t('walletUi.title', { defaultValue: 'Wallet & Balances' })}
-          </h1>
-          <p className="ac-text-muted" style={{ margin: 0, fontSize: 'var(--font-size-sm)' }}>
-            {t('walletUi.subtitle', { defaultValue: 'Track your virtual COINS balance, monthly top-up schedule, and ledger history.' })}
-          </p>
+      <main className="ac-main player-account player-account--wallet">
+        <header className="player-account__heading">
+          <div>
+            <h1>{t('walletUi.title', { defaultValue: 'Wallet & Balances' })}</h1>
+            <p>
+              {t('walletUi.subtitle', { defaultValue: 'Track your virtual COINS balance, monthly top-up schedule, and ledger history.' })}
+            </p>
+          </div>
         </header>
 
         {/* Live Balance Summary Cards */}
         <div className="ac-wallet-grid">
           {/* Virtual COINS Hero Card */}
-          <section className="ac-wallet-hero" aria-label="COINS balance">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-muted)' }}>
-                {t('wallet.coinsLabel', { defaultValue: 'COINS Balance' })}
-              </span>
-              <span className="ac-badge ac-badge--coins">
-                <CoinIcon size={12} />
-                <span>{t('walletUi.freeVirtualPoints', { defaultValue: 'FREE VIRTUAL POINTS' })}</span>
-              </span>
+          <section className="ac-wallet-hero" aria-labelledby="wallet-coins-heading">
+            <h2 className="player-account__wallet-label" id="wallet-coins-heading">
+              <CoinIcon size={18} />
+              {t('wallet.coinsLabel', { defaultValue: 'COINS Balance' })}
+            </h2>
+
+            <div className="ac-wallet-amount player-account__metric-coins">
+              {(user?.balances.coins ?? 0).toLocaleString(currentLang)} <span>COINS</span>
             </div>
 
-            <div className="ac-wallet-amount" style={{ color: 'var(--color-secondary-hover)' }}>
-              {(user?.balances.coins ?? 0).toLocaleString()} <span style={{ fontSize: '0.5em', color: 'var(--color-text-secondary)' }}>COINS</span>
-            </div>
-
-            <p style={{ margin: 0, fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
+            <p className="player-account__wallet-note">
               {t('walletUi.coinsUse', { defaultValue: 'Use COINS for casual 1v1 matches, friend challenges, and Coins Knockout Tournaments.' })}
             </p>
 
             <div className="ac-wallet-refill-note">
-              <strong style={{ color: 'var(--color-secondary-hover)', whiteSpace: 'nowrap' }}>
+              <strong>
                 {t('walletUi.monthlyTopUpLabel', { defaultValue: 'Monthly Top-Up:' })}
               </strong>
               <span>{t('walletUi.monthlyTopUpBody')}</span>
@@ -148,15 +144,13 @@ export default function WalletPage({
 
           {/* SANDBOX TEST GEL Card (Admin / Operator Sandbox View) */}
           {showSandboxGel && (
-            <section className="ac-wallet-sandbox" aria-label="Sandbox Test GEL balance">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-muted)' }}>
-                  SANDBOX TEST BALANCE
-                </span>
+            <section className="ac-wallet-sandbox" aria-labelledby="wallet-sandbox-heading">
+              <div className="player-account__wallet-heading">
+                <h2 className="player-account__wallet-label" id="wallet-sandbox-heading">Sandbox Test Balance</h2>
                 <span className="ac-badge ac-badge--sandbox">TEST ONLY</span>
               </div>
 
-              <div className="ac-wallet-amount" style={{ color: 'var(--color-primary-hover)' }}>
+              <div className="ac-wallet-amount">
                 TEST ₾{(userBalanceMinor / 100).toFixed(2)}
               </div>
 
@@ -166,7 +160,7 @@ export default function WalletPage({
                 </div>
               )}
 
-              <p style={{ margin: 0, fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
+              <p className="player-account__wallet-note">
                 TEST GEL is simulated, has no real-world value, and cannot be deposited, withdrawn, or redeemed.
               </p>
 
@@ -186,12 +180,12 @@ export default function WalletPage({
               </div>
 
               {faucetMessage && (
-                <div style={{ fontSize: '12px', color: 'var(--color-primary-hover)' }}>
+                <div className="ac-field-success" role="status">
                   {faucetMessage}
                 </div>
               )}
               {faucetError && (
-                <div style={{ fontSize: '12px', color: 'var(--color-danger)' }}>
+                <div className="ac-field-error" role="alert">
                   {faucetError}
                 </div>
               )}
@@ -200,9 +194,9 @@ export default function WalletPage({
         </div>
 
         {/* Ledger Transaction History Section */}
-        <section className="ac-panel" style={{ marginBottom: 'var(--space-6)' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-3)', marginBottom: 'var(--space-4)' }}>
-            <h2 style={{ fontSize: 'var(--font-size-lg)', margin: 0 }}>
+        <section className="player-account__section" aria-labelledby="wallet-ledger-heading">
+          <div className="player-account__wallet-heading player-account__section-heading">
+            <h2 id="wallet-ledger-heading">
               {t('wallet.historyTitle', { defaultValue: 'Transaction History' })}
             </h2>
             <button
@@ -216,26 +210,26 @@ export default function WalletPage({
           </div>
 
           {!user ? (
-            <p className="ac-text-muted" style={{ padding: 'var(--space-4) 0', margin: 0 }}>
+            <p className="ac-text-muted player-account__empty">
               {t('walletUi.signInHistory', { defaultValue: 'Sign in to view your transaction history.' })}
             </p>
           ) : loadingHistory ? (
-            <p className="ac-text-muted" style={{ padding: 'var(--space-4) 0', margin: 0 }}>
+            <p className="ac-text-muted player-account__empty" role="status">
               {t('wallet.loadingHistory', { defaultValue: 'Loading transaction ledger…' })}
             </p>
           ) : historyError ? (
             <div style={{ padding: 'var(--space-4) 0', color: 'var(--color-danger)' }}>
-              <p style={{ margin: '0 0 var(--space-3)' }}>{historyError}</p>
+              <p style={{ margin: '0 0 var(--space-3)' }} role="alert">{historyError}</p>
               <button type="button" onClick={loadHistory} className="ac-btn ac-btn--primary ac-btn--sm">
                 {t('common.retry', { defaultValue: 'Retry' })}
               </button>
             </div>
           ) : history.length === 0 ? (
-            <p className="ac-text-muted" style={{ padding: 'var(--space-4) 0', margin: 0 }}>
+            <p className="ac-text-muted player-account__empty">
               {t('wallet.noHistory', { defaultValue: 'No transactions recorded yet.' })}
             </p>
           ) : (
-            <div className="ac-table-wrap">
+            <div className="ac-table-wrap player-account__ledger" role="region" aria-labelledby="wallet-ledger-heading" tabIndex={0}>
               <table className="ac-table">
                 <thead>
                   <tr>
