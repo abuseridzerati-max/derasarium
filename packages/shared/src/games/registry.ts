@@ -1,6 +1,5 @@
 import {
   AUTHORITY_CAP_TICKS,
-  AUTHORITY_VERSION,
   BLITZ_2048_AUTHORITY_VERSION,
   BLITZ_CHESS_AUTHORITY_VERSION,
   BRICK_BREAKER_AUTHORITY_VERSION,
@@ -11,6 +10,7 @@ import {
   MINESWEEPER_SPRINT_AUTHORITY_VERSION,
   NEON_SNAKE_AUTHORITY_VERSION,
   PEAKGUESS_AUTHORITY_VERSION,
+  PRISM_DROP_AUTHORITY_VERSION,
   STACK_TOWER_AUTHORITY_VERSION,
 } from "../authority";
 import { FIXED_TIMESTEP_SEC } from "../fixedTimestepLoop";
@@ -25,19 +25,19 @@ const DEFAULT_AUTHORITY_DURATION_SEC = Math.round(AUTHORITY_CAP_TICKS * FIXED_TI
  */
 export const GAME_MANIFESTS: readonly GameManifest[] = [
   {
-    id: "space-blaster",
-    title: "Space Blaster",
-    tagline: "Retro vector arcade space shooter",
-    genre: "arena-shooter",
+    id: "prism-drop",
+    title: "Prism Drop",
+    tagline: "120-second seeded falling-block blitz with combos & hold",
+    genre: "falling-block",
     certified: true,
     modes: ["practice", "casual", "tournament"],
-    i18nKeyPrefix: "games.spaceBlaster",
-    thumbnail: "space-blaster",
-    modulePath: "./space-blaster/index.ts",
-    authorityVersion: AUTHORITY_VERSION,
+    i18nKeyPrefix: "games.prismDrop",
+    thumbnail: "prism-drop",
+    modulePath: "./prism-drop/index.ts",
+    authorityVersion: PRISM_DROP_AUTHORITY_VERSION,
     certificationScope: "LEVEL_3_CERTIFIED",
     matchConfig: {
-      defaultDurationSec: DEFAULT_AUTHORITY_DURATION_SEC,
+      defaultDurationSec: 120,
       tieBreaker: "draw",
       minPlayers: 2,
       maxPlayers: 2,

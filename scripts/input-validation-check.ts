@@ -27,14 +27,14 @@ for (const value of ["abc", "player_01", "A".repeat(20)]) {
 }
 
 console.log("\nTEST GEL certification input boundaries");
-check("Space Blaster accepts its certified authority rules in sandbox", !rejects(() => assertGameEligibleForCompetition("space-blaster", { isSandbox: true, rulesVersion: AUTHORITY_VERSION, enabled: true })));
+check("Prism Drop accepts its certified authority rules in sandbox", !rejects(() => assertGameEligibleForCompetition("prism-drop", { isSandbox: true, rulesVersion: AUTHORITY_VERSION, enabled: true })));
 check("Cyber Hopper accepts its certified authority rules in sandbox", !rejects(() => assertGameEligibleForCompetition("cyber-hopper", { isSandbox: true, rulesVersion: CYBER_HOPPER_AUTHORITY_VERSION, enabled: true })));
 for (const gameId of ["unknown-game", "unregistered-game"]) {
   check(`${gameId} cannot create a TEST GEL competition`, rejects(() => assertGameEligibleForCompetition(gameId, { isSandbox: true, enabled: true })));
 }
-check("Space Blaster cannot enable a template with a mismatched rules version", rejects(() => assertGameEligibleForCompetition("space-blaster", { isSandbox: true, rulesVersion: "ch-1.0", enabled: true })));
-check("Cyber Hopper cannot enable a template with Space Blaster rules", rejects(() => assertGameEligibleForCompetition("cyber-hopper", { isSandbox: true, rulesVersion: AUTHORITY_VERSION, enabled: true })));
-check("Certified games remain sandbox-only", rejects(() => assertGameEligibleForCompetition("space-blaster", { isSandbox: false, rulesVersion: AUTHORITY_VERSION, enabled: true })));
+check("Prism Drop cannot enable a template with a mismatched rules version", rejects(() => assertGameEligibleForCompetition("prism-drop", { isSandbox: true, rulesVersion: "ch-1.0", enabled: true })));
+check("Cyber Hopper cannot enable a template with Prism Drop rules", rejects(() => assertGameEligibleForCompetition("cyber-hopper", { isSandbox: true, rulesVersion: AUTHORITY_VERSION, enabled: true })));
+check("Certified games remain sandbox-only", rejects(() => assertGameEligibleForCompetition("prism-drop", { isSandbox: false, rulesVersion: AUTHORITY_VERSION, enabled: true })));
 
 console.log(`\nInput validation: ${passed} PASS, ${failures} FAIL`);
 process.exit(failures === 0 ? 0 : 1);

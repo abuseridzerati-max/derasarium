@@ -161,7 +161,7 @@ async function run() {
   check("Accepted friendship cannot be canceled through request cancellation endpoint (404)", mockCancelFriendRequest("usr_A", acceptedFriendshipAB).status === 404);
 
   // 8. Game Title Registry Resolution
-  check("getGameTitle resolves 'space-blaster'", getGameTitle("space-blaster") === "Space Blaster");
+  check("getGameTitle resolves 'prism-drop'", getGameTitle("prism-drop") === "Prism Drop");
   check("getGameTitle resolves 'cyber-hopper'", getGameTitle("cyber-hopper") === "Cyber Hopper");
   check("getGameTitle resolves 'stack-tower'", getGameTitle("stack-tower") === "Stack Tower");
   check("getGameTitle resolves '2048-blitz'", getGameTitle("2048-blitz") === "Seeded 2048 Blitz");
@@ -208,7 +208,7 @@ async function run() {
   check("Wallet history sorts newest first", userAHistory[0].id === "e2" && userAHistory[1].id === "e1");
 
   // 11. Catalog Active Categories & Search Filtering
-  check("Catalog navFilters has exactly 6 active categories (no empty falling-block, hot, or quiz)", navFilters.length === 6 && !navFilters.some((f) => (f.engine as string) === "falling-block" || (f.engine as string) === "hot" || (f.engine as string) === "quiz"));
+  check("Catalog navFilters has exactly 7 active categories (no empty racer, physics-table, hot, or quiz)", navFilters.length === 7 && !navFilters.some((f) => (f.engine as string) === "racer" || (f.engine as string) === "physics-table" || (f.engine as string) === "hot" || (f.engine as string) === "quiz"));
   check("Active games contains 12 canonical playable games", activeGames.length === 12);
 
   function searchGames(query: string) {
@@ -216,7 +216,7 @@ async function run() {
     return activeGames.filter((g) => g.title.toLowerCase().includes(q) || g.engine.toLowerCase().includes(q));
   }
 
-  check("Game search 'blaster' filters to Space Blaster", searchGames("blaster").length === 1 && searchGames("blaster")[0].id === "space-blaster");
+  check("Game search 'prism' filters to Prism Drop", searchGames("prism").length === 1 && searchGames("prism")[0].id === "prism-drop");
   check("Game search 'turn-based-board' filters to Blitz Chess, Connect 4, and Checkers", searchGames("turn-based-board").length === 3);
   check("Game search 'nonexistent' yields empty array", searchGames("nonexistent").length === 0);
 
@@ -365,7 +365,7 @@ async function run() {
     const pB = makeMockSocket("usr_lingering_b", "LingeringB");
     registerPresence(pA);
     registerPresence(pB);
-    await handleInviteFriend(pA, { friendUserId: pB.data.userId, gameId: "space-blaster" });
+    await handleInviteFriend(pA, { friendUserId: pB.data.userId, gameId: "prism-drop" });
     clearPendingInvitesForMatchStart(pA, pB);
     await sleep(80);
     check(

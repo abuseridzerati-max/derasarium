@@ -124,8 +124,8 @@ check("formatMoneyDisplay formats €15.50 EUR", formatMoneyDisplay(createMoney(
 console.log("\nSection 2: Game Competition Eligibility Classifications");
 
 check(
-  "Space Blaster is classified as PAID_COMPETITIVE_CANDIDATE",
-  GAME_COMPETITION_ELIGIBILITY_REGISTRY["space-blaster"] === "PAID_COMPETITIVE_CANDIDATE",
+  "Prism Drop is classified as PAID_COMPETITIVE_CANDIDATE",
+  GAME_COMPETITION_ELIGIBILITY_REGISTRY["prism-drop"] === "PAID_COMPETITIVE_CANDIDATE",
 );
 check(
   "Cyber Hopper is classified as PAID_COMPETITIVE_CANDIDATE",
@@ -187,7 +187,7 @@ console.log("\nSection 3: Entry Fee & Prize Independence Invariants");
 // Case A: Standard paid (2 players, ₾5.00 entry, ₾9.00 prize)
 const caseATemplate: CompetitionTemplate = {
   id: "tmpl_case_a",
-  gameId: "space-blaster",
+  gameId: "prism-drop",
   title: "1v1 Duel",
   format: "HEAD_TO_HEAD",
   participantCapacity: 2,

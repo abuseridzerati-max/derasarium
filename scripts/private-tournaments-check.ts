@@ -65,14 +65,14 @@ check(
   sanitizePrivateTournamentTitle("  <script>alert(1)</script>\u0000\t  Cup  ") === "<script>alert(1)</script> Cup",
 );
 
-const freeOk = validatePrivateTournamentInput({ gameId: "space-blaster", participantCapacity: 4, entryFeeCoins: 0 });
+const freeOk = validatePrivateTournamentInput({ gameId: "prism-drop", participantCapacity: 4, entryFeeCoins: 0 });
 check(
   "validatePrivateTournamentInput accepts 0 Coins (Free) 4-player bracket with default title & 0% rake",
   freeOk.valid === true &&
     freeOk.value.entryFeeCoins === 0 &&
     freeOk.value.prizePoolCoins === 0 &&
     freeOk.value.participantCapacity === 4 &&
-    freeOk.value.title === "Space Blaster Private Cup",
+    freeOk.value.title === "Prism Drop Private Cup",
   JSON.stringify(freeOk),
 );
 
@@ -95,7 +95,7 @@ check(
 );
 
 const nonCoins = validatePrivateTournamentInput({
-  gameId: "space-blaster",
+  gameId: "prism-drop",
   participantCapacity: 2,
   entryFeeCoins: 50,
   currency: "GEL",
@@ -106,13 +106,13 @@ check(
   JSON.stringify(nonCoins),
 );
 
-check("Rejects negative entryFeeCoins", !validatePrivateTournamentInput({ gameId: "space-blaster", participantCapacity: 2, entryFeeCoins: -1 }).valid);
-check("Rejects fractional entryFeeCoins", !validatePrivateTournamentInput({ gameId: "space-blaster", participantCapacity: 2, entryFeeCoins: 12.5 }).valid);
-check("Rejects > 10,000 entryFeeCoins", !validatePrivateTournamentInput({ gameId: "space-blaster", participantCapacity: 2, entryFeeCoins: 10_001 }).valid);
-check("Rejects invalid capacity (6)", !validatePrivateTournamentInput({ gameId: "space-blaster", participantCapacity: 6, entryFeeCoins: 50 }).valid);
+check("Rejects negative entryFeeCoins", !validatePrivateTournamentInput({ gameId: "prism-drop", participantCapacity: 2, entryFeeCoins: -1 }).valid);
+check("Rejects fractional entryFeeCoins", !validatePrivateTournamentInput({ gameId: "prism-drop", participantCapacity: 2, entryFeeCoins: 12.5 }).valid);
+check("Rejects > 10,000 entryFeeCoins", !validatePrivateTournamentInput({ gameId: "prism-drop", participantCapacity: 2, entryFeeCoins: 10_001 }).valid);
+check("Rejects invalid capacity (6)", !validatePrivateTournamentInput({ gameId: "prism-drop", participantCapacity: 6, entryFeeCoins: 50 }).valid);
 check("Rejects unknown gameId", !validatePrivateTournamentInput({ gameId: "nonexistent-game", participantCapacity: 2, entryFeeCoins: 50 }).valid);
-check("Rejects 1-char title", !validatePrivateTournamentInput({ gameId: "space-blaster", participantCapacity: 2, entryFeeCoins: 50, title: "A" }).valid);
-check("Rejects > 64-char title", !validatePrivateTournamentInput({ gameId: "space-blaster", participantCapacity: 2, entryFeeCoins: 50, title: "X".repeat(65) }).valid);
+check("Rejects 1-char title", !validatePrivateTournamentInput({ gameId: "prism-drop", participantCapacity: 2, entryFeeCoins: 50, title: "A" }).valid);
+check("Rejects > 64-char title", !validatePrivateTournamentInput({ gameId: "prism-drop", participantCapacity: 2, entryFeeCoins: 50, title: "X".repeat(65) }).valid);
 
 // 2. Server rules & template prefix helpers
 const freeTerms = freezePrivateCoinTournamentTerms(4, 0);

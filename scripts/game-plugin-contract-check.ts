@@ -33,7 +33,7 @@ async function main() {
   console.log("\n--- Game Plugin Contract & Registry Verification ---\n");
 
   const expectedIds = [
-    "space-blaster",
+    "prism-drop",
     "cyber-hopper",
     "stack-tower",
     "2048-blitz",
@@ -61,13 +61,14 @@ async function main() {
 
   check(
     "All 12 registered games (including lexiduel and peakguess) are Tournament Certified",
-    getCertifiedGameIds().sort().join(",") === "2048-blitz,blitz-chess,brick-breaker,checkers,connect-4,cyber-hopper,lexiduel,minesweeper-sprint,neon-snake,peakguess,space-blaster,stack-tower",
+    getCertifiedGameIds().sort().join(",") === "2048-blitz,blitz-chess,brick-breaker,checkers,connect-4,cyber-hopper,lexiduel,minesweeper-sprint,neon-snake,peakguess,prism-drop,stack-tower",
   );
 
   check(
     "getAvailableGenres derives non-empty unique genre list from manifests",
-    getAvailableGenres().length === 5 &&
+    getAvailableGenres().length === 6 &&
       getAvailableGenres().includes("arena-shooter") &&
+      getAvailableGenres().includes("falling-block") &&
       getAvailableGenres().includes("reflex-timing") &&
       getAvailableGenres().includes("runner") &&
       getAvailableGenres().includes("turn-based-board") &&
@@ -266,11 +267,13 @@ async function main() {
               epoch: 1,
               seq: 1,
               snapshot: 1,
-              left: false,
-              right: true,
-              up: false,
-              down: false,
-              fire: true,
+              moveLeft: false,
+              moveRight: true,
+              softDrop: false,
+              hardDrop: false,
+              rotateCw: true,
+              rotateCcw: false,
+              holdPiece: false,
             };
 
     plugin.applyInput(stateA, controls, 1050, snapshotTimes);
@@ -330,7 +333,7 @@ async function main() {
         ? Array.isArray(snap.tower) && Boolean(snap.activeBlock) && typeof snap.cameraY === "number"
         : gameId === "cyber-hopper"
           ? typeof snap.gridX === "number" && typeof snap.gridY === "number" && Array.isArray(snap.obstacles)
-          : typeof snap.shipX === "number" && typeof snap.shipY === "number" && Array.isArray(snap.bullets),
+          : Array.isArray(snap.pdBoard) && snap.pdBoard.length === 200 && Boolean(snap.pdActive) && typeof snap.ticksRemaining === "number",
     );
 
     check(

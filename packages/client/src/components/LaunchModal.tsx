@@ -32,7 +32,7 @@ type LaunchModalProps = {
 const COIN_STAKE_OPTIONS = [...COIN_STAKE_PRESETS]
 
 const DEFAULT_CONTROLS_HINT: Record<string, string> = {
-  'space-blaster': 'WASD / Arrows to steer · Space to shoot · Survive & destroy waves (3 min cap)',
+  'prism-drop': 'Arrows / WASD to move & rotate · Space to hard drop · C to hold · 120s blitz',
   'cyber-hopper': 'WASD / Arrows to hop lanes · Dodge hovercars · Reach the top zone to score',
   'stack-tower': 'Space / Enter / Down Arrow or Tap to drop · Align perfectly for combo bonus',
   '2048-blitz': 'Arrows / WASD or Swipe to merge tiles · 120s seeded blitz · Highest score wins',

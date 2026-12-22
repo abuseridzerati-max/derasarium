@@ -7,32 +7,27 @@ type GameArtworkProps = {
 }
 
 const ARTWORK_BY_KEY: Readonly<Record<string, () => ReactNode>> = {
-  'space-blaster': () => (
+  'prism-drop': () => (
     <svg viewBox="0 0 320 180" fill="none" className="ac-game-art" aria-hidden="true">
-      <rect width="320" height="180" fill="#09101a" />
-      <radialGradient id="sb-glow" cx="50%" cy="55%" r="55%">
-        <stop offset="0%" stopColor="#10b981" stopOpacity="0.22" />
-        <stop offset="100%" stopColor="#09101a" stopOpacity="0" />
-      </radialGradient>
-      <rect width="320" height="180" fill="url(#sb-glow)" />
-      <g stroke="#1e2d45" strokeWidth="1">
-        <circle cx="160" cy="94" r="56" strokeDasharray="4 6" />
-        <circle cx="160" cy="94" r="88" strokeDasharray="2 8" />
+      <rect width="320" height="180" fill="#070a10" />
+      <rect x="92" y="14" width="136" height="152" rx="8" fill="#0b1220" stroke="#283a5a" strokeWidth="1.75" />
+      <g stroke="#131e33" strokeWidth="1">
+        <path d="M119 14v152M146 14v152M173 14v152M200 14v152M92 44h136M92 74h136M92 104h136M92 134h136" />
       </g>
-      <g fill="#38bdf8" opacity="0.65">
-        <circle cx="44" cy="36" r="1.5" />
-        <circle cx="272" cy="42" r="2" />
-        <circle cx="246" cy="144" r="1.5" />
-        <circle cx="72" cy="138" r="1.5" />
-        <circle cx="118" cy="28" r="1.2" />
-        <circle cx="204" cy="24" r="1.2" />
-      </g>
-      <path d="M58 46l12-10 18 6 6 17-13 13-18-6-5-20Z" fill="#182436" stroke="#334866" strokeWidth="1.5" />
-      <path d="M234 114l14-12 20 4 7 16-14 14-19-5-8-17Z" fill="#182436" stroke="#334866" strokeWidth="1.5" />
-      <path d="M160 36l17 50 28 30-39-8-6 9-6-9-39 8 28-30 17-50Z" fill="#10b981" />
-      <path d="M160 54l8 34-8 14-8-14 8-34Z" fill="#d1fae5" />
-      <path d="M148 114l4 24 5-18m6 0 5 18 4-24" stroke="#f59e0b" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M160 12v14M132 54v-12M188 54v-12" stroke="#34d399" strokeWidth="2.5" strokeLinecap="round" />
+      <rect x="95" y="137" width="21" height="24" rx="3" fill="#06b6d4" stroke="#cffafe" strokeWidth="1.2" />
+      <rect x="122" y="137" width="21" height="24" rx="3" fill="#06b6d4" stroke="#cffafe" strokeWidth="1.2" />
+      <rect x="176" y="137" width="21" height="24" rx="3" fill="#facc15" stroke="#fef9c3" strokeWidth="1.2" />
+      <rect x="203" y="137" width="21" height="24" rx="3" fill="#facc15" stroke="#fef9c3" strokeWidth="1.2" />
+      <rect x="95" y="107" width="21" height="24" rx="3" fill="#ef4444" stroke="#fee2e2" strokeWidth="1.2" />
+      <rect x="122" y="107" width="21" height="24" rx="3" fill="#ef4444" stroke="#fee2e2" strokeWidth="1.2" />
+      <rect x="176" y="107" width="21" height="24" rx="3" fill="#3b82f6" stroke="#dbeafe" strokeWidth="1.2" />
+      <rect x="203" y="107" width="21" height="24" rx="3" fill="#f97316" stroke="#ffedd5" strokeWidth="1.2" />
+      <path d="M160 18v20M133 24v16M187 24v16" stroke="#34d399" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+      <rect x="122" y="47" width="21" height="24" rx="3" fill="#10b981" stroke="#d1fae5" strokeWidth="1.4" />
+      <rect x="149" y="47" width="21" height="24" rx="3" fill="#10b981" stroke="#d1fae5" strokeWidth="1.4" />
+      <rect x="176" y="47" width="21" height="24" rx="3" fill="#10b981" stroke="#d1fae5" strokeWidth="1.4" />
+      <rect x="149" y="77" width="21" height="24" rx="3" fill="#10b981" stroke="#d1fae5" strokeWidth="1.4" />
+      <rect x="149" y="137" width="21" height="24" rx="3" fill="#10b981" fillOpacity="0.18" stroke="#6ee7b7" strokeDasharray="3 3" strokeWidth="1.4" />
     </svg>
   ),
 
@@ -329,6 +324,6 @@ export default function GameArtwork({ gameId, thumbnailKey }: GameArtworkProps) 
   if (ARTWORK_BY_KEY[key] && missing !== key) {
     return <img className="ac-game-art" src={`/covers/${key}.webp`} alt="" width={720} height={450} decoding="async" onError={() => setMissing(key)} />
   }
-  const render = ARTWORK_BY_KEY[key] ?? ARTWORK_BY_KEY['space-blaster']
+  const render = ARTWORK_BY_KEY[key] ?? ARTWORK_BY_KEY['prism-drop']
   return <>{render()}</>
 }

@@ -5,7 +5,7 @@
   "type": "module",
   "main": "./registry.ts",
   "exports": {
-    "./space-blaster/engine": "./space-blaster/engine.ts",
+    "./prism-drop/engine": "./prism-drop/engine.ts",
     "./cyber-hopper/engine": "./cyber-hopper/engine.ts",
     "./stack-tower/engine": "./stack-tower/engine.ts",
     "./2048-blitz/engine": "./2048-blitz/engine.ts",
@@ -23,9 +23,9 @@
       "import": "./registry.ts",
       "default": "./registry.ts"
     },
-    "./space-blaster": {
-      "import": "./space-blaster/index.ts",
-      "default": "./space-blaster/index.ts"
+    "./prism-drop": {
+      "import": "./prism-drop/index.ts",
+      "default": "./prism-drop/index.ts"
     },
     "./cyber-hopper": {
       "import": "./cyber-hopper/index.ts",

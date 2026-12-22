@@ -3,28 +3,28 @@ import {
   FIXED_TIMESTEP_SEC,
   VIRTUAL_VIEWPORT,
   type FixedTimestepLoop,
-  type GameOverPayload,
   type GameMode,
   type GameModule,
   type GameModuleFactory,
+  type GameOverPayload,
 } from "@derasarium/shared";
-import { SpaceBlasterEngine, type SpaceBlasterInput } from "./engine";
+import { PrismDropEngine, type PrismDropInput } from "./engine";
 
 const COUNTDOWN_STEPS = ["3", "2", "1", "GO!"];
 const COUNTDOWN_STEP_MS = 700;
+const DAS_DELAY_TICKS = 9;
+const ARR_INTERVAL_TICKS = 3;
 
 type ModuleState = "idle" | "countdown" | "running" | "paused" | "ended";
-type TouchControl = "left" | "right" | "up" | "down" | "fire";
 
-export class SpaceBlasterModule extends EventTarget implements GameModule {
+export class PrismDropModule extends EventTarget implements GameModule {
   private root: HTMLDivElement | null = null;
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
-  private hud: HTMLDivElement | null = null;
   private countdownEl: HTMLDivElement | null = null;
   private pauseOverlay: HTMLDivElement | null = null;
 
-  private engine!: SpaceBlasterEngine;
+  private engine!: PrismDropEngine;
   private resizeObserver: ResizeObserver | null = null;
 
   private state: ModuleState = "idle";
@@ -34,58 +34,40 @@ export class SpaceBlasterModule extends EventTarget implements GameModule {
 
   private seed = 0;
   private mode: GameMode = "practice";
-  private forfeitConfirmTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
-  private input: SpaceBlasterInput = {
+  // Held directional state for crisp DAS/ARR horizontal movement & soft drop
+  private heldLeft = false;
+  private heldRight = false;
+  private heldSoftDrop = false;
+  private leftHoldTicks = 0;
+  private rightHoldTicks = 0;
+
+  // Discrete one-shot pulses consumed on the next fixed tick
+  private pulses: PrismDropInput = {
     moveLeft: false,
     moveRight: false,
-    moveUp: false,
-    moveDown: false,
-    shootPressed: false,
+    softDrop: false,
+    hardDrop: false,
+    rotateCw: false,
+    rotateCcw: false,
+    holdPiece: false,
   };
-  private leftKeyDown = false;
-  private rightKeyDown = false;
-  private upKeyDown = false;
-  private downKeyDown = false;
-  private spaceKeyDown = false;
-  private activeTouchPointers = new Map<number, TouchControl>();
 
-  private syncInputFromSources() {
-    let touchLeft = false;
-    let touchRight = false;
-    let touchUp = false;
-    let touchDown = false;
-    for (const control of this.activeTouchPointers.values()) {
-      if (control === "left") touchLeft = true;
-      else if (control === "right") touchRight = true;
-      else if (control === "up") touchUp = true;
-      else if (control === "down") touchDown = true;
-    }
-    this.input.moveLeft = this.leftKeyDown || touchLeft;
-    this.input.moveRight = this.rightKeyDown || touchRight;
-    this.input.moveUp = this.upKeyDown || touchUp;
-    this.input.moveDown = this.downKeyDown || touchDown;
-  }
-
-  private hasTouchFireHeld(): boolean {
-    for (const control of this.activeTouchPointers.values()) {
-      if (control === "fire") return true;
-    }
-    return false;
-  }
-
-  private clearAllInputs = () => {
-    this.leftKeyDown = false;
-    this.rightKeyDown = false;
-    this.upKeyDown = false;
-    this.downKeyDown = false;
-    this.spaceKeyDown = false;
-    this.activeTouchPointers.clear();
-    this.input.moveLeft = false;
-    this.input.moveRight = false;
-    this.input.moveUp = false;
-    this.input.moveDown = false;
-    this.input.shootPressed = false;
+  private clearInputs = () => {
+    this.heldLeft = false;
+    this.heldRight = false;
+    this.heldSoftDrop = false;
+    this.leftHoldTicks = 0;
+    this.rightHoldTicks = 0;
+    this.pulses = {
+      moveLeft: false,
+      moveRight: false,
+      softDrop: false,
+      hardDrop: false,
+      rotateCw: false,
+      rotateCcw: false,
+      holdPiece: false,
+    };
   };
 
   private syncCanvasResolution() {
@@ -101,58 +83,54 @@ export class SpaceBlasterModule extends EventTarget implements GameModule {
   }
 
   private handleKeyDown = (e: KeyboardEvent) => {
+    if (this.state !== "running") return;
     if (e.code === "ArrowLeft" || e.code === "KeyA") {
       e.preventDefault();
-      if (!this.leftKeyDown) {
-        this.leftKeyDown = true;
-        this.syncInputFromSources();
+      if (!this.heldLeft) {
+        this.heldLeft = true;
+        this.leftHoldTicks = 0;
+        this.pulses.moveLeft = true;
       }
     } else if (e.code === "ArrowRight" || e.code === "KeyD") {
       e.preventDefault();
-      if (!this.rightKeyDown) {
-        this.rightKeyDown = true;
-        this.syncInputFromSources();
-      }
-    } else if (e.code === "ArrowUp" || e.code === "KeyW") {
-      e.preventDefault();
-      if (!this.upKeyDown) {
-        this.upKeyDown = true;
-        this.syncInputFromSources();
+      if (!this.heldRight) {
+        this.heldRight = true;
+        this.rightHoldTicks = 0;
+        this.pulses.moveRight = true;
       }
     } else if (e.code === "ArrowDown" || e.code === "KeyS") {
       e.preventDefault();
-      if (!this.downKeyDown) {
-        this.downKeyDown = true;
-        this.syncInputFromSources();
-      }
-    } else if (e.code === "Space") {
+      this.heldSoftDrop = true;
+    } else if (!e.repeat && (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "KeyX")) {
       e.preventDefault();
-      this.spaceKeyDown = true;
-      this.input.shootPressed = true;
+      this.pulses.rotateCw = true;
+    } else if (!e.repeat && e.code === "KeyZ") {
+      e.preventDefault();
+      this.pulses.rotateCcw = true;
+    } else if (!e.repeat && e.code === "Space") {
+      e.preventDefault();
+      this.pulses.hardDrop = true;
+    } else if (!e.repeat && (e.code === "KeyC" || e.code === "ShiftLeft" || e.code === "ShiftRight")) {
+      e.preventDefault();
+      this.pulses.holdPiece = true;
     }
   };
 
   private handleKeyUp = (e: KeyboardEvent) => {
     if (e.code === "ArrowLeft" || e.code === "KeyA") {
-      this.leftKeyDown = false;
-      this.syncInputFromSources();
+      this.heldLeft = false;
+      this.leftHoldTicks = 0;
     } else if (e.code === "ArrowRight" || e.code === "KeyD") {
-      this.rightKeyDown = false;
-      this.syncInputFromSources();
-    } else if (e.code === "ArrowUp" || e.code === "KeyW") {
-      this.upKeyDown = false;
-      this.syncInputFromSources();
+      this.heldRight = false;
+      this.rightHoldTicks = 0;
     } else if (e.code === "ArrowDown" || e.code === "KeyS") {
-      this.downKeyDown = false;
-      this.syncInputFromSources();
-    } else if (e.code === "Space") {
-      this.spaceKeyDown = false;
+      this.heldSoftDrop = false;
     }
   };
 
   private handleVisibilityChange = () => {
     if (document.hidden) {
-      this.clearAllInputs();
+      this.clearInputs();
       if (this.state === "running") {
         if (this.mode === "match") {
           this.endRun("backgrounded");
@@ -164,20 +142,25 @@ export class SpaceBlasterModule extends EventTarget implements GameModule {
     }
   };
 
-  private createTouchButton(label: string, ariaLabel: string, control: TouchControl, extraClass = ""): HTMLButtonElement {
+  private createTouchButton(
+    label: string,
+    ariaLabel: string,
+    onPress: () => void,
+    onRelease?: () => void,
+    extraClass = "",
+  ): HTMLButtonElement {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `ac-touch-btn${extraClass ? ` ${extraClass}` : ""}`;
+    btn.className = `ac-touch-btn ${extraClass}`.trim();
     btn.textContent = label;
+    btn.style.cssText = "min-width:52px;min-height:48px;border-radius:10px;font-size:15px;font-weight:700;";
     if (typeof btn.setAttribute === "function") {
       btn.setAttribute("aria-label", ariaLabel);
     }
 
-    const release = (e: PointerEvent) => {
-      if (this.activeTouchPointers.delete(e.pointerId)) {
-        btn.classList?.remove("is-pressed");
-        this.syncInputFromSources();
-      }
+    const release = () => {
+      btn.classList?.remove("is-pressed");
+      onRelease?.();
     };
 
     btn.addEventListener("pointerdown", (e) => {
@@ -187,11 +170,9 @@ export class SpaceBlasterModule extends EventTarget implements GameModule {
       } catch {
         // Ignore if pointer capture is unavailable
       }
-      this.activeTouchPointers.set(e.pointerId, control);
       btn.classList?.add("is-pressed");
-      this.syncInputFromSources();
-      if (control === "fire") {
-        this.input.shootPressed = true;
+      if (this.state === "running") {
+        onPress();
       }
     });
     btn.addEventListener("pointerup", release);
@@ -204,61 +185,104 @@ export class SpaceBlasterModule extends EventTarget implements GameModule {
   init(container: HTMLElement, mode: GameMode, _opponentSocket: WebSocket | null, seed: number): void {
     this.seed = seed;
     this.mode = mode;
-    this.engine = new SpaceBlasterEngine(this.seed);
+    this.engine = new PrismDropEngine(this.seed);
 
     this.root = document.createElement("div");
-    this.root.className = "space-blaster-root ac-game-surface";
+    this.root.className = "prism-drop-root ac-game-surface";
     this.root.style.cssText =
-      "position:relative;width:100%;height:100%;background:#090d16;overflow:hidden;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;";
+      "position:relative;width:100%;height:100%;background:#070a10;overflow:hidden;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;";
 
     this.canvas = document.createElement("canvas");
     this.canvas.style.cssText =
       "display:block;flex:1;min-height:0;width:100%;height:100%;object-fit:contain;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;";
     this.ctx = this.canvas.getContext("2d");
 
-    this.hud = document.createElement("div");
-    this.hud.style.cssText =
-      "position:absolute;top:12px;left:16px;font-family:monospace;font-size:20px;font-weight:bold;color:#00f0ff;pointer-events:none;";
-    this.hud.textContent = "SCORE 0";
-
     this.countdownEl = document.createElement("div");
     this.countdownEl.style.cssText =
-      "position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:sans-serif;font-size:72px;font-weight:bold;color:#00f0ff;display:none;pointer-events:none;";
+      "position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:sans-serif;font-size:72px;font-weight:bold;color:#10b981;display:none;pointer-events:none;";
 
     this.pauseOverlay = document.createElement("div");
     this.pauseOverlay.style.cssText =
-      "position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(9,13,22,0.85);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;z-index:10;";
+      "position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(7,10,16,0.85);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;z-index:10;";
     this.pauseOverlay.innerHTML = `<h2 style="font-size:36px;margin:0;">GAME PAUSED</h2>`;
     const resumeBtn = document.createElement("button");
     resumeBtn.textContent = "RESUME";
     resumeBtn.style.cssText =
-      "padding:12px 24px;min-height:44px;font-size:18px;font-weight:bold;background:#00f0ff;color:#090d16;border:none;border-radius:6px;cursor:pointer;";
+      "padding:12px 24px;min-height:44px;font-size:18px;font-weight:bold;background:#10b981;color:#070a10;border:none;border-radius:6px;cursor:pointer;";
     resumeBtn.onclick = () => this.resume();
     this.pauseOverlay.appendChild(resumeBtn);
 
     const touchDock = document.createElement("div");
-    touchDock.className = "ac-touch-dock ac-touch-dock--shooter";
+    touchDock.className = "ac-touch-dock ac-touch-dock--hopper";
+    touchDock.style.cssText = "display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:8px;";
     if (typeof touchDock.setAttribute === "function") {
       touchDock.setAttribute("aria-label", "Touch controls");
     }
-
-    const dpad = document.createElement("div");
-    dpad.className = "ac-touch-dpad";
-    const upBtn = this.createTouchButton("▲", "Move Up", "up", "ac-touch-dpad__up");
-    const leftBtn = this.createTouchButton("◀", "Move Left", "left", "ac-touch-dpad__left");
-    const rightBtn = this.createTouchButton("▶", "Move Right", "right", "ac-touch-dpad__right");
-    const downBtn = this.createTouchButton("▼", "Move Down", "down", "ac-touch-dpad__down");
-    dpad.appendChild(upBtn);
-    dpad.appendChild(leftBtn);
-    dpad.appendChild(rightBtn);
-    dpad.appendChild(downBtn);
-
-    const fireBtn = this.createTouchButton("FIRE", "Fire", "fire", "ac-touch-btn--fire");
-    touchDock.appendChild(dpad);
-    touchDock.appendChild(fireBtn);
+    touchDock.appendChild(
+      this.createTouchButton(
+        "◀",
+        "Move Left",
+        () => {
+          this.heldLeft = true;
+          this.leftHoldTicks = 0;
+          this.pulses.moveLeft = true;
+        },
+        () => {
+          this.heldLeft = false;
+          this.leftHoldTicks = 0;
+        },
+      ),
+    );
+    touchDock.appendChild(
+      this.createTouchButton(
+        "▶",
+        "Move Right",
+        () => {
+          this.heldRight = true;
+          this.rightHoldTicks = 0;
+          this.pulses.moveRight = true;
+        },
+        () => {
+          this.heldRight = false;
+          this.rightHoldTicks = 0;
+        },
+      ),
+    );
+    touchDock.appendChild(
+      this.createTouchButton(
+        "▼",
+        "Soft Drop",
+        () => {
+          this.heldSoftDrop = true;
+        },
+        () => {
+          this.heldSoftDrop = false;
+        },
+      ),
+    );
+    touchDock.appendChild(
+      this.createTouchButton("↻", "Rotate", () => {
+        this.pulses.rotateCw = true;
+      }),
+    );
+    touchDock.appendChild(
+      this.createTouchButton("HOLD", "Hold Piece", () => {
+        this.pulses.holdPiece = true;
+      }),
+    );
+    touchDock.appendChild(
+      this.createTouchButton(
+        "DROP",
+        "Hard Drop",
+        () => {
+          this.pulses.hardDrop = true;
+        },
+        undefined,
+        "ac-touch-btn--fire",
+      ),
+    );
 
     this.root.appendChild(this.canvas);
-    this.root.appendChild(this.hud);
     this.root.appendChild(this.countdownEl);
     this.root.appendChild(touchDock);
     this.root.appendChild(this.pauseOverlay);
@@ -277,7 +301,7 @@ export class SpaceBlasterModule extends EventTarget implements GameModule {
 
     window.addEventListener("keydown", this.handleKeyDown);
     window.addEventListener("keyup", this.handleKeyUp);
-    window.addEventListener("blur", this.clearAllInputs);
+    window.addEventListener("blur", this.clearInputs);
     document.addEventListener("visibilitychange", this.handleVisibilityChange);
   }
 
@@ -312,12 +336,51 @@ export class SpaceBlasterModule extends EventTarget implements GameModule {
   }
 
   private tick(_tick: number) {
-    if (this.spaceKeyDown || this.hasTouchFireHeld()) {
-      this.input.shootPressed = true;
-    }
-    const result = this.engine.update(FIXED_TIMESTEP_SEC, this.input);
-    this.input.shootPressed = false;
+    let moveLeft = Boolean(this.pulses.moveLeft);
+    let moveRight = Boolean(this.pulses.moveRight);
 
+    if (this.heldLeft && !this.heldRight) {
+      this.leftHoldTicks++;
+      if (
+        this.leftHoldTicks >= DAS_DELAY_TICKS &&
+        (this.leftHoldTicks - DAS_DELAY_TICKS) % ARR_INTERVAL_TICKS === 0
+      ) {
+        moveLeft = true;
+      }
+    } else {
+      this.leftHoldTicks = 0;
+    }
+
+    if (this.heldRight && !this.heldLeft) {
+      this.rightHoldTicks++;
+      if (
+        this.rightHoldTicks >= DAS_DELAY_TICKS &&
+        (this.rightHoldTicks - DAS_DELAY_TICKS) % ARR_INTERVAL_TICKS === 0
+      ) {
+        moveRight = true;
+      }
+    } else {
+      this.rightHoldTicks = 0;
+    }
+
+    const frameInput: PrismDropInput = {
+      moveLeft,
+      moveRight,
+      softDrop: this.heldSoftDrop,
+      hardDrop: Boolean(this.pulses.hardDrop),
+      rotateCw: Boolean(this.pulses.rotateCw),
+      rotateCcw: Boolean(this.pulses.rotateCcw),
+      holdPiece: Boolean(this.pulses.holdPiece),
+    };
+
+    this.pulses.moveLeft = false;
+    this.pulses.moveRight = false;
+    this.pulses.hardDrop = false;
+    this.pulses.rotateCw = false;
+    this.pulses.rotateCcw = false;
+    this.pulses.holdPiece = false;
+
+    const result = this.engine.update(FIXED_TIMESTEP_SEC, frameInput);
     if (result === "collision") {
       this.endRun("collision");
     }
@@ -325,7 +388,6 @@ export class SpaceBlasterModule extends EventTarget implements GameModule {
 
   private render() {
     if (this.ctx) this.engine.render(this.ctx);
-    if (this.hud) this.hud.textContent = `SCORE ${this.engine.score}`;
   }
 
   private resume() {
@@ -347,10 +409,6 @@ export class SpaceBlasterModule extends EventTarget implements GameModule {
     this.state = "ended";
     this.fixedLoop?.stop();
     if (this.pauseOverlay) this.pauseOverlay.style.display = "none";
-    if (this.forfeitConfirmTimeoutId) {
-      clearTimeout(this.forfeitConfirmTimeoutId);
-      this.forfeitConfirmTimeoutId = null;
-    }
 
     const payload: GameOverPayload = {
       score: this.engine.score,
@@ -364,17 +422,19 @@ export class SpaceBlasterModule extends EventTarget implements GameModule {
   destroy(): void {
     this.fixedLoop?.stop();
     this.fixedLoop = null;
-    if (this.countdownTimeoutId !== null) clearTimeout(this.countdownTimeoutId);
-    if (this.forfeitConfirmTimeoutId !== null) clearTimeout(this.forfeitConfirmTimeoutId);
-    this.clearAllInputs();
+    if (this.countdownTimeoutId !== null) {
+      clearTimeout(this.countdownTimeoutId);
+      this.countdownTimeoutId = null;
+    }
+    this.clearInputs();
     this.resizeObserver?.disconnect();
     window.removeEventListener("keydown", this.handleKeyDown);
     window.removeEventListener("keyup", this.handleKeyUp);
-    window.removeEventListener("blur", this.clearAllInputs);
+    window.removeEventListener("blur", this.clearInputs);
     document.removeEventListener("visibilitychange", this.handleVisibilityChange);
     this.root?.remove();
   }
 }
 
-const createSpaceBlasterModule: GameModuleFactory = () => new SpaceBlasterModule();
-export default createSpaceBlasterModule;
+const createPrismDropModule: GameModuleFactory = () => new PrismDropModule();
+export default createPrismDropModule;

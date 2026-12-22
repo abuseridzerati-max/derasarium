@@ -85,8 +85,8 @@ async function run(): Promise<void> {
   const lexiBad = validateFriendMatchRules("lexiduel", { maxGuesses: 99 });
   const peakCustom = validateFriendMatchRules("peakguess", { rounds: 7, roundDurationSec: 25, allowRematch: false });
   const peakBad = validateFriendMatchRules("peakguess", { rounds: 2 });
-  const arcadeCustom = validateFriendMatchRules("space-blaster", { forfeitGraceSec: 60, allowRematch: false });
-  const arcadeBad = validateFriendMatchRules("space-blaster", { forfeitGraceSec: 15 });
+  const arcadeCustom = validateFriendMatchRules("prism-drop", { forfeitGraceSec: 60, allowRematch: false });
+  const arcadeBad = validateFriendMatchRules("prism-drop", { forfeitGraceSec: 15 });
 
   check(
     "validateFriendMatchRules accepts valid custom rules per category, strips unknown keys, and rejects out-of-allowlist values",
@@ -127,7 +127,7 @@ async function run(): Promise<void> {
     maxGuesses: 8,
     allowRematch: true,
   });
-  const summaryArcade = formatFriendMatchRulesSummary("space-blaster", {
+  const summaryArcade = formatFriendMatchRulesSummary("prism-drop", {
     forfeitGraceSec: 60,
     allowRematch: false,
   });

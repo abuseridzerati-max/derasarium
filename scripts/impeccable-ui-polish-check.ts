@@ -76,20 +76,20 @@ check(
 // =========================================================================
 const liveCardHtml = renderToStaticMarkup(
   React.createElement(GameCard, {
-    gameId: "space-blaster",
-    title: "Space Blaster",
-    engine: "arena-shooter",
-    tagline: "Arcade wave defense",
+    gameId: "prism-drop",
+    title: "Prism Drop",
+    engine: "falling-block",
+    tagline: "120-second seeded falling-block blitz",
     certified: true,
     waitingCount: 3,
   } as React.ComponentProps<typeof GameCard> & { waitingCount?: number }),
 );
 const idleCardHtml = renderToStaticMarkup(
   React.createElement(GameCard, {
-    gameId: "space-blaster",
-    title: "Space Blaster",
-    engine: "arena-shooter",
-    tagline: "Arcade wave defense",
+    gameId: "prism-drop",
+    title: "Prism Drop",
+    engine: "falling-block",
+    tagline: "120-second seeded falling-block blitz",
     certified: true,
     waitingCount: 0,
   } as React.ComponentProps<typeof GameCard> & { waitingCount?: number }),

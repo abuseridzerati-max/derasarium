@@ -385,8 +385,8 @@ async function main() {
   // ---------------------------------------------------------------------------
   const sampleTemplate = {
     id: "tpl_test",
-    gameId: "space-blaster",
-    title: "Space Blaster Coins",
+    gameId: "prism-drop",
+    title: "Prism Drop Coins",
     format: "TOURNAMENT_BRACKET",
     participantCapacity: 4,
     currency: "COINS",

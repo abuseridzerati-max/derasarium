@@ -34,7 +34,7 @@ export default function CreatePrivateTournamentModal({
   const initialGame =
     defaultGameId && certifiedGames.some((g) => g.id === defaultGameId)
       ? defaultGameId
-      : (certifiedGames[0]?.id ?? 'space-blaster')
+      : (certifiedGames[0]?.id ?? 'prism-drop')
 
   const [gameId, setGameId] = useState(initialGame)
   const [title, setTitle] = useState('')

@@ -4,7 +4,7 @@
 // Run: npx tsx scripts/canvas-render-check.ts
 
 import { VIRTUAL_VIEWPORT } from "@derasarium/shared";
-import { SpaceBlasterEngine } from "../games/space-blaster/engine";
+import { PrismDropEngine } from "../games/prism-drop/engine";
 import { CyberHopperEngine } from "../games/cyber-hopper/engine";
 import { StackTowerEngine } from "../games/stack-tower/engine";
 import { Blitz2048Engine } from "../games/2048-blitz/engine";
@@ -158,13 +158,13 @@ function calculateLetterboxDimensions(containerW: number, containerH: number) {
 }
 
 // ---------------------------------------------------------------------------
-// Test 3.6: Space Blaster 300-Frame Headless Canvas draw() Suite
+// Test 3.6: Prism Drop 300-Frame Headless Canvas draw() Suite
 // ---------------------------------------------------------------------------
-console.log("\nTest 3.6: Space Blaster 300-Frame Headless Canvas draw() Suite\n");
+console.log("\nTest 3.6: Prism Drop 300-Frame Headless Canvas draw() Suite\n");
 
 {
   const mockCtx = createMockCanvasContext();
-  const engine = new SpaceBlasterEngine(98765432);
+  const engine = new PrismDropEngine(98765432);
   engine.resize(VIRTUAL_VIEWPORT.width, VIRTUAL_VIEWPORT.height);
   engine.reset();
 
@@ -172,9 +172,16 @@ console.log("\nTest 3.6: Space Blaster 300-Frame Headless Canvas draw() Suite\n"
   let thrownError: Error | null = null;
 
   try {
-    const emptyInput = { moveLeft: false, moveRight: false, moveUp: false, moveDown: false, shootPressed: false };
     for (let frame = 0; frame < 300; frame++) {
-      engine.update(1 / 60, emptyInput);
+      const phase = frame % 60;
+      const dropIndex = Math.floor(frame / 60);
+      engine.update(1 / 60, {
+        moveLeft: dropIndex % 2 === 0 && (phase === 4 || phase === 8 || phase === 12),
+        moveRight: dropIndex % 2 === 1 && (phase === 4 || phase === 8 || phase === 12),
+        rotateCw: phase === 16,
+        hardDrop: phase === 45,
+        holdPiece: frame === 20,
+      });
       engine.render(mockCtx);
     }
   } catch (err) {
@@ -182,24 +189,14 @@ console.log("\nTest 3.6: Space Blaster 300-Frame Headless Canvas draw() Suite\n"
   }
 
   check(
-    "Space Blaster player ship initial position is valid and centered (x=640, y=620)",
-    engine.shipX === 640 && engine.shipY === 620,
-    `shipX=${engine.shipX}, shipY=${engine.shipY}`,
-  );
-  check(
-    "Space Blaster player ship coordinates remain strictly finite and within bounds (30 <= x <= 1250, 30 <= y <= 690)",
-    Number.isFinite(engine.shipX) &&
-      Number.isFinite(engine.shipY) &&
-      engine.shipX >= 30 &&
-      engine.shipX <= 1250 &&
-      engine.shipY >= 30 &&
-      engine.shipY <= 690,
-    `shipX=${engine.shipX}, shipY=${engine.shipY}`,
+    "Prism Drop board dimensions stay valid (200 cells) and score rises on hard drops",
+    engine.board.length === 200 && engine.score > 0 && !engine.gameOver,
+    `boardLen=${engine.board.length}, score=${engine.score}, gameOver=${engine.gameOver}`,
   );
 
   const callsInRun = totalVerifiedDrawCalls - initialCallCount;
-  check("Space Blaster 300 frames execute with 0 thrown exceptions", thrownError === null, thrownError?.message);
-  check("Space Blaster verified draw calls > 1,000 without NaN/Infinity", callsInRun > 1000, `Recorded ${callsInRun} calls`);
+  check("Prism Drop 300 frames execute with 0 thrown exceptions", thrownError === null, thrownError?.message);
+  check("Prism Drop verified draw calls > 1,000 without NaN/Infinity", callsInRun > 1000, `Recorded ${callsInRun} calls`);
 }
 
 // ---------------------------------------------------------------------------

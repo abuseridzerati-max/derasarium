@@ -215,46 +215,46 @@ async function run(): Promise<void> {
 
   const boundaryEvents: AnalyticsEventInput[] = [
     // u_early: returned at 23h59m (EXCLUDED from D1) and Day 6 23h59m (EXCLUDED from D7)
-    { userId: "u_early", eventName: "signup", gameId: "space-blaster", createdAt: anchorOld - 60_000 },
-    { userId: "u_early", eventName: "otp_verified", gameId: "space-blaster", createdAt: anchorOld - 59_000 },
-    { userId: "u_early", eventName: "first_match_completed", gameId: "space-blaster", createdAt: anchorOld },
-    { userId: "u_early", eventName: "match_completed", gameId: "space-blaster", createdAt: anchorOld },
+    { userId: "u_early", eventName: "signup", gameId: "prism-drop", createdAt: anchorOld - 60_000 },
+    { userId: "u_early", eventName: "otp_verified", gameId: "prism-drop", createdAt: anchorOld - 59_000 },
+    { userId: "u_early", eventName: "first_match_completed", gameId: "prism-drop", createdAt: anchorOld },
+    { userId: "u_early", eventName: "match_completed", gameId: "prism-drop", createdAt: anchorOld },
     { userId: "u_early", eventName: "return_activity", gameId: null, createdAt: anchorOld + 24 * HOUR - 1000 },
     { userId: "u_early", eventName: "return_activity", gameId: null, createdAt: anchorOld + 7 * DAY - 1000 },
 
     // u_exact_start: returned at EXACT 24h00m (INCLUDED in D1) and EXACT Day 7 00:00 (INCLUDED in D7)
-    { userId: "u_exact_start", eventName: "signup", gameId: "space-blaster", createdAt: anchorOld - 60_000 },
-    { userId: "u_exact_start", eventName: "otp_verified", gameId: "space-blaster", createdAt: anchorOld - 59_000 },
-    { userId: "u_exact_start", eventName: "first_match_completed", gameId: "space-blaster", createdAt: anchorOld },
-    { userId: "u_exact_start", eventName: "match_completed", gameId: "space-blaster", createdAt: anchorOld },
+    { userId: "u_exact_start", eventName: "signup", gameId: "prism-drop", createdAt: anchorOld - 60_000 },
+    { userId: "u_exact_start", eventName: "otp_verified", gameId: "prism-drop", createdAt: anchorOld - 59_000 },
+    { userId: "u_exact_start", eventName: "first_match_completed", gameId: "prism-drop", createdAt: anchorOld },
+    { userId: "u_exact_start", eventName: "match_completed", gameId: "prism-drop", createdAt: anchorOld },
     { userId: "u_exact_start", eventName: "return_activity", gameId: null, createdAt: anchorOld + 24 * HOUR },
     { userId: "u_exact_start", eventName: "return_activity", gameId: null, createdAt: anchorOld + 7 * DAY },
 
     // u_exact_end: returned at 47h59m (INCLUDED in D1) and Day 13 23:59 (INCLUDED in D7)
-    { userId: "u_exact_end", eventName: "signup", gameId: "space-blaster", createdAt: anchorOld - 60_000 },
-    { userId: "u_exact_end", eventName: "otp_verified", gameId: "space-blaster", createdAt: anchorOld - 59_000 },
-    { userId: "u_exact_end", eventName: "first_match_completed", gameId: "space-blaster", createdAt: anchorOld },
-    { userId: "u_exact_end", eventName: "match_completed", gameId: "space-blaster", createdAt: anchorOld },
+    { userId: "u_exact_end", eventName: "signup", gameId: "prism-drop", createdAt: anchorOld - 60_000 },
+    { userId: "u_exact_end", eventName: "otp_verified", gameId: "prism-drop", createdAt: anchorOld - 59_000 },
+    { userId: "u_exact_end", eventName: "first_match_completed", gameId: "prism-drop", createdAt: anchorOld },
+    { userId: "u_exact_end", eventName: "match_completed", gameId: "prism-drop", createdAt: anchorOld },
     { userId: "u_exact_end", eventName: "return_activity", gameId: null, createdAt: anchorOld + 48 * HOUR - 1000 },
     { userId: "u_exact_end", eventName: "return_activity", gameId: null, createdAt: anchorOld + 14 * DAY - 1000 },
 
     // u_past_end: returned at EXACT 48h00m (EXCLUDED from D1) and EXACT Day 14 00:00 (EXCLUDED from D7)
-    { userId: "u_past_end", eventName: "signup", gameId: "space-blaster", createdAt: anchorOld - 60_000 },
-    { userId: "u_past_end", eventName: "otp_verified", gameId: "space-blaster", createdAt: anchorOld - 59_000 },
-    { userId: "u_past_end", eventName: "first_match_completed", gameId: "space-blaster", createdAt: anchorOld },
-    { userId: "u_past_end", eventName: "match_completed", gameId: "space-blaster", createdAt: anchorOld },
+    { userId: "u_past_end", eventName: "signup", gameId: "prism-drop", createdAt: anchorOld - 60_000 },
+    { userId: "u_past_end", eventName: "otp_verified", gameId: "prism-drop", createdAt: anchorOld - 59_000 },
+    { userId: "u_past_end", eventName: "first_match_completed", gameId: "prism-drop", createdAt: anchorOld },
+    { userId: "u_past_end", eventName: "match_completed", gameId: "prism-drop", createdAt: anchorOld },
     { userId: "u_past_end", eventName: "return_activity", gameId: null, createdAt: anchorOld + 48 * HOUR },
     { userId: "u_past_end", eventName: "return_activity", gameId: null, createdAt: anchorOld + 14 * DAY },
 
     // u_immature: only 12h old — MUST be excluded from BOTH D1 and D7 mature denominators
-    { userId: "u_immature", eventName: "signup", gameId: "space-blaster", createdAt: anchorImmature - 60_000 },
-    { userId: "u_immature", eventName: "otp_verified", gameId: "space-blaster", createdAt: anchorImmature - 59_000 },
-    { userId: "u_immature", eventName: "first_match_completed", gameId: "space-blaster", createdAt: anchorImmature },
-    { userId: "u_immature", eventName: "match_completed", gameId: "space-blaster", createdAt: anchorImmature },
+    { userId: "u_immature", eventName: "signup", gameId: "prism-drop", createdAt: anchorImmature - 60_000 },
+    { userId: "u_immature", eventName: "otp_verified", gameId: "prism-drop", createdAt: anchorImmature - 59_000 },
+    { userId: "u_immature", eventName: "first_match_completed", gameId: "prism-drop", createdAt: anchorImmature },
+    { userId: "u_immature", eventName: "match_completed", gameId: "prism-drop", createdAt: anchorImmature },
   ];
 
   const boundaryReport = computeFunnelAnalyticsFromEvents(boundaryEvents, { range: "30d", now });
-  const sbFirst = boundaryReport.firstGameCohort.find((g) => g.gameId === "space-blaster");
+  const sbFirst = boundaryReport.firstGameCohort.find((g) => g.gameId === "prism-drop");
 
   check(
     "Report always returns all 12 registered games in both cohorts",
@@ -278,11 +278,11 @@ async function run(): Promise<void> {
 
   // Dual-cohort separation + whale-resistant rematch rate
   const dualEvents: AnalyticsEventInput[] = [
-    // u_cross: first game = space-blaster at anchorOld; plays cyber-hopper at anchorD1Only and returns to cyber-hopper +30h
-    { userId: "u_cross", eventName: "signup", gameId: "space-blaster", createdAt: anchorOld - 60_000 },
-    { userId: "u_cross", eventName: "otp_verified", gameId: "space-blaster", createdAt: anchorOld - 55_000 },
-    { userId: "u_cross", eventName: "first_match_completed", gameId: "space-blaster", createdAt: anchorOld },
-    { userId: "u_cross", eventName: "match_completed", gameId: "space-blaster", createdAt: anchorOld },
+    // u_cross: first game = prism-drop at anchorOld; plays cyber-hopper at anchorD1Only and returns to cyber-hopper +30h
+    { userId: "u_cross", eventName: "signup", gameId: "prism-drop", createdAt: anchorOld - 60_000 },
+    { userId: "u_cross", eventName: "otp_verified", gameId: "prism-drop", createdAt: anchorOld - 55_000 },
+    { userId: "u_cross", eventName: "first_match_completed", gameId: "prism-drop", createdAt: anchorOld },
+    { userId: "u_cross", eventName: "match_completed", gameId: "prism-drop", createdAt: anchorOld },
     { userId: "u_cross", eventName: "match_completed", gameId: "cyber-hopper", createdAt: anchorD1Only },
     { userId: "u_cross", eventName: "match_completed", gameId: "cyber-hopper", createdAt: anchorD1Only + 30 * HOUR },
     // u_whale & u_whale_2: play 20 rematches in blitz-chess; u_no_rematch & u_no_rematch_2 play 1 match each without rematch
@@ -301,13 +301,13 @@ async function run(): Promise<void> {
   ];
 
   const dualReport = computeFunnelAnalyticsFromEvents(dualEvents, { range: "30d", now });
-  const sbFirstDual = dualReport.firstGameCohort.find((g) => g.gameId === "space-blaster");
+  const sbFirstDual = dualReport.firstGameCohort.find((g) => g.gameId === "prism-drop");
   const chFirstDual = dualReport.firstGameCohort.find((g) => g.gameId === "cyber-hopper");
   const chActiveDual = dualReport.perGameActiveCohort.find((g) => g.gameId === "cyber-hopper");
   const bcActiveDual = dualReport.perGameActiveCohort.find((g) => g.gameId === "blitz-chess");
 
   check(
-    "First-Game Cohort attributes cross-game player strictly to space-blaster while Per-Game Active Cohort tracks cyber-hopper D1 independently",
+    "First-Game Cohort attributes cross-game player strictly to prism-drop while Per-Game Active Cohort tracks cyber-hopper D1 independently",
     sbFirstDual?.firstGameUsers === 1 &&
       chFirstDual?.firstGameUsers === 0 &&
       chActiveDual?.activeMatchUsers === 1 &&
@@ -362,7 +362,7 @@ async function run(): Promise<void> {
 
   const exactBoundaryEval = evaluateDecisionRule([
     makeGameRow({
-      gameId: "space-blaster",
+      gameId: "prism-drop",
       firstGameUsers: 40,
       activeMatchUsers: 40,
       completedMatches: 80,

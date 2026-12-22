@@ -206,7 +206,7 @@ async function run(): Promise<void> {
 
   try {
     const restU1 = makeMockSocket("rest1", "rest_user_1");
-    enqueue("space-blaster", restU1.socket, "COINS", 0);
+    enqueue("prism-drop", restU1.socket, "COINS", 0);
 
     const res1 = await fetch(`${baseUrl}/api/matches/lobby-counts`);
     const body1 = (await res1.json()) as LobbyCountsPayload;
@@ -220,15 +220,15 @@ async function run(): Promise<void> {
       "GET /api/matches/lobby-counts returns 200, Cache-Control: no-store, zero DB queries, zero PII, and live updates",
       res1.status === 200 &&
         res1.headers.get("cache-control") === "no-store" &&
-        body1.counts?.["space-blaster"] === 1 &&
+        body1.counts?.["prism-drop"] === 1 &&
         body1.totalWaiting === 1 &&
         typeof body1.updatedAt === "number" &&
         !raw1.includes("rest_user_1") &&
         !raw1.includes("rest1") &&
         res2.status === 200 &&
-        body2.counts?.["space-blaster"] === 0 &&
+        body2.counts?.["prism-drop"] === 0 &&
         body2.totalWaiting === 0,
-      `status1=${res1.status}, cc=${res1.headers.get("cache-control")}, count1=${body1.counts?.["space-blaster"]}, count2=${body2.counts?.["space-blaster"]}`,
+      `status1=${res1.status}, cc=${res1.headers.get("cache-control")}, count1=${body1.counts?.["prism-drop"]}, count2=${body2.counts?.["prism-drop"]}`,
     );
   } finally {
     clearAllSeeks();

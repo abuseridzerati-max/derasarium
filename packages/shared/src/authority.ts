@@ -1,7 +1,8 @@
 import type { TurnBasedOutcome } from './games/turnBased';
 
 /** RV-001 v1: current controls and current state only; no input history. */
-export const AUTHORITY_VERSION = 'space-blaster-rv001-v1';
+export const PRISM_DROP_AUTHORITY_VERSION = 'prism-drop-rv001-v1';
+export const AUTHORITY_VERSION = PRISM_DROP_AUTHORITY_VERSION;
 export const CYBER_HOPPER_AUTHORITY_VERSION = 'cyber-hopper-rv001-v1';
 export const STACK_TOWER_AUTHORITY_VERSION = 'stack-tower-rv001-v1';
 export const BLITZ_2048_AUTHORITY_VERSION = '2048-blitz-rv001-v1';
@@ -25,6 +26,7 @@ export interface AuthorityControls extends AuthorityBinding {
   hopUp?: boolean; hopDown?: boolean; hopLeft?: boolean; hopRight?: boolean;
   drop?: boolean;
   moveUp?: boolean; moveDown?: boolean; moveLeft?: boolean; moveRight?: boolean;
+  softDrop?: boolean; hardDrop?: boolean; rotateCw?: boolean; rotateCcw?: boolean; holdPiece?: boolean;
   cellAction?: 'reveal' | 'flag'; cellCol?: number; cellRow?: number;
   moveFrom?: string; moveTo?: string; resign?: boolean;
   dropCol?: number;
@@ -116,5 +118,18 @@ export interface AuthoritySnapshot {
   chkQuietHalfMoves?: number;
   chkLastMoveFrom?: number | null;
   chkLastMoveTo?: number | null;
+  pdBoard?: number[];
+  pdActive?: { type: number; rot: number; x: number; y: number; ghostY: number } | null;
+  pdHold?: number;
+  pdHoldLocked?: boolean;
+  pdNext?: number[];
+  pdLines?: number;
+  pdLevel?: number;
+  pdCombo?: number;
+  pdB2b?: boolean;
+  pdClearRows?: number[];
+  pdClearFlashTicks?: number;
+  pdBannerText?: string;
+  pdBannerTicks?: number;
 }
 export interface AuthorityOutcome { instanceId: string; matchId?:string; status: string; reason: string; winnerUserId: string | null; yourScore?: number }

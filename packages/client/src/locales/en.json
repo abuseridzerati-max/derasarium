@@ -326,6 +326,7 @@
     "connectionError": "Unable to connect. Retrying…",
     "connectionDelayed": "Connection delayed. Waiting for an update…",
     "hopperControls": "Use arrow keys, WASD, or touch buttons to hop. Avoid the hovercars.",
+    "prismDropControls": "Use Left / Right arrows or A / D to move, Up / W / Z to rotate, Down / S to soft drop, Space to hard drop, and C / Shift to hold.",
     "blasterControls": "Use arrow keys or WASD to move. Hold Space or Fire to shoot.",
     "stackTowerControls": "Press Space, Enter, Down Arrow, or tap to drop each neon block on the tower.",
     "blitz2048Controls": "Use arrow keys, WASD, swipe, or D-pad to slide and merge tiles before the 120s blitz ends.",
@@ -405,6 +406,8 @@
       "right": "Right",
       "fire": "Fire",
       "drop": "DROP",
+      "rotate": "Rotate",
+      "hold": "HOLD",
       "digMode": "MODE: DIG",
       "flagMode": "MODE: FLAG",
       "clearSelection": "Clear Selection"
@@ -592,7 +595,7 @@
         "title": "Game Catalog & Tournament Certified Games",
         "shortTitle": "Game Catalog",
         "subtitle": "How the arcade is organized, featured certified titles, and how new games join the arena.",
-        "summary": "How games are categorized, detailed guides to Space Blaster and Cyber Hopper, and how new titles earn certification (Q11–Q14).",
+        "summary": "How games are categorized, detailed guides to Prism Drop and Cyber Hopper, and how new titles earn certification (Q11–Q14).",
         "intro": "To keep the arcade easy to navigate as the library grows, the Home page organizes titles into two clear tiers—Tournament Certified and Practice & Casual—paired with instant genre filters (Runner, Arena Shooter, Reflex Timing, Quiz) and a live search bar.",
         "tableTitle": "Featured Tournament Certified Games",
         "tableHeaders": [
@@ -603,10 +606,10 @@
         ],
         "tableRows": [
           [
-            "Space Blaster",
-            "Arena Shooter",
-            "A fast-paced retro vector space shooter. Pilot your ship, dodge incoming hazards, and eliminate waves of targets under live match pressure.",
-            "Precision aiming, clean movement control, and surviving longer while maximizing score multipliers."
+            "Prism Drop",
+            "Falling Block",
+            "A 120-second seeded falling-block blitz. Stack glowing prism tetrominoes, chain line clears and combos, and manage Hold and Next queues under live match pressure.",
+            "Clean board stacking, combo chains, back-to-back Prism Quads, and fast hard-drop efficiency."
           ],
           [
             "Cyber Hopper",
@@ -859,7 +862,7 @@
         "id": "q21",
         "section": "s05",
         "q": "Q21. How do I join a Coins Knockout Tournament?",
-        "a": "Visit the Competitions page, optionally filter by your preferred Tournament Certified game (Space Blaster or Cyber Hopper), select a bracket size that fits your Coin balance, and click Join. Your Coin entry fee is reserved immediately and your seat is confirmed on the bracket progress bar."
+        "a": "Visit the Competitions page, optionally filter by your preferred Tournament Certified game (such as Prism Drop or Cyber Hopper), select a bracket size that fits your Coin balance, and click Join. Your Coin entry fee is reserved immediately and your seat is confirmed on the bracket progress bar."
       },
       {
         "id": "q22",
@@ -1023,6 +1026,7 @@
       "all": "All",
       "runner": "Runner",
       "arena-shooter": "Arcade",
+      "falling-block": "Blocks",
       "reflex-timing": "Reflex",
       "turn-based-board": "Board",
       "word-trivia": "Words & trivia",
@@ -1119,7 +1123,7 @@
     "howToPlayLabel": "Controls:",
     "signUpRequired": "Sign up",
     "controls": {
-      "space-blaster": "WASD / Arrows to steer · Space to shoot · Survive & destroy waves (3 min cap)",
+      "prism-drop": "Arrows / WASD to move & rotate · Space to hard drop · C to hold · 120s blitz",
       "cyber-hopper": "WASD / Arrows to hop lanes · Dodge hovercars · Reach the top zone to score",
       "stack-tower": "Space / Enter / Down Arrow or Tap to drop · Align perfectly for combo bonus",
       "2048-blitz": "Arrows / WASD or Swipe to merge tiles · 120s blitz · Highest score wins",
@@ -1228,9 +1232,11 @@
     "backToLogin": "← Back to Log In"
   },
   "games": {
-    "spaceBlaster": {
-      "title": "Space Blaster",
-      "description": "Pilot your ship through waves of enemies. Dodge their fire and beat the high score."
+    "prismDrop": {
+      "title": "Prism Drop",
+      "description": "Stack falling prism blocks, trigger combo clears, and outscore your rival in two minutes.",
+      "controls": "Use Left / Right arrows (A / D) to move, Up / W / X or Z to rotate, Down / S to soft drop, Space to hard drop, and C / Shift to hold.",
+      "rules": "Both players receive the exact same seeded 7-bag sequence of prism blocks for 120 seconds. Clear lines for points (Singles, Doubles, Triples, Prism Quads), chain back-to-back Quads and combos for multipliers, and avoid topping out."
     },
     "cyberHopper": {
       "title": "Cyber Hopper",

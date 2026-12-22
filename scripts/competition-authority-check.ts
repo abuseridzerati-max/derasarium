@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { io as connect, type Socket } from 'socket.io-client';
-import { SpaceBlasterEngine } from '../games/space-blaster/engine';
+import { PrismDropEngine } from '../games/prism-drop/engine';
 import { LiveControls } from '../packages/server/src/competitions/authorityRuntime';
 import { AuthorityStore } from '../packages/server/src/competitions/authorityStore';
 import { attachMatchmaking } from '../packages/server/src/matchmaking';
@@ -29,33 +29,32 @@ const instances:string[]=[];
 const legacyTemplates:string[]=[];
 let server:ReturnType<typeof createServer>|undefined, io:ReturnType<typeof attachMatchmaking>|undefined;
 async function main(){
-  const e=new SpaceBlasterEngine(77);const x=e.shipX;e.update(1/60,{moveRight:true});check('legal server movement',e.shipX>x&&e.shipX-x<9);
-  for(let i=0;i<300;i++)e.update(1/60,{moveRight:true});check('canonical viewport clamp',e.shipX===1250);
-  const fire=new SpaceBlasterEngine(4);fire.update(1/60,{shootPressed:true});fire.update(1/60,{shootPressed:true});check('fire cadence enforced',fire.bullets.length===1);
-  const a=new SpaceBlasterEngine(3),b=new SpaceBlasterEngine(3);for(let i=0;i<120;i++){a.update(1/60,{});b.update(1/60,{})}check('seeded spawn determinism',JSON.stringify(a.asteroids)===JSON.stringify(b.asteroids));check('survival score',a.score===4);
-  const hit=new SpaceBlasterEngine(9);hit.bullets=[{id:1,x:100,y:115,active:true}];hit.asteroids=[{id:1,x:100,y:100,vx:0,vy:0,radius:20,active:true}];hit.update(1/60,{});check('server bullet collision awards 10',hit.score===10&&!hit.asteroids[0].active);
-  hit.asteroids=[{id:2,x:hit.shipX,y:hit.shipY,vx:0,vy:0,radius:20,active:true}];check('ship collision ends run',hit.update(1/60,{})==='collision'&&hit.gameOver);
-  const controls=new LiveControls();const times=new Map([[1,1000]]);const p={seq:1,snapshot:1,left:true,right:false,up:false,down:false,fire:true} as AuthorityControls;
-  controls.accept(p,1000,times);check('current input consumed',controls.take(1000).shootPressed);check('fire pulse consumed once',!controls.take(1000).shootPressed);
-  rejects('duplicate input',()=>controls.accept(p,1000,times));rejects('out of order input',()=>controls.accept({...p,seq:0},1000,times));rejects('stale input',()=>controls.accept({...p,seq:2},1600,times));rejects('malformed controls',()=>controls.accept({...p,seq:2,left:1 as any},1000,times));
-  for(let i=2;i<=12;i++)controls.accept({...p,seq:i},1000,times);rejects('impossible control rate',()=>controls.accept({...p,seq:13},1000,times));check('held control expires after 250ms',!controls.take(1251).moveLeft);
+  const e=new PrismDropEngine(77);const x=e.activePiece!.x;e.update(1/60,{moveRight:true});check('legal server movement',e.activePiece!.x===x+1);
+  for(let i=0;i<30;i++)e.update(1/60,{moveRight:true});check('canonical board clamp',e.activePiece!.x<=8&&e.activePiece!.x>=0);
+  const holdTest=new PrismDropEngine(4);const firstType=holdTest.activePiece!.type;holdTest.update(1/60,{holdPiece:true});const heldType=holdTest.holdPiece;holdTest.update(1/60,{holdPiece:true});check('hold lock enforced once per drop',heldType===firstType&&holdTest.holdLocked&&holdTest.holdPiece===firstType);
+  const a=new PrismDropEngine(3),b=new PrismDropEngine(3);for(let i=0;i<120;i++){a.update(1/60,{});b.update(1/60,{})}check('seeded 7-bag determinism',JSON.stringify(a.nextQueue)===JSON.stringify(b.nextQueue)&&JSON.stringify(a.activePiece)===JSON.stringify(b.activePiece));
+  const dropTest=new PrismDropEngine(9);dropTest.update(1/60,{hardDrop:true});check('server hard drop awards points',dropTest.score>0);
+  const topOut=new PrismDropEngine(9);for(let i=0;i<60&&!topOut.gameOver;i++)topOut.update(1/60,{hardDrop:true});check('stack top-out ends run',topOut.gameOver);
+  const controls=new LiveControls();const times=new Map([[1,1000]]);const p={seq:1,snapshot:1,moveLeft:true,moveRight:false,softDrop:true,hardDrop:true,rotateCw:false,rotateCcw:false,holdPiece:false} as AuthorityControls;
+  controls.accept(p,1000,times,'prism-drop');check('current input consumed',(controls.take(1000,'prism-drop') as any).hardDrop);check('hardDrop pulse consumed once',!(controls.take(1000,'prism-drop') as any).hardDrop);
+  rejects('duplicate input',()=>controls.accept(p,1000,times,'prism-drop'));rejects('out of order input',()=>controls.accept({...p,seq:0},1000,times,'prism-drop'));rejects('stale input',()=>controls.accept({...p,seq:2},1600,times,'prism-drop'));rejects('malformed controls',()=>controls.accept({...p,seq:2,moveLeft:1 as any},1000,times,'prism-drop'));
+  for(let i=2;i<=12;i++)controls.accept({...p,seq:i},1000,times,'prism-drop');rejects('impossible control rate',()=>controls.accept({...p,seq:13},1000,times,'prism-drop'));check('held softDrop expires after 250ms',!(controls.take(1251,'prism-drop') as any).softDrop);
   // Early feasibility: 20 simultaneous current states, real wall-clock scheduling, no replay.
-  const engines=Array.from({length:20},(_,i)=>new SpaceBlasterEngine(i+1));let ticks=0,cost=0,max=0,bytes=0,snaps=0;
+  const engines=Array.from({length:20},(_,i)=>new PrismDropEngine(i+1));let ticks=0,cost=0,max=0,bytes=0,snaps=0;
   const cpu=process.cpuUsage(),began=performance.now();
-  await new Promise<void>(resolve=>{const timer=setInterval(()=>{const elapsed=performance.now()-began;while(ticks<Math.floor(elapsed*60/1000)&&ticks<300){const t=performance.now();for(const engine of engines)engine.update(1/60,{moveRight:true});const dt=performance.now()-t;cost+=dt;max=Math.max(max,dt);ticks++;if(ticks%3===0){for(const engine of engines)bytes+=Buffer.byteLength(JSON.stringify({seq:ticks,serverTime:Date.now(),startAt:Date.now()-elapsed,deadline:Date.now()-elapsed+180000,state:engine.gameOver?'COMPLETED':'ACTIVE',gameOver:engine.gameOver,tickCount:engine.tickCount,score:engine.score,shipX:engine.shipX,shipY:engine.shipY,bullets:engine.bullets.filter(b=>b.active),asteroids:engine.asteroids.filter(a=>a.active)}));snaps+=20;}}if(ticks===300){clearInterval(timer);resolve();}},4);});
+  await new Promise<void>(resolve=>{const timer=setInterval(()=>{const elapsed=performance.now()-began;while(ticks<Math.floor(elapsed*60/1000)&&ticks<300){const t=performance.now();for(const engine of engines)engine.update(1/60,{moveRight:ticks%20===0});const dt=performance.now()-t;cost+=dt;max=Math.max(max,dt);ticks++;if(ticks%3===0){for(const engine of engines)bytes+=Buffer.byteLength(JSON.stringify({seq:ticks,serverTime:Date.now(),startAt:Date.now()-elapsed,deadline:Date.now()-elapsed+120000,state:engine.gameOver?'COMPLETED':'ACTIVE',gameOver:engine.gameOver,tickCount:engine.tickCount,score:engine.score,ticksRemaining:engine.ticksRemaining,pdBoard:engine.board,pdActive:engine.activePiece,pdNext:engine.nextQueue.slice(0,3)}));snaps+=20;}}if(ticks===300){clearInterval(timer);resolve();}},4);});
   const seconds=(performance.now()-began)/1000,used=process.cpuUsage(cpu);
   console.log('BENCHMARK '+JSON.stringify({sessions:20,seconds,tickHz:ticks/seconds,averageBatchTickMs:cost/ticks,maxBatchTickMs:max,averageSessionTickMs:cost/ticks/20,snapshotHzPerSession:snaps/seconds/20,outboundBytesPerSecondPerSession:bytes/seconds/20,processCpuMs:(used.user+used.system)/1000}));check('20-session live feasibility below 250ms lag budget',max<250&&ticks===300);
 
   process.env.ENABLE_COMPETITION_AUTHORITY='true';
   for(const id of users){await pool.query(`INSERT INTO users(id,username,password_hash,role,is_email_verified) VALUES($1,$2,'test-only','user',true)`,[id,id]);await adapter.grantSandboxTestFunds(id,10000);}
-  const template=await templateService.createTemplate({id:prefix,gameId:'space-blaster',title:'Authority test',format:'HEAD_TO_HEAD',participantCapacity:2,currency:'GEL',entryFeeMinor:500,prizes:[{placement:1,amountMinor:900}],rulesVersion:'space-blaster-rv001-v1',skillAssessmentVersion:'v1',enabled:true,isSandbox:true});
-  // A fixed server seed makes the first asteroid intersect the legal firing lane.
-  // Both players still run the unchanged live engine; no scores/hits are injected.
+  const template=await templateService.createTemplate({id:prefix,gameId:'prism-drop',title:'Authority test',format:'HEAD_TO_HEAD',participantCapacity:2,currency:'GEL',entryFeeMinor:500,prizes:[{placement:1,amountMinor:900}],rulesVersion:'prism-drop-rv001-v1',skillAssessmentVersion:'v1',enabled:true,isSandbox:true});
+  // Both players run the unchanged live Prism Drop engine on the same server seed.
   server=createServer();io=attachMatchmaking(server,{authorityOptions:{capTicks:120,countdownMs:3000,readyMs:15000,reconnectMs:1000,seedFactory:()=>127}});await new Promise<void>(r=>server!.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${(server.address() as any).port}`;
   async function socket(user:string){const s=connect(url,{auth:{token:(await fixtureSession(user))},transports:['websocket'],autoConnect:false,reconnection:false});sockets.push(s);s.on('authority:probe',ack=>ack());
     let current:AuthorityBinding|undefined,last:AuthoritySnapshot|undefined,sequence=0;
     s.on('authority:session',p=>{current=p;sequence=0});s.on('authority:snapshot',p=>{last=p});
-    const heartbeat=setInterval(()=>{if(s.connected&&current&&last?.state==='ACTIVE'&&last.startAt!==null&&last.serverTime>last.startAt)s.volatile.emit('authority:controls',{...current,seq:++sequence,snapshot:last.seq,left:false,right:false,up:false,down:false,fire:firing.has(user)})},100);
+    const heartbeat=setInterval(()=>{if(s.connected&&current&&last?.state==='ACTIVE'&&last.startAt!==null&&last.serverTime>last.startAt)s.volatile.emit('authority:controls',{...current,seq:++sequence,snapshot:last.seq,moveLeft:false,moveRight:false,softDrop:false,hardDrop:firing.has(user),rotateCw:false,rotateCcw:false,holdPiece:false})},100);
     s.on('disconnect',()=>clearInterval(heartbeat));s.on('authority:outcome',()=>{last=undefined;current=undefined});s.on('authority:error',p=>console.log('AUTHORITY_EVENT',p.code));const ready=once(s,'connect');s.connect();await ready;return s;}
   let s1=await socket(users[0]),s2=await socket(users[1]);const outsider=await socket(users[2]);
   for(const [gameId,rulesVersion] of [['neon-runner','nr-1.0'],['pixel-ninja-dash','pnd-1.0'],['cyber-hopper','ch-1.0']]) {
@@ -79,12 +78,12 @@ async function main(){
   let snap1:AuthoritySnapshot|undefined;s1.on('authority:snapshot',p=>{snap1=p;if(p.sessionId===pair1.b1.sessionId)firstFrames.push(p)});s1.on('authority:outcome',p=>console.log('OUTCOME',p));
   const out1=once(s1,'authority:outcome');s1.emit('authority:ready',pair1.b1);s2.emit('authority:ready',pair1.b2);
   await until(()=>snap1?.state==='ACTIVE'&&snap1.serverTime>snap1.startAt!,15000);
-  await error(s1,'authority:controls',{...pair1.b1,seq:1,snapshot:snap1!.seq,left:false,right:false,up:false,down:false,fire:false,score:999999,winnerUserId:users[0]},'client cannot choose score or winner','INPUT_SHAPE');
+  await error(s1,'authority:controls',{...pair1.b1,seq:1,snapshot:snap1!.seq,moveLeft:false,moveRight:false,softDrop:false,hardDrop:false,rotateCw:false,rotateCcw:false,holdPiece:false,score:999999,winnerUserId:users[0]},'client cannot choose score or winner','INPUT_SHAPE');
   let blocked=false;try{await lifecycleEngine.submitScore({instanceId:pair1.instance,userId:users[0],score:999999,durationMs:1,inputLog:[],viewport:{width:1280,height:720}})}catch(e:any){blocked=e.code==='LIVE_AUTHORITY_REQUIRED'}check('legacy score service cannot bypass authority',blocked);
   const outcome=await out1;check('real sockets: cap tie void/refund',outcome.status==='VOIDED'&&outcome.winnerUserId===null&&outcome.reason==='SERVER_RESULTS');
   check('real socket sequence is continuous per participant',firstFrames.length>20&&firstFrames.every((p,i)=>!i||p.seq===firstFrames[i-1].seq+1));
   check('real snapshots carry binding and creation/emit clocks',firstFrames.every(p=>p.sessionId===pair1.b1.sessionId&&p.epoch===pair1.b1.epoch&&p.emittedAt>=p.createdAt&&p.serverTime===p.createdAt));
-  const rows=(await pool.query(`SELECT v.* FROM competition_authority_results v JOIN competition_authority_sessions s ON s.id=v.session_id JOIN competition_authority_runs r ON r.id=s.run_id WHERE r.instance_id=$1`,[pair1.instance])).rows;check('two immutable server results at cap',rows.length===2&&rows.every(r=>r.ticks===120&&r.score===4));
+  const rows=(await pool.query(`SELECT v.* FROM competition_authority_results v JOIN competition_authority_sessions s ON s.id=v.session_id JOIN competition_authority_runs r ON r.id=s.run_id WHERE r.instance_id=$1`,[pair1.instance])).rows;check('two immutable server results at cap',rows.length===2&&rows.every(r=>r.ticks===120&&r.score===0));
   let immutable=false;try{await pool.query('UPDATE competition_authority_results SET score=999 WHERE id=$1',[rows[0].id])}catch{immutable=Boolean(rows[0])}check('result update forbidden',immutable);
   const run=(await pool.query('SELECT * FROM competition_authority_runs WHERE instance_id=$1',[pair1.instance])).rows[0];
   const store=new AuthorityStore();await Promise.all([store.apply(run.id),store.apply(run.id)]);check('exactly one settlement after duplicate application',(await pool.query('SELECT count(*)::int n FROM sandbox_settlements WHERE competition_instance_id=$1',[pair1.instance])).rows[0].n===1);
@@ -93,7 +92,7 @@ async function main(){
   check('draw participants terminal without invented placement',(await terminalParticipants(pair1.instance)).every(p=>p.status==='VOIDED'&&p.rank===null&&p.prize_won_minor===0));
   check('draw refund instance report reconciles',(await adapter.reconcileCompetitionInstance(pair1.instance)).discrepancyMinor===0);
   const history=(await pool.query('SELECT score_p1,score_p2,input_log_p1,input_log_p2 FROM matches_history WHERE competition_instance_id=$1',[pair1.instance])).rows[0];
-  check('history receives authoritative scores without input logs',history.score_p1===4&&history.score_p2===4&&history.input_log_p1===null&&history.input_log_p2===null);
+  check('history receives authoritative scores without input logs',history.score_p1===0&&history.score_p2===0&&history.input_log_p1===null&&history.input_log_p2===null);
   await error(s1,'authority:forfeit',pair1.b1,'duplicate terminal request rejected','SESSION_OWNERSHIP');
   const second=await pair();const out2=once(s1,'authority:outcome');snap1=undefined;s1.emit('authority:ready',second.b1);s2.emit('authority:ready',second.b2);await until(()=>snap1?.state==='ACTIVE'&&snap1.serverTime>snap1.startAt!,15000);s2.emit('authority:forfeit',second.b2);const win=await out2;check('real socket explicit forfeit settles opponent',win.status==='SETTLED'&&win.winnerUserId===users[0]);
   const settlement=(await pool.query('SELECT * FROM sandbox_settlements WHERE competition_instance_id=$1',[second.instance])).rows[0];check('predetermined prize 900 and margin 100',settlement.total_prizes_awarded_minor===900&&settlement.platform_margin_minor===100);
@@ -102,7 +101,7 @@ async function main(){
   check('forfeit winner terminal',forfeitedParts.some(p=>p.status==='SUBMITTED'&&p.rank===1));
   const third=await pair();const out3=once(s1,'authority:outcome');const expired=await out3;check('ready expiration voids without arbitrary winner',expired.status==='VOIDED'&&expired.reason==='READY_EXPIRED');
   firing.add(users[0]);const earned=await pair();const earnedOutcome=once(s1,'authority:outcome');s1.emit('authority:ready',earned.b1);s2.emit('authority:ready',earned.b2);const earnedWin=await earnedOutcome;firing.delete(users[0]);
-  check('real controls earn a normal score-based winner',earnedWin.status==='SETTLED'&&earnedWin.reason==='SERVER_RESULTS'&&earnedWin.winnerUserId===users[0]&&earnedWin.yourScore>=14);
+  check('real controls earn a normal score-based winner',earnedWin.status==='SETTLED'&&earnedWin.reason==='SERVER_RESULTS'&&earnedWin.winnerUserId===users[0]&&earnedWin.yourScore>0);
   const earnedDecision=(await pool.query('SELECT d.* FROM competition_authority_decisions d JOIN competition_authority_runs r ON r.id=d.run_id WHERE r.instance_id=$1',[earned.instance])).rows[0];check('normal winner decision references two immutable results',earnedDecision.kind==='WIN'&&earnedDecision.result_ids.length===2);
   check('normal earned winner paid exactly once',(await pool.query('SELECT total_prizes_awarded_minor FROM sandbox_settlements WHERE competition_instance_id=$1',[earned.instance])).rows[0].total_prizes_awarded_minor===900);
   const earnedParts=await terminalParticipants(earned.instance);

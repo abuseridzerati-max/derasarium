@@ -1,4 +1,4 @@
-import { SpaceBlasterEngine } from "@derasarium/games/space-blaster/engine";
+import { PrismDropEngine } from "@derasarium/games/prism-drop/engine";
 import { CyberHopperEngine, type Obstacle as CyberHopperObstacle } from "@derasarium/games/cyber-hopper/engine";
 import { StackTowerEngine } from "@derasarium/games/stack-tower/engine";
 import { Blitz2048Engine } from "@derasarium/games/2048-blitz/engine";
@@ -9,7 +9,6 @@ import { BlitzChessEngine } from "@derasarium/games/blitz-chess/engine";
 import { Connect4Engine } from "@derasarium/games/connect-4/engine";
 import { CheckersEngine } from "@derasarium/games/checkers/engine";
 import {
-  AUTHORITY_VERSION,
   BLITZ_2048_AUTHORITY_VERSION,
   BLITZ_CHESS_AUTHORITY_VERSION,
   BRICK_BREAKER_AUTHORITY_VERSION,
@@ -21,6 +20,7 @@ import {
   MINESWEEPER_SPRINT_AUTHORITY_VERSION,
   NEON_SNAKE_AUTHORITY_VERSION,
   PEAKGUESS_AUTHORITY_VERSION,
+  PRISM_DROP_AUTHORITY_VERSION,
   STACK_TOWER_AUTHORITY_VERSION,
   VIRTUAL_VIEWPORT,
   type AuthorityControls,
@@ -64,15 +64,17 @@ class ControlGuard {
   }
 }
 
-interface SpaceBlasterServerState {
-  engine: SpaceBlasterEngine;
+interface PrismDropServerState {
+  engine: PrismDropEngine;
   guard: ControlGuard;
-  held: {
+  softDropHeld: boolean;
+  pulses: {
     moveLeft: boolean;
     moveRight: boolean;
-    moveUp: boolean;
-    moveDown: boolean;
-    shootPressed: boolean;
+    hardDrop: boolean;
+    rotateCw: boolean;
+    rotateCcw: boolean;
+    holdPiece: boolean;
   };
 }
 
@@ -182,43 +184,82 @@ function defaultDrawTieResolver(_playerA: ServerTieCandidate, _playerB: ServerTi
   return null;
 }
 
-const spaceBlasterServerPlugin: ServerGamePlugin<SpaceBlasterServerState> = {
-  gameId: "space-blaster",
-  authorityVersion: AUTHORITY_VERSION,
-  allowedControlKeys: [...BASE_CONTROL_KEYS, "left", "right", "up", "down", "fire"],
+const prismDropServerPlugin: ServerGamePlugin<PrismDropServerState> = {
+  gameId: "prism-drop",
+  authorityVersion: PRISM_DROP_AUTHORITY_VERSION,
+  allowedControlKeys: [
+    ...BASE_CONTROL_KEYS,
+    "moveLeft",
+    "moveRight",
+    "softDrop",
+    "hardDrop",
+    "rotateCw",
+    "rotateCcw",
+    "holdPiece",
+  ],
   defaultReferenceEntryMinor: 500,
 
-  createState(seed: number): SpaceBlasterServerState {
-    const engine = new SpaceBlasterEngine(seed);
+  createState(seed: number): PrismDropServerState {
+    const engine = new PrismDropEngine(seed);
     engine.resize(VIRTUAL_VIEWPORT.width, VIRTUAL_VIEWPORT.height);
     return {
       engine,
       guard: new ControlGuard(),
-      held: { moveLeft: false, moveRight: false, moveUp: false, moveDown: false, shootPressed: false },
+      softDropHeld: false,
+      pulses: {
+        moveLeft: false,
+        moveRight: false,
+        hardDrop: false,
+        rotateCw: false,
+        rotateCcw: false,
+        holdPiece: false,
+      },
     };
   },
 
   applyInput(state, controls, now, snapshotTimes) {
     state.guard.validateAndConsume(controls, now, snapshotTimes);
-    for (const key of ["left", "right", "up", "down", "fire"] as const) {
-      if (typeof controls[key] !== "boolean") throw Error("INPUT_SHAPE");
+    for (const key of ["moveLeft", "moveRight", "softDrop", "hardDrop", "rotateCw", "rotateCcw", "holdPiece"] as const) {
+      if (controls[key] !== undefined && typeof controls[key] !== "boolean") {
+        throw Error("INPUT_SHAPE");
+      }
     }
     state.guard.commit(controls.seq, now);
-    state.held = {
-      moveLeft: Boolean(controls.left),
-      moveRight: Boolean(controls.right),
-      moveUp: Boolean(controls.up),
-      moveDown: Boolean(controls.down),
-      shootPressed: state.held.shootPressed || Boolean(controls.fire),
+    state.softDropHeld = Boolean(controls.softDrop);
+    state.pulses = {
+      moveLeft: state.pulses.moveLeft || Boolean(controls.moveLeft),
+      moveRight: state.pulses.moveRight || Boolean(controls.moveRight),
+      hardDrop: state.pulses.hardDrop || Boolean(controls.hardDrop),
+      rotateCw: state.pulses.rotateCw || Boolean(controls.rotateCw),
+      rotateCcw: state.pulses.rotateCcw || Boolean(controls.rotateCcw),
+      holdPiece: state.pulses.holdPiece || Boolean(controls.holdPiece),
     };
   },
 
   tick(state, dtSec, now) {
     if (now - state.guard.lastInput > 250) {
-      state.held = { moveLeft: false, moveRight: false, moveUp: false, moveDown: false, shootPressed: false };
+      state.softDropHeld = false;
+      state.pulses = {
+        moveLeft: false,
+        moveRight: false,
+        hardDrop: false,
+        rotateCw: false,
+        rotateCcw: false,
+        holdPiece: false,
+      };
     }
-    const input = { ...state.held };
-    state.held.shootPressed = false;
+    const input = {
+      ...state.pulses,
+      softDrop: state.softDropHeld,
+    };
+    state.pulses = {
+      moveLeft: false,
+      moveRight: false,
+      hardDrop: false,
+      rotateCw: false,
+      rotateCcw: false,
+      holdPiece: false,
+    };
     return Boolean(state.engine.update(dtSec, input));
   },
 
@@ -240,15 +281,33 @@ const spaceBlasterServerPlugin: ServerGamePlugin<SpaceBlasterServerState> = {
       tickCount: state.engine.tickCount,
       score: state.engine.score,
       gameOver: state.engine.gameOver,
-      shipX: state.engine.shipX,
-      shipY: state.engine.shipY,
-      bullets: state.engine.bullets.filter((b) => b.active),
-      asteroids: state.engine.asteroids.filter((a) => a.active),
+      ticksRemaining: state.engine.ticksRemaining,
+      pdBoard: [...state.engine.board],
+      pdActive: state.engine.activePiece ? { ...state.engine.activePiece } : null,
+      pdHold: state.engine.holdPiece,
+      pdHoldLocked: state.engine.holdLocked,
+      pdNext: state.engine.nextQueue.slice(0, 3),
+      pdLines: state.engine.linesCleared,
+      pdLevel: state.engine.level,
+      pdCombo: state.engine.combo,
+      pdB2b: state.engine.backToBack,
+      pdClearRows: [...state.engine.clearRows],
+      pdClearFlashTicks: state.engine.clearFlashTicks,
+      pdBannerText: state.engine.bannerText,
+      pdBannerTicks: state.engine.bannerTicks,
     };
   },
 
   resetControls(state, resetSession = false) {
-    state.held = { moveLeft: false, moveRight: false, moveUp: false, moveDown: false, shootPressed: false };
+    state.softDropHeld = false;
+    state.pulses = {
+      moveLeft: false,
+      moveRight: false,
+      hardDrop: false,
+      rotateCw: false,
+      rotateCcw: false,
+      holdPiece: false,
+    };
     if (resetSession) state.guard = new ControlGuard();
   },
 
@@ -1143,7 +1202,7 @@ const peakguessServerPlugin = createDirectPvpServerPlugin("peakguess", PEAKGUESS
  * Every game with `certified: true` in `GAME_MANIFESTS` MUST have an entry here.
  */
 export const SERVER_GAME_PLUGINS: Readonly<Record<string, ServerGamePlugin<any>>> = {
-  "space-blaster": spaceBlasterServerPlugin,
+  "prism-drop": prismDropServerPlugin,
   "cyber-hopper": cyberHopperServerPlugin,
   "stack-tower": stackTowerServerPlugin,
   "2048-blitz": blitz2048ServerPlugin,

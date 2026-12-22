@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { io, type Socket } from 'socket.io-client'
-import { SpaceBlasterEngine } from '@derasarium/games/space-blaster/engine'
+import { PrismDropEngine } from '@derasarium/games/prism-drop/engine'
 import { CyberHopperEngine } from '@derasarium/games/cyber-hopper/engine'
 import { StackTowerEngine } from '@derasarium/games/stack-tower/engine'
 import { Blitz2048Engine } from '@derasarium/games/2048-blitz/engine'
@@ -55,7 +55,7 @@ export const DISMISSED_COMPETITION_KEY = 'derasarium_dismissed_competition'
 
 /** Competition renderer: never calls engine.update and never submits a final score. */
 export type CompetitionLobbyState = { instance:PlayerCompetition|null; status:string; canCancel:boolean; cancel:()=>void; retry:()=>void }
-export function AuthorityCompetition({ gameId = 'space-blaster', templateId, template, inviteCode, onExit, onComplete, renderLobby, onCancelled }: { gameId?: string; templateId: string; template?: CompetitionTemplate; inviteCode?: string; onExit: () => void; onComplete?:()=>void; renderLobby?:(state:CompetitionLobbyState)=>ReactNode; onCancelled?:()=>void }) {
+export function AuthorityCompetition({ gameId = 'prism-drop', templateId, template, inviteCode, onExit, onComplete, renderLobby, onCancelled }: { gameId?: string; templateId: string; template?: CompetitionTemplate; inviteCode?: string; onExit: () => void; onComplete?:()=>void; renderLobby?:(state:CompetitionLobbyState)=>ReactNode; onCancelled?:()=>void }) {
   const { t, i18n } = useTranslation()
   const canvas = useRef<HTMLCanvasElement>(null)
   const connection = useRef<Socket<ServerToClientEvents, ClientToServerEvents> | null>(null)
@@ -70,6 +70,7 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
   const activePointers = useRef(new Map<number, 'left'|'right'|'up'|'down'|'fire'>())
   const hopPulses = useRef({ hopUp:false,hopDown:false,hopLeft:false,hopRight:false })
   const movePulses = useRef({ moveUp:false,moveDown:false,moveLeft:false,moveRight:false })
+  const prismPulses = useRef({ moveLeft:false,moveRight:false,softDrop:false,hardDrop:false,rotateCw:false,rotateCcw:false,holdPiece:false })
   const pendingCell = useRef<{ action?: 'reveal' | 'flag'; col?: number; row?: number }>({})
   const pendingChessMove = useRef<{ moveFrom?: string; moveTo?: string; resign?: boolean }>({})
   const chessRendererRef = useRef<BlitzChessEngine | null>(null)
@@ -119,7 +120,7 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
   const currencyRef=useRef<CompetitionTemplate['currency'] | undefined>(template?.currency)
   currencyRef.current=instance?.currency??template?.currency
   const triggerSend = useRef<(()=>void)|null>(null)
-  const gameTitle = gameId === 'cyber-hopper' ? 'Cyber Hopper' : gameId === 'stack-tower' ? 'Stack Tower' : gameId === '2048-blitz' ? 'Seeded 2048 Blitz' : gameId === 'neon-snake' ? 'Neon Snake' : gameId === 'minesweeper-sprint' ? 'Minesweeper Sprint' : gameId === 'brick-breaker' ? 'Brick Breaker' : gameId === 'blitz-chess' ? 'Blitz Chess' : gameId === 'connect-4' ? 'Connect 4' : gameId === 'checkers' ? 'Checkers' : gameId === 'lexiduel' ? 'LexiDuel' : gameId === 'peakguess' ? 'PeakGuess' : 'Space Blaster'
+  const gameTitle = gameId === 'cyber-hopper' ? 'Cyber Hopper' : gameId === 'stack-tower' ? 'Stack Tower' : gameId === '2048-blitz' ? 'Seeded 2048 Blitz' : gameId === 'neon-snake' ? 'Neon Snake' : gameId === 'minesweeper-sprint' ? 'Minesweeper Sprint' : gameId === 'brick-breaker' ? 'Brick Breaker' : gameId === 'blitz-chess' ? 'Blitz Chess' : gameId === 'connect-4' ? 'Connect 4' : gameId === 'checkers' ? 'Checkers' : gameId === 'lexiduel' ? 'LexiDuel' : gameId === 'peakguess' ? 'PeakGuess' : 'Prism Drop'
   const syncBlasterControls = () => {
     let pLeft = false, pRight = false, pUp = false, pDown = false, pFire = false
     for (const c of activePointers.current.values()) {
@@ -154,7 +155,7 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
                     ? new Connect4Engine(1)
                     : gameId === 'checkers'
                       ? new CheckersEngine(1)
-                      : new SpaceBlasterEngine(1)
+                      : new PrismDropEngine(1)
     chessRendererRef.current = renderer instanceof BlitzChessEngine ? renderer : null
     c4RendererRef.current = renderer instanceof Connect4Engine ? renderer : null
     chkRendererRef.current = renderer instanceof CheckersEngine ? renderer : null
@@ -357,7 +358,7 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
       }
       else if(['COMPLETED','VOIDED','FORFEITED'].includes(p.state)){controlEvidence.terminalState=p.state;neutral()}
       setCountdown(p.startAt?Math.max(0,Math.ceil((p.startAt-p.serverTime)/1000)):0)
-      say(p.state==='COMPLETED'?'runComplete':playing?(gameId==='cyber-hopper'?'hopperControls':gameId==='stack-tower'?'stackTowerControls':gameId==='2048-blitz'?'blitz2048Controls':gameId==='neon-snake'?'neonSnakeControls':gameId==='minesweeper-sprint'?'minesweeperControls':gameId==='brick-breaker'?'brickBreakerControls':gameId==='blitz-chess'?'blitzChessControls':gameId==='connect-4'?'connect4Controls':gameId==='checkers'?'checkersControls':'blasterControls'):p.state==='VOIDED'?'recovering':p.startAt?'countdown':'starting')
+      say(p.state==='COMPLETED'?'runComplete':playing?(gameId==='cyber-hopper'?'hopperControls':gameId==='stack-tower'?'stackTowerControls':gameId==='2048-blitz'?'blitz2048Controls':gameId==='neon-snake'?'neonSnakeControls':gameId==='minesweeper-sprint'?'minesweeperControls':gameId==='brick-breaker'?'brickBreakerControls':gameId==='blitz-chess'?'blitzChessControls':gameId==='connect-4'?'connect4Controls':gameId==='checkers'?'checkersControls':'prismDropControls'):p.state==='VOIDED'?'recovering':p.startAt?'countdown':'starting')
     })
     socket.on('authority:outcome',p=>{
       const expectedMatchId=binding.current?.matchId??pvpMatchIdRef.current
@@ -417,9 +418,13 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
             hopPulses.current[dir]=true
             if(controlEvidence.directions.at(-1)!==dir)controlEvidence.directions.push(dir)
           }else{
-            const direction=Math.floor(elapsed/2000)%2===0?'left':'right'
-            controls.current={left:direction==='left',right:direction==='right',up:false,down:false,fire:true}
-            if(controlEvidence.directions.at(-1)!==direction)controlEvidence.directions.push(direction)
+            const step=Math.floor(elapsed/800)%4
+            if(step===0)prismPulses.current.moveLeft=true
+            else if(step===1)prismPulses.current.rotateCw=true
+            else if(step===2)prismPulses.current.moveRight=true
+            else prismPulses.current.hardDrop=true
+            const dir=step===0?'left':step===1?'rotate':step===2?'right':'drop'
+            if(controlEvidence.directions.at(-1)!==dir)controlEvidence.directions.push(dir)
           }
         }else{diagnosticRequested.current=false;neutral()}
       }
@@ -498,14 +503,33 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
         })
         hopPulses.current={hopUp:false,hopDown:false,hopLeft:false,hopRight:false}
       }else{
-        socket.volatile.emit('authority:controls',{...binding.current,...controls.current,fire:controls.current.fire||firePulse.current,seq:++seq,snapshot:snapshot.seq})
-        firePulse.current=false
+        socket.volatile.emit('authority:controls',{
+          ...binding.current,
+          seq:++seq,
+          snapshot:snapshot.seq,
+          moveLeft:prismPulses.current.moveLeft,
+          moveRight:prismPulses.current.moveRight,
+          softDrop:prismPulses.current.softDrop,
+          hardDrop:prismPulses.current.hardDrop,
+          rotateCw:prismPulses.current.rotateCw,
+          rotateCcw:prismPulses.current.rotateCcw,
+          holdPiece:prismPulses.current.holdPiece,
+        })
+        prismPulses.current={
+          moveLeft:false,
+          moveRight:false,
+          softDrop:prismPulses.current.softDrop,
+          hardDrop:false,
+          rotateCw:false,
+          rotateCcw:false,
+          holdPiece:false,
+        }
       }
     }
     triggerSend.current = sendControls
     const send=setInterval(sendControls,50)
     const retry=setInterval(()=>{if(pendingRecovery&&!binding.current&&!pvpActiveRef.current&&!complete&&socket.connected&&instanceId)socket.emit('authority:resume',{instanceId})},1500)
-    const neutral=()=>{controls.current={left:false,right:false,up:false,down:false,fire:false};keyControls.current={left:false,right:false,up:false,down:false,fire:false};activePointers.current.clear();swipeState.current={pointerId:null,x:0,y:0,consumed:false};hopPulses.current={hopUp:false,hopDown:false,hopLeft:false,hopRight:false};movePulses.current={moveUp:false,moveDown:false,moveLeft:false,moveRight:false};pendingCell.current={};pendingChessMove.current={};pendingC4Move.current={};pendingChkMove.current={};dropPulse.current=false;firePulse.current=false}
+    const neutral=()=>{controls.current={left:false,right:false,up:false,down:false,fire:false};keyControls.current={left:false,right:false,up:false,down:false,fire:false};activePointers.current.clear();swipeState.current={pointerId:null,x:0,y:0,consumed:false};hopPulses.current={hopUp:false,hopDown:false,hopLeft:false,hopRight:false};movePulses.current={moveUp:false,moveDown:false,moveLeft:false,moveRight:false};prismPulses.current={moveLeft:false,moveRight:false,softDrop:false,hardDrop:false,rotateCw:false,rotateCcw:false,holdPiece:false};pendingCell.current={};pendingChessMove.current={};pendingC4Move.current={};pendingChkMove.current={};dropPulse.current=false;firePulse.current=false}
     const visibility=()=>{if(document.hidden){neutral();diagnosticRequested.current=false}}
     const key=(event:KeyboardEvent,down:boolean)=>{
       // Keep page actions operable with Enter/Space; game shortcuts only control the play surface.
@@ -551,6 +575,24 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
         else if(event.key==='ArrowDown'||event.key==='s'||event.key==='S'){hopPulses.current.hopDown=true;handled=true}
         else if(event.key==='ArrowLeft'||event.key==='a'||event.key==='A'){hopPulses.current.hopLeft=true;handled=true}
         else if(event.key==='ArrowRight'||event.key==='d'||event.key==='D'){hopPulses.current.hopRight=true;handled=true}
+        if(handled){event.preventDefault();sendControls()}
+        return
+      }
+      if(gameId==='prism-drop'){
+        if(event.key==='ArrowDown'||event.key==='s'||event.key==='S'){
+          event.preventDefault()
+          prismPulses.current.softDrop=down
+          if(down)sendControls()
+          return
+        }
+        if(!down)return
+        let handled=false
+        if(event.key==='ArrowLeft'||event.key==='a'||event.key==='A'){prismPulses.current.moveLeft=true;handled=true}
+        else if(event.key==='ArrowRight'||event.key==='d'||event.key==='D'){prismPulses.current.moveRight=true;handled=true}
+        else if(!event.repeat&&(event.key==='ArrowUp'||event.key==='w'||event.key==='W'||event.key==='x'||event.key==='X')){prismPulses.current.rotateCw=true;handled=true}
+        else if(!event.repeat&&(event.key==='z'||event.key==='Z')){prismPulses.current.rotateCcw=true;handled=true}
+        else if(!event.repeat&&event.key===' '){prismPulses.current.hardDrop=true;handled=true}
+        else if(!event.repeat&&(event.key==='c'||event.key==='C'||event.key==='Shift')){prismPulses.current.holdPiece=true;handled=true}
         if(handled){event.preventDefault();sendControls()}
         return
       }
@@ -654,16 +696,8 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
             roundsCompleted:state.roundsCompleted??0,
             obstacles:state.obstacles??[],
           })
-        }else{
-          Object.assign(renderer,{
-            tickCount:state.tickCount,
-            score:state.score,
-            gameOver:state.gameOver,
-            shipX:state.shipX,
-            shipY:state.shipY,
-            bullets:state.bullets,
-            asteroids:state.asteroids,
-          })
+        }else if(renderer instanceof PrismDropEngine){
+          renderer.hydrateFromSnapshot(state)
         }
         renderer.render(ctx)
         presentation.frameAt(performance.now())
@@ -993,7 +1027,7 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
         height={720}
         className={isFullscreenActive?'competition-play__arcade-canvas ac-game-surface':'ac-game-surface'}
         aria-label={t('competition.liveCanvas',{game:gameTitle})}
-        style={{background:(gameId==='stack-tower'||gameId==='2048-blitz'||gameId==='neon-snake'||gameId==='minesweeper-sprint'||gameId==='brick-breaker'||gameId==='blitz-chess'||gameId==='connect-4'||gameId==='checkers')?'#070a10':gameId==='cyber-hopper'?'#060913':'#080d19',display:showArcadeCanvas?'block':'none'}}
+        style={{background:(gameId==='prism-drop'||gameId==='stack-tower'||gameId==='2048-blitz'||gameId==='neon-snake'||gameId==='minesweeper-sprint'||gameId==='brick-breaker'||gameId==='blitz-chess'||gameId==='connect-4'||gameId==='checkers')?'#070a10':gameId==='cyber-hopper'?'#060913':'#080d19',display:showArcadeCanvas?'block':'none'}}
       onContextMenu={gameId==='minesweeper-sprint' ? e => e.preventDefault() : undefined}
       onPointerDown={gameId==='checkers' ? e => {
         if (!active || (e.pointerType === 'mouse' && e.button !== 0)) return
@@ -1178,14 +1212,29 @@ export function AuthorityCompetition({ gameId = 'space-blaster', templateId, tem
           onLostPointerCapture={()=>{}}
           onPointerCancel={()=>{}}>{btn.label}</button>)
       ) : (
-        (['left','up','down','right','fire'] as const).map(control=><button key={control} type="button" className={`ac-btn ${control==='fire'?'ac-btn--primary':'ac-btn--ghost'}`} disabled={!active} style={{minWidth:control==='fire'?84:60,minHeight:48,touchAction:'none'}}
-          onKeyDown={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();keyControls.current[control]=true;syncBlasterControls();if(control==='fire')firePulse.current=true;triggerSend.current?.()}}}
-          onKeyUp={e=>{if(e.key===' '||e.key==='Enter'){keyControls.current[control]=false;syncBlasterControls()}}}
-          onBlur={()=>{keyControls.current[control]=false;syncBlasterControls()}}
-          onPointerDown={e=>{e.preventDefault();try{e.currentTarget.setPointerCapture(e.pointerId)}catch{/* ignore */};activePointers.current.set(e.pointerId,control);syncBlasterControls();if(control==='fire')firePulse.current=true}}
-          onPointerUp={e=>{if(activePointers.current.delete(e.pointerId))syncBlasterControls()}}
-          onLostPointerCapture={e=>{if(activePointers.current.delete(e.pointerId))syncBlasterControls()}}
-          onPointerCancel={e=>{if(activePointers.current.delete(e.pointerId))syncBlasterControls()}}>{t(`competition.controls.${control}`)}</button>)
+        <>
+          <button type="button" className="ac-btn ac-btn--ghost" disabled={!active} style={{minWidth:58,minHeight:48,touchAction:'none',fontWeight:'bold'}}
+            onClick={e=>{if(e.detail===0){prismPulses.current.moveLeft=true;triggerSend.current?.()}}}
+            onPointerDown={e=>{e.preventDefault();prismPulses.current.moveLeft=true;triggerSend.current?.()}}>◀</button>
+          <button type="button" className="ac-btn ac-btn--ghost" disabled={!active} style={{minWidth:58,minHeight:48,touchAction:'none',fontWeight:'bold'}}
+            onClick={e=>{if(e.detail===0){prismPulses.current.moveRight=true;triggerSend.current?.()}}}
+            onPointerDown={e=>{e.preventDefault();prismPulses.current.moveRight=true;triggerSend.current?.()}}>▶</button>
+          <button type="button" className="ac-btn ac-btn--ghost" disabled={!active} style={{minWidth:58,minHeight:48,touchAction:'none',fontWeight:'bold'}}
+            onPointerDown={e=>{e.preventDefault();try{e.currentTarget.setPointerCapture(e.pointerId)}catch{/* ignore */};prismPulses.current.softDrop=true;triggerSend.current?.()}}
+            onPointerUp={()=>{if(prismPulses.current.softDrop){prismPulses.current.softDrop=false;triggerSend.current?.()}}}
+            onPointerCancel={()=>{if(prismPulses.current.softDrop){prismPulses.current.softDrop=false;triggerSend.current?.()}}}
+            onLostPointerCapture={()=>{if(prismPulses.current.softDrop){prismPulses.current.softDrop=false;triggerSend.current?.()}}}
+            onBlur={()=>{if(prismPulses.current.softDrop){prismPulses.current.softDrop=false;triggerSend.current?.()}}}>▼</button>
+          <button type="button" className="ac-btn ac-btn--ghost" disabled={!active} style={{minWidth:64,minHeight:48,touchAction:'none',fontWeight:'bold'}}
+            onClick={e=>{if(e.detail===0){prismPulses.current.rotateCw=true;triggerSend.current?.()}}}
+            onPointerDown={e=>{e.preventDefault();prismPulses.current.rotateCw=true;triggerSend.current?.()}}>↻ {t('competition.controls.rotate')}</button>
+          <button type="button" className="ac-btn ac-btn--ghost" disabled={!active} style={{minWidth:64,minHeight:48,touchAction:'none',fontWeight:'bold'}}
+            onClick={e=>{if(e.detail===0){prismPulses.current.holdPiece=true;triggerSend.current?.()}}}
+            onPointerDown={e=>{e.preventDefault();prismPulses.current.holdPiece=true;triggerSend.current?.()}}>{t('competition.controls.hold')}</button>
+          <button type="button" className="ac-btn ac-btn--primary" disabled={!active} style={{minWidth:84,minHeight:48,touchAction:'none',fontWeight:'bold'}}
+            onClick={e=>{if(e.detail===0){prismPulses.current.hardDrop=true;triggerSend.current?.()}}}
+            onPointerDown={e=>{e.preventDefault();prismPulses.current.hardDrop=true;triggerSend.current?.()}}>{t('competition.controls.drop')}</button>
+        </>
       )}
     </div>}
     {!isFullscreenActive&&active&&!isLivePvp&&<button type="button" className="ac-btn ac-btn--secondary" onClick={()=>{if(binding.current)connection.current?.emit('authority:forfeit',binding.current)}}>{t('competition.forfeit')}</button>}

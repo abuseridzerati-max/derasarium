@@ -1,7 +1,7 @@
 // Deterministic engine and fixed-step scheduler checks. Reproducibility is a
 // gameplay property only; this suite does not retain or reconstruct input histories.
 import { createFixedTimestepLoop, FIXED_TIMESTEP_SEC } from "@derasarium/shared";
-import { SpaceBlasterEngine } from "../games/space-blaster/engine.ts";
+import { PrismDropEngine } from "../games/prism-drop/engine.ts";
 import { CyberHopperEngine } from "../games/cyber-hopper/engine.ts";
 import { StackTowerEngine } from "../games/stack-tower/engine.ts";
 import { Blitz2048Engine } from "../games/2048-blitz/engine.ts";
@@ -27,9 +27,17 @@ function sameSeedRun(name: string, run: (seed: number) => unknown) {
 
 console.log("Deterministic gameplay checks (no input recording or replay)\n");
 
-sameSeedRun("space-blaster", seed => {
-  const e = new SpaceBlasterEngine(seed);
-  for (let i=0; i<TICKS; i++) e.update(FIXED_TIMESTEP_SEC, { moveLeft:false, moveRight:false, moveUp:false, moveDown:false, shootPressed:false });
+sameSeedRun("prism-drop", seed => {
+  const e = new PrismDropEngine(seed);
+  for (let i=0; i<TICKS; i++) {
+    const step = i % 35;
+    e.update(FIXED_TIMESTEP_SEC, {
+      moveLeft: step === 5,
+      rotateCw: step === 10,
+      moveRight: step === 15,
+      hardDrop: step === 25,
+    });
+  }
   return e;
 });
 sameSeedRun("cyber-hopper", seed => {
@@ -150,7 +158,7 @@ bounded.start();now+=5000;frame?.(now);
 check("single 5s frame stall is bounded to five catch-up ticks", bounded.tick<=5);bounded.stop();
 
 console.log("\nLong-run seeded engine determinism\n");
-for (const [name, Engine] of [["space-blaster",SpaceBlasterEngine],["cyber-hopper",CyberHopperEngine],["stack-tower",StackTowerEngine],["2048-blitz",Blitz2048Engine],["neon-snake",NeonSnakeEngine],["minesweeper-sprint",MinesweeperSprintEngine],["brick-breaker",BrickBreakerEngine],["blitz-chess",BlitzChessEngine],["connect-4",Connect4Engine],["checkers",CheckersEngine]] as const) {
+for (const [name, Engine] of [["prism-drop",PrismDropEngine],["cyber-hopper",CyberHopperEngine],["stack-tower",StackTowerEngine],["2048-blitz",Blitz2048Engine],["neon-snake",NeonSnakeEngine],["minesweeper-sprint",MinesweeperSprintEngine],["brick-breaker",BrickBreakerEngine],["blitz-chess",BlitzChessEngine],["connect-4",Connect4Engine],["checkers",CheckersEngine]] as const) {
   const run=(seed:number)=>{const e=new Engine(seed);for(let i=0;i<5400;i++)e.update(FIXED_TIMESTEP_SEC,{});return JSON.stringify(e);};
   check(`${name}: 90-second fixed-step state is repeatable`,run(SEED)===run(SEED));
 }

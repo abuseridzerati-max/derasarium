@@ -27,7 +27,7 @@ export interface GameMatchConfig {
 }
 
 export interface GameManifest {
-  /** Unique URL-safe slug, e.g. 'space-blaster'. */
+  /** Unique URL-safe slug, e.g. 'prism-drop'. */
   id: string;
   /** Default English display title (fallback when i18n key is not defined). */
   title: string;

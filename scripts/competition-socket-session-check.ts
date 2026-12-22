@@ -112,12 +112,12 @@ async function main(){
       accounting: undefined,
       async create(instId: string, _capTicks: number, seed = 127, bMatchId?: string) {
         bracketState = 'ACTIVE'
-        const plugin = getServerGamePlugin('space-blaster')!
+        const plugin = getServerGamePlugin('prism-drop')!
         return {
           id: `run_${instId}`,
           instanceId: instId,
           matchId: `match_${instId}`,
-          gameId: 'space-blaster',
+          gameId: 'prism-drop',
           version: plugin.authorityVersion,
           seed,
           bracketMatchId: bMatchId,
@@ -220,11 +220,13 @@ async function main(){
                 ...b,
                 seq: ++seq,
                 snapshot: snap.seq,
-                left: false,
-                right: true,
-                up: false,
-                down: false,
-                fire: true,
+                moveLeft: false,
+                moveRight: true,
+                softDrop: false,
+                hardDrop: false,
+                rotateCw: true,
+                rotateCcw: false,
+                holdPiece: false,
               })
             }
           }
@@ -256,7 +258,7 @@ async function main(){
         'Both joined tournament players receive valid authority:session bindings',
         Boolean(sessions.get('tourney_p1')?.matchId) &&
           sessions.get('tourney_p1')?.matchId === sessions.get('tourney_p2')?.matchId &&
-          sessions.get('tourney_p1')?.gameId === 'space-blaster',
+          sessions.get('tourney_p1')?.gameId === 'prism-drop',
       )
       check(
         'Tournament transitions past STARTING into ACTIVE playable state for both players',

@@ -27,8 +27,9 @@ export class LiveControls {
   chessMove: { moveFrom?: string; moveTo?: string; resign?: boolean } = {};
   c4Move: { dropCol?: number; resign?: boolean } = {};
   chkMove: { from?: number; to?: number; resign?: boolean } = {};
+  prismPulses = { moveLeft: false, moveRight: false, softDrop: false, hardDrop: false, rotateCw: false, rotateCcw: false, holdPiece: false };
   dropPending = false;
-  accept(p: AuthorityControls, now: number, snapshotTimes: Map<number,number>, gameId = 'space-blaster') {
+  accept(p: AuthorityControls, now: number, snapshotTimes: Map<number,number>, gameId = 'prism-drop') {
     if (!Number.isSafeInteger(p.seq) || p.seq <= this.seq) throw Error('INPUT_SEQUENCE');
     if (!Number.isSafeInteger(p.snapshot) || now-(snapshotTimes.get(p.snapshot)??-Infinity)>500) throw Error('INPUT_STALE');
     this.tokens=Math.min(12,this.tokens+Math.max(0,now-this.refill)*0.06); this.refill=now;
@@ -80,6 +81,19 @@ export class LiveControls {
       if (p.drop !== undefined && typeof p.drop !== 'boolean') throw Error('INPUT_SHAPE');
       this.tokens--; this.seq=p.seq; this.lastInput=now;
       this.dropPending = this.dropPending || Boolean(p.drop);
+    } else if (gameId === 'prism-drop') {
+      const prismKeys = ['moveLeft','moveRight','softDrop','hardDrop','rotateCw','rotateCcw','holdPiece'] as const;
+      for (const k of prismKeys) if (p[k] !== undefined && typeof p[k] !== 'boolean') throw Error('INPUT_SHAPE');
+      this.tokens--; this.seq=p.seq; this.lastInput=now;
+      this.prismPulses = {
+        moveLeft: this.prismPulses.moveLeft || Boolean(p.moveLeft),
+        moveRight: this.prismPulses.moveRight || Boolean(p.moveRight),
+        softDrop: Boolean(p.softDrop),
+        hardDrop: this.prismPulses.hardDrop || Boolean(p.hardDrop),
+        rotateCw: this.prismPulses.rotateCw || Boolean(p.rotateCw),
+        rotateCcw: this.prismPulses.rotateCcw || Boolean(p.rotateCcw),
+        holdPiece: this.prismPulses.holdPiece || Boolean(p.holdPiece),
+      };
     } else if (gameId === 'cyber-hopper') {
       const hopKeys = ['hopUp','hopDown','hopLeft','hopRight'] as const;
       for (const k of hopKeys) if (p[k] !== undefined && typeof p[k] !== 'boolean') throw Error('INPUT_SHAPE');
@@ -96,7 +110,7 @@ export class LiveControls {
       this.held={moveLeft:Boolean(p.left),moveRight:Boolean(p.right),moveUp:Boolean(p.up),moveDown:Boolean(p.down),shootPressed:this.held.shootPressed||Boolean(p.fire)};
     }
   }
-  take(now: number, gameId = 'space-blaster') {
+  take(now: number, gameId = 'prism-drop') {
     if (now-this.lastInput>250) this.neutral();
     if (gameId === 'checkers') {
       const m = this.chkMove;
@@ -131,6 +145,11 @@ export class LiveControls {
       this.dropPending = false;
       return { drop };
     }
+    if (gameId === 'prism-drop') {
+      const p = { ...this.prismPulses };
+      this.prismPulses = { moveLeft: false, moveRight: false, softDrop: this.prismPulses.softDrop, hardDrop: false, rotateCw: false, rotateCcw: false, holdPiece: false };
+      return p;
+    }
     if (gameId === 'cyber-hopper') {
       const hops = { ...this.hopPulses };
       this.hopPulses = { hopUp: false, hopDown: false, hopLeft: false, hopRight: false };
@@ -146,6 +165,7 @@ export class LiveControls {
     this.chessMove = {};
     this.c4Move = {};
     this.chkMove = {};
+    this.prismPulses = { moveLeft: false, moveRight: false, softDrop: false, hardDrop: false, rotateCw: false, rotateCcw: false, holdPiece: false };
     this.dropPending = false;
   }
 }

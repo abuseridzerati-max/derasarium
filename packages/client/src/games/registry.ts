@@ -24,8 +24,8 @@ function defineModulePlugin(
  * Add one entry here when registering a new game in GAME_MANIFESTS.
  */
 export const CLIENT_GAME_PLUGINS: Readonly<Record<string, ClientGamePlugin>> = {
-  "space-blaster": defineModulePlugin("space-blaster", () => import("@derasarium/games/space-blaster"), {
-    competitionControlsKey: "competition.blasterControls",
+  "prism-drop": defineModulePlugin("prism-drop", () => import("@derasarium/games/prism-drop"), {
+    competitionControlsKey: "competition.prismDropControls",
   }),
   "cyber-hopper": defineModulePlugin("cyber-hopper", () => import("@derasarium/games/cyber-hopper"), {
     competitionControlsKey: "competition.hopperControls",
