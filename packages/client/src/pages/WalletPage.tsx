@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
-import { CoinIcon } from '../components/icons'
+import { CoinIcon, WalletIcon } from '../components/icons'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch, ApiError } from '../lib/api'
 import { canViewSandboxGelUi } from '../lib/sandboxVisibility'
@@ -109,11 +109,14 @@ export default function WalletPage({
       />
       <main className="ac-main player-account player-account--wallet">
         <header className="player-account__heading">
-          <div>
-            <h1>{t('walletUi.title', { defaultValue: 'Wallet & Balances' })}</h1>
-            <p>
-              {t('walletUi.subtitle', { defaultValue: 'Track your virtual COINS balance, monthly top-up schedule, and ledger history.' })}
-            </p>
+          <div className="player-account__heading-copy">
+            <span className="player-account__heading-icon"><WalletIcon size={24} /></span>
+            <div>
+              <h1>{t('walletUi.title', { defaultValue: 'Wallet & Balances' })}</h1>
+              <p>
+                {t('walletUi.subtitle', { defaultValue: 'Track your virtual COINS balance, monthly top-up schedule, and ledger history.' })}
+              </p>
+            </div>
           </div>
         </header>
 
@@ -194,7 +197,7 @@ export default function WalletPage({
         </div>
 
         {/* Ledger Transaction History Section */}
-        <section className="player-account__section" aria-labelledby="wallet-ledger-heading">
+        <section className="player-account__section player-account__ledger-panel" aria-labelledby="wallet-ledger-heading">
           <div className="player-account__wallet-heading player-account__section-heading">
             <h2 id="wallet-ledger-heading">
               {t('wallet.historyTitle', { defaultValue: 'Transaction History' })}
@@ -218,8 +221,8 @@ export default function WalletPage({
               {t('wallet.loadingHistory', { defaultValue: 'Loading transaction ledger…' })}
             </p>
           ) : historyError ? (
-            <div style={{ padding: 'var(--space-4) 0', color: 'var(--color-danger)' }}>
-              <p style={{ margin: '0 0 var(--space-3)' }} role="alert">{historyError}</p>
+            <div className="player-account__ledger-error">
+              <p className="ac-field-error" role="alert">{historyError}</p>
               <button type="button" onClick={loadHistory} className="ac-btn ac-btn--primary ac-btn--sm">
                 {t('common.retry', { defaultValue: 'Retry' })}
               </button>
@@ -252,19 +255,19 @@ export default function WalletPage({
 
                     return (
                       <tr key={tx.id}>
-                        <td style={{ fontWeight: 500, color: 'var(--color-text)' }}>{tx.label}</td>
+                        <td>{tx.label}</td>
                         <td className="ac-table__mono" style={{ color: amountColor, fontWeight: 700 }}>
                           {sign}{tx.amount.toLocaleString()}
                         </td>
-                        <td style={{ whiteSpace: 'nowrap' }}>
+                        <td className="player-account__ledger-currency">
                           {tx.currency === 'COINS' ? (
                             <span className="ac-badge ac-badge--coins">COINS</span>
                           ) : (
                             <span className="ac-badge ac-badge--sandbox">TEST ₾</span>
                           )}
                         </td>
-                        <td className="ac-table__mono" style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-xs)' }}>
-                          {formatTimestamp(tx.createdAt)}
+                        <td className="ac-table__mono player-account__ledger-date">
+                          <time dateTime={tx.createdAt}>{formatTimestamp(tx.createdAt)}</time>
                         </td>
                       </tr>
                     )

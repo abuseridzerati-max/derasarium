@@ -17,7 +17,7 @@ import {
   CompetitionPlayerSlots,
   CompetitionResult,
 } from '../components/CompetitionUI'
-import { TrophyIcon } from '../components/icons'
+import { ChevronRightIcon, LinkIcon, TrophyIcon, UserIcon } from '../components/icons'
 import { AuthorityCompetition } from '../game-loader/AuthorityCompetition'
 import { apiFetch, ApiError } from '../lib/api'
 import { canNativeShare, copyTextToClipboard } from '../lib/clipboard'
@@ -235,7 +235,7 @@ export default function PrivateTournamentPage({
     const emptySeatsCount = Math.max(0, tournament.participantCapacity - tournament.participants.length)
 
     return (
-      <section className="private-tourn-lobby">
+      <section className="private-tourn-lobby" aria-labelledby="private-tourn-title">
         <div className="private-tourn-hero">
           <div className="private-tourn-hero__art">
             <GameArtwork gameId={tournament.gameId} thumbnailKey={manifest?.thumbnail} />
@@ -251,7 +251,7 @@ export default function PrivateTournamentPage({
                 {tournament.participantCapacity}P
               </span>
             </div>
-            <h1>{tournament.title}</h1>
+            <h1 id="private-tourn-title">{tournament.title}</h1>
             <p className="private-tourn-host">
               {t('competition.private.hostedBy', { username: tournament.hostUsername })}
             </p>
@@ -297,6 +297,7 @@ export default function PrivateTournamentPage({
                 onFocus={(e) => e.currentTarget.select()}
               />
               <button type="button" className="ac-btn ac-btn--primary" onClick={() => void handleCopyLink()}>
+                <LinkIcon size={16} />
                 {copied ? t('competition.private.copied') : t('competition.private.copyLink')}
               </button>
               {canNativeShare() && (
@@ -333,7 +334,7 @@ export default function PrivateTournamentPage({
             ))}
             {Array.from({ length: emptySeatsCount }).map((_, idx) => (
               <li key={`open-${idx}`} className="private-tourn-seat is-open">
-                <span className="private-tourn-seat__placeholder" aria-hidden="true">?</span>
+                <span className="private-tourn-seat__placeholder"><UserIcon size={14} /></span>
                 <span className="private-tourn-seat__name">{t('competition.private.openSeat')}</span>
               </li>
             ))}
@@ -462,25 +463,27 @@ export default function PrivateTournamentPage({
         onNavigateHistory={onNavigateHistory}
       />
 
-      <main className="competition-page ac-main">
+      <main className="competition-page ac-main private-tourn-page">
         <div className="competition-back-row">
           <button
             type="button"
-            className="ac-btn ac-btn--ghost ac-btn--sm"
+            className="ac-btn ac-btn--ghost ac-btn--sm competition-back-link"
             onClick={() =>
               tournament ? onNavigateGameCompetitions(tournament.gameId) : onNavigateHome()
             }
           >
-            ← {t('competition.private.backToGames')}
+            <ChevronRightIcon size={14} />
+            {t('competition.private.backToGames')}
           </button>
         </div>
 
         {loading && !tournament ? (
-          <div className="competition-empty" role="status">
+          <div className="competition-empty private-tourn-page__state" role="status">
             {t('competition.loading')}
           </div>
         ) : notFound ? (
-          <section className="competition-empty">
+          <section className="competition-empty private-tourn-page__state">
+            <span className="player-account__heading-icon"><TrophyIcon size={24} /></span>
             <h1>{t('competition.private.notFoundTitle')}</h1>
             <p>{t('competition.private.notFoundBody')}</p>
             <button type="button" className="ac-btn ac-btn--primary" onClick={onNavigateHome}>

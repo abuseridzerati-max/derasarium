@@ -250,7 +250,7 @@ export default function CompetitionsPage({
             </aside>
           )}
 
-          {activeMode === 'GEL' && fundingError && <p role="alert">{t('competition.fundsError')}</p>}
+          {activeMode === 'GEL' && fundingError && <p className="game-hub__funding-error ac-field-error" role="alert">{t('competition.fundsError')}</p>}
 
           <CompetitionCatalog currency={activeMode} gameId={gameId} hideGameHeader />
         </section>

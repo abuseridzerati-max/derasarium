@@ -7,6 +7,7 @@ import Footer from '../components/Footer'
 import Navbar from '../components/Navbar'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch, ApiError } from '../lib/api'
+import { GamepadIcon, UsersIcon } from '../components/icons'
 import '../styles/player-account.css'
 
 type FriendsPageProps = {
@@ -129,11 +130,14 @@ export default function FriendsPage({
         onNavigateWallet={onNavigateWallet}
         onNavigateFriends={() => {}}
       />
-      <main className="ac-main player-account">
+      <main className="ac-main player-account player-account--friends">
         <header className="player-account__heading">
-          <div>
-            <h1>{t('friends.title')}</h1>
-            <p>{t('friends.tagline')}</p>
+          <div className="player-account__heading-copy">
+            <span className="player-account__heading-icon"><UsersIcon size={24} /></span>
+            <div>
+              <h1>{t('friends.title')}</h1>
+              <p>{t('friends.tagline')}</p>
+            </div>
           </div>
         </header>
 
@@ -162,7 +166,7 @@ export default function FriendsPage({
         )}
 
         {loading ? (
-          <p className="ac-text-muted" role="status">{t('common.loading')}</p>
+          <p className="player-account__status" role="status">{t('common.loading')}</p>
         ) : (
           <div className="player-account__friends">
             <Section title={t('friends.friendsSection')} className="player-account__roster">
@@ -250,6 +254,7 @@ export default function FriendsPage({
                     setInviteFor(null)
                   }}
                 >
+                  <GamepadIcon size={15} />
                   {g.name}
                 </button>
               ))}

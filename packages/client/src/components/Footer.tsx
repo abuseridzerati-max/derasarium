@@ -14,6 +14,7 @@ export default function Footer({ onNavigate }: FooterProps) {
     user?.role && ['OWNER', 'SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'SUPPORT'].includes(user.role),
   )
   const showSandboxDisclaimer = (commercialMoneyEnabled || isStaffRole) && canViewSandboxGelUi(user)
+  const currentPath = globalThis.location?.pathname.replace(/\/+$/, '') || '/'
   const columns = [
     { id: 'DERASARIUM', heading: t('policies.footer.productHeading', 'Derasarium'), items: POLICY_NAV_ITEMS.filter((item) => item.category === 'DERASARIUM') },
     { id: 'HELP', heading: t('policies.footer.helpHeading', 'Help'), items: POLICY_NAV_ITEMS.filter((item) => item.category === 'HELP') },
@@ -21,8 +22,10 @@ export default function Footer({ onNavigate }: FooterProps) {
   ]
 
   function handleLinkClick(e: React.MouseEvent<HTMLAnchorElement>, path: string) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     e.preventDefault()
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'instant' : 'smooth' })
     onNavigate(path)
   }
 
@@ -30,17 +33,33 @@ export default function Footer({ onNavigate }: FooterProps) {
     <footer className="site-footer">
       <div className="site-footer__columns">
         <div className="site-footer__brand">
-          <a className="site-footer__logo" href="/" onClick={(e) => handleLinkClick(e, '/')}>
-            <BrandLockup size="sm" />
+          <a className="site-footer__logo" href="/" aria-label="Derasarium Home" onClick={(e) => handleLinkClick(e, '/')}>
+            <BrandLockup size="md" />
           </a>
           <p>{t('footer.tagline')}</p>
         </div>
-        {columns.map((column) => <nav key={column.id} aria-label={column.heading}>
-          <h2>{column.heading}</h2>
-          <ul>{column.items.map((item) => <li key={item.path}>
-            <a href={item.path} onClick={(e) => handleLinkClick(e, item.path)}>{t(item.titleKey)}</a>
-          </li>)}</ul>
-        </nav>)}
+        {columns.map((column) => (
+          <nav
+            key={column.id}
+            className={column.id === 'LEGAL' ? 'site-footer__legal' : undefined}
+            aria-label={column.heading}
+          >
+            <h2>{column.heading}</h2>
+            <ul>
+              {column.items.map((item) => (
+                <li key={item.path}>
+                  <a
+                    href={item.path}
+                    aria-current={currentPath === item.path ? 'page' : undefined}
+                    onClick={(e) => handleLinkClick(e, item.path)}
+                  >
+                    {t(item.titleKey)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
       </div>
       <div className="site-footer__bottom">
         <p>

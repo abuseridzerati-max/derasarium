@@ -17,7 +17,7 @@ import {
   type SupportMessageItem,
 } from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
-import { SendIcon, SupportIcon } from '../components/icons'
+import { CloseIcon, SendIcon, SupportIcon } from '../components/icons'
 import { apiFetch, ApiError } from '../lib/api'
 import { useSupport } from './SupportContext'
 import {
@@ -412,7 +412,7 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
               <div className="ac-support-chat__avatar">
                 <SupportIcon size={16} />
               </div>
-              <div style={{ minWidth: 0 }}>
+              <div className="ac-support-chat__heading">
                 <h2 className="ac-support-chat__title">{t('support.chatTitle')}</h2>
                 <p className="ac-support-chat__subtitle">
                   <span className="ac-support-chat__online-dot" aria-hidden="true" />
@@ -429,7 +429,7 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
               }}
               aria-label={t('support.close')}
             >
-              ✕
+              <CloseIcon size={17} />
             </button>
           </header>
 
@@ -441,7 +441,7 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
             )}
 
             {loading && messages.length === 0 ? (
-              <p className="ac-support-chat__loading">{t('support.loading')}</p>
+              <p className="ac-support-chat__loading" role="status">{t('support.loading')}</p>
             ) : (
               <>
                 {messages.length === 0 && (
@@ -585,7 +585,7 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
                   onClick={() => setSelectedCategory(null)}
                   aria-label="Clear topic"
                 >
-                  ✕
+                  <CloseIcon size={13} />
                 </button>
               </div>
             )}

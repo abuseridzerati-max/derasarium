@@ -22,6 +22,7 @@ import { canViewSandboxGelUi } from '../lib/sandboxVisibility'
 import { isTurnstileConfigured } from '../lib/turnstile'
 import { usePersonalBests } from '../lib/usePersonalBests'
 import { usePlayerRatings } from '../lib/usePlayerRatings'
+import { CoinIcon, GamepadIcon, SupportIcon, TrendingIcon, UsersIcon, WalletIcon } from '../components/icons'
 import '../components/competition.css'
 import '../styles/player-account.css'
 
@@ -173,7 +174,7 @@ export default function ProfilePage({
       />
       <main className="ac-main player-account player-account--profile">
         <header className="player-account__heading player-account__identity">
-          <Avatar username={user.username} size={72} />
+          <div className="player-account__avatar"><Avatar username={user.username} size={64} /></div>
           <div>
             <h1>{user.username}</h1>
             <p>
@@ -185,6 +186,7 @@ export default function ProfilePage({
         <dl className="player-account__metrics">
           <div>
             <dt>
+              <CoinIcon size={16} className="profile-coins-icon" />
               {t('wallet.coinsLabel')}
             </dt>
             <dd className="player-account__metric-coins" style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -209,6 +211,7 @@ export default function ProfilePage({
           )}
           <div>
             <dt>
+              <GamepadIcon size={16} />
               {t('wallet.gamesPlayed')}
             </dt>
             <dd>
@@ -217,6 +220,7 @@ export default function ProfilePage({
           </div>
           <div>
             <dt>
+              <TrendingIcon size={16} />
               {t('wallet.winRate')}
             </dt>
             <dd>{winRate}</dd>
@@ -226,11 +230,13 @@ export default function ProfilePage({
         <div className="player-account__profile-actions">
           {onNavigateWallet && (
             <button type="button" className="ac-btn ac-btn--ghost" onClick={onNavigateWallet}>
+              <WalletIcon size={16} />
               {t('profileUi.viewWallet')}
             </button>
           )}
           {onNavigateFriends && (
             <button type="button" className="ac-btn ac-btn--ghost" onClick={onNavigateFriends}>
+              <UsersIcon size={16} />
               {t('navigation.friends')}
             </button>
           )}
@@ -255,6 +261,7 @@ export default function ProfilePage({
             className="ac-btn ac-btn--ghost"
             onClick={() => openDrawer()}
           >
+            <SupportIcon size={16} />
             {unreadCount > 0
               ? `${t('support.openSupportChatBtn')} (${unreadCount})`
               : t('support.openSupportChatBtn')}

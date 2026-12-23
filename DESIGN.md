@@ -8,6 +8,10 @@ All public client surfaces inherit these tokens (imported after `@derasarium/the
 - **Copy:** Direct, concise, English-only (`lang="en"`, `packages/client/src/locales/en.json`). No hype language, no marketing fluff, no em-dash bloat, and no decorative clutter.
 - **Clarity first:** Keep match controls, scores, balances, and legal/sandbox notices legible at a glance (WCAG AA/AAA contrast on dark surfaces).
 
+Use the faceted emerald D with its gold lower stroke on obsidian. The master paths live in `packages/client/src/components/brand-mark.json`. Render them through `BrandLockup` or `BrandMarkIcon`. Run `node scripts/generate-brand-assets.mjs` to rebuild the favicon, install icons and sharing card. Keep the wordmark in title case and use the existing rivals artwork on the card.
+
+The English variable fonts ship with the client through `styles/identity.css`. Keep their licenses in `public/font-licenses.txt`. Use the shared line icons for actions, gold for Coins and trophies, and emerald for primary actions and focus. On mobile, Games and How it works share the navigation disclosure. Account actions remain under the avatar.
+
 ## 2. Color & Surface Tokens (`packages/client/src/styles/tokens.css`)
 
 ### Surfaces & Borders (`color-scheme: dark`)

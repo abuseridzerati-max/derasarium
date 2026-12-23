@@ -10,7 +10,7 @@ import { useAuth } from '../auth/AuthContext'
 import { ApiError } from '../lib/api'
 import { readCapturedReferralCode } from '../lib/referralAttribution'
 import { isTurnstileConfigured } from '../lib/turnstile'
-import { CheckIcon, CloseIcon, CoinIcon, EyeIcon, EyeOffIcon } from './icons'
+import { CheckIcon, CloseIcon, CoinIcon, EyeIcon, EyeOffIcon, UserIcon } from './icons'
 import TurnstileWidget from './TurnstileWidget'
 import '../styles/player-account.css'
 
@@ -395,6 +395,7 @@ export default function AuthModal({ initialMode, onClose }: AuthModalProps) {
     >
       <div ref={panelRef} className={`ac-panel ac-modal-panel player-auth${mode === 'signup' && signupStep === 'account' ? ' player-auth--signup' : ''}`} onClick={(e) => e.stopPropagation()}>
         <header className="player-auth__header">
+          <span className="player-auth__heading-icon"><UserIcon size={21} /></span>
           <h2 id={dialogTitleId}>{title}</h2>
           <button
             type="button"

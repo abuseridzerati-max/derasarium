@@ -1,51 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <defs>
-    <linearGradient id="derasarium-shield-bg" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#151d2e" />
-      <stop offset="55%" stop-color="#0e1420" />
-      <stop offset="100%" stop-color="#070a10" />
-    </linearGradient>
-    <linearGradient id="derasarium-shield-rim" x1="96" y1="24" x2="416" y2="488" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#34d399" />
-      <stop offset="52%" stop-color="#10b981" />
-      <stop offset="100%" stop-color="#222d42" />
-    </linearGradient>
-    <linearGradient id="derasarium-d-face" x1="160" y1="147" x2="346" y2="365" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#34d399" />
-      <stop offset="100%" stop-color="#10b981" />
-    </linearGradient>
-    <linearGradient id="derasarium-gold-apex" x1="256" y1="80" x2="256" y2="140" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#fbbf24" />
-      <stop offset="100%" stop-color="#f59e0b" />
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="#070a10" />
-  <polygon
-    points="256,24 440,83 472,256 410,419 256,488 102,419 40,256 72,83"
-    fill="url(#derasarium-shield-bg)"
-    stroke="url(#derasarium-shield-rim)"
-    stroke-width="14"
-    stroke-linejoin="miter"
-  />
-  <polygon
-    points="256,58 410,107 437,256 382,395 256,454 130,395 75,256 102,107"
-    stroke="#34d399"
-    stroke-opacity="0.26"
-    stroke-width="5"
-    fill="none"
-  />
-  <polygon
-    points="256,82 307,122 285,139 256,116 227,139 205,122"
-    fill="url(#derasarium-gold-apex)"
-  />
-  <path
-    fill-rule="evenodd"
-    clip-rule="evenodd"
-    d="M160 147H275L346 202V310L275 365H160V147ZM214 198V314H261L291 288V224L261 198H214Z"
-    fill="url(#derasarium-d-face)"
-  />
-  <polygon
-    points="256,400 280,422 256,442 232,422"
-    fill="#f59e0b"
-  />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 36 36">
+  <rect x="-2" y="-2" width="36" height="36" rx="7" fill="#070a10"/>
+  <path fill="#10b981" d="M3 2H19L30 12V20L19 30H9L11 24H17L24 17.5V14.5L17 8H9V19H3Z"/>
+  <path fill="#34d399" d="M3 2H19L30 12L24 14.5L17 8H3Z"/>
+  <path fill="#fbbf24" d="M3 22H9L6 30H0Z"/>
 </svg>

@@ -39,6 +39,7 @@
     "typecheck:tooling": "tsc -p scripts/tsconfig.json --noEmit"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "1.2.1",
     "typescript": "~5.9.3"
   },
   "engines": {

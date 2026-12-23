@@ -7,7 +7,7 @@ import Footer from '../components/Footer'
 import MyCompetitions from '../components/MyCompetitions'
 import MatchHistorySection from '../components/MatchHistorySection'
 import CreatePrivateTournamentModal from '../components/CreatePrivateTournamentModal'
-import { TrophyIcon } from '../components/icons'
+import { HistoryIcon, TrophyIcon } from '../components/icons'
 import '../components/competition.css'
 import '../styles/player-account.css'
 
@@ -49,9 +49,12 @@ export default function HistoryPage({
       />
       <main className="ac-main player-account player-account--history">
         <header className="player-account__heading">
-          <div>
-            <h1>{t('historyPage.title')}</h1>
-            <p>{t('historyPage.subtitle')}</p>
+          <div className="player-account__heading-copy">
+            <span className="player-account__heading-icon"><HistoryIcon size={24} /></span>
+            <div>
+              <h1>{t('historyPage.title')}</h1>
+              <p>{t('historyPage.subtitle')}</p>
+            </div>
           </div>
           {user && (
             <button

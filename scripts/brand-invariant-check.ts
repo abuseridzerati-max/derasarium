@@ -234,6 +234,19 @@ check(
 );
 
 const faviconSvg = readUtf8("packages/client/public/favicon.svg");
+const facets = JSON.parse(readUtf8("packages/client/src/components/brand-mark.json")) as Array<{ d: string; fill: string }>;
+check(
+  "Header and browser icon use the same vector master",
+  facets.length > 0 && facets.every(({ d, fill }) => faviconSvg.includes(`fill="${fill}" d="${d}"`)) &&
+    readUtf8("packages/client/src/components/icons.tsx").includes("./brand-mark.json"),
+);
+check(
+  "Sharing metadata identifies the wide card with accessible text on both networks",
+  indexHtml.includes('name="twitter:card" content="summary_large_image"') &&
+    ["og:image", "twitter:image"].every((name) =>
+      indexHtml.includes(`"${name}" content="https://derasarium.com/og-image.png"`) &&
+      indexHtml.includes(`"${name}:alt" content="Derasarium`)),
+);
 const svgHexColors = [...faviconSvg.matchAll(/#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})\b/g)].map(
   (m) => `#${m[1]}`,
 );

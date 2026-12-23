@@ -1,0 +1,109 @@
+/* Ship the English variable fonts with the client. Keep system fallbacks for other scripts. */
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2') format('woff2');
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+.ac-brand-lockup__wordmark {
+  letter-spacing: -.045em;
+  line-height: 1.15;
+}
+.ac-brand-lockup__mark svg { display: block; }
+.ac-brand-lockup--sm .ac-brand-lockup__wordmark { font-size: 1.25rem; }
+
+/* Keep gameplay and its timing-sensitive transitions outside the site chrome. */
+:is(.ac-shell, .public-page, .ac-modal-panel, .arcade-picker, .ac-error-card) .ac-btn {
+  line-height: 1.25;
+  text-decoration: none;
+  max-width: 100%;
+  touch-action: manipulation;
+}
+.ac-btn > svg { flex-shrink: 0; }
+.ac-btn.ac-btn--primary:not(:disabled) {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), 0 2px 4px rgb(0 0 0 / 16%);
+}
+.ac-btn.ac-btn--primary:active:not(:disabled) {
+  background: var(--color-primary-active);
+  border-color: var(--color-primary-active);
+}
+.ac-modal-panel.ac-panel, .arcade-picker {
+  border-color: var(--color-border-strong);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 48%), inset 0 1px rgb(255 255 255 / 5%);
+  overscroll-behavior: contain;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+.ac-modal-panel .ac-input, .ac-shell .ac-input {
+  background-color: var(--color-bg-subtle);
+  border-color: var(--color-border-strong);
+}
+.ac-input:not(:disabled):not(:focus):not(.ac-input--error):hover { border-color: var(--color-text-muted); }
+:is(.ac-shell, .ac-modal-panel) .ac-input:focus { border-color: var(--color-primary-hover); }
+:is(.ac-shell, .ac-modal-panel) .ac-input:is(.ac-input--error, [aria-invalid="true"]) { border-color: var(--color-danger); }
+.ac-input:disabled { color: var(--color-text-muted); cursor: not-allowed; }
+.ac-field-error, .ac-field-success { overflow-wrap: anywhere; }
+.ac-field-error, .ac-leaderboard__empty[role="alert"] { color: #fca5a5; }
+.ac-field-success { color: var(--color-primary-hover); }
+.ac-leaderboard__empty[role="status"]::before {
+  content: '';
+  display: inline-block;
+  width: .85em;
+  height: .85em;
+  margin-inline-end: .6em;
+  border: 2px solid var(--color-border-strong);
+  border-top-color: var(--color-primary-hover);
+  border-radius: 50%;
+  vertical-align: -.14em;
+  animation: brand-spin .8s linear infinite;
+}
+@keyframes brand-spin { to { transform: rotate(1turn); } }
+
+.ac-route-loading {
+  flex-direction: column;
+  gap: var(--space-4);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+.ac-route-loading .ac-brand-lockup__mark { animation: brand-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes brand-pulse { from { opacity: .55; } to { opacity: 1; } }
+.ac-error-card {
+  width: min(100%, 27.5rem);
+  padding: clamp(1.5rem, 5vw, 2.5rem);
+  text-align: center;
+}
+.ac-error-card .ac-brand-lockup { margin-bottom: var(--space-5); }
+
+/* A distinct outline survives components that use box-shadow for elevation. */
+:is(.ac-nav, .ac-main, .public-page, .ac-modal-panel, .arcade-picker, .ac-error-card)
+  :is(button, a, summary, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-primary-hover);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  :is(.ac-shell, .ac-modal-panel, .public-page) :is(input, textarea, select) { font-size: 1rem; }
+  :is(.ac-modal-panel, .ac-main) .ac-btn { white-space: normal; overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-route-loading .ac-brand-lockup__mark, .ac-leaderboard__empty[role="status"]::before,
+  :is(.ac-nav, .ac-main, .ac-modal-panel, .arcade-picker, .public-page) :is(a, button, .arcade-play, .ac-game-card__media img) {
+    animation: none;
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .ac-brand-lockup__mark path { fill: CanvasText; }
+  .ac-btn:focus-visible { outline-color: Highlight; }
+}

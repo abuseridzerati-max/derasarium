@@ -22,6 +22,7 @@ import {
   writeActiveMatchMarker,
   type StoredActiveMatch,
 } from './matchmaking/matchRouteState'
+import BrandLockup from './components/BrandLockup'
 import HomePage from './pages/HomePage'
 import { apiFetch, ApiError } from './lib/api'
 import { applyRouteSeoMetadata, resolveRouteSeoMetadata } from './lib/seo'
@@ -542,7 +543,7 @@ function AppShell() {
       onAcceptInvite={handleAcceptInvite}
       enabled={!restoringActiveMatch && !view.startsWith('game:') && (!activeGame || activeGame.mode === 'practice')}
     >
-      <Suspense fallback={<div className="ac-fullscreen-center" style={{ color: 'var(--color-text-muted)' }}>Loading…</div>}>
+      <Suspense fallback={<div className="ac-fullscreen-center ac-route-loading" role="status"><BrandLockup size="md" /><span>Loading…</span></div>}>
       {queueNotice && !activeGame && (
         <div
           role="status"

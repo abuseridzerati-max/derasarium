@@ -1,0 +1,510 @@
+.player-account .player-account__heading {
+  align-items: center;
+  gap: var(--space-4) var(--space-5);
+  margin-bottom: clamp(var(--space-5), 4vw, var(--space-6));
+}
+
+.player-account__heading-copy {
+  display: flex;
+  align-items: center;
+  gap: clamp(var(--space-3), 3vw, var(--space-5));
+  min-width: 0;
+}
+
+.player-account__heading-copy p {
+  max-width: 58ch;
+}
+
+.player-account__heading-icon,
+.player-auth__heading-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3.25rem;
+  height: 3.25rem;
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-md);
+  color: var(--color-primary-hover);
+  background: var(--color-primary-subtle);
+}
+
+.player-account--wallet .player-account__heading-icon,
+.private-tourn-page__state .player-account__heading-icon {
+  color: var(--color-secondary-hover);
+  border-color: var(--color-secondary-border);
+  background: var(--color-secondary-subtle);
+}
+
+.player-account .player-account__avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: var(--space-1);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-full);
+}
+
+.player-account .player-account__metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.player-account .player-account__metrics:where(:has(> :nth-child(4))) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.player-account .player-account__metrics dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.player-account__metrics dt svg,
+.player-account__profile-actions svg {
+  flex: none;
+  color: var(--color-primary-hover);
+}
+
+.player-account__metrics dt .profile-coins-icon {
+  color: var(--color-secondary-hover);
+}
+
+.player-account .player-account__profile-actions {
+  gap: var(--space-2) var(--space-3);
+}
+
+.player-account .player-account__profile-actions .ac-btn {
+  min-height: 44px;
+  gap: var(--space-2);
+}
+
+.player-account--profile .ac-ratings-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr));
+}
+
+.player-account--profile .ac-rating-card__game {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.player-account--profile .ac-rating-event-row {
+  flex-wrap: wrap;
+}
+
+.player-account--profile .ac-rating-event-row__left {
+  flex-wrap: wrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.player-account .history-tabs {
+  width: auto;
+  margin-bottom: 0;
+  gap: var(--space-3);
+}
+
+.player-account .history-tab {
+  flex: 0 1 auto;
+  padding-inline: var(--space-3);
+}
+
+.player-account .competition-my,
+.player-account .match-history-section {
+  margin-top: 0;
+  padding-top: var(--space-5);
+}
+
+.player-account .history-section-header {
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.player-account .competition-my-row,
+.player-account .match-history-row {
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.player-account .competition-my-row > div,
+.player-account .match-history-row__main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.player-account .match-history-section > p.ac-text-muted,
+.player-account .competition-my > p.ac-text-muted,
+.player-account__status {
+  margin: 0;
+  padding: var(--space-5);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+}
+
+.player-account .history-error-box,
+.player-account .player-account__friend-error,
+.player-account__ledger-error {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+}
+
+.player-account .player-account__add-friend {
+  max-width: 38rem;
+}
+
+.player-account .player-account__add-friend .ac-input {
+  min-width: 0;
+}
+
+.player-account__friends > section {
+  min-width: 0;
+  padding: clamp(var(--space-4), 3vw, var(--space-5));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.player-account__friends .player-account__friend-list {
+  border-bottom: 0;
+}
+
+.player-account__friends .player-account__friend-row:last-child,
+.player-account__friends .player-account__empty {
+  padding-bottom: 0;
+}
+
+.player-account__invite .player-account__invite-games .ac-btn {
+  min-width: 0;
+  min-height: 44px;
+  gap: var(--space-2);
+  text-align: start;
+  white-space: normal;
+}
+
+.player-account__invite-games .ac-btn svg {
+  flex: none;
+  color: var(--color-primary-hover);
+}
+
+.player-account--wallet .ac-wallet-hero {
+  border-color: var(--color-secondary-border);
+  box-shadow: none;
+}
+
+.player-account .player-account__ledger-panel {
+  padding: clamp(var(--space-4), 3vw, var(--space-5));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.player-account .player-account__ledger {
+  border-color: var(--color-border);
+  background: var(--color-bg-subtle);
+}
+
+.player-account__ledger td:first-child {
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.player-account__ledger .player-account__ledger-currency {
+  white-space: nowrap;
+}
+
+.player-account__ledger .player-account__ledger-date {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.player-account__ledger-error .ac-field-error {
+  margin: 0 0 var(--space-3);
+}
+
+.player-auth .player-auth__header {
+  justify-content: flex-start;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.player-auth__heading-icon {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.player-auth .player-auth__close {
+  margin-inline-start: auto;
+}
+
+.player-auth .player-auth__coins {
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-secondary-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-secondary-subtle);
+}
+
+.player-auth .player-auth__coins svg {
+  flex: none;
+}
+
+.player-auth .player-auth__text-action {
+  min-height: 32px;
+}
+
+.player-auth .player-auth__form > [role="alert"],
+.player-auth .player-auth__form > [role="status"] {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 2px solid currentColor;
+  background: var(--color-bg-subtle);
+  overflow-wrap: anywhere;
+}
+
+.player-auth .player-auth__referral summary {
+  min-height: 44px;
+}
+
+.private-tourn-page .competition-back-link {
+  gap: var(--space-2);
+  min-height: 44px;
+  color: var(--color-text-secondary);
+}
+
+.private-tourn-page .competition-back-link svg {
+  rotate: 180deg;
+}
+
+.private-tourn-page .private-tourn-lobby,
+.private-tourn-page .private-tourn-page__state {
+  max-width: 52rem;
+}
+
+.private-tourn-page .private-tourn-lobby {
+  padding: clamp(var(--space-4), 4vw, var(--space-6));
+  gap: var(--space-5);
+  border-color: var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-subtle);
+  box-shadow: none;
+}
+
+.private-tourn-page .private-tourn-hero {
+  gap: var(--space-5);
+}
+
+.private-tourn-page .private-tourn-hero h1 {
+  font-size: clamp(1.75rem, 4vw, 2.75rem);
+}
+
+.private-tourn-page .private-tourn-hero__art {
+  background: var(--color-surface);
+}
+
+.private-tourn-page .private-tourn-terms {
+  margin: 0;
+  padding: var(--space-3) 0;
+  border-block: 1px solid var(--color-border);
+}
+
+.private-tourn-page .private-tourn-terms dd {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.private-tourn-page .private-tourn-share-box,
+.private-tourn-page .private-tourn-guest-cta {
+  padding-inline: 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.private-tourn-page .private-tourn-share-box__row .ac-btn {
+  min-height: 44px;
+  gap: var(--space-2);
+}
+
+.private-tourn-page .private-tourn-share-box__row input {
+  min-height: 44px;
+}
+
+.private-tourn-page .private-tourn-seat.is-open {
+  background: transparent;
+}
+
+.private-tourn-page .private-tourn-seat.is-you {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-subtle);
+}
+
+.private-tourn-page .private-tourn-seat__name {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.private-tourn-page .private-tourn-seat__tags {
+  flex-wrap: wrap;
+}
+
+.private-tourn-page .private-tourn-tag.is-host {
+  color: var(--color-secondary-hover);
+  background: var(--color-secondary-subtle);
+}
+
+.private-tourn-page .private-tourn-tag.is-you {
+  color: var(--color-primary-hover);
+  background: var(--color-primary-subtle);
+}
+
+.private-tourn-page .private-tourn-live-bar {
+  min-width: 0;
+}
+
+.private-tourn-page .private-tourn-live-bar .competition-spinner {
+  flex: none;
+}
+
+.private-tourn-page .private-tourn-page__state {
+  margin-inline: auto;
+  background: var(--color-bg-subtle);
+}
+
+.private-tourn-page__state .player-account__heading-icon {
+  margin: 0 auto var(--space-3);
+}
+
+.private-tourn-page__state h1 {
+  margin: 0;
+}
+
+.game-hub .competition-game-hero__media {
+  border: 1px solid var(--color-border);
+}
+
+.game-hub .competition-game-hero__actions > .ac-btn {
+  min-width: 0;
+  white-space: normal;
+}
+
+.game-hub .game-hub__funding-error {
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 2px solid currentColor;
+}
+
+.game-hub .competition-empty {
+  background: var(--color-bg-subtle);
+}
+
+.ac-support-chat .ac-support-chat__heading {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ac-support-chat .ac-support-chat__avatar {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-sm);
+  color: var(--color-primary-hover);
+}
+
+.ac-support-chat .ac-support-chat__close,
+.ac-support-chat .ac-support-composer__send {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+.ac-support-chat .ac-support-chat__stream {
+  overscroll-behavior: contain;
+}
+
+.ac-support-chat .ac-support-composer__input {
+  min-height: 44px;
+}
+
+.ac-support-chat .ac-support-composer__meta {
+  gap: var(--space-2);
+}
+
+@media (min-width: 601px) {
+  section.ac-support-chat {
+    height: min(36rem, calc(100dvh - var(--navbar-height) - 2 * var(--space-5)));
+  }
+}
+
+@media (max-width: 600px) {
+  .player-account .player-account__heading-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .player-account .player-account__heading-copy {
+    align-items: flex-start;
+  }
+
+  .player-account--wallet .player-account__ledger th,
+  .player-account--wallet .player-account__ledger td {
+    padding-inline: var(--space-1);
+    font-size: var(--font-size-xs);
+  }
+
+  .player-account--wallet .player-account__ledger th {
+    white-space: normal;
+  }
+
+  .private-tourn-page .private-tourn-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .private-tourn-page .private-tourn-share-box__row input {
+    flex-basis: 100%;
+    font-size: 1rem;
+  }
+
+  .game-hub .competition-game-hero__media {
+    aspect-ratio: 16 / 9;
+  }
+
+  .game-hub .competition-game-hero__actions > .ac-btn {
+    flex: 1 1 auto;
+  }
+
+  .ac-support-chat .ac-support-chat__header {
+    padding-top: max(var(--space-2), var(--safe-top));
+  }
+
+  .ac-support-chat .ac-support-composer__input {
+    font-size: 1rem;
+  }
+}
+
+@media (max-width: 56rem) {
+  .player-account .player-account__metrics:where(:has(> :nth-child(4))) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 44rem) {
+  .player-account .player-account__metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .player-account__metrics > :first-child:nth-last-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 350px) {
+  .player-account .player-account__metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
