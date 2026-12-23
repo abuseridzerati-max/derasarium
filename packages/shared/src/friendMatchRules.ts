@@ -34,6 +34,7 @@ export type FriendMatchRuleCategory =
   | "lexiduel"
   | "peakguess"
   | "penalty-clash"
+  | "memory-heist"
   | "arcade";
 
 export type FriendMatchRuleConfig = {
@@ -99,6 +100,18 @@ const PENALTY_CLASH_PREP_OPTIONS = [
   { value: 15, label: "15s / Kick" },
 ];
 
+const MEMORY_HEIST_ROUNDS_OPTIONS = [
+  { value: 3, label: "3 Rounds" },
+  { value: 5, label: "5 Rounds" },
+  { value: 7, label: "7 Rounds" },
+];
+
+const MEMORY_HEIST_ANSWER_OPTIONS = [
+  { value: 10, label: "10s / Answer" },
+  { value: 12, label: "12s / Answer" },
+  { value: 18, label: "18s / Answer" },
+];
+
 const ARCADE_FORFEIT_OPTIONS = [
   { value: 60, label: "60s" },
   { value: 120, label: "120s" },
@@ -111,6 +124,7 @@ function resolveCategory(gameId: string): FriendMatchRuleCategory {
   if (gameId === "lexiduel") return "lexiduel";
   if (gameId === "peakguess") return "peakguess";
   if (gameId === "penalty-clash") return "penalty-clash";
+  if (gameId === "memory-heist") return "memory-heist";
   return "arcade";
 }
 
@@ -166,6 +180,16 @@ export function getFriendMatchRuleConfig(gameId: string): FriendMatchRuleConfig 
           { key: "roundDurationSec", label: "Kick Timer", options: PENALTY_CLASH_PREP_OPTIONS },
         ],
         defaults: { rounds: 5, roundDurationSec: 10, allowRematch: true },
+      };
+    case "memory-heist":
+      return {
+        gameId,
+        category,
+        fields: [
+          { key: "rounds", label: "Rounds", options: MEMORY_HEIST_ROUNDS_OPTIONS },
+          { key: "roundDurationSec", label: "Answer Timer", options: MEMORY_HEIST_ANSWER_OPTIONS },
+        ],
+        defaults: { rounds: 5, roundDurationSec: 12, allowRematch: true },
       };
     case "arcade":
     default:
@@ -293,6 +317,11 @@ export function formatFriendMatchRulesSummary(gameId: string, rules: FriendMatch
     const prepSec = merged.roundDurationSec ?? config.defaults.roundDurationSec ?? 10;
     badges.push(`${kicks} Kicks`);
     badges.push(`${prepSec}s / Kick`);
+  } else if (config.category === "memory-heist") {
+    const rounds = merged.rounds ?? config.defaults.rounds ?? 5;
+    const answerSec = merged.roundDurationSec ?? config.defaults.roundDurationSec ?? 12;
+    badges.push(`${rounds} Rounds`);
+    badges.push(`${answerSec}s / Answer`);
   } else {
     const grace = merged.forfeitGraceSec ?? config.defaults.forfeitGraceSec ?? 120;
     badges.push(`${grace}s Finish Limit`);

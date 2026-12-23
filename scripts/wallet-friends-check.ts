@@ -166,7 +166,7 @@ async function run() {
   check("getGameTitle resolves 'stack-tower'", getGameTitle("stack-tower") === "Stack Tower");
   check("getGameTitle resolves '2048-blitz'", getGameTitle("2048-blitz") === "Seeded 2048 Blitz");
   check("getGameTitle resolves 'neon-snake'", getGameTitle("neon-snake") === "Neon Snake");
-  check("getGameTitle resolves 'minesweeper-sprint'", getGameTitle("minesweeper-sprint") === "Minesweeper Sprint");
+  check("getGameTitle resolves 'memory-heist'", getGameTitle("memory-heist") === "Memory Heist");
   check("getGameTitle resolves 'brick-breaker'", getGameTitle("brick-breaker") === "Brick Breaker");
   check("getGameTitle resolves 'blitz-chess'", getGameTitle("blitz-chess") === "Blitz Chess");
   check("getGameTitle resolves 'connect-4'", getGameTitle("connect-4") === "Connect 4");

@@ -17,6 +17,7 @@ import { generateSeed, removeFromQueue, type QueueEntry } from "./queue";
 import { lexiduelPvpRuntime, type LexiDuelMatchCompletion } from "./lexiduelPvp";
 import { peakguessPvpRuntime, type PeakGuessMatchCompletion } from "./peakguessPvp";
 import { penaltyClashPvpRuntime, type PenaltyClashMatchCompletion } from "./penaltyClashPvp";
+import { memoryHeistPvpRuntime, type MemoryHeistMatchCompletion } from "./memoryHeistPvp";
 import { turnBasedPvpRuntime } from "./turnBasedPvp";
 import {
   REMATCH_POST_MATCH_WINDOW_MS,
@@ -324,6 +325,7 @@ function endMatch(matchId: string): MatchState | undefined {
   lexiduelPvpRuntime.cleanupSession(matchId);
   peakguessPvpRuntime.cleanupSession(matchId);
   penaltyClashPvpRuntime.cleanupSession(matchId);
+  memoryHeistPvpRuntime.cleanupSession(matchId);
   return match;
 }
 
@@ -398,7 +400,8 @@ export async function triggerWatchdogAbort(matchId: string): Promise<void> {
     turnBasedPvpRuntime.isSupported(match.gameId) ||
     lexiduelPvpRuntime.isSupported(match.gameId) ||
     peakguessPvpRuntime.isSupported(match.gameId) ||
-    penaltyClashPvpRuntime.isSupported(match.gameId)
+    penaltyClashPvpRuntime.isSupported(match.gameId) ||
+    memoryHeistPvpRuntime.isSupported(match.gameId)
   ) return;
   if (match.players[0].result || match.players[1].result) return;
   if (match.watchdogTimer) {
@@ -868,6 +871,7 @@ async function createMatchInternal(
     const isLexiDuel = lexiduelPvpRuntime.isSupported(gameId);
     const isPeakGuess = peakguessPvpRuntime.isSupported(gameId);
     const isPenaltyClash = penaltyClashPvpRuntime.isSupported(gameId);
+    const isMemoryHeist = memoryHeistPvpRuntime.isSupported(gameId);
     if (isTurnBased) {
       turnBasedPvpRuntime.startSession({
         matchId,
@@ -926,6 +930,20 @@ async function createMatchInternal(
         p2: { userId: b.userId, username: b.username, socket: b.socket },
         onComplete: (completion) => resolvePenaltyClashMatch(matchId, completion),
       });
+    } else if (isMemoryHeist) {
+      memoryHeistPvpRuntime.startSession({
+        matchId,
+        seed,
+        ...(typeof match.customRules?.rounds === "number"
+          ? { totalRounds: match.customRules.rounds }
+          : {}),
+        ...(typeof match.customRules?.roundDurationSec === "number"
+          ? { questionDurationMs: match.customRules.roundDurationSec * 1000 }
+          : {}),
+        p1: { userId: a.userId, username: a.username, socket: a.socket },
+        p2: { userId: b.userId, username: b.username, socket: b.socket },
+        onComplete: (completion) => resolveMemoryHeistMatch(matchId, completion),
+      });
     }
 
     if (presenceGated && match.joinedUserIds.size < 2) {
@@ -937,7 +955,7 @@ async function createMatchInternal(
       unrefTimer(match.noShowTimer);
     }
 
-    if (!isTurnBased && !isLexiDuel && !isPeakGuess && !isPenaltyClash) {
+    if (!isTurnBased && !isLexiDuel && !isPeakGuess && !isPenaltyClash && !isMemoryHeist) {
       const watchdogMs = effectiveArcadeWatchdogMs();
       match.watchdogTimer = setTimeout(() => {
         match.watchdogTimer = null;
@@ -1097,6 +1115,20 @@ export async function resolvePenaltyClashMatch(
   await emitResolved(match);
 }
 
+export async function resolveMemoryHeistMatch(
+  matchId: string,
+  completion: MemoryHeistMatchCompletion,
+): Promise<void> {
+  const match = matches.get(matchId);
+  if (!match) return;
+
+  const [p1, p2] = match.players;
+  p1.result = { score: completion.scoreP1, reason: completion.reason };
+  p2.result = { score: completion.scoreP2, reason: completion.reason };
+
+  await emitResolved(match);
+}
+
 export async function submitScore(socket: MatchmakingSocket, payload: SubmitScorePayload): Promise<void> {
   const matchId = socketToMatch.get(socket);
   if (!matchId || matchId !== payload.matchId) return; // stale/bogus matchId — ignore
@@ -1104,11 +1136,12 @@ export async function submitScore(socket: MatchmakingSocket, payload: SubmitScor
   const match = matches.get(matchId);
   if (!match) return;
 
-  // LexiDuel, PeakGuess, and Penalty Clash are 100% server-authoritative — never accept client-reported scores.
+  // LexiDuel, PeakGuess, Penalty Clash, and Memory Heist are 100% server-authoritative — never accept client-reported scores.
   if (
     lexiduelPvpRuntime.isSupported(match.gameId) ||
     peakguessPvpRuntime.isSupported(match.gameId) ||
-    penaltyClashPvpRuntime.isSupported(match.gameId)
+    penaltyClashPvpRuntime.isSupported(match.gameId) ||
+    memoryHeistPvpRuntime.isSupported(match.gameId)
   ) return;
 
   const player = playerFor(match, socket);
@@ -1220,6 +1253,7 @@ export function handleReconnect(userId: string, newSocket: MatchmakingSocket): b
       lexiduelPvpRuntime.rebindSocket(matchId, userId, newSocket);
       peakguessPvpRuntime.rebindSocket(matchId, userId, newSocket);
       penaltyClashPvpRuntime.rebindSocket(matchId, userId, newSocket);
+      memoryHeistPvpRuntime.rebindSocket(matchId, userId, newSocket);
       return true;
     }
   }
@@ -1303,6 +1337,7 @@ export function handleMatchJoin(socket: MatchmakingSocket, payload: { matchId?: 
   lexiduelPvpRuntime.rebindSocket(matchId, player.userId, socket);
   peakguessPvpRuntime.rebindSocket(matchId, player.userId, socket);
   penaltyClashPvpRuntime.rebindSocket(matchId, player.userId, socket);
+  memoryHeistPvpRuntime.rebindSocket(matchId, player.userId, socket);
   return true;
 }
 

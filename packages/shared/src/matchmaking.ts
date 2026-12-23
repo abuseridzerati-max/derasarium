@@ -30,6 +30,15 @@ import type {
   PenaltyClashStatePayload,
   PenaltyClashSyncPayload,
 } from './games/penaltyClash';
+import type {
+  MemoryHeistAnswerPayload,
+  MemoryHeistEndedPayload,
+  MemoryHeistErrorPayload,
+  MemoryHeistForfeitPayload,
+  MemoryHeistRoundResultPayload,
+  MemoryHeistStatePayload,
+  MemoryHeistSyncPayload,
+} from './games/memoryHeist';
 // Wire protocol for casual matchmaking. TEST GEL prize competitions use the
 // separate durable competition and authority protocol.
 export type JoinQueuePayload = {
@@ -431,6 +440,9 @@ export interface ClientToServerEvents {
   "penalty:skip_replay": (payload: PenaltyClashSkipReplayPayload) => void;
   "penalty:forfeit": (payload: PenaltyClashForfeitPayload) => void;
   "penalty:sync": (payload: PenaltyClashSyncPayload) => void;
+  "memory_heist:answer": (payload: MemoryHeistAnswerPayload) => void;
+  "memory_heist:forfeit": (payload: MemoryHeistForfeitPayload) => void;
+  "memory_heist:sync": (payload: MemoryHeistSyncPayload) => void;
   "support:typing": (payload: SupportTypingPayload) => void;
 }
 
@@ -483,6 +495,10 @@ export interface ServerToClientEvents {
   "penalty:state": (payload: PenaltyClashStatePayload) => void;
   "penalty:ended": (payload: PenaltyClashEndedPayload) => void;
   "penalty:error": (payload: PenaltyClashErrorPayload) => void;
+  "memory_heist:state": (payload: MemoryHeistStatePayload) => void;
+  "memory_heist:round_result": (payload: MemoryHeistRoundResultPayload) => void;
+  "memory_heist:ended": (payload: MemoryHeistEndedPayload) => void;
+  "memory_heist:error": (payload: MemoryHeistErrorPayload) => void;
   "support:update": (payload: SupportUpdatePayload) => void;
   "support:typing": (payload: SupportTypingPayload) => void;
 }

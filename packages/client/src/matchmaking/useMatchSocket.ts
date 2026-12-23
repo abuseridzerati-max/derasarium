@@ -11,6 +11,10 @@ import type {
   LobbyCountsPayload,
   MatchedPayload,
   MatchResolvedPayload,
+  MemoryHeistAnswerChoice,
+  MemoryHeistEndedPayload,
+  MemoryHeistErrorPayload,
+  MemoryHeistStatePayload,
   PeakGuessEndedPayload,
   PeakGuessErrorPayload,
   PeakGuessStatePayload,
@@ -97,6 +101,9 @@ export type UseMatchSocketResult = {
   penaltyState: PenaltyClashStatePayload | null
   penaltyEnded: PenaltyClashEndedPayload | null
   penaltyError: PenaltyClashErrorPayload | null
+  memoryHeistState: MemoryHeistStatePayload | null
+  memoryHeistEnded: MemoryHeistEndedPayload | null
+  memoryHeistError: MemoryHeistErrorPayload | null
   cancelCompetition: () => void
   submitScore: (payload: SubmitScorePayload) => void
   sendTurnMove: (matchId: string, move: Record<string, unknown>) => void
@@ -114,6 +121,9 @@ export type UseMatchSocketResult = {
   skipPenaltyReplay: (matchId: string, kickIndex: number) => void
   forfeitPenaltyClash: (matchId: string) => void
   syncPenaltyClash: (matchId: string) => void
+  sendMemoryHeistAnswer: (matchId: string, roundIndex: number, answer: MemoryHeistAnswerChoice) => void
+  forfeitMemoryHeist: (matchId: string) => void
+  syncMemoryHeist: (matchId: string) => void
   // Evidence-only, fire-and-forget — see PROGRESS.md's freeze-frame Known
   // Gaps entry. No-ops if there's no active match yet (nothing to report
   // against).
@@ -175,6 +185,9 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
   const [penaltyState, setPenaltyState] = useState<PenaltyClashStatePayload | null>(null)
   const [penaltyEnded, setPenaltyEnded] = useState<PenaltyClashEndedPayload | null>(null)
   const [penaltyError, setPenaltyError] = useState<PenaltyClashErrorPayload | null>(null)
+  const [memoryHeistState, setMemoryHeistState] = useState<MemoryHeistStatePayload | null>(null)
+  const [memoryHeistEnded, setMemoryHeistEnded] = useState<MemoryHeistEndedPayload | null>(null)
+  const [memoryHeistError, setMemoryHeistError] = useState<MemoryHeistErrorPayload | null>(null)
 
   const dispatchRematch = useCallback((event: RematchReducerEvent) => {
     setRematchState((prev) => {
@@ -271,6 +284,9 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
       setPenaltyState(null)
       setPenaltyEnded(null)
       setPenaltyError(null)
+      setMemoryHeistState(null)
+      setMemoryHeistEnded(null)
+      setMemoryHeistError(null)
       setMatch(payload)
     }
 
@@ -485,6 +501,22 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     socket.on('penalty:error', (payload) => {
       if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
       setPenaltyError(payload)
+    })
+
+    socket.on('memory_heist:state', (payload) => {
+      if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
+      setMemoryHeistError(null)
+      setMemoryHeistState(payload)
+    })
+
+    socket.on('memory_heist:ended', (payload) => {
+      if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
+      setMemoryHeistEnded(payload)
+    })
+
+    socket.on('memory_heist:error', (payload) => {
+      if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
+      setMemoryHeistError(payload)
     })
 
     socket.on('matchResolved', (payload) => {
@@ -706,6 +738,21 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     socketRef.current?.emit('penalty:sync', { matchId })
   }, [])
 
+  const sendMemoryHeistAnswer = useCallback(
+    (matchId: string, roundIndex: number, answer: MemoryHeistAnswerChoice) => {
+      socketRef.current?.emit('memory_heist:answer', { matchId, roundIndex, answer })
+    },
+    [],
+  )
+
+  const forfeitMemoryHeist = useCallback((matchId: string) => {
+    socketRef.current?.emit('memory_heist:forfeit', { matchId })
+  }, [])
+
+  const syncMemoryHeist = useCallback((matchId: string) => {
+    socketRef.current?.emit('memory_heist:sync', { matchId })
+  }, [])
+
   const reportVisibilityHidden = useCallback((matchId: string) => {
     socketRef.current?.emit('visibilityHidden', { matchId })
   }, [])
@@ -819,6 +866,9 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     penaltyState,
     penaltyEnded,
     penaltyError,
+    memoryHeistState,
+    memoryHeistEnded,
+    memoryHeistError,
     cancelCompetition,
     submitScore,
     sendTurnMove,
@@ -836,6 +886,9 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     skipPenaltyReplay,
     forfeitPenaltyClash,
     syncPenaltyClash,
+    sendMemoryHeistAnswer,
+    forfeitMemoryHeist,
+    syncMemoryHeist,
     reportVisibilityHidden,
     offerRematch,
     acceptRematch,

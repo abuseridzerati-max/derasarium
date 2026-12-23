@@ -332,7 +332,7 @@
     "stackTowerControls": "Press Space, Enter, Down Arrow, or tap to drop each neon block on the tower.",
     "blitz2048Controls": "Use arrow keys, WASD, swipe, or D-pad to slide and merge tiles before the 120s blitz ends.",
     "neonSnakeControls": "Use arrow keys, WASD, swipe, or D-pad to steer the snake. Eat orbs and avoid walls or your tail.",
-    "minesweeperControls": "Click or tap cells to reveal safe tiles. Right-click, Shift+click, or switch to Flag Mode to mark mines.",
+    "memoryHeistControls": "Study each illustrated heist scene for 8 seconds, then answer with keys 1–4 or click/tap the blueprint to pinpoint the hidden diamond. Accuracy comes first; speed breaks ties.",
     "brickBreakerControls": "Use Left / Right arrow keys, A / D, or touch buttons to steer the paddle and clear brick waves.",
     "blitzChessControls": "Click or tap a White piece to highlight legal squares, then click or tap a destination square to move.",
     "connect4Controls": "Click or tap any column (or press 1–7 / Arrows + Space) to drop a disc and connect 4 in a row.",
@@ -1129,7 +1129,7 @@
       "stack-tower": "Space / Enter / Down Arrow or Tap to drop · Align perfectly for combo bonus",
       "2048-blitz": "Arrows / WASD or Swipe to merge tiles · 120s blitz · Highest score wins",
       "neon-snake": "Arrows / WASD or Swipe to steer · Eat orbs to grow & grab timed bonus orbs",
-      "minesweeper-sprint": "Click / Tap to reveal · Right-click, Shift+click, or Flag Mode to flag · 90s sprint",
+      "memory-heist": "Study each illustrated scene for 8s · Answer 1–4 or tap the blueprint for the hidden diamond · Accuracy first, speed breaks ties",
       "brick-breaker": "Left / Right Arrows, A / D, or drag paddle · Chain brick combos & clear waves",
       "blitz-chess": "Click / Tap a piece, then a highlighted square · 3+0 Blitz live PvP or AI",
       "connect-4": "Click / Tap a column, keys 1–7, or Arrows + Space · Connect 4 in a row to win",
@@ -1263,11 +1263,11 @@
       "controls": "Use Arrow keys, WASD, swipe on canvas, or the on-screen D-pad to steer.",
       "rules": "Collect neon orbs to grow (+100 pts) and speed up. Every 5th orb spawns a timed bonus orb (+300 pts). Avoid walls and your own tail until the 120-second timer expires."
     },
-    "minesweeperSprint": {
-      "title": "Minesweeper Sprint",
-      "description": "Read the clues and clear the safe tiles before time runs out.",
-      "controls": "Left-click or tap to reveal cells. Right-click, Shift+click, press F, or tap MODE to toggle Flag Mode.",
-      "rules": "Clear safe cells on a seeded 14x10 minefield (+50 pts per safe cell revealed). Every match opens a guaranteed-safe starting pocket. Clearing the board awards +500 pts plus a speed bonus; hitting a mine or running out of time ends the run."
+    "memoryHeist": {
+      "title": "Memory Heist",
+      "description": "Memorize an illustrated heist scene for 8 seconds before it vanishes, then answer sharp observation questions.",
+      "controls": "Press 1–4 or click an answer option. On hidden-diamond rounds, click/tap the blueprint or steer with Arrows/WASD + Enter.",
+      "rules": "Play 5 increasingly difficult rounds across unique heist scenes: car colours, hat counts, two-image missing objects, and hidden-diamond pinpoints. Accuracy comes first; faster server-measured answers break ties."
     },
     "brickBreaker": {
       "title": "Brick Breaker",
@@ -1386,6 +1386,19 @@
     "topRight": "Top Right",
     "forfeitBtn": "Forfeit",
     "confirmForfeit": "Confirm Forfeit?"
+  },
+  "memoryHeist": {
+    "syncingMatch": "Syncing heist briefing with server…",
+    "opponentLocked": "Opponent locked in",
+    "forfeitBtn": "Forfeit",
+    "confirmForfeit": "Confirm Forfeit?",
+    "pinLocked": "Pin Locked — Waiting for Opponent",
+    "dropPinBtn": "Tap Blueprint or Confirm Pin (Enter)",
+    "observeBefore": "Image 1 of 2 (Before) — memorize the props before Image 2 appears.",
+    "observeAfter": "Image 2 of 2 (After) — spot which object vanished!",
+    "observeHint": "Study every detail — the scene disappears in 8 seconds!",
+    "revealAnswer": "Answer: {{answer}}",
+    "waitingNext": "Preparing next heist round…"
   },
   "turnPvp": {
     "yourTurn": "Your Turn",

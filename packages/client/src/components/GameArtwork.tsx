@@ -110,40 +110,19 @@ const ARTWORK_BY_KEY: Readonly<Record<string, () => ReactNode>> = {
     </svg>
   ),
 
-  'minesweeper-sprint': () => (
+  'memory-heist': () => (
     <svg viewBox="0 0 320 180" fill="none" className="ac-game-art" aria-hidden="true">
       <rect width="320" height="180" fill="#070a10" />
-      <rect x="44" y="18" width="232" height="144" rx="8" fill="#0b1220" stroke="#38bdf8" strokeOpacity="0.45" strokeWidth="1.75" />
-      <g>
-        <rect x="56" y="30" width="38" height="36" rx="4" fill="#0d1526" stroke="#1e293b" strokeWidth="1.2" />
-        <text x="75" y="54" textAnchor="middle" fill="#38bdf8" fontFamily="monospace" fontWeight="bold" fontSize="18">1</text>
-        <rect x="98" y="30" width="38" height="36" rx="4" fill="#0d1526" stroke="#1e293b" strokeWidth="1.2" />
-        <text x="117" y="54" textAnchor="middle" fill="#34d399" fontFamily="monospace" fontWeight="bold" fontSize="18">2</text>
-        <rect x="140" y="30" width="38" height="36" rx="4" fill="#281e12" stroke="#f59e0b" strokeWidth="1.5" />
-        <path d="M154 38v20m0-20 14 6-14 6" stroke="#f43f5e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-        <rect x="182" y="30" width="38" height="36" rx="4" fill="#162238" stroke="#38bdf8" strokeOpacity="0.35" strokeWidth="1.2" />
-        <rect x="224" y="30" width="38" height="36" rx="4" fill="#162238" stroke="#38bdf8" strokeOpacity="0.35" strokeWidth="1.2" />
-
-        <rect x="56" y="72" width="38" height="36" rx="4" fill="#0d1526" stroke="#1e293b" strokeWidth="1.2" />
-        <rect x="98" y="72" width="38" height="36" rx="4" fill="#0d1526" stroke="#1e293b" strokeWidth="1.2" />
-        <text x="117" y="96" textAnchor="middle" fill="#f43f5e" fontFamily="monospace" fontWeight="bold" fontSize="18">3</text>
-        <rect x="140" y="72" width="38" height="36" rx="4" fill="#3b0d14" stroke="#f43f5e" strokeWidth="1.75" />
-        <circle cx="159" cy="90" r="10" fill="#f43f5e" fillOpacity="0.35" />
-        <circle cx="159" cy="90" r="6" fill="#f43f5e" />
-        <circle cx="157" cy="88" r="2" fill="#ffffff" />
-        <rect x="182" y="72" width="38" height="36" rx="4" fill="#0d1526" stroke="#1e293b" strokeWidth="1.2" />
-        <text x="201" y="96" textAnchor="middle" fill="#38bdf8" fontFamily="monospace" fontWeight="bold" fontSize="18">1</text>
-        <rect x="224" y="72" width="38" height="36" rx="4" fill="#162238" stroke="#38bdf8" strokeOpacity="0.35" strokeWidth="1.2" />
-
-        <rect x="56" y="114" width="38" height="36" rx="4" fill="#0d1526" stroke="#1e293b" strokeWidth="1.2" />
-        <rect x="98" y="114" width="38" height="36" rx="4" fill="#0d1526" stroke="#1e293b" strokeWidth="1.2" />
-        <text x="117" y="138" textAnchor="middle" fill="#38bdf8" fontFamily="monospace" fontWeight="bold" fontSize="18">1</text>
-        <rect x="140" y="114" width="38" height="36" rx="4" fill="#0d1526" stroke="#1e293b" strokeWidth="1.2" />
-        <text x="159" y="138" textAnchor="middle" fill="#34d399" fontFamily="monospace" fontWeight="bold" fontSize="18">2</text>
-        <rect x="182" y="114" width="38" height="36" rx="4" fill="#281e12" stroke="#f59e0b" strokeWidth="1.5" />
-        <path d="M196 122v20m0-20 14 6-14 6" stroke="#f43f5e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-        <rect x="224" y="114" width="38" height="36" rx="4" fill="#162238" stroke="#38bdf8" strokeOpacity="0.35" strokeWidth="1.2" />
-      </g>
+      <rect x="28" y="16" width="264" height="148" rx="8" fill="#0c1524" stroke="#38bdf8" strokeOpacity="0.45" strokeWidth="1.75" />
+      <line x1="36" y1="36" x2="284" y2="122" stroke="#ef4444" strokeOpacity="0.65" strokeWidth="1.75" />
+      <line x1="284" y1="36" x2="36" y2="122" stroke="#ef4444" strokeOpacity="0.65" strokeWidth="1.75" />
+      <circle cx="160" cy="84" r="42" fill="#0d2238" stroke="#f59e0b" strokeWidth="4.5" />
+      <line x1="190" y1="114" x2="218" y2="142" stroke="#f59e0b" strokeWidth="7" strokeLinecap="round" />
+      <polygon points="160,56 184,78 160,112 136,78" fill="#06b6d4" stroke="#e0f2fe" strokeWidth="2" />
+      <polygon points="160,56 172,78 160,112 148,78" fill="#38bdf8" />
+      <rect x="52" y="132" width="66" height="18" rx="4" fill="#10b981" stroke="#070a10" strokeWidth="1.5" />
+      <circle cx="66" cy="150" r="6" fill="#070a10" stroke="#cbd5e1" strokeWidth="2" />
+      <circle cx="104" cy="150" r="6" fill="#070a10" stroke="#cbd5e1" strokeWidth="2" />
     </svg>
   ),
 

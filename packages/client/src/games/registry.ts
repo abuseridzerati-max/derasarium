@@ -39,8 +39,8 @@ export const CLIENT_GAME_PLUGINS: Readonly<Record<string, ClientGamePlugin>> = {
   "neon-snake": defineModulePlugin("neon-snake", () => import("@derasarium/games/neon-snake"), {
     competitionControlsKey: "competition.neonSnakeControls",
   }),
-  "minesweeper-sprint": defineModulePlugin("minesweeper-sprint", () => import("@derasarium/games/minesweeper-sprint"), {
-    competitionControlsKey: "competition.minesweeperControls",
+  "memory-heist": defineModulePlugin("memory-heist", () => import("@derasarium/games/memory-heist"), {
+    competitionControlsKey: "competition.memoryHeistControls",
   }),
   "brick-breaker": defineModulePlugin("brick-breaker", () => import("@derasarium/games/brick-breaker"), {
     competitionControlsKey: "competition.brickBreakerControls",

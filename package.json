@@ -21,6 +21,7 @@
     "test": "node scripts/run-regression.mjs",
     "test:competition-authority": "tsx scripts/competition-authority-check.ts",
     "test:penalty-clash": "tsx scripts/penalty-clash-check.ts",
+    "test:memory-heist": "tsx scripts/memory-heist-check.ts",
     "test:authority-latency": "tsx scripts/competition-authority-latency-check.ts",
     "test:competition-admin-http": "tsx scripts/competition-admin-http-check.ts",
     "test:authority-presentation": "tsx scripts/authority-presentation-check.ts",

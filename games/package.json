@@ -11,8 +11,8 @@
     "./stack-tower/engine": "./stack-tower/engine.ts",
     "./2048-blitz/engine": "./2048-blitz/engine.ts",
     "./neon-snake/engine": "./neon-snake/engine.ts",
-    "./minesweeper-sprint/engine": "./minesweeper-sprint/engine.ts",
-    "./minesweeper-sprint/constants": "./minesweeper-sprint/constants.ts",
+    "./memory-heist/engine": "./memory-heist/engine.ts",
+    "./memory-heist/constants": "./memory-heist/constants.ts",
     "./brick-breaker/engine": "./brick-breaker/engine.ts",
     "./blitz-chess/engine": "./blitz-chess/engine.ts",
     "./blitz-chess/constants": "./blitz-chess/constants.ts",
@@ -44,9 +44,9 @@
       "import": "./neon-snake/index.ts",
       "default": "./neon-snake/index.ts"
     },
-    "./minesweeper-sprint": {
-      "import": "./minesweeper-sprint/index.ts",
-      "default": "./minesweeper-sprint/index.ts"
+    "./memory-heist": {
+      "import": "./memory-heist/index.ts",
+      "default": "./memory-heist/index.ts"
     },
     "./brick-breaker": {
       "import": "./brick-breaker/index.ts",

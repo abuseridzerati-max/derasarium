@@ -11,8 +11,8 @@ import { Blitz2048Module } from '../games/2048-blitz';
 import { Blitz2048Engine } from '../games/2048-blitz/engine';
 import { NeonSnakeModule } from '../games/neon-snake';
 import { NeonSnakeEngine } from '../games/neon-snake/engine';
-import { MinesweeperSprintModule } from '../games/minesweeper-sprint';
-import { MinesweeperSprintEngine } from '../games/minesweeper-sprint/engine';
+import { MemoryHeistModule } from '../games/memory-heist';
+import { MemoryHeistEngine } from '../games/memory-heist/engine';
 import { BrickBreakerModule } from '../games/brick-breaker';
 import { BrickBreakerEngine } from '../games/brick-breaker/engine';
 import { BlitzChessModule } from '../games/blitz-chess';
@@ -83,7 +83,7 @@ try {
     ['stack-tower', StackTowerModule, StackTowerEngine],
     ['2048-blitz', Blitz2048Module, Blitz2048Engine],
     ['neon-snake', NeonSnakeModule, NeonSnakeEngine],
-    ['minesweeper-sprint', MinesweeperSprintModule, MinesweeperSprintEngine],
+    ['memory-heist', MemoryHeistModule, MemoryHeistEngine],
     ['brick-breaker', BrickBreakerModule, BrickBreakerEngine],
     ['blitz-chess', BlitzChessModule, BlitzChessEngine],
     ['connect-4', Connect4Module, Connect4Engine],

@@ -9,7 +9,7 @@ import { PenaltyClashEngine } from "../games/penalty-clash/engine";
 import { StackTowerEngine } from "../games/stack-tower/engine";
 import { Blitz2048Engine } from "../games/2048-blitz/engine";
 import { NeonSnakeEngine } from "../games/neon-snake/engine";
-import { MinesweeperSprintEngine } from "../games/minesweeper-sprint/engine";
+import { MemoryHeistEngine } from "../games/memory-heist/engine";
 import { BrickBreakerEngine } from "../games/brick-breaker/engine";
 import { BlitzChessEngine } from "../games/blitz-chess/engine";
 import { Connect4Engine } from "../games/connect-4/engine";
@@ -339,27 +339,38 @@ console.log("\nTest 3.77: Neon Snake 300-Frame Headless Canvas draw() Suite\n");
 }
 
 // ---------------------------------------------------------------------------
-// Test 3.78: Minesweeper Sprint 300-Frame Headless Canvas draw() Suite
+// Test 3.78: Memory Heist 300-Frame Headless Canvas draw() Suite
 // ---------------------------------------------------------------------------
-console.log("\nTest 3.78: Minesweeper Sprint 300-Frame Headless Canvas draw() Suite\n");
+console.log("\nTest 3.78: Memory Heist 300-Frame Headless Canvas draw() Suite\n");
 
 {
   const mockCtx = createMockCanvasContext();
-  const engine = new MinesweeperSprintEngine(11223344);
+  const engine = new MemoryHeistEngine(11223344);
   engine.resize(VIRTUAL_VIEWPORT.width, VIRTUAL_VIEWPORT.height);
   engine.reset();
 
   const initialCallCount = totalVerifiedDrawCalls;
   let thrownError: Error | null = null;
+  let sawObserve = false;
+  let sawQuestion = false;
+  let sawReveal = false;
 
   try {
-    for (let frame = 0; frame < 300; frame++) {
-      if (frame > 0 && frame % 30 === 0 && !engine.gameOver) {
-        const safe = engine.findFirstHiddenSafeCell();
-        engine.update(1 / 60, safe ? { action: "reveal", col: safe.col, row: safe.row } : {});
+    // Run 600 frames across 8s observe -> question -> answer -> reveal
+    for (let frame = 0; frame < 600; frame++) {
+      if (engine.phase === "observe") sawObserve = true;
+      if (engine.phase === "question") {
+        sawQuestion = true;
+        const secret = engine.getCurrentRoundSecret();
+        if (secret && secret.correctOptionIndex !== undefined && !engine.lockedAnswer) {
+          engine.update(1 / 60, { selectOption: secret.correctOptionIndex });
+        } else {
+          engine.update(1 / 60, {});
+        }
       } else {
         engine.update(1 / 60, {});
       }
+      if (engine.phase === "reveal") sawReveal = true;
       engine.render(mockCtx);
     }
   } catch (err) {
@@ -367,9 +378,9 @@ console.log("\nTest 3.78: Minesweeper Sprint 300-Frame Headless Canvas draw() Su
   }
 
   const callsInRun = totalVerifiedDrawCalls - initialCallCount;
-  check("Minesweeper Sprint 300 frames execute with 0 thrown exceptions", thrownError === null, thrownError?.message);
-  check("Minesweeper Sprint verified draw calls > 1,000 without NaN/Infinity", callsInRun > 1000, `Recorded ${callsInRun} calls`);
-  check("Minesweeper Sprint reveals safe cells and scores deterministically", engine.score > 0 && engine.safeCellsRemaining < 118, `score=${engine.score}, safeLeft=${engine.safeCellsRemaining}`);
+  check("Memory Heist 600 frames execute with 0 thrown exceptions", thrownError === null, thrownError?.message);
+  check("Memory Heist verified draw calls > 1,000 without NaN/Infinity", callsInRun > 1000, `Recorded ${callsInRun} calls`);
+  check("Memory Heist renders observe, question, and reveal phases and scores deterministically", sawObserve && sawQuestion && sawReveal && engine.score > 0, `obs=${sawObserve} q=${sawQuestion} rev=${sawReveal} score=${engine.score}`);
 }
 
 // ---------------------------------------------------------------------------

@@ -37,7 +37,7 @@ const DEFAULT_CONTROLS_HINT: Record<string, string> = {
   'stack-tower': 'Space / Enter / Down Arrow or Tap to drop · Align perfectly for combo bonus',
   '2048-blitz': 'Arrows / WASD or Swipe to merge tiles · 120s seeded blitz · Highest score wins',
   'neon-snake': 'Arrows / WASD or Swipe to steer · Eat orbs to grow & grab timed bonus orbs',
-  'minesweeper-sprint': 'Click / Tap to reveal · Right-click, Shift+click, or Flag Mode to flag · 90s sprint',
+  'memory-heist': 'Study each illustrated scene for 8s · Answer 1–4 or tap the blueprint for the hidden diamond · Accuracy first, speed breaks ties',
   'brick-breaker': 'Left / Right Arrows, A / D, or drag paddle · Chain brick combos & clear waves',
   'blitz-chess': 'Click / Tap a piece, then a highlighted square · Customizable clock & increment',
   'connect-4': 'Click / Tap a column, keys 1–7, or Arrows + Space · Connect 4 in a row to win',

@@ -6,7 +6,7 @@ import { PenaltyClashEngine } from "../games/penalty-clash/engine.ts";
 import { StackTowerEngine } from "../games/stack-tower/engine.ts";
 import { Blitz2048Engine } from "../games/2048-blitz/engine.ts";
 import { NeonSnakeEngine } from "../games/neon-snake/engine.ts";
-import { MinesweeperSprintEngine } from "../games/minesweeper-sprint/engine.ts";
+import { MemoryHeistEngine } from "../games/memory-heist/engine.ts";
 import { BrickBreakerEngine } from "../games/brick-breaker/engine.ts";
 import { BlitzChessEngine } from "../games/blitz-chess/engine.ts";
 import { Connect4Engine } from "../games/connect-4/engine.ts";
@@ -90,12 +90,11 @@ sameSeedRun("neon-snake", seed => {
   }
   return e;
 });
-sameSeedRun("minesweeper-sprint", seed => {
-  const e = new MinesweeperSprintEngine(seed);
+sameSeedRun("memory-heist", seed => {
+  const e = new MemoryHeistEngine(seed);
   for (let i=0; i<TICKS; i++) {
-    if (i > 0 && i % 40 === 0 && !e.gameOver) {
-      const safe = e.findFirstHiddenSafeCell();
-      e.update(FIXED_TIMESTEP_SEC, safe ? { action: "reveal", col: safe.col, row: safe.row } : {});
+    if (e.phase === "question" && !e.lockedAnswer) {
+      e.update(FIXED_TIMESTEP_SEC, { selectOption: 0 });
     } else {
       e.update(FIXED_TIMESTEP_SEC, {});
     }
@@ -168,7 +167,7 @@ bounded.start();now+=5000;frame?.(now);
 check("single 5s frame stall is bounded to five catch-up ticks", bounded.tick<=5);bounded.stop();
 
 console.log("\nLong-run seeded engine determinism\n");
-for (const [name, Engine] of [["prism-drop",PrismDropEngine],["penalty-clash",PenaltyClashEngine],["stack-tower",StackTowerEngine],["2048-blitz",Blitz2048Engine],["neon-snake",NeonSnakeEngine],["minesweeper-sprint",MinesweeperSprintEngine],["brick-breaker",BrickBreakerEngine],["blitz-chess",BlitzChessEngine],["connect-4",Connect4Engine],["checkers",CheckersEngine]] as const) {
+for (const [name, Engine] of [["prism-drop",PrismDropEngine],["penalty-clash",PenaltyClashEngine],["stack-tower",StackTowerEngine],["2048-blitz",Blitz2048Engine],["neon-snake",NeonSnakeEngine],["memory-heist",MemoryHeistEngine],["brick-breaker",BrickBreakerEngine],["blitz-chess",BlitzChessEngine],["connect-4",Connect4Engine],["checkers",CheckersEngine]] as const) {
   const run=(seed:number)=>{const e=new Engine(seed);for(let i=0;i<5400;i++)e.update(FIXED_TIMESTEP_SEC,{});return JSON.stringify(e);};
   check(`${name}: 90-second fixed-step state is repeatable`,run(SEED)===run(SEED));
 }

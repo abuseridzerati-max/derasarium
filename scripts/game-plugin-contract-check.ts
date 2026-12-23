@@ -38,7 +38,7 @@ async function main() {
     "stack-tower",
     "2048-blitz",
     "neon-snake",
-    "minesweeper-sprint",
+    "memory-heist",
     "brick-breaker",
     "blitz-chess",
     "connect-4",
@@ -60,8 +60,8 @@ async function main() {
   );
 
   check(
-    "All 12 registered games (including lexiduel, peakguess, and penalty-clash) are Tournament Certified",
-    getCertifiedGameIds().sort().join(",") === "2048-blitz,blitz-chess,brick-breaker,checkers,connect-4,lexiduel,minesweeper-sprint,neon-snake,peakguess,penalty-clash,prism-drop,stack-tower",
+    "All 12 registered games (including lexiduel, peakguess, penalty-clash, and memory-heist) are Tournament Certified",
+    getCertifiedGameIds().sort().join(",") === "2048-blitz,blitz-chess,brick-breaker,checkers,connect-4,lexiduel,memory-heist,neon-snake,peakguess,penalty-clash,prism-drop,stack-tower",
   );
 
   check(
@@ -122,7 +122,7 @@ async function main() {
     const snapshotTimes = new Map<number, number>([[1, 1000]]);
 
     const controls: AuthorityControls =
-      gameId === "lexiduel" || gameId === "peakguess" || gameId === "penalty-clash"
+      gameId === "lexiduel" || gameId === "peakguess" || gameId === "penalty-clash" || gameId === "memory-heist"
         ? {
             sessionId: "s1",
             instanceId: "i1",
@@ -189,21 +189,6 @@ async function main() {
             snapshot: 1,
             left: false,
             right: true,
-          }
-        : gameId === "minesweeper-sprint"
-        ? {
-            sessionId: "s1",
-            instanceId: "i1",
-            matchId: "m1",
-            gameId,
-            version: plugin.authorityVersion,
-            nonce: "n1",
-            epoch: 1,
-            seq: 1,
-            snapshot: 1,
-            cellAction: "flag",
-            cellCol: 0,
-            cellRow: 0,
           }
         : gameId === "neon-snake"
         ? {
@@ -296,7 +281,7 @@ async function main() {
     const snap = plugin.serializeSnapshot(stateA, baseSnapshot);
     check(
       `ServerGamePlugin '${gameId}' serializeSnapshot populates game-specific fields`,
-      gameId === "lexiduel" || gameId === "peakguess" || gameId === "penalty-clash"
+      gameId === "lexiduel" || gameId === "peakguess" || gameId === "penalty-clash" || gameId === "memory-heist"
         ? typeof snap.ticksRemaining === "number" &&
             !("targetWord" in snap) &&
             !("solutionWord" in snap) &&
@@ -310,8 +295,6 @@ async function main() {
         ? typeof snap.chessFen === "string" && typeof snap.whiteClockTicks === "number" && typeof snap.blackClockTicks === "number"
         : gameId === "brick-breaker"
         ? typeof snap.paddleX === "number" && typeof snap.ballX === "number" && Array.isArray(snap.bricks)
-        : gameId === "minesweeper-sprint"
-        ? Array.isArray(snap.visibleBoard) && snap.visibleBoard.length === 140 && typeof snap.ticksRemaining === "number"
         : gameId === "neon-snake"
         ? Array.isArray(snap.snake) && snap.snake.length >= 4 && Boolean(snap.food) && typeof snap.ticksRemaining === "number"
         : gameId === "2048-blitz"

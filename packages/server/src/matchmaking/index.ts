@@ -48,6 +48,7 @@ import { socketAuthMiddleware, guardSocketSession, type MatchmakingSocket, type 
 import { lexiduelPvpRuntime } from "./lexiduelPvp";
 import { peakguessPvpRuntime } from "./peakguessPvp";
 import { penaltyClashPvpRuntime } from "./penaltyClashPvp";
+import { memoryHeistPvpRuntime } from "./memoryHeistPvp";
 import { turnBasedPvpRuntime } from "./turnBasedPvp";
 import { rematchManager } from "./rematch";
 import { getUserGameRatingForQueue } from "../ratings/ratingService";
@@ -93,6 +94,7 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
     lexiduelPvpRuntime.close();
     peakguessPvpRuntime.close();
     penaltyClashPvpRuntime.close();
+    memoryHeistPvpRuntime.close();
     clearAllSeeks();
     clearAllActiveMatchTimers();
     return closeSockets(...args);
@@ -103,6 +105,7 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
     lexiduelPvpRuntime.close();
     peakguessPvpRuntime.close();
     penaltyClashPvpRuntime.close();
+    memoryHeistPvpRuntime.close();
     clearAllActiveMatchTimers();
   });
   httpServer.once('close', () => {
@@ -470,6 +473,24 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
     socket.on("penalty:sync", (payload) => {
       if (!checkSocketRateLimit(socket.id, "penalty:sync", 10, 10_000)) return;
       penaltyClashPvpRuntime.handleSync(socket, payload);
+    });
+
+    socket.on("memory_heist:answer", (payload) => {
+      if (!checkSocketRateLimit(socket.id, "memory_heist:answer", 20, 5_000)) return;
+      if (payload && typeof payload.matchId === "string") {
+        markMatchPlayerPresent(payload.matchId, socket.data.userId);
+      }
+      memoryHeistPvpRuntime.handleAnswer(socket, payload);
+    });
+
+    socket.on("memory_heist:forfeit", (payload) => {
+      if (!checkSocketRateLimit(socket.id, "memory_heist:forfeit", 4, 10_000)) return;
+      memoryHeistPvpRuntime.handleForfeit(socket, payload);
+    });
+
+    socket.on("memory_heist:sync", (payload) => {
+      if (!checkSocketRateLimit(socket.id, "memory_heist:sync", 10, 10_000)) return;
+      memoryHeistPvpRuntime.handleSync(socket, payload);
     });
 
     // Evidence only — no match state or outcome impact. See PROGRESS.md's

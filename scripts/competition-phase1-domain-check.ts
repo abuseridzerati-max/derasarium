@@ -144,8 +144,8 @@ check(
   GAME_COMPETITION_ELIGIBILITY_REGISTRY["neon-snake"] === "PAID_COMPETITIVE_CANDIDATE",
 );
 check(
-  "Minesweeper Sprint is classified as PAID_COMPETITIVE_CANDIDATE",
-  GAME_COMPETITION_ELIGIBILITY_REGISTRY["minesweeper-sprint"] === "PAID_COMPETITIVE_CANDIDATE",
+  "Memory Heist is classified as PAID_COMPETITIVE_CANDIDATE",
+  GAME_COMPETITION_ELIGIBILITY_REGISTRY["memory-heist"] === "PAID_COMPETITIVE_CANDIDATE",
 );
 check(
   "Brick Breaker is classified as PAID_COMPETITIVE_CANDIDATE",

@@ -9,6 +9,7 @@ export const STACK_TOWER_AUTHORITY_VERSION = 'stack-tower-rv001-v1';
 export const BLITZ_2048_AUTHORITY_VERSION = '2048-blitz-rv001-v1';
 export const NEON_SNAKE_AUTHORITY_VERSION = 'neon-snake-rv001-v1';
 export const MINESWEEPER_SPRINT_AUTHORITY_VERSION = 'minesweeper-sprint-rv001-v1';
+export const MEMORY_HEIST_AUTHORITY_VERSION = 'memory-heist-rv001-v1';
 export const BRICK_BREAKER_AUTHORITY_VERSION = 'brick-breaker-rv001-v1';
 export const BLITZ_CHESS_AUTHORITY_VERSION = 'blitz-chess-rv001-v1';
 export const CONNECT_4_AUTHORITY_VERSION = 'connect-4-rv001-v1';

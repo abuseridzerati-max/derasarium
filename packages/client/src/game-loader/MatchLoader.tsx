@@ -5,6 +5,7 @@ import {
   getDefaultFriendMatchRules,
   isCertifiedGame,
   LEXIDUEL_GAME_ID,
+  MEMORY_HEIST_GAME_ID,
   PEAKGUESS_GAME_ID,
   PENALTY_CLASH_GAME_ID,
   TURN_BASED_PVP_GAME_IDS,
@@ -14,6 +15,7 @@ import {
   type LexiDuelEndedPayload,
   type MatchedPayload,
   type MatchResolvedPayload,
+  type MemoryHeistEndedPayload,
   type PeakGuessEndedPayload,
   type PlayerResult,
 } from '@derasarium/shared'
@@ -47,6 +49,7 @@ import { formatSolveSeconds } from './lexiduelFormat'
 import { FINAL_REVEAL_HOLD_MS, FinalRevealBanner } from './FinalRevealBanner'
 import { LexiDuelMatch } from './LexiDuelMatch'
 import { formatTotalSeconds } from './peakguessFormat'
+import { MemoryHeistMatch } from './MemoryHeistMatch'
 import { PeakGuessMatch } from './PeakGuessMatch'
 import { PenaltyClashMatch } from './PenaltyClashMatch'
 import { TurnBasedPvpMatch } from './TurnBasedPvpMatch'
@@ -155,6 +158,9 @@ function LegacyMatchLoader({
     penaltyState,
     penaltyEnded,
     penaltyError,
+    memoryHeistState,
+    memoryHeistEnded,
+    memoryHeistError,
     cancelCompetition,
     submitScore,
     sendTurnMove,
@@ -172,6 +178,9 @@ function LegacyMatchLoader({
     skipPenaltyReplay,
     forfeitPenaltyClash,
     syncPenaltyClash,
+    sendMemoryHeistAnswer,
+    forfeitMemoryHeist,
+    syncMemoryHeist,
     reportVisibilityHidden,
     offerRematch,
     acceptRematch,
@@ -279,7 +288,8 @@ function LegacyMatchLoader({
         TURN_BASED_PVP_GAMES.has(gameId) ||
         gameId === LEXIDUEL_GAME_ID ||
         gameId === PEAKGUESS_GAME_ID ||
-        gameId === PENALTY_CLASH_GAME_ID
+        gameId === PENALTY_CLASH_GAME_ID ||
+        gameId === MEMORY_HEIST_GAME_ID
       ) {
         setPhase({ kind: 'playing', match: matchInfo })
         return
@@ -549,6 +559,19 @@ function LegacyMatchLoader({
             onSkipReplay={skipPenaltyReplay}
             onForfeit={forfeitPenaltyClash}
             onSync={syncPenaltyClash}
+          />
+        )}
+
+        {(phase.kind === 'playing' || phase.kind === 'revealing') && gameId === MEMORY_HEIST_GAME_ID && (
+          <MemoryHeistMatch
+            match={phase.match}
+            state={memoryHeistState}
+            ended={memoryHeistEnded}
+            error={memoryHeistError}
+            locked={phase.kind === 'revealing'}
+            onSubmitAnswer={sendMemoryHeistAnswer}
+            onForfeit={forfeitMemoryHeist}
+            onSync={syncMemoryHeist}
           />
         )}
 
@@ -979,6 +1002,8 @@ function LegacyMatchLoader({
             gameTitle={gameTitle}
             lexiduelEnded={gameId === LEXIDUEL_GAME_ID ? lexiduelEnded : null}
             peakguessEnded={gameId === PEAKGUESS_GAME_ID ? peakguessEnded : null}
+            memoryHeistEnded={gameId === MEMORY_HEIST_GAME_ID ? memoryHeistEnded : null}
+            memoryHeistSeat={memoryHeistState?.yourSeat}
             onOfferRematch={offerRematch}
             onAcceptRematch={acceptRematch}
             onDeclineRematch={declineRematch}
@@ -1110,6 +1135,8 @@ function ResolvedPanel({
   gameTitle,
   lexiduelEnded,
   peakguessEnded,
+  memoryHeistEnded,
+  memoryHeistSeat,
   onOfferRematch,
   onAcceptRematch,
   onDeclineRematch,
@@ -1125,6 +1152,8 @@ function ResolvedPanel({
   gameTitle?: string
   lexiduelEnded?: LexiDuelEndedPayload | null
   peakguessEnded?: PeakGuessEndedPayload | null
+  memoryHeistEnded?: MemoryHeistEndedPayload | null
+  memoryHeistSeat?: 'p1' | 'p2'
   onOfferRematch: () => void
   onAcceptRematch: () => void
   onDeclineRematch: () => void
@@ -1384,6 +1413,48 @@ function ResolvedPanel({
                       </div>
                       <div className="ac-text-muted" style={{ fontSize: '12px', fontFamily: 'var(--font-mono)' }}>
                         ▲ {oppSummary.altitudeMeters.toLocaleString()}m · {formatTotalSeconds(oppSummary.totalResponseMs)}
+                      </div>
+                    </div>
+                  </>
+                )
+              })()}
+            </div>
+          </div>
+        ) : memoryHeistEnded ? (
+          <div style={{ marginBottom: 'var(--space-5)' }} data-testid="memory-heist-match-summary">
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: 'var(--space-3)',
+                background: 'var(--color-surface-raised)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-md)',
+                padding: 'var(--space-4)',
+              }}
+            >
+              {(() => {
+                const yourSeat = memoryHeistSeat ?? 'p1'
+                const yourSummary = yourSeat === 'p1' ? memoryHeistEnded.p1 : memoryHeistEnded.p2
+                const oppSummary = yourSeat === 'p1' ? memoryHeistEnded.p2 : memoryHeistEnded.p1
+                return (
+                  <>
+                    <div>
+                      <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)' }}>You</div>
+                      <div style={{ fontWeight: 700, fontSize: 'var(--font-size-xl)', fontFamily: 'var(--font-mono)', color: outcome === 'win' ? '#34d399' : undefined }}>
+                        {yourSummary.correctCount}/{yourSummary.totalRounds}
+                      </div>
+                      <div className="ac-text-muted" style={{ fontSize: '12px', fontFamily: 'var(--font-mono)' }}>
+                        {(yourSummary.correctAnswerMs / 1000).toFixed(2)}s · {yourSummary.totalScore.toLocaleString()} pts
+                      </div>
+                    </div>
+                    <div>
+                      <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)' }}>{oppSummary.username}</div>
+                      <div style={{ fontWeight: 700, fontSize: 'var(--font-size-xl)', fontFamily: 'var(--font-mono)', color: outcome === 'loss' ? '#34d399' : undefined }}>
+                        {oppSummary.correctCount}/{oppSummary.totalRounds}
+                      </div>
+                      <div className="ac-text-muted" style={{ fontSize: '12px', fontFamily: 'var(--font-mono)' }}>
+                        {(oppSummary.correctAnswerMs / 1000).toFixed(2)}s · {oppSummary.totalScore.toLocaleString()} pts
                       </div>
                     </div>
                   </>
