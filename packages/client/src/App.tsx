@@ -24,6 +24,7 @@ import {
 } from './matchmaking/matchRouteState'
 import BrandLockup from './components/BrandLockup'
 import { shelfKey, updateShelf } from './lib/arcadeShelf'
+import { ProgressProvider } from './components/ProgressActivity'
 import HomePage from './pages/HomePage'
 import { apiFetch, ApiError } from './lib/api'
 import { applyRouteSeoMetadata, resolveRouteSeoMetadata } from './lib/seo'
@@ -574,6 +575,7 @@ function AppShell() {
       onAcceptInvite={handleAcceptInvite}
       enabled={!restoringActiveMatch && !view.startsWith('game:') && (!activeGame || activeGame.mode === 'practice')}
     >
+      <ProgressProvider identity={currentShelf}>
       <Suspense fallback={<div className="ac-fullscreen-center ac-route-loading" role="status"><BrandLockup size="md" /><span>Loading…</span></div>}>
       {queueNotice && !activeGame && (
         <div
@@ -837,6 +839,7 @@ function AppShell() {
         />
       )}
       </Suspense>
+      </ProgressProvider>
 
       {friendSetupModal && (
         <LaunchModal

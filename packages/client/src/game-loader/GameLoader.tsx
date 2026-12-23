@@ -1,3 +1,4 @@
+import { ProgressReceipt } from '../components/ProgressActivity'
 import { useEffect, useRef, useState } from 'react'
 import {
   LEXIDUEL_GAME_ID,
@@ -158,12 +159,12 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
                 letterSpacing: '1px',
               }}
             >
-              🏁 Run Complete
+              🏁 {result.reason === 'quit' || result.reason === 'backgrounded' ? 'Run ended early' : 'Run Complete'}
             </div>
             <h2 style={{ margin: '0 0 var(--space-1)', fontSize: 'var(--font-size-2xl)' }}>{gameTitle}</h2>
-            <p className="ac-text-muted" style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>
-              {heist ? `${heist.correct} of ${heist.total} correct` : result.reason === 'quit' ? 'Run ended early' : 'Obstacle collision'}
-            </p>
+            {heist && <p className="ac-text-muted" style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>
+              {heist.correct} of {heist.total} correct
+            </p>}
             <div
               style={{
                 background: 'var(--color-surface-raised)',
@@ -190,6 +191,7 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
               </div>
             </div>
 
+            {gameId && (result.reason === 'collision' || result.reason === 'completed') && <ProgressReceipt gameId={gameId} />}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
               <button
                 type="button"

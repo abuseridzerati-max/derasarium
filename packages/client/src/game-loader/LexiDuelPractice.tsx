@@ -1,3 +1,4 @@
+import { ProgressReceipt } from '../components/ProgressActivity'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -171,7 +172,8 @@ export function LexiDuelPractice({ onExit, onPlayWithFriend }: LexiDuelPracticeP
             zIndex: 10,
           }}
         >
-          <div className="ld-result-card">
+          <div className="ld-result-card" style={{ maxHeight: '100%', overflowY: 'auto' }}>
+            <ProgressReceipt gameId="lexiduel" />
             <div
               className="ac-badge"
               style={{

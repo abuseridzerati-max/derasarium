@@ -1,3 +1,4 @@
+import { ProgressReceipt } from '../components/ProgressActivity'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PEAKGUESS_ROUND_MS, type PeakGuessPracticeState } from '@derasarium/shared'
@@ -204,6 +205,7 @@ export function PeakGuessPractice({ onExit, onPlayWithFriend }: PeakGuessPractic
           }}
         >
           <div className="ac-panel ac-modal-panel" style={{ maxWidth: 460, width: '100%', textAlign: 'center', border: '1px solid rgba(56, 189, 248, 0.5)' }}>
+            <ProgressReceipt gameId="peakguess" />
             <div className="ac-badge ac-badge--sandbox" style={{ marginBottom: 'var(--space-2)' }}>
               {t('peakguess.climbComplete', { defaultValue: 'CLIMB COMPLETE' })}
             </div>

@@ -1,3 +1,5 @@
+import { completedMatch } from '../lib/playerProgress'
+import { useProgressReceipt } from '../components/ProgressActivity'
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -320,6 +322,9 @@ function LegacyMatchLoader({
   }, [phase, createModule, submitScore, gameId])
 
   const { refreshUser } = useAuth()
+
+  const progressReceipt = useProgressReceipt(gameId,
+    matchMode.kind !== 'competition' && resolution && completedMatch(resolution) ? resolution.matchId : undefined)
 
   // Can arrive from any non-terminal phase — see the Phase type's comment.
   useEffect(() => {
@@ -986,6 +991,7 @@ function LegacyMatchLoader({
         {phase.kind === 'resolved' && (
           <ResolvedPanel
             resolution={phase.resolution}
+            progressReceipt={progressReceipt}
             rematchState={rematchState}
             matchMode={matchMode}
             gameId={gameId}
@@ -1118,6 +1124,7 @@ function Overlay({ children }: { children: ReactNode }) {
 }
 
 function ResolvedPanel({
+  progressReceipt,
   resolution,
   rematchState,
   matchMode,
@@ -1135,6 +1142,7 @@ function ResolvedPanel({
   onPlayPractice,
   onLeave,
 }: {
+  progressReceipt: ReactNode
   resolution: MatchResolvedPayload
   rematchState: RematchState
   matchMode?: MatchSocketMode
@@ -1250,6 +1258,7 @@ function ResolvedPanel({
         >
           {outcomeBadge.label}
         </div>
+        {progressReceipt}
 
         {gameTitle && (
           <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)', marginBottom: 'var(--space-1)', textTransform: 'uppercase', letterSpacing: '1px' }}>

@@ -1,7 +1,8 @@
 // Read-only brand invariant check: enforces complete Derasarium (derasarium.com)
 // brand identity across tracked files, workspace packages, icons/PNGs, SEO/CSP,
 // and server defaults while keeping historical migrations 0000-0023 untouched.
-import { GAME_MANIFESTS } from "@derasarium/shared";
+import { completedMatch, dailyGame, localDay, progressPrefix, readProgress, recordFinish } from "../packages/client/src/lib/playerProgress";
+import { type MatchResolvedPayload, GAME_MANIFESTS } from "@derasarium/shared";
 import { formatGameDuration, LIBRARY_CATEGORIES, selectLibraryGames } from "../packages/client/src/lib/library";
 import { parseShelf, shelfKey, subscribeShelf, updateShelf } from "../packages/client/src/lib/arcadeShelf";
 import { featuredBracket, type HomeCatalog } from "../packages/client/src/lib/featuredBracket";
@@ -381,6 +382,38 @@ try {
   const unsubscribe = subscribeShelf(player, data => remounted.push(data.recent));
   check("A write before subscription also appears newest first", remounted[0]?.join() === [gameIds[2], gameIds[1]].join());
   unsubscribe();
+
+  const monday = localDay(new Date(2026, 11, 21, 23, 59));
+  check("Local midnight advances the challenge", localDay(new Date(2026, 11, 22)) === monday + 1);
+  check("Calendar days survive clock changes", localDay(new Date(2026, 2, 9)) - localDay(new Date(2026, 2, 8)) === 1);
+  const rotation = GAME_MANIFESTS.filter(game => game.modes.includes("practice"));
+  check("Each practice game gets a day", new Set(rotation.map((_, i) => dailyGame(monday + i).id)).size === rotation.length);
+  const daily = dailyGame(monday).id;
+  storage.set(progressPrefix(player) + daily, "bad");
+  check("Malformed progress is empty", readProgress(player, monday).streak === 0);
+  check("Unknown games ignored", !recordFinish(player, "unknown", monday) && !readProgress(player, monday).streak);
+  check("First non-challenge finish", !!recordFinish(player, dailyGame(monday + 1).id, monday)?.includes("First finish") && !readProgress(player, monday).dailyDone);
+  check("Challenge feedback once", !!recordFinish(player, daily, monday)?.includes("Daily challenge complete") && recordFinish(player, daily, monday) === undefined);
+  check("One active day for multiple games", readProgress(player, monday).week.join() === "true,false,false,false,false,false,false");
+  check("Guest and other accounts isolated", [shelfKey(), shelfKey("other")].every(key => !readProgress(key, monday).streak));
+  check("Tomorrow keeps streak but resets daily", !readProgress(player, monday + 1).dailyDone && readProgress(player, monday + 1).streak === 1);
+  recordFinish(player, dailyGame(monday + 1).id, monday + 1);
+  check("Three distinct days reach goal", !!recordFinish(player, dailyGame(monday + 2).id, monday + 2)?.includes("Weekly goal reached"));
+  for (let i = 3; i < 7; i++) recordFinish(player, dailyGame(monday + i).id, monday + i);
+  const nextWeek = readProgress(player, monday + 7);
+  check("Monday resets goal independently", !nextWeek.week.some(Boolean) && nextWeek.streak === 7);
+  check("Five milestones earned", nextWeek.achievements.filter(a => a.value === a.target).length === 5);
+  check("Missing a day retains best", !readProgress(player, monday + 8).streak && readProgress(player, monday + 8).bestStreak === 7);
+  check("Future finishes excluded", readProgress(player, monday).bestStreak === 1);
+  const match = (outcome: string, reason: string, status = "completed") =>
+    completedMatch({ outcome, you: { reason, status } } as MatchResolvedPayload);
+  check("Completed losses count", match("loss", "collision") && match("win", "resignation"));
+  check("Void and abandoned games excluded", !match("void", "collision") && !match("loss", "collision", "forfeited") &&
+    ["quit", "backgrounded", "disconnect", "resignation", "forfeit"].every(reason => !match("loss", reason)));
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, get() { throw new Error("blocked"); } });
+  recordFinish(shelfKey(), daily, monday);
+  const temporary = readProgress(shelfKey(), monday);
+  check("Blocked storage retains progress in memory", temporary.temporary && temporary.dailyDone && !readProgress(player, monday).dailyDone);
 } finally {
   if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
   else Reflect.deleteProperty(globalThis, "localStorage");

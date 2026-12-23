@@ -1,0 +1,274 @@
+.player-progress {
+  display: grid;
+  grid-template: 'art game streak play details' auto / auto minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block-end: var(--space-5);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.player-progress__art {
+  grid-area: art;
+  width: 5rem;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--color-bg-subtle);
+}
+
+.player-progress__game { grid-area: game; min-width: 0; }
+
+.player-progress__game h2 {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: 600 var(--font-size-xs)/1.25 var(--font-sans);
+}
+
+.player-progress__game p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+  font: 700 var(--font-size-md)/1.2 var(--font-display);
+}
+
+.player-progress__streak,
+.player-progress__complete {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.player-progress__streak {
+  grid-area: streak;
+  padding-inline-end: var(--space-2);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.player-progress__streak svg,
+.player-progress__complete { color: var(--color-primary-hover); }
+.player-progress > .player-progress__complete {
+  grid-area: play;
+  justify-content: center;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.ac-btn.player-progress__play,
+.ac-btn.player-progress__details,
+.ac-btn.player-progress-dialog__close {
+  min-height: 44px;
+  padding-inline: var(--space-3);
+}
+
+.player-progress > .player-progress__play { grid-area: play; }
+.player-progress__details { grid-area: details; }
+
+body:has(.player-progress-dialog[open]) { overflow: hidden; }
+
+.player-progress-dialog {
+  width: min(32rem, calc(100% - var(--space-5)));
+  max-height: 88dvh;
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--color-border-strong) transparent;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.player-progress-dialog::backdrop { background: rgb(0 0 0 / 75%); }
+.player-progress-dialog__content { --progress-gutter: clamp(var(--space-3), 4vw, var(--space-5)); }
+
+.player-progress-dialog__header {
+  position: sticky;
+  inset-block-start: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--progress-gutter);
+  background: var(--color-surface);
+}
+
+.player-progress-dialog__header h2 {
+  margin: 0;
+  font: 700 var(--font-size-xl)/1.15 var(--font-display);
+}
+
+.ac-btn.player-progress-dialog__close { min-width: 44px; padding: var(--space-2); }
+
+.player-progress-dialog__section {
+  margin-inline: var(--progress-gutter);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.player-progress-dialog__section h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font: 700 var(--font-size-md)/1.2 var(--font-display);
+}
+
+.player-progress-dialog__section p {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+}
+
+.player-progress-dialog__daily {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.player-progress-dialog__daily .player-progress__complete { color: var(--color-primary-hover); }
+.player-progress-dialog__daily strong { color: var(--color-text); }
+
+.player-progress-dialog__week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player-progress-dialog__week li {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.player-progress-dialog__day {
+  display: grid;
+  width: 100%;
+  height: 1.75rem;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xs);
+  background: var(--color-bg-subtle);
+}
+
+.player-progress-dialog__week li[data-active='true'] .player-progress-dialog__day {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-subtle);
+  color: var(--color-primary-hover);
+}
+
+.player-progress-dialog__week li[aria-current='date'] { color: var(--color-text); font-weight: 700; }
+.player-progress-dialog__week li[aria-current='date'] .player-progress-dialog__day { border-color: var(--color-text-muted); }
+
+.player-progress-dialog__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.player-progress-dialog__streaks {
+  display: flex;
+  gap: var(--space-5);
+  margin: var(--space-2) 0 0;
+}
+
+.player-progress-dialog__streaks div { display: flex; align-items: baseline; gap: var(--space-2); }
+.player-progress-dialog__streaks dt { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.player-progress-dialog__streaks dd {
+  margin: 0;
+  font: 600 var(--font-size-sm)/1.25 var(--font-mono);
+  white-space: nowrap;
+}
+
+.player-progress-dialog__section h3 svg { color: var(--color-secondary-hover); }
+
+.player-progress-dialog__achievements { margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.player-progress-dialog__achievements li + li {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.player-progress-dialog__achievement {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+.player-progress-dialog__count {
+  color: var(--color-text-secondary);
+  font: 600 var(--font-size-xs)/1.25 var(--font-mono);
+  white-space: nowrap;
+}
+
+.player-progress-dialog__achievements p,
+.player-progress-dialog__note p { font-size: var(--font-size-xs); }
+.player-progress-dialog__achievements .player-progress__complete { font-size: var(--font-size-xs); }
+
+.player-progress-dialog__achievements progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: var(--space-1);
+  margin-top: var(--space-2);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-hover);
+}
+
+.player-progress-dialog__achievements progress::-webkit-progress-bar { background: transparent; }
+.player-progress-dialog__achievements progress::-webkit-progress-value { background: var(--color-primary); }
+.player-progress-dialog__achievements progress::-moz-progress-bar { background: var(--color-primary); }
+
+@media (max-width: 640px) {
+  .player-progress {
+    grid-template:
+      'art game play details' auto
+      'art streak play details' auto / auto minmax(0, 1fr) auto auto;
+    gap: 0 var(--space-2);
+    margin-block-end: var(--space-4);
+    padding: var(--space-2);
+  }
+
+  .player-progress__art { width: 2.5rem; aspect-ratio: 1; }
+  .player-progress__game p { font-size: var(--font-size-base); }
+  .player-progress__streak { padding: 0; font-size: var(--font-size-xs); }
+  .player-progress__streak svg { width: 12px; height: 12px; }
+  .ac-btn.player-progress__details { min-width: 44px; padding: var(--space-2); }
+  .player-progress__details span { display: none; }
+  .player-progress > .player-progress__play,
+  .player-progress > .player-progress__complete { padding-inline: var(--space-2); font-size: var(--font-size-xs); }
+}
+
+@media (max-width: 360px) {
+  .player-progress > .player-progress__play svg { display: none; }
+  .player-progress > .player-progress__complete { padding-inline: var(--space-1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-progress .ac-btn,
+  .player-progress-dialog .ac-btn { transition: none; }
+  .player-progress .ac-btn:active,
+  .player-progress-dialog .ac-btn:active { transform: none; }
+}

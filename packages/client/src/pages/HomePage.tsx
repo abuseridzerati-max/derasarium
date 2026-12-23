@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { getGameManifest } from '@derasarium/shared'
 import { parseShelf, readShelf, subscribeShelf, updateShelf } from '../lib/arcadeShelf'
 import { getLibraryTitle } from '../lib/library'
+import { HomeProgress } from '../components/ProgressActivity'
 import FeaturedBracket from '../components/FeaturedBracket'
 import GameArtwork from '../components/GameArtwork'
 import AuthModal from '../components/AuthModal'
@@ -102,6 +103,7 @@ export default function HomePage({
             </div>
           </div>
         </section>
+        {key && <HomeProgress key={key} identity={key} onPractice={onPractice} disabled={!!loadingGameId} />}
         <TrendingArena
           favorites={shelf.favorites}
           recent={shelf.recent}
