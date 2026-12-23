@@ -2,7 +2,7 @@
 // brand identity across tracked files, workspace packages, icons/PNGs, SEO/CSP,
 // and server defaults while keeping historical migrations 0000-0023 untouched.
 import { completedMatch, dailyGame, localDay, progressPrefix, readProgress, recordFinish } from "../packages/client/src/lib/playerProgress";
-import { type MatchResolvedPayload, GAME_MANIFESTS } from "@derasarium/shared";
+import { type MatchResolvedPayload, POLICY_NAV_ITEMS, GAME_MANIFESTS } from "@derasarium/shared";
 import { formatGameDuration, LIBRARY_CATEGORIES, selectLibraryGames } from "../packages/client/src/lib/library";
 import { parseShelf, shelfKey, subscribeShelf, updateShelf } from "../packages/client/src/lib/arcadeShelf";
 import { featuredBracket, type HomeCatalog } from "../packages/client/src/lib/featuredBracket";
@@ -252,6 +252,16 @@ check(
       indexHtml.includes(`"${name}" content="https://derasarium.com/og-image.png"`) &&
       indexHtml.includes(`"${name}:alt" content="Derasarium`)),
 );
+const nav = readFileSync(path.join(root, "packages/client/src/components/Navbar.tsx"), "utf8");
+check("Brand is the home control with no extra game or guide menu",
+  nav.includes('aria-label="Derasarium Home"') && nav.includes("onNavigateHome()") &&
+  !/GamepadIcon|arena-games|how-it-works|ac-primary-navigation|ac-nav__destinations/.test(nav));
+const explore = POLICY_NAV_ITEMS.filter(item => item.category !== "LEGAL");
+check("How it works leads Explore and support exactly once",
+  explore[0]?.path === "/how-it-works" && explore.filter(item => item.path === "/how-it-works").length === 1);
+const master = JSON.parse(readFileSync(path.join(root, "packages/client/src/components/brand-mark.json"), "utf8")) as Array<{ d: string; fill: string }>;
+check("Favicon contains every facet of the shared mark", master.length > 0 &&
+  master.every(({ d, fill }) => faviconSvg.includes(`<path fill="${fill}" d="${d}"/>`)));
 const svgHexColors = [...faviconSvg.matchAll(/#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})\b/g)].map(
   (m) => `#${m[1]}`,
 );

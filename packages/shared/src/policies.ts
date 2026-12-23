@@ -61,8 +61,8 @@ export type PolicyNavItem = {
 
 export const POLICY_NAV_ITEMS: PolicyNavItem[] = [
   // Product information
-  { id: "ABOUT", titleKey: "policies.nav.about", path: "/about", category: "DERASARIUM" },
   { id: "HOW_IT_WORKS", titleKey: "policies.nav.howItWorks", path: "/how-it-works", category: "DERASARIUM" },
+  { id: "ABOUT", titleKey: "policies.nav.about", path: "/about", category: "DERASARIUM" },
   { id: "GAMES_SKILL", titleKey: "policies.nav.games", path: "/games-and-skill", category: "DERASARIUM" },
   { id: "COMPETITIONS", titleKey: "policies.nav.competitions", path: "/competition-model", category: "DERASARIUM" },
   { id: "ENTRY_PRIZES", titleKey: "policies.nav.entryPrizes", path: "/entry-fees-prizes", category: "DERASARIUM" },

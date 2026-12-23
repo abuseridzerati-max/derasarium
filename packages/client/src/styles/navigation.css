@@ -1,6 +1,6 @@
 .ac-nav .ac-nav__inner {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   justify-content: stretch;
   min-height: var(--navbar-height);
   padding-block: 0;
@@ -28,54 +28,6 @@
   font-size: var(--font-size-lg);
 }
 
-.ac-nav__primary {
-  align-self: stretch;
-  display: flex;
-  align-items: center;
-  padding-inline-start: var(--space-3);
-}
-
-.ac-nav__primary-toggle {
-  display: none;
-}
-
-.ac-nav__destinations {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.ac-nav__destinations a {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 44px;
-  padding-inline: var(--space-3);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.ac-nav__destinations a:hover,
-.ac-nav__primary-toggle:hover,
-.ac-nav__primary-toggle[aria-expanded='true'] {
-  border-color: var(--color-border);
-  background: var(--color-surface-raised);
-  color: var(--color-text);
-}
-
-.ac-nav__destinations a:is(.is-active, [aria-current]) {
-  border-color: var(--color-primary-border);
-  background: var(--color-primary-subtle);
-  color: var(--color-primary-hover);
-}
-
-.ac-nav__destinations a:focus-visible,
-.ac-nav__primary-toggle:focus-visible,
 .site-footer a:focus-visible {
   border-radius: var(--radius-xs);
   outline: 2px solid var(--color-primary-hover);
@@ -185,47 +137,7 @@ footer.site-footer {
 
 @media (max-width: 860px) {
   .ac-nav .ac-nav__inner {
-    grid-template-columns: auto auto minmax(0, 1fr);
-    justify-content: start;
     gap: var(--space-2);
-  }
-
-  .ac-nav__primary {
-    padding-inline-start: 0;
-  }
-
-  .ac-nav__primary-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-    color: var(--color-text-secondary);
-    cursor: pointer;
-  }
-
-  .ac-nav__destinations {
-    position: absolute;
-    inset-block-start: calc(100% + var(--space-1));
-    inset-inline-start: max(var(--container-gutter), var(--safe-left));
-    display: none;
-    flex-direction: column;
-    align-items: stretch;
-    min-width: 12rem;
-    padding: var(--space-2);
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface);
-    box-shadow: var(--shadow-elevate);
-  }
-
-  .ac-nav__destinations[data-expanded='true'] {
-    display: flex;
   }
 
   .ac-nav .ac-nav__right {

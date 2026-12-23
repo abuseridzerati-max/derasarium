@@ -198,7 +198,7 @@
   "policies": {
     "nav": {
       "about": "About Derasarium",
-      "howItWorks": "How It Works",
+      "howItWorks": "How it works",
       "games": "Games & Skill",
       "competitions": "Competitions",
       "entryPrizes": "Entry Fees & Prizes",
@@ -214,8 +214,7 @@
       "legalIndex": "Policies and guides"
     },
     "footer": {
-      "productHeading": "Derasarium",
-      "helpHeading": "Help",
+      "exploreHeading": "Explore and support",
       "legalHeading": "Legal"
     }
   },
@@ -544,8 +543,6 @@
       "step3Title": "Win the Coin Pot",
       "step3Desc": "0% rake — the champion takes 100% of the virtual Coins."
     },
-    "gamesLink": "Games",
-    "learnLink": "How it works",
     "library": "All games",
     "heroFirst": "Play solo.",
     "heroSecond": "Challenge friends.",

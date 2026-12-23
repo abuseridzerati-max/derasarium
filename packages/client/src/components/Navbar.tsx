@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { canViewSandboxGelUi } from '../lib/sandboxVisibility'
@@ -9,9 +9,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   CoinIcon,
-  GamepadIcon,
   LogOutIcon,
-  SupportIcon,
   UserIcon,
   UsersIcon,
   WalletIcon,
@@ -37,28 +35,21 @@ export default function Navbar({
   const { t } = useTranslation()
   const { user, logOut } = useAuth()
   const showSandboxGel = canViewSandboxGelUi(user)
-  const [openMenu, setOpenMenu] = useState<'primary' | 'account' | null>(null)
+  const [accountOpen, setAccountOpen] = useState(false)
   const [authModalMode, setAuthModalMode] = useState<'login' | 'signup' | null>(null)
-  const primaryRef = useRef<HTMLDivElement>(null)
-  const primaryTriggerRef = useRef<HTMLButtonElement>(null)
   const accountRef = useRef<HTMLDivElement>(null)
   const accountTriggerRef = useRef<HTMLButtonElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const accountStart = useRef<'first' | 'last'>('first')
-  const primaryOpen = openMenu === 'primary'
-  const accountOpen = openMenu === 'account'
-  const gamesActive = activePage === 'home' || activePage === 'competitions'
-  const guideActive = globalThis.location?.pathname.replace(/\/+$/, '') === '/how-it-works'
-
   useEffect(() => {
-    if (!openMenu) return
-    const container = openMenu === 'account' ? accountRef.current : primaryRef.current
+    if (!accountOpen) return
+    const container = accountRef.current
     function handleOutside(e: PointerEvent) {
-      if (e.target instanceof Node && !container?.contains(e.target)) setOpenMenu(null)
+      if (e.target instanceof Node && !container?.contains(e.target)) setAccountOpen(false)
     }
     document.addEventListener('pointerdown', handleOutside)
     return () => document.removeEventListener('pointerdown', handleOutside)
-  }, [openMenu])
+  }, [accountOpen])
 
   useEffect(() => {
     if (!accountOpen) return
@@ -72,13 +63,13 @@ export default function Navbar({
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()
         accountStart.current = e.key === 'ArrowUp' ? 'last' : 'first'
-        setOpenMenu('account')
+        setAccountOpen(true)
       }
       return
     }
     if (e.key === 'Tab') {
       accountTriggerRef.current?.focus()
-      setOpenMenu(null)
+      setAccountOpen(false)
       return
     }
     const items = Array.from(
@@ -102,28 +93,21 @@ export default function Navbar({
   }
 
   function handleEscape(e: KeyboardEvent<HTMLElement>) {
-    if (e.key !== 'Escape' || !openMenu) return
+    if (e.key !== 'Escape' || !accountOpen) return
     e.preventDefault()
-    setOpenMenu(null)
-    const trigger = openMenu === 'account' ? accountTriggerRef : primaryTriggerRef
-    trigger.current?.focus()
+    setAccountOpen(false)
+    accountTriggerRef.current?.focus()
   }
 
   function handleBrandClick() {
-    setOpenMenu(null)
+    setAccountOpen(false)
     onNavigateHome()
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     window.scrollTo({ top: 0, behavior: reduceMotion ? 'instant' : 'smooth' })
   }
 
-  function handlePrimaryLink(e: MouseEvent<HTMLAnchorElement>) {
-    if (!primaryOpen || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-    primaryTriggerRef.current?.focus()
-    setOpenMenu(null)
-  }
-
   function runAndClose(action: () => void) {
-    setOpenMenu(null)
+    setAccountOpen(false)
     accountTriggerRef.current?.focus()
     action()
   }
@@ -151,39 +135,6 @@ export default function Navbar({
           </button>
         </div>
 
-        <div
-          className="ac-nav__primary"
-          ref={primaryRef}
-          onBlur={(e) => {
-            if (primaryOpen && !e.currentTarget.contains(e.relatedTarget)) setOpenMenu(null)
-          }}
-        >
-          <button
-            ref={primaryTriggerRef}
-            type="button"
-            className="ac-nav__primary-toggle"
-            aria-label="Browse navigation"
-            aria-expanded={primaryOpen}
-            aria-controls="ac-primary-navigation"
-            onClick={() => setOpenMenu(primaryOpen ? null : 'primary')}
-          >
-            <GamepadIcon size={20} />
-            <ChevronDownIcon size={12} />
-          </button>
-          <div id="ac-primary-navigation" className="ac-nav__destinations" data-expanded={primaryOpen}>
-            <a
-              href="/#arena-games"
-              className={gamesActive ? 'is-active' : undefined}
-              aria-current={activePage === 'home' ? 'location' : undefined}
-              onClick={handlePrimaryLink}
-            >
-              <GamepadIcon size={17} /> {t('home.gamesLink')}
-            </a>
-            <a href="/how-it-works" aria-current={guideActive ? 'page' : undefined} onClick={handlePrimaryLink}>
-              <SupportIcon size={17} /> {t('home.learnLink')}
-            </a>
-          </div>
-        </div>
         <div className="ac-nav__right">
           {user && (
             <button
@@ -218,7 +169,7 @@ export default function Navbar({
               className="ac-nav__account"
               onKeyDown={handleAccountKeyDown}
               onBlur={(e) => {
-                if (accountOpen && !e.currentTarget.contains(e.relatedTarget)) setOpenMenu(null)
+                if (accountOpen && !e.currentTarget.contains(e.relatedTarget)) setAccountOpen(false)
               }}
             >
               <button
@@ -232,7 +183,7 @@ export default function Navbar({
                 aria-controls="ac-account-menu"
                 onClick={() => {
                   accountStart.current = 'first'
-                  setOpenMenu(accountOpen ? null : 'account')
+                  setAccountOpen(!accountOpen)
                 }}
               >
                 <Avatar username={user.username} size={34} />
