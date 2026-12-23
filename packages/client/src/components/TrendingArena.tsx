@@ -4,7 +4,6 @@ import { CLIENT_GAME_PLUGIN_LIST } from '../games/registry'
 import { getLibraryTitle, LIBRARY_CATEGORIES, selectLibraryGames } from '../lib/library'
 import { usePersonalBests } from '../lib/usePersonalBests'
 import { usePlayerRatings } from '../lib/usePlayerRatings'
-import { useLobbyCounts } from '../matchmaking/useLobbyCounts'
 import GameCard from './GameCard'
 import { CloseIcon, SearchIcon } from './icons'
 import '../styles/library.css'
@@ -46,7 +45,6 @@ export default function TrendingArena({
   const { t } = useTranslation()
   const { bests } = usePersonalBests()
   const { ratings } = usePlayerRatings()
-  const { counts } = useLobbyCounts()
   const searchInput = useRef<HTMLInputElement>(null)
   const allGamesButton = useRef<HTMLButtonElement>(null)
 
@@ -165,7 +163,6 @@ export default function TrendingArena({
               certified={manifest.certified}
               personalBest={bests[manifest.id]}
               playerRating={ratings[manifest.id]}
-              waitingCount={counts[manifest.id] ?? 0}
               loading={loadingGameId === manifest.id}
               favorite={favorites.includes(manifest.id)}
               onToggleFavorite={onToggleFavorite ? () => onToggleFavorite(manifest.id) : undefined}

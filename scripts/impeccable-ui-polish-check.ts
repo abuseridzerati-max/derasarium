@@ -241,8 +241,10 @@ const winnersSrc = readUtf8("packages/client/src/components/RecentWinnersFeed.ts
 const compCatalogSrc = readUtf8("packages/client/src/components/CompetitionCatalog.tsx");
 const privateTournSrc = readUtf8("packages/client/src/pages/PrivateTournamentPage.tsx");
 
-const trendingWired =
-  trendingSrc.includes("useLobbyCounts") && trendingSrc.includes("waitingCount={");
+const discoveryHub = readUtf8("packages/client/src/pages/CompetitionsPage.tsx");
+const discoveryWired =
+  !trendingSrc.includes("useLobbyCounts") && !trendingSrc.includes("waitingCount=") &&
+  discoveryHub.includes("useLobbyCounts()") && discoveryHub.includes("freeWaitingCount(entries, gameId, viewerId)");
 check("Every game has a loadable cover and one accessible route without redundant Play or certification badges",
   GAME_MANIFESTS.every(({id, title, genre}) => {
     const html = renderToStaticMarkup(React.createElement(GameCard, {gameId: id, title, engine: genre}));
@@ -269,9 +271,9 @@ const presenceWired =
   supportCss.includes("ac-live-pulse");
 
 check(
-  "[Vitality REQ-3] TrendingArena wires useLobbyCounts, RecentWinnersFeed has honest timestamps without LIVE labels & 45s visibility refresh, tournaments & presence pulse cleanly",
-  trendingWired && winnersLiveWired && catalogLiveWired && presenceWired,
-  JSON.stringify({ trendingWired, winnersLiveWired, catalogLiveWired, presenceWired }),
+  "[Vitality REQ-3] Only selected game hubs display free waiting counts, RecentWinnersFeed has honest timestamps without LIVE labels & 45s visibility refresh, tournaments & presence pulse cleanly",
+  discoveryWired && winnersLiveWired && catalogLiveWired && presenceWired,
+  JSON.stringify({ discoveryWired, winnersLiveWired, catalogLiveWired, presenceWired }),
 );
 
 // =========================================================================

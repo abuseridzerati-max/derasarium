@@ -56,7 +56,7 @@ export type CompetitionWaitingState = {
 
 export type MatchSocketMode =
   | { kind: 'queue'; stake?: number; currency?: 'COINS' }
-  | { kind: 'match'; matchId: string; initialTurnState?: TurnMatchStatePayload | null }
+  | { kind: 'match'; matchId: string; stake: number; initialTurnState?: TurnMatchStatePayload | null }
   | { kind: 'competition'; templateId: string; template?: CompetitionTemplate }
   | { kind: 'sendInvite'; friendUserId: string }
   | { kind: 'acceptInvite'; inviteId: string }
@@ -64,7 +64,7 @@ export type MatchSocketMode =
   | { kind: 'joinGuest'; code: string; expectedStake?: number; rules?: FriendMatchRules }
   | { kind: 'resume' }
 
-export type QueueEndedNotice = {
+export type QueueEndedNotice = { type: 'restoreMatch'; matchId: string } | {
   type: 'queueExpired' | 'queueCancelled' | 'queueError'
   message?: string
 }
@@ -213,6 +213,7 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
       autoConnect: false,
     })
     socketRef.current = socket
+    intentionalDisconnectRef.current = false
 
     function emitModeAction() {
       if (mode.kind === 'queue') {
@@ -412,6 +413,16 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     socket.on('inviteError', onInviteError)
 
     socket.on('matched', (payload) => {
+      if (intentionalDisconnectRef.current || socketRef.current !== socket) return
+      // Server reconnects can restore an existing match of another game or
+      // stake. Resolve those through MatchPage before loading any board.
+      if (mode.kind === 'queue' && !hasMatchRef.current && !resolutionMatchIdRef.current &&
+          (payload.gameId !== gameId || payload.stake !== 0 || payload.currency !== 'COINS')) {
+        intentionalDisconnectRef.current = true
+        setQueueEnded({ type: 'restoreMatch', matchId: payload.matchId })
+        socket.disconnect()
+        return
+      }
       applyMatched(payload, false)
     })
 
@@ -624,6 +635,13 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
 
     socket.on('connect_error', (err) => {
       if (intentionalDisconnectRef.current) return
+      // A failed search must not silently reconnect and enter a queue behind the error screen.
+      if (mode.kind === 'queue' && !hasMatchRef.current && !resolutionMatchIdRef.current) {
+        intentionalDisconnectRef.current = true
+        socket.disconnect()
+        setQueueEnded({ type: 'queueError', message: 'Could not connect to matchmaking. Please try again.' })
+        return
+      }
       setError(err.message || 'Could not connect to matchmaking.')
       setConnectionState('closed')
     })
@@ -632,6 +650,13 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
       if (intentionalDisconnectRef.current || reason === 'io client disconnect') {
         setConnectionState('closed')
         return
+      }
+      if (mode.kind === 'queue' && !hasMatchRef.current && !resolutionMatchIdRef.current) {
+        setQueueEntries([])
+        if (reason === 'io server disconnect') {
+          setQueueEnded({ type: 'queueError', message: 'Search disconnected. Please try again.' })
+          return
+        }
       }
       setConnectionState('reconnecting')
       setWaitingLabel('Connection interrupted, reconnecting…')
@@ -648,12 +673,12 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     // authoritative resume payload cannot be missed.
     void getGuestProof()
       .then((guestTicket) => {
-        if (intentionalDisconnectRef.current) return
+        if (socketRef.current !== socket || intentionalDisconnectRef.current) return
         socket.auth = { ...(socket.auth as Record<string, unknown>), guestTicket, readyAck: true }
         socket.connect()
       })
       .catch(() => {
-        if (intentionalDisconnectRef.current) return
+        if (socketRef.current !== socket || intentionalDisconnectRef.current) return
         setError('Could not establish a guest connection. Please retry.')
         setConnectionState('closed')
       })

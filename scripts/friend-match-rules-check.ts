@@ -520,17 +520,18 @@ async function run(): Promise<void> {
   const notFoundPage = read("packages/client/src/pages/NotFoundPage.tsx");
 
   check(
-    "[Static Guard] CompetitionsPage.tsx renders game-hub-invite-cta + game-hub-practice-cta and removes Find Match & waiting badge",
+    "[Static Guard] Selected casual game offers a separate free opponent search, challenge and practice",
     compPage.includes("game-hub-invite-cta") &&
       compPage.includes("game-hub-practice-cta") &&
-      !compPage.includes("game-hub-find-match-cta") &&
-      !compPage.includes("game-hub-waiting-badge") &&
-      !compPage.includes("useLobbyCounts"),
+      compPage.includes("game-hub-find-match-cta") &&
+      compPage.includes("game-hub-waiting-badge") &&
+      compPage.includes("manifest?.modes.includes('casual')") &&
+      compPage.includes("onClick={() => onFindOpponent(gameId, gameTitle)}"),
   );
 
   check(
     "[Static Guard] HomePage.tsx removes LiveQueueList",
-    !homePage.includes("LiveQueueList"),
+    !homePage.includes("LiveQueueList") && !homePage.includes("onFindOpponent") && !homePage.includes("useLobbyCounts"),
   );
 
   check(

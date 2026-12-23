@@ -13,18 +13,22 @@ import LaunchModal from '../components/LaunchModal'
 import LeaderboardPanel from '../components/LeaderboardPanel'
 import { RatingBadge } from '../components/RatingBadge'
 import RecentWinnersFeed from '../components/RecentWinnersFeed'
-import { ChevronRightIcon, CoinIcon, GamepadIcon, LinkIcon, TrophyIcon } from '../components/icons'
+import { ChevronRightIcon, CoinIcon, GamepadIcon, LinkIcon, SearchIcon, TrophyIcon } from '../components/icons'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch } from '../lib/api'
 import { engineLabel } from '../lib/format'
 import { canViewSandboxGelUi } from '../lib/sandboxVisibility'
 import { usePersonalBests } from '../lib/usePersonalBests'
 import { usePlayerRatings } from '../lib/usePlayerRatings'
+import { freeWaitingCount } from '../matchmaking/lobbyState'
+import { useLobbyCounts } from '../matchmaking/useLobbyCounts'
 import '../components/competition.css'
 import '../components/game-hub.css'
 
 export default function CompetitionsPage({
   gameId,
+  onFindOpponent,
+  loadingGameId,
   onPlayPractice,
   onLaunchGuestInvite,
   onNavigateHome,
@@ -36,6 +40,8 @@ export default function CompetitionsPage({
   onOpenPrivateTournament,
 }: {
   gameId: string
+  onFindOpponent: (id: string, title: string) => void
+  loadingGameId: string | null
   onPlayPractice: (id: string, title: string) => void
   onLaunchGuestInvite: (id: string, title: string, config?: { stake: number; rules: FriendMatchRules }) => void
   onNavigateHome: () => void
@@ -47,7 +53,8 @@ export default function CompetitionsPage({
   onOpenPrivateTournament?: (inviteCode: string) => void
 }) {
   const { t, i18n } = useTranslation()
-  const { user, refreshUser } = useAuth()
+  const { user, loading: authLoading, refreshUser } = useAuth()
+  const { entries, loaded, viewerQueued, viewerId } = useLobbyCounts()
   const { bests } = usePersonalBests()
   const { ratings } = usePlayerRatings()
   const showSandboxGel = canViewSandboxGelUi(user)
@@ -73,6 +80,13 @@ export default function CompetitionsPage({
 
   const manifest = getGameManifest(gameId)
   const gameTitle = manifest?.title ?? getGameTitle(gameId)
+  const hasPublicQueue = manifest?.modes.includes('casual')
+  const queueReady = loaded && !authLoading
+  const waitingCount = hasPublicQueue && queueReady && !viewerQueued ? freeWaitingCount(entries, gameId, viewerId) : null
+  const waitingStatus = waitingCount === null
+    ? t('gameHub.waitingStatusUnavailable', { defaultValue: 'Waiting status unavailable' })
+    : t('lobby.playersWaiting', { count: waitingCount })
+  const launchDisabled = loadingGameId !== null
   const tagColor = manifest ? categoryColors[manifest.genre] : undefined
   const personalBest = bests[gameId]
   const gameRating = ratings[gameId]
@@ -156,11 +170,42 @@ export default function CompetitionsPage({
             <h1 id="game-hub-title">{gameTitle}</h1>
             {manifest?.tagline && <p className="competition-game-hero__tagline">{t(`${manifest.i18nKeyPrefix}.description`, { defaultValue: manifest.tagline })}</p>}
 
-            <div className="competition-game-hero__actions" role="group" aria-label={t('gameHub.quickPlayHeading', { defaultValue: 'Quick Play' })}>
+            <div className="competition-game-hero__actions" role="group" aria-label={t('gameHub.quickPlayHeading', { defaultValue: 'Quick Play' })} aria-busy={launchDisabled}>
+              {hasPublicQueue && (
+                <div className="competition-game-hero__public-queue">
+                  <div className="competition-game-hero__queue-info">
+                    <strong id="game-hub-public-queue-label">
+                      {t('gameHub.publicQueueLabel', { defaultValue: 'Free public 1v1' })}
+                    </strong>
+                    <p
+                      id="game-hub-public-queue-status"
+                      className={`competition-game-hero__queue-status${waitingCount !== null && waitingCount > 0 ? ' is-active' : ''}`}
+                      data-testid="game-hub-waiting-badge"
+                      role="status"
+                    >
+                      {viewerQueued
+                        ? t('gameHub.searchAlreadyOpen', { defaultValue: 'You already have a search open in another tab.' })
+                        : waitingStatus}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="ac-btn ac-btn--neutral competition-game-hero__find-btn"
+                    data-testid="game-hub-find-match-cta"
+                    aria-describedby="game-hub-public-queue-label game-hub-public-queue-status"
+                    disabled={launchDisabled || !queueReady || viewerQueued}
+                    onClick={() => onFindOpponent(gameId, gameTitle)}
+                  >
+                    <SearchIcon size={16} />
+                    <span>{t('gameHub.findOpponentCta', { defaultValue: 'Find opponent' })}</span>
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 className="ac-btn ac-btn--primary competition-game-hero__primary-btn"
                 data-testid="game-hub-invite-cta"
+                disabled={launchDisabled}
                 onClick={() => setShowFriendModal(true)}
               >
                 <LinkIcon size={15} />
@@ -171,6 +216,7 @@ export default function CompetitionsPage({
                 type="button"
                 className="ac-btn ac-btn--neutral competition-game-hero__primary-btn"
                 data-testid="game-hub-practice-cta"
+                disabled={launchDisabled}
                 onClick={() => onPlayPractice(gameId, gameTitle)}
               >
                 <GamepadIcon size={15} />

@@ -145,6 +145,7 @@ export default function MatchPage({
         matchMode={{
           kind: 'match',
           matchId: match.matchId,
+          stake: match.stake,
           initialTurnState: match.turnMatchState,
         }}
         onMatched={handleDirectMatched}

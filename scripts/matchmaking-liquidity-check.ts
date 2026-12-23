@@ -27,6 +27,9 @@ import {
   buildLobbyCountSummaryItems,
   createQueueTimeoutState,
   formatElapsedClock,
+  freeWaitingCount,
+  guestDisplayId,
+  freeAlternatives,
   pickSwitchLobbyStake,
   reduceQueueTimeoutState,
   selectPopulatedAlternatives,
@@ -79,6 +82,8 @@ async function run(): Promise<void> {
     configureQueueForTests,
     enqueue,
     getLobbyCountsSnapshot,
+    getPublicQueueState,
+    handleJoinQueue,
     handleCancelQueue,
     handleExtendQueue,
     removeFromQueue,
@@ -103,6 +108,29 @@ async function run(): Promise<void> {
       emptySnap.updatedAt === 1_700_000_000_000,
     `keys=${Object.keys(emptySnap.counts).length}, total=${emptySnap.totalWaiting}`,
   );
+
+  // Simultaneous clicks can both see an empty lobby. Only the first socket owns the search.
+  for (const guest of [true, false]) {
+    const label = guest ? "guest" : "account";
+    const first = makeMockSocket(label, "Player", guest);
+    const second = makeMockSocket(label, "Player", guest);
+    Object.assign(second.socket, { id: "other_" + label });
+    const request = { gameId: "neon-snake", currency: "COINS" as const, stake: 0 };
+    await Promise.all([handleJoinQueue(first.socket, request), handleJoinQueue(second.socket, request)]);
+    const active = getPublicQueueState();
+    check(label + " concurrent search keeps first owner and rejects duplicate",
+      active.length === 1 && active[0].socketId === first.socket.id &&
+      second.events.some(e => e.event === "queueError"));
+    check(label + " non-owner cannot cancel the active search",
+      !handleCancelQueue(second.socket) && getPublicQueueState()[0]?.socketId === first.socket.id);
+    check(label + " owner can cancel", handleCancelQueue(first.socket) && getPublicQueueState().length === 0);
+    await handleJoinQueue(second.socket, request);
+    removeFromQueue(first.socket);
+    check(label + " late cancel from former owner preserves replacement",
+      !handleCancelQueue(first.socket) && getPublicQueueState()[0]?.socketId === second.socket.id);
+    removeFromQueue(second.socket);
+    clearAllSeeks();
+  }
 
   let changeNotifications = 0;
   setOnQueueChange(() => {
@@ -366,6 +394,18 @@ async function run(): Promise<void> {
     { socketId: "s3", userId: "u3", username: "c", gameId: "blitz-chess", currency: "COINS", stake: 0, queuedAt: 3 },
     { socketId: "s4", userId: "u4", username: "d", gameId: "blitz-chess", currency: "COINS", stake: 50, queuedAt: 4 },
   ];
+  const guestId = "guest_00000000-0000-0000-0000-000000000001";
+  const displayProof = "test." + Buffer.from(JSON.stringify({ sub: guestId, purpose: "guest" })).toString("base64url") + ".test";
+  const guestEntry = { ...sampleEntries[2], userId: guestId };
+  check("Shared guest browser excludes its own free search", guestDisplayId(displayProof) === guestId &&
+    freeWaitingCount([guestEntry], "blitz-chess", guestDisplayId(displayProof)) === 0);
+  check("Independent guest can see another guest's search", freeWaitingCount([guestEntry], "blitz-chess", "other") === 1);
+  check("Invalid guest display hint ignored", !guestDisplayId(null) && !guestDisplayId("bad.ticket"));
+  check("Discovery excludes Coins stakes and unrelated games", freeWaitingCount(sampleEntries, "stack-tower") === 0 && freeWaitingCount(sampleEntries, "blitz-chess") === 1);
+  check("Discovery excludes the viewer and duplicate entries", freeWaitingCount(sampleEntries, "blitz-chess", "u3") === 0 && freeWaitingCount([...sampleEntries, sampleEntries[2]], "blitz-chess") === 1);
+  check("Timeout shows only other free games", freeAlternatives(sampleEntries, "stack-tower").map(a => a.gameId).join() === "blitz-chess" && freeAlternatives(sampleEntries, "blitz-chess").length === 0);
+  check("No alternative for own queue or unknown games", freeAlternatives([...sampleEntries, { ...sampleEntries[2], gameId: "removed" }], "stack-tower", "u3").length === 0);
+
   check(
     "pickSwitchLobbyStake prefers Free Play, picks lowest affordable stake for signed-in users, and strictly returns 0 for guests",
     pickSwitchLobbyStake(sampleEntries, "blitz-chess", { isGuest: false, availableCoins: 500 }) === 0 &&
@@ -410,6 +450,36 @@ async function run(): Promise<void> {
       matchLoaderSrc.includes("FINAL_REVEAL_HOLD_MS") &&
       matchLoaderSrc.includes("refreshUser()"),
   );
+
+  const matchHook = read("packages/client/src/matchmaking/useMatchSocket.ts");
+  check("Only the current socket can connect after asynchronous guest proof and effect restart",
+    matchHook.includes("intentionalDisconnectRef.current = false") &&
+    matchHook.includes("socketRef.current !== socket || intentionalDisconnectRef.current") &&
+    matchHook.indexOf("socketRef.current !== socket") < matchHook.indexOf("socket.connect()"));
+
+  const lobbyHook = read("packages/client/src/matchmaking/useLobbyCounts.ts");
+  const invites = read("packages/client/src/invites/InviteProvider.tsx");
+  check("Game discovery shares the friend invitation connection", !lobbyHook.includes("io(API_URL") &&
+    invites.includes("observeLobby(socket)") && invites.includes("socket.on('inviteReceived'") &&
+    compPageSrc.includes("viewerQueued"));
+  check("Restored matches route through lookup before ready acknowledgement", matchHook.includes("payload.stake !== 0") &&
+    matchHook.includes("payload.gameId !== gameId") && matchHook.includes("payload.currency !== 'COINS'") &&
+    matchHook.indexOf("setQueueEnded({ type: 'restoreMatch'") > 0 &&
+    matchHook.indexOf("setQueueEnded({ type: 'restoreMatch'") < matchHook.indexOf("applyMatched(payload, false)"));
+  const matchPage = read("packages/client/src/pages/MatchPage.tsx");
+  check("Recovered matches preserve the lookup stake through reconnect and exit confirmation",
+    matchPage.includes("stake: match.stake,") &&
+    matchLoaderSrc.includes("const fallbackStake = matchMode.kind === 'match'") &&
+    matchLoaderSrc.includes("stakeMinor: activeMatch?.stake ?? fallbackStake ?? 0") &&
+    matchLoaderSrc.includes("isActive: restoringMatch || activeMatch !== null"));
+
+  const appSrc = read("packages/client/src/App.tsx");
+  check("Public launch and timeout switches always use free Coins matchmaking",
+    appSrc.includes("onFindOpponent={handleFindOpponent}") &&
+    appSrc.includes("{ kind: 'queue', stake: 0, currency: 'COINS' }") &&
+    matchLoaderSrc.includes("freeAlternatives(queueEntries, gameId, user?.id)") &&
+    !matchLoaderSrc.includes("pickSwitchLobbyStake") &&
+    matchLoaderSrc.includes("onSwitchLobby(alt.gameId, alt.title)"));
 
   const forbiddenPurple = /(#7c3aed|#6d28d9|#8b5cf6|rgba\(\s*124\s*,\s*58\s*,\s*237)/i;
   const touchedUiSources = [liveQueueSrc, gameCardSrc, compPageSrc, launchModalSrc, matchLoaderSrc, gameLoaderSrc];

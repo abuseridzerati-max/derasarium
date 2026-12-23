@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import {
   GAME_MANIFESTS,
   type ClientToServerEvents,
-  type LobbyCountsPayload,
   type QueueStateEntry,
   type QueueStateUpdatePayload,
   type ServerToClientEvents,
 } from '@derasarium/shared'
-import { io, type Socket } from 'socket.io-client'
-import { API_URL } from '../lib/api'
+import type { Socket } from 'socket.io-client'
+import { useAuth } from '../auth/AuthContext'
+import { getCachedGuestProof } from '../lib/guestId'
+import { guestDisplayId } from './lobbyState'
 
 export interface LobbyCountsStoreState {
   counts: Record<string, number>
@@ -57,7 +58,6 @@ let state: LobbyCountsStoreState = {
 }
 
 const listeners = new Set<(next: LobbyCountsStoreState) => void>()
-let sharedSocket: Socket<ServerToClientEvents, ClientToServerEvents> | null = null
 
 function publish(next: LobbyCountsStoreState) {
   state = next
@@ -66,26 +66,10 @@ function publish(next: LobbyCountsStoreState) {
   }
 }
 
-function applyCountsPayload(payload: LobbyCountsPayload) {
-  if (typeof payload.updatedAt === 'number' && payload.updatedAt < state.updatedAt) {
-    return
-  }
-  const counts = normalizeCounts(payload.counts)
-  const totalWaiting =
-    typeof payload.totalWaiting === 'number' && Number.isFinite(payload.totalWaiting)
-      ? Math.max(0, Math.floor(payload.totalWaiting))
-      : Object.values(counts).reduce((sum, n) => sum + n, 0)
-  publish({
-    ...state,
-    counts,
-    totalWaiting,
-    updatedAt: typeof payload.updatedAt === 'number' ? payload.updatedAt : Date.now(),
-    loaded: true,
-  })
-}
-
 function applyQueueUpdatePayload(payload: QueueStateUpdatePayload) {
-  const entries = Array.isArray(payload.entries) ? payload.entries : []
+  if (typeof payload.updatedAt === 'number' && payload.updatedAt < state.updatedAt) return
+  if (!Array.isArray(payload.entries)) return clearLobbySnapshot()
+  const entries = payload.entries
   const derived = payload.counts
     ? {
         counts: normalizeCounts(payload.counts),
@@ -108,47 +92,29 @@ function clearLobbySnapshot() {
   publish({ counts: createZeroCounts(), entries: [], totalWaiting: 0, updatedAt: 0, loaded: false })
 }
 
-function startSharedConnection() {
-  if (!sharedSocket) {
-    const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(API_URL, {
-      withCredentials: true,
-    })
-    // The server emits a fresh snapshot on every connection, including reconnects.
-    socket.on('disconnect', clearLobbySnapshot)
-    socket.on('lobby:counts', applyCountsPayload)
-    socket.on('queueStateUpdate', applyQueueUpdatePayload)
-    sharedSocket = socket
-  }
-}
-
-function stopSharedConnection() {
-  if (sharedSocket) {
-    sharedSocket.off('disconnect', clearLobbySnapshot)
+// Only the presence owner opens a socket. A second signed-in socket would
+// take over delivery of friend invitations and active match reconnects.
+export function observeLobby(socket: Socket<ServerToClientEvents, ClientToServerEvents>) {
+  socket.on('disconnect', clearLobbySnapshot)
+  socket.on('queueStateUpdate', applyQueueUpdatePayload)
+  return () => {
+    socket.off('disconnect', clearLobbySnapshot)
+    socket.off('queueStateUpdate', applyQueueUpdatePayload)
     clearLobbySnapshot()
-    sharedSocket.off('lobby:counts', applyCountsPayload)
-    sharedSocket.off('queueStateUpdate', applyQueueUpdatePayload)
-    sharedSocket.disconnect()
-    sharedSocket = null
   }
 }
 
-export function useLobbyCounts(): LobbyCountsStoreState {
-  const [snapshot, setSnapshot] = useState<LobbyCountsStoreState>(state)
+function subscribe(notify: () => void) {
+  listeners.add(notify)
+  return () => { listeners.delete(notify) }
+}
 
-  useEffect(() => {
-    const wasEmpty = listeners.size === 0
-    listeners.add(setSnapshot)
-    setSnapshot(state)
-    if (wasEmpty) {
-      startSharedConnection()
-    }
-    return () => {
-      listeners.delete(setSnapshot)
-      if (listeners.size === 0) {
-        stopSharedConnection()
-      }
-    }
-  }, [])
+function getSnapshot() { return state }
 
-  return snapshot
+export function useLobbyCounts() {
+  const { user, loading } = useAuth()
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  const viewerId = user?.id ?? guestDisplayId(getCachedGuestProof())
+  const viewerQueued = Boolean(viewerId && snapshot.entries.some(entry => entry.userId === viewerId))
+  return { ...snapshot, loaded: !loading && snapshot.loaded, viewerId, viewerQueued }
 }

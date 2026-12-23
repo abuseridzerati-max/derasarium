@@ -395,6 +395,7 @@ function AppShell() {
     try {
       const mod = await plugin.loadModule()
       if (request !== launch.current) return
+      if (matchMode?.kind === 'queue' && getViewFromPath(window.location.pathname) !== 'game-competitions:' + id) return
       if (mode === 'practice') setPlayed(id)
       setActiveGame({ id, title, factory: mod.default, mode, matchMode })
     } catch {
@@ -482,10 +483,11 @@ function AppShell() {
     return loadGame(id, title, 'practice')
   }
 
-  function handleFindOpponent(id: string, title: string, stake?: number, currency?: 'COINS') {
+  function handleFindOpponent(id: string, title: string) {
+    if (!getClientGamePlugin(id)?.manifest.modes.includes('casual')) return
     setQueueNotice(null)
     // Do NOT write derasarium_active_match while queued; persisted only on `matched`.
-    return loadGame(id, title, 'match', { kind: 'queue', stake, currency })
+    return loadGame(id, title, 'match', { kind: 'queue', stake: 0, currency: 'COINS' })
   }
 
   function handleOpenFriendSetup(id: string, title: string) {
@@ -545,6 +547,13 @@ function AppShell() {
   }, [])
 
   const handleQueueEnded = useCallback((event: QueueEndedNotice) => {
+    if (event.type === 'restoreMatch') {
+      setActiveGame(null)
+      setQueueNotice(null)
+      window.history.pushState(null, '', buildGameMatchPath(event.matchId))
+      setViewState(`game:${event.matchId}`)
+      return
+    }
     const resolution = reduceQueueEvent(event, typeof sessionStorage !== 'undefined' ? sessionStorage : null)
     setActiveGame(null)
     setQueueNotice(resolution.message)
@@ -561,6 +570,7 @@ function AppShell() {
 
   return (
     <InviteProvider
+      gameSelected={!activeGame && view.startsWith('game-competitions:')}
       onAcceptInvite={handleAcceptInvite}
       enabled={!restoringActiveMatch && !view.startsWith('game:') && (!activeGame || activeGame.mode === 'practice')}
     >
@@ -619,12 +629,11 @@ function AppShell() {
           onMatched={activeGame.matchMode?.kind === 'competition' ? undefined : handleMatchStarted}
           onQueueEnded={activeGame.matchMode?.kind === 'queue' ? handleQueueEnded : undefined}
           onMatchResolved={clearActiveMatch}
-          onSwitchLobby={(targetGameId, targetTitle, stake) => {
+          onSwitchLobby={(targetGameId, targetTitle) => {
             clearActiveMatch()
             setActiveGame(null)
-            window.setTimeout(() => {
-              void handleFindOpponent(targetGameId, targetTitle, stake, 'COINS')
-            }, 80)
+            navigateToGameCompetitions(targetGameId)
+            void handleFindOpponent(targetGameId, targetTitle)
           }}
           onCreateInviteLink={(targetGameId, targetTitle) => {
             clearActiveMatch()
@@ -689,6 +698,8 @@ function AppShell() {
         />
       ) : view.startsWith('game-competitions:') ? (
         <CompetitionsPage
+          onFindOpponent={handleFindOpponent}
+          loadingGameId={loadingGameId}
           gameId={view.slice('game-competitions:'.length)}
           onPlayPractice={handlePlayGame}
           onLaunchGuestInvite={handleLaunchGuestInvite}

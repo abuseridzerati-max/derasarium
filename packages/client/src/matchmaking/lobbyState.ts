@@ -2,6 +2,34 @@ import { GAME_MANIFESTS, LOBBY_QUEUE_TIMEOUT_MS, type QueueStateEntry } from "@d
 
 export const QUEUE_TIMEOUT_MS = LOBBY_QUEUE_TIMEOUT_MS;
 
+// Display hint only. The server verifies the original proof for all match actions.
+export function guestDisplayId(proof: string | null): string | undefined {
+  if (!proof) return;
+  try {
+    const body = proof.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const { purpose, sub } = JSON.parse(atob(body));
+    if (purpose === "guest" && typeof sub === "string" && /^guest_[a-f0-9-]{36}$/.test(sub)) return sub;
+  } catch { /* No usable guest identity in this browser. */ }
+  return undefined;
+}
+
+const casualGames = new Set<string>(GAME_MANIFESTS.filter(game => game.modes.includes("casual")).map(game => game.id));
+
+export function freeWaitingCount(entries: readonly QueueStateEntry[], gameId: string, viewerId?: string): number {
+  if (!casualGames.has(gameId)) return 0;
+  const players = new Set<string>();
+  for (const entry of entries) {
+    if (entry.gameId === gameId && entry.currency === "COINS" && entry.stake === 0 &&
+        entry.userId && entry.userId !== viewerId) players.add(entry.userId);
+  }
+  return players.size;
+}
+
+export function freeAlternatives(entries: readonly QueueStateEntry[], currentGameId: string, viewerId?: string) {
+  const counts = Object.fromEntries(Array.from(casualGames, id => [id, freeWaitingCount(entries, id, viewerId)]));
+  return selectPopulatedAlternatives(counts, currentGameId);
+}
+
 export interface LobbyCountSummaryItem {
   gameId: string;
   title: string;

@@ -241,6 +241,13 @@ export function enqueue(
   }
 
   const entries = queues.get(key) ?? [];
+  // Two tabs can act on the same empty snapshot. Keep the first live owner
+  // and its FIFO position. A retry from that same socket is idempotent.
+  const owner = entries.find((entry) => entry.userId === userId);
+  if (owner?.socket.connected) {
+    if (owner.socket !== socket) throw new QueueSeekConflictError();
+    return;
+  }
   const withoutStale = entries.filter((e) => e.userId !== userId);
   const entry: QueueEntry = {
     socket,
@@ -314,7 +321,7 @@ export function requeueEntryAtFront(gameId: string, entry: QueueEntry): boolean 
   return true;
 }
 
-export function removeFromQueue(socket: MatchmakingSocket): void {
+export function removeFromQueue(socket: MatchmakingSocket): boolean {
   let changed = false;
   for (const [key, entries] of queues) {
     const removed = entries.filter((e) => e.socket === socket);
@@ -329,30 +336,13 @@ export function removeFromQueue(socket: MatchmakingSocket): void {
       changed = true;
     }
   }
-  if (changed) {
-    notifyQueueChange();
-  }
-}
-
-export function cancelSeekForUser(userId: string): boolean {
-  const key = userToQueueKey.get(userId);
-  clearSeekTimer(userId);
-  if (!key) return false;
-  userToQueueKey.delete(userId);
-
-  const entries = queues.get(key);
-  if (!entries) return false;
-  const next = entries.filter((e) => e.userId !== userId);
-  if (next.length === entries.length) return false;
-
-  if (next.length) queues.set(key, next);
-  else queues.delete(key);
-  notifyQueueChange();
-  return true;
+  if (changed) notifyQueueChange();
+  return changed;
 }
 
 export function handleCancelQueue(socket: MatchmakingSocket): boolean {
-  const removed = cancelSeekForUser(socket.data.userId);
+  // A delayed cancel must never clear a newer search belonging to another tab.
+  const removed = removeFromQueue(socket);
   if (removed && socket.connected) {
     socket.emit("queueCancelled");
   }

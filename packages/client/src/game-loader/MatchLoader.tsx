@@ -37,9 +37,8 @@ import {
   QUEUE_TIMEOUT_MS,
   createQueueTimeoutState,
   formatElapsedClock,
-  pickSwitchLobbyStake,
+  freeAlternatives,
   reduceQueueTimeoutState,
-  selectPopulatedAlternatives,
   type QueueTimeoutState,
 } from '../matchmaking/lobbyState'
 import { apiFetch } from '../lib/api'
@@ -68,7 +67,7 @@ type MatchLoaderProps = {
   onMatchResolved?: () => void
   onFindNewOpponent?: () => void
   onPlayPractice?: () => void
-  onSwitchLobby?: (targetGameId: string, targetGameTitle: string, stake: number) => void
+  onSwitchLobby?: (targetGameId: string, targetGameTitle: string) => void
   onCreateInviteLink?: (targetGameId: string, targetGameTitle: string) => void
 }
 
@@ -140,7 +139,6 @@ function LegacyMatchLoader({
     waitingLabel,
     guestLinkCode,
     guestLinkMeta,
-    lobbyCounts,
     queueEntries,
     rematchState,
     rematchStartedInfo,
@@ -392,20 +390,17 @@ function LegacyMatchLoader({
     onExit()
   }, [disconnect, onExit])
 
-  const activeStakeMinor =
-    phase.kind === 'playing' || phase.kind === 'countdown' || phase.kind === 'awaiting-opponent'
-      ? (phase.match.stake ??
-          (matchMode.kind === 'queue' || matchMode.kind === 'createGuest'
-            ? matchMode.stake
-            : matchMode.kind === 'joinGuest'
-              ? matchMode.expectedStake
-              : 0) ??
-          0)
-      : 0
-
+  // Direct lookup already established an active match. Reconnect packets
+  // omit the stake, including while the socket is restoring the board.
+  const restoringMatch = matchMode.kind === 'match' && phase.kind === 'queued'
+  const activeMatch = phase.kind === 'playing' || phase.kind === 'countdown' || phase.kind === 'awaiting-opponent'
+    ? phase.match : null
+  const fallbackStake = matchMode.kind === 'match' || matchMode.kind === 'queue' || matchMode.kind === 'createGuest'
+    ? matchMode.stake
+    : matchMode.kind === 'joinGuest' ? matchMode.expectedStake : 0
   const needsExitConfirm = requiresExitConfirmation({
-    isActive: phase.kind === 'playing' || phase.kind === 'countdown' || phase.kind === 'awaiting-opponent',
-    stakeMinor: activeStakeMinor,
+    isActive: restoringMatch || activeMatch !== null,
+    stakeMinor: activeMatch?.stake ?? fallbackStake ?? 0,
   })
 
   useEffect(() => {
@@ -588,7 +583,7 @@ function LegacyMatchLoader({
 
         {phase.kind === 'queued' && (
           <Overlay>
-            <div className="ac-panel ac-modal-panel" style={{ textAlign: 'center', width: '100%', maxWidth: 440, padding: 'var(--space-6)' }}>
+            <div className="ac-panel ac-modal-panel" style={{ textAlign: 'center', width: '100%', maxWidth: 440, padding: 'var(--space-6)', maxHeight: '90dvh', overflowY: 'auto' }}>
               {matchMode.kind === 'competition' ? (
                 <>
                   <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 'var(--space-2)' }}>
@@ -755,7 +750,7 @@ function LegacyMatchLoader({
                     Cancel
                   </button>
                 </>
-              ) : matchMode.kind === 'queue' && queueTimeout.status === 'timed-out' ? (
+              ) : matchMode.kind === 'queue' && connectionState === 'queued' && queueTimeout.status === 'timed-out' ? (
                 <div className="ac-queue-timeout" data-testid="queue-timeout-panel">
                   <div className="ac-queue-timeout__head">
                     <h2 style={{ margin: 0, fontSize: 'var(--font-size-lg)' }}>
@@ -773,7 +768,7 @@ function LegacyMatchLoader({
                   </p>
 
                   {(() => {
-                    const populated = selectPopulatedAlternatives(lobbyCounts, gameId, 4)
+                    const populated = freeAlternatives(queueEntries, gameId, user?.id)
                     return (
                       <div className="ac-queue-timeout__lobbies">
                         <span className="ac-queue-timeout__lobbies-title">
@@ -795,13 +790,9 @@ function LegacyMatchLoader({
                                   className="ac-btn ac-btn--secondary ac-btn--sm"
                                   data-testid={`switch-lobby-${alt.gameId}`}
                                   onClick={() => {
-                                    const stake = pickSwitchLobbyStake(queueEntries, alt.gameId, {
-                                      isGuest: !user,
-                                      availableCoins: user?.balances.coins ?? 0,
-                                    })
                                     destroyModule()
                                     disconnect()
-                                    onSwitchLobby(alt.gameId, alt.title, stake)
+                                    onSwitchLobby(alt.gameId, alt.title)
                                   }}
                                 >
                                   {t('queueTimeout.switchLobby', { defaultValue: 'Switch to active lobby' })}
@@ -869,18 +860,17 @@ function LegacyMatchLoader({
                   )}
                   <h2 style={{ margin: '0 0 var(--space-2)' }}>
                     {matchMode.kind === 'queue'
-                      ? 'Finding an opponent...'
-                      : matchMode.kind === 'resume'
+                      ? connectionState === 'queued' ? 'Finding an opponent…' : connectionState === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'
+                      : matchMode.kind === 'resume' || restoringMatch
                       ? 'Restoring match...'
                       : matchMode.kind === 'joinGuest'
                       ? 'Joining guest match...'
                       : 'Friend invite'}
                   </h2>
                   <p className="ac-text-muted" style={{ margin: '0 0 var(--space-5)' }}>
-                    {waitingLabel ??
-                      (matchMode.kind === 'queue'
-                        ? `Waiting for another ${gameTitle} player`
-                        : matchMode.kind === 'resume'
+                    {matchMode.kind === 'queue'
+                      ? gameTitle + ' · Free public 1v1'
+                      : waitingLabel ?? (matchMode.kind === 'resume' || restoringMatch
                         ? 'Reconnecting to your active match…'
                         : matchMode.kind === 'joinGuest'
                         ? 'Connecting to host…'
@@ -902,8 +892,8 @@ function LegacyMatchLoader({
                         <span>{t('queueTimeout.createInviteLink', { defaultValue: 'Create Friend Invite Link' })}</span>
                       </button>
                     )}
-                    <button type="button" className="ac-btn ac-btn--ghost" onClick={handleLeave}>
-                      Cancel
+                    <button type="button" className="ac-btn ac-btn--ghost" onClick={handleExitClick}>
+                      {confirmExit ? t('game.confirmExit', { defaultValue: 'Confirm Exit?' }) : 'Cancel'}
                     </button>
                   </div>
                 </>
