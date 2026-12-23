@@ -4,6 +4,7 @@ import { getGameTitle, type GameModuleFactory, type MatchLookupResponse } from '
 import MatchLoader from '../game-loader/MatchLoader'
 import { getClientGamePlugin } from '../games/registry'
 import { API_URL } from '../lib/api'
+import { trackActivity } from '../lib/activity'
 import { getCachedGuestProof } from '../lib/guestId'
 import {
   buildGameMatchPath,
@@ -92,7 +93,10 @@ export default function MatchPage({
             })
             return
           }
-          const mod = await plugin.loadModule()
+          const mod = await plugin.loadModule().catch((error: unknown) => {
+            if (!signal.aborted) trackActivity('load_failure', next.match.gameId)
+            throw error
+          })
           if (signal.aborted) return
           const title = getGameTitle(next.match.gameId)
           onActiveMatchLoaded({ gameId: next.match.gameId, title, matchId: next.match.matchId })

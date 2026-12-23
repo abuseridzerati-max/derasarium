@@ -18,7 +18,7 @@ function check(label: string, pass: boolean, detail?: string) {
 console.log("request-logging-audit-check");
 
 async function main() {
-  const { redactSensitiveData } = await import("../packages/server/src/utils/safeLogger.ts");
+  const { redactSensitiveData, requestLoggerMiddleware, logger } = await import("../packages/server/src/utils/safeLogger.ts");
 
   // ---------------------------------------------------------------------------
   // Test 1: Sensitive Credential Redaction (Passwords, Tokens, Keys)
@@ -71,10 +71,28 @@ async function main() {
   // ---------------------------------------------------------------------------
   console.log("\nTest 3: Sensitive Route Body Omission");
 
-  const authPaths = ["/api/auth/login", "/api/auth/signup", "/api/admin/login"];
-  const isAllOmitted = authPaths.every((p) => p.startsWith("/api/auth/login") || p.startsWith("/api/auth/signup") || p.startsWith("/api/admin/login"));
-
-  check("Sensitive authentication endpoints omit full request body logging", isAllOmitted);
+  const messages: string[] = [];
+  const original = logger.warn;
+  try {
+    logger.warn = (...args) => { messages.push(JSON.stringify(args)); };
+    for (const [path, route] of [
+      ['/api/auth/login', '/login'],
+      ['/api/competitions/private/privateValue', '/private/:code'],
+      ['/api/privateValue', undefined],
+    ] as const) {
+      const req = { path, method: 'POST', route: route && { path: route }, ip: '192.0.2.100',
+        body: { password: 'privateValue' }, query: { code: 'privateValue' } };
+      const res = { statusCode: 400, on: (_: string, callback: () => void) => callback() };
+      requestLoggerMiddleware(req as Parameters<typeof requestLoggerMiddleware>[0],
+        res as unknown as Parameters<typeof requestLoggerMiddleware>[1], () => {});
+    }
+  } finally {
+    logger.warn = original;
+  }
+  check("Sensitive authentication endpoints omit full request body logging", messages[0].includes("SENSITIVE_PATH_BODY_OMITTED"));
+  check("Log only registered route patterns and omit raw IP and request data", messages.length === 3 &&
+    messages[1].includes('/private/:code') && messages[2].includes('[unmatched]') &&
+    !messages.some(line => /privateValue|192\.0\.2\.100/.test(line)));
 
   if (failures > 0) {
     console.log(`\n${failures} failure(s)`);

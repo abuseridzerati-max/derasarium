@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { useTranslation } from 'react-i18next'
 import { getGameManifest } from '@derasarium/shared'
@@ -28,6 +28,8 @@ type HomePageProps = {
   initialAuthModalMode?: 'login' | 'signup'
 }
 
+const EMPTY_SHELF = parseShelf(null)
+
 export default function HomePage({
   currentShelf: key,
   onOpenCompetitions,
@@ -42,8 +44,8 @@ export default function HomePage({
 }: HomePageProps) {
   const { t } = useTranslation()
   const { user } = useAuth()
-  const [saved, setSaved] = useState(() => ({ key, data: key ? readShelf(key) : parseShelf(null) }))
-  const shelf = saved.key === key ? saved.data : parseShelf(null)
+  const [saved, setSaved] = useState(() => ({ key, data: key ? readShelf(key) : EMPTY_SHELF }))
+  const shelf = saved.key === key ? saved.data : key ? readShelf(key) : EMPTY_SHELF
   const lastGame = getGameManifest(shelf.recent[0])
   useEffect(() => {
     if (!key) return
@@ -54,6 +56,10 @@ export default function HomePage({
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [authModalMode, setAuthModalMode] = useState<'login' | 'signup' | null>(initialAuthModalMode ?? null)
+  const clearSearch = useCallback(() => setSearchQuery(''), [])
+  const toggleFavorite = useCallback((id: string) => {
+    if (key) updateShelf(key, 'favorite', id)
+  }, [key])
 
   useEffect(() => {
     if (user) setAuthModalMode(null)
@@ -73,8 +79,16 @@ export default function HomePage({
       />
       <main className="ac-main arcade-home">
         <section className={lastGame ? 'arcade-hero arcade-hero--return' : 'arcade-hero'} aria-labelledby="arcade-title">
-          {lastGame ? <GameArtwork gameId={lastGame.id} /> : (
-            <img src="/covers/rivals.webp" fetchPriority="high" alt="" width={2098} height={749} />
+          {lastGame ? <GameArtwork gameId={lastGame.id} fetchPriority="high" /> : (
+            <img
+              src="/covers/rivals.webp"
+              srcSet="/covers/rivals-640.webp 640w, /covers/rivals-1280.webp 1280w, /covers/rivals.webp 2098w"
+              sizes="(min-width: 1280px) 1216px, calc(100vw - clamp(32px, 6vw, 64px))"
+              fetchPriority="high"
+              alt=""
+              width={2098}
+              height={749}
+            />
           )}
           <div className="arcade-hero__copy">
             {lastGame ? (
@@ -103,11 +117,13 @@ export default function HomePage({
             </div>
           </div>
         </section>
-        {key && <HomeProgress key={key} identity={key} onPractice={onPractice} disabled={!!loadingGameId} />}
+        {key ? <HomeProgress key={key} identity={key} onPractice={onPractice} disabled={!!loadingGameId} /> : (
+          <div className="player-progress player-progress--pending" aria-hidden="true" />
+        )}
         <TrendingArena
           favorites={shelf.favorites}
           recent={shelf.recent}
-          onToggleFavorite={key ? id => updateShelf(key, 'favorite', id) : undefined}
+          onToggleFavorite={key ? toggleFavorite : undefined}
           onPractice={onPractice}
           onOpenCompetitions={onOpenCompetitions}
           loadingGameId={loadingGameId}
@@ -115,7 +131,7 @@ export default function HomePage({
           onSelectCategory={setSelectedCategory}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          onClearSearch={() => setSearchQuery('')}
+          onClearSearch={clearSearch}
         />
         <FeaturedBracket onOpen={onOpenCompetitions} />
         <RecentWinnersFeed limit={6} hideWhenEmpty onOpenCompetitions={onOpenCompetitions} />

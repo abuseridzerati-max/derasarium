@@ -30,6 +30,7 @@ import { ensureUserSchema, pool } from "./db/client";
 import { closeTournamentLocks } from './competitions/tournamentPersistence';
 import { logger, requestLoggerMiddleware } from "./utils/safeLogger";
 import { httpSecurity } from './config/httpSecurity';
+import { measureApi, receiveActivity } from './analytics/activity';
 import { createRateLimiterMiddleware } from './utils/rateLimiter';
 import { getTrustProxy } from './config/trustedProxy';
 
@@ -44,10 +45,12 @@ app.set('trust proxy', getTrustProxy());
 
 app.use(cors(corsOptions));
 app.use(cookieParser());
-app.use(express.json());
 app.use(requestLoggerMiddleware);
 app.use('/api', createRateLimiterMiddleware({windowMs:60_000,maxRequests:500}));
 
+app.use('/api', measureApi);
+app.post('/api/activity', createRateLimiterMiddleware({ windowMs: 60_000, maxRequests: 90 }), receiveActivity);
+app.use(express.json());
 app.use("/api/auth", authRouter);
 app.use("/api/account", accountRouter);
 app.use("/api/wallet", walletRouter);

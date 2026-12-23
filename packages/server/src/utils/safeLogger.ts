@@ -100,6 +100,7 @@ export function requestLoggerMiddleware(req: Request, res: Response, next: NextF
   res.on("finish", () => {
     const duration = Date.now() - start;
     const statusCode = res.statusCode;
+    const route = typeof req.route?.path === 'string' ? req.route.path : '[unmatched]';
 
     // Do not log request bodies for authentication or secret sensitive endpoints
     const isSensitivePath =
@@ -113,13 +114,12 @@ export function requestLoggerMiddleware(req: Request, res: Response, next: NextF
     const safeQuery = '[QUERY_VALUES_OMITTED]';
 
     if (statusCode >= 400) {
-      logger.warn(`HTTP ${method} ${path} ${statusCode} - ${duration}ms`, {
+      logger.warn(`HTTP ${method} ${route} ${statusCode} - ${duration}ms`, {
         query: safeQuery,
         body: safeBody,
-        ip: req.ip,
       });
     } else if (process.env.VERBOSE_LOGGING === "true") {
-      logger.info(`HTTP ${method} ${path} ${statusCode} - ${duration}ms`, {
+      logger.info(`HTTP ${method} ${route} ${statusCode} - ${duration}ms`, {
         query: safeQuery,
       });
     }

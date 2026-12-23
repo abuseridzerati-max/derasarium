@@ -10,7 +10,7 @@
   min-height: clamp(270px, 25vw, 336px);
   margin-bottom: clamp(22px, 2.4vw, 34px);
 }
-.arcade-hero > img, .arcade-hero > svg, .arcade-hero::before {
+.arcade-hero > img, .arcade-hero::before {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -90,6 +90,11 @@ body:has(.arcade-picker[open]) { overflow: hidden; }
 }
 .arcade-picker__games button:hover { border-color:var(--color-primary); }
 .arcade-picker__games .ac-game-art { width:72px; height:45px; object-fit:cover; border-radius:6px; }
+img.ac-game-art--fallback,
+.arcade-hero > .ac-game-art--fallback,
+.ac-game-card__media img.ac-game-art--fallback,
+.game-hub .competition-game-hero__media img.ac-game-art--fallback,
+.arcade-picker__games .ac-game-art--fallback { object-fit: contain; }
 .arcade-picker__games button > svg:last-child { margin-left:auto; flex:none; }
 
 @media (max-width: 1020px) {
@@ -171,7 +176,6 @@ body:has(.arcade-picker[open]) { overflow: hidden; }
 .arcade-bracket > span:last-child { display: flex; align-items: center; gap: var(--space-2); margin-inline-start: auto; }
 .arcade-bracket:hover { border-color: var(--color-secondary); }
 @media (max-width: 690px) {
-  .arcade-hero--return { min-height: 208px; }
   .arcade-hero--return > .ac-game-art { width: 78%; object-position: 60% 50%; }
   .arcade-hero--return::before {
     background: linear-gradient(0deg, var(--color-bg-subtle), transparent 62%),

@@ -1,7 +1,13 @@
-import { defineConfig, loadEnv } from 'vite'
+import { dirname, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { defineConfig, loadEnv, normalizePath } from 'vite'
 import react from '@vitejs/plugin-react'
 import { createCloudflareAnalyticsPlugin } from './cfAnalytics.ts'
 import { getClientDeployment } from './deploymentConfig.ts'
+
+const displayFont = fileURLToPath(import.meta.resolve(
+  '@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2',
+))
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -9,6 +15,21 @@ export default defineConfig(({ mode }) => {
   const deployment = getClientDeployment(env);
   return {
   plugins: [react(), createCloudflareAnalyticsPlugin(env.VITE_CF_ANALYTICS_TOKEN), {
+    name: 'derasarium-display-font-preload',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(_html, { filename, server }) {
+        const href = server
+          ? `/@fs/${normalizePath(displayFont)}`
+          : normalizePath(relative(dirname(filename), displayFont))
+        return [{
+          tag: 'link',
+          attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href, crossorigin: 'anonymous' },
+          injectTo: 'head-prepend',
+        }]
+      },
+    },
+  }, {
     name: 'derasarium-deployment-identity',
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'deployment.json', source: JSON.stringify({ ...deployment, apiOrigin: env.VITE_API_URL ?? 'local', commercialMoneyEnabled: false }) });

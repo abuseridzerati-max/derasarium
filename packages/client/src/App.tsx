@@ -2,10 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { getGameTitle, type CompetitionTemplate, type FriendMatchRules, type GameModuleFactory, type InviteReceivedPayload, type MatchedPayload } from '@derasarium/shared'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 import AuthModal from './components/AuthModal'
-import LaunchModal from './components/LaunchModal'
 import { getClientGamePlugin } from './games/registry'
 import { InviteProvider } from './invites/InviteProvider'
-import InviteLanding from './invites/InviteLanding'
 import { SupportProvider } from './support/SupportContext'
 import SupportChatDrawer from './support/SupportChatDrawer'
 import {
@@ -30,7 +28,10 @@ import { apiFetch, ApiError } from './lib/api'
 import { applyRouteSeoMetadata, resolveRouteSeoMetadata } from './lib/seo'
 import { recordSignupGameIntent } from './lib/analyticsAttribution'
 import { captureReferralFromSearch } from './lib/referralAttribution'
+import { trackActivity } from './lib/activity'
 
+const InviteLanding = lazy(() => import('./invites/InviteLanding'))
+const LaunchModal = lazy(() => import('./components/LaunchModal'))
 const GameLoader = lazy(() => import('./game-loader/GameLoader'))
 const MatchLoader = lazy(() => import('./game-loader/MatchLoader'))
 const MatchPage = lazy(() => import('./pages/MatchPage'))
@@ -400,7 +401,10 @@ function AppShell() {
       if (mode === 'practice') setPlayed(id)
       setActiveGame({ id, title, factory: mod.default, mode, matchMode })
     } catch {
-      if (request === launch.current) setQueueNotice('Could not load the game. Please try again.')
+      if (request === launch.current) {
+        trackActivity('load_failure', id)
+        setQueueNotice('Could not load the game. Please try again.')
+      }
     } finally {
       if (request === launch.current) setLoadingGameId(null)
     }
@@ -506,6 +510,7 @@ function AppShell() {
   }
 
   function handleInviteFriend(friendUserId: string, gameId: string, gameTitle: string) {
+    trackActivity('selection', gameId)
     setQueueNotice(null)
     return loadGame(gameId, gameTitle, 'match', { kind: 'sendInvite', friendUserId })
   }
@@ -827,9 +832,18 @@ function AppShell() {
       ) : (
         <HomePage
           currentShelf={currentShelf}
-          onPractice={handlePlayGame}
-          onChallenge={handleOpenFriendSetup}
-          onOpenCompetitions={(id) => navigateToGameCompetitions(id)}
+          onPractice={(id, title) => {
+            trackActivity('selection', id)
+            void handlePlayGame(id, title)
+          }}
+          onChallenge={(id, title) => {
+            trackActivity('selection', id)
+            handleOpenFriendSetup(id, title)
+          }}
+          onOpenCompetitions={(id) => {
+            trackActivity('selection', id)
+            navigateToGameCompetitions(id)
+          }}
           loadingGameId={loadingGameId}
           onNavigateProfile={() => navigateTo('profile')}
           onNavigateFriends={() => navigateTo('friends')}
@@ -842,22 +856,24 @@ function AppShell() {
       </ProgressProvider>
 
       {friendSetupModal && (
-        <LaunchModal
-          gameId={friendSetupModal.id}
-          gameTitle={friendSetupModal.title}
-          initialView="friend"
-          onClose={() => setFriendSetupModal(null)}
-          onLaunchPractice={() => {
-            const target = friendSetupModal
-            setFriendSetupModal(null)
-            void handlePlayGame(target.id, target.title)
-          }}
-          onLaunchInviteLink={(config) => {
-            const target = friendSetupModal
-            setFriendSetupModal(null)
-            void handleLaunchGuestInvite(target.id, target.title, config)
-          }}
-        />
+        <Suspense fallback={null}>
+          <LaunchModal
+            gameId={friendSetupModal.id}
+            gameTitle={friendSetupModal.title}
+            initialView="friend"
+            onClose={() => setFriendSetupModal(null)}
+            onLaunchPractice={() => {
+              const target = friendSetupModal
+              setFriendSetupModal(null)
+              void handlePlayGame(target.id, target.title)
+            }}
+            onLaunchInviteLink={(config) => {
+              const target = friendSetupModal
+              setFriendSetupModal(null)
+              void handleLaunchGuestInvite(target.id, target.title, config)
+            }}
+          />
+        </Suspense>
       )}
 
       {authModalMode && (

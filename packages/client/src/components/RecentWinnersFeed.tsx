@@ -52,15 +52,19 @@ export default function RecentWinnersFeed({ limit = 8, gameId, hideWhenEmpty = f
         })
     }
 
-    loadWinners(false)
-
-    const refreshInterval = window.setInterval(() => {
-      if (document.hidden || inflight) return
-      loadWinners(true)
-    }, WINNERS_REFRESH_INTERVAL_MS)
+    let lastRequested = 0
+    function refresh() {
+      if (document.hidden || inflight || Date.now() - lastRequested < WINNERS_REFRESH_INTERVAL_MS) return
+      loadWinners(lastRequested !== 0)
+      lastRequested = Date.now()
+    }
+    refresh()
+    const refreshInterval = window.setInterval(refresh, WINNERS_REFRESH_INTERVAL_MS)
+    document.addEventListener('visibilitychange', refresh)
 
     return () => {
       active = false
+      document.removeEventListener('visibilitychange', refresh)
       window.clearInterval(refreshInterval)
       inflight?.abort()
       inflight = null
@@ -70,7 +74,7 @@ export default function RecentWinnersFeed({ limit = 8, gameId, hideWhenEmpty = f
   useEffect(() => {
     if (winners.length === 0) return
     const tick = window.setInterval(() => {
-      setNowMs(Date.now())
+      if (!document.hidden) setNowMs(Date.now())
     }, RELATIVE_TIME_TICK_MS)
     return () => window.clearInterval(tick)
   }, [winners.length])

@@ -44,6 +44,7 @@ import {
   type QueueTimeoutState,
 } from '../matchmaking/lobbyState'
 import { apiFetch } from '../lib/api'
+import { trackActivity } from '../lib/activity'
 import { LinkIcon } from '../components/icons'
 import { AuthorityCompetition } from './AuthorityCompetition'
 import { formatSolveSeconds } from './lexiduelFormat'
@@ -307,21 +308,26 @@ function LegacyMatchLoader({
       }
       const container = containerRef.current
       if (!container) return
-      const mod = createModule()
-      moduleRef.current = mod
-      mod.addEventListener('gameOver', ((e: Event) => {
-        const payload = (e as CustomEvent<GameOverPayload>).detail
-        submitScore({
-          matchId: matchInfo.matchId,
-          score: payload.score,
-          reason: payload.reason,
-        })
-        setPhase((prev) =>
-          prev.kind === 'playing' ? { kind: 'awaiting-opponent', match: prev.match, yourScore: payload.score } : prev,
-        )
-      }) as EventListener)
-      mod.init(container, 'match', null, matchInfo.seed)
-      mod.start()
+      try {
+        const mod = createModule()
+        moduleRef.current = mod
+        mod.addEventListener('gameOver', ((e: Event) => {
+          const payload = (e as CustomEvent<GameOverPayload>).detail
+          submitScore({
+            matchId: matchInfo.matchId,
+            score: payload.score,
+            reason: payload.reason,
+          })
+          setPhase((prev) =>
+            prev.kind === 'playing' ? { kind: 'awaiting-opponent', match: prev.match, yourScore: payload.score } : prev,
+          )
+        }) as EventListener)
+        mod.init(container, 'match', null, matchInfo.seed)
+        mod.start()
+      } catch (error) {
+        trackActivity('load_failure', gameId)
+        throw error
+      }
       setPhase({ kind: 'playing', match: matchInfo })
       return
     }

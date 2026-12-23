@@ -12,6 +12,7 @@ import { db, pool } from "../db/client";
 import { sandboxAccountingAdapter } from "../accounting/sandboxAdapter";
 import { adminAuditLogs, ledgerEntries, matchesHistory, matchSettlements, users } from "../db/schema";
 import { SIGNUP_COIN_GRANT, isValidAnalyticsTimeRange, type AnalyticsTimeRange } from "@derasarium/shared";
+import { activitySnapshot } from "../analytics/activity";
 import { getAdminFunnelAnalytics } from "../analytics/analyticsService";
 import { ensureMatchSettlementsTable, getBalances, lockWalletUsers } from "../wallet/ledger";
 import { getActiveMatchesSummary } from "../matchmaking/matches";
@@ -1162,6 +1163,17 @@ adminRouter.get("/audit-logs", requirePermission("ADMIN_VIEW_AUDIT"), async (req
 // ---------------------------------------------------------------------------
 // 6. Per-Game Funnel & Weekly Review Analytics (ADMIN+ only)
 // ---------------------------------------------------------------------------
+// The report contains platform-wide aggregates only. Share concurrent work
+// behind the permission gate, never cache completed reports or failures.
+const reports = new Map<AnalyticsTimeRange, ReturnType<typeof getAdminFunnelAnalytics>>();
+function loadReport(range: AnalyticsTimeRange) {
+  const pending = reports.get(range);
+  if (pending) return pending;
+  const next = getAdminFunnelAnalytics(range).finally(() => reports.delete(range));
+  reports.set(range, next);
+  return next;
+}
+
 adminRouter.get("/analytics", requirePermission("ANALYTICS_VIEW"), async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const rawRange = req.query.range;
@@ -1175,8 +1187,8 @@ adminRouter.get("/analytics", requirePermission("ANALYTICS_VIEW"), async (req, r
   }
 
   try {
-    const report = await getAdminFunnelAnalytics(range);
-    res.json(report);
+    const report = await loadReport(range);
+    res.json({ ...report, activity: activitySnapshot(pool) });
   } catch (err) {
     logger.error("[admin] Analytics query failed:", err);
     res.status(500).json({ error: "Failed to load funnel analytics." });

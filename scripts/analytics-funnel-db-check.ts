@@ -19,6 +19,8 @@ import { ADMIN_SESSION_COOKIE_NAME } from "../packages/server/src/auth/middlewar
 import { corsOptions } from "../packages/server/src/config/cors";
 import { httpSecurity } from "../packages/server/src/config/httpSecurity";
 import { authRouter } from "../packages/server/src/routes/auth";
+import { measureApi, receiveActivity } from "../packages/server/src/analytics/activity";
+import { createRateLimiterMiddleware } from "../packages/server/src/utils/rateLimiter";
 import { adminRouter } from "../packages/server/src/routes/admin";
 import {
   clearAllActiveMatchTimers,
@@ -90,7 +92,16 @@ async function main() {
   clearReturnActivityCacheForTests();
 
   const app = express();
-  app.use(httpSecurity, cors(corsOptions), cookieParser(), express.json());
+  app.use(httpSecurity, cors(corsOptions), cookieParser());
+  app.use('/api', measureApi);
+  app.post('/api/activity', createRateLimiterMiddleware({ windowMs: 60_000, maxRequests: 8 }), receiveActivity);
+  const escaped: unknown[] = [];
+  const captureErrors: import("express").ErrorRequestHandler = (error, _req, res, _next) => {
+    escaped.push(error);
+    res.status(500).end();
+  };
+  app.use(express.json());
+  app.use(captureErrors);
   app.use("/api/auth", authRouter);
   app.use("/api/admin", adminRouter);
 
@@ -99,6 +110,29 @@ async function main() {
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
 
   try {
+    const activity = async (body: unknown, extra: Record<string,string> = {}) =>
+      (await fetch(base + '/api/activity', { method: 'POST', headers: {
+        Origin: 'http://127.0.0.1:5173', 'Content-Type': 'application/json', ...extra,
+      }, body: JSON.stringify(body) })).status;
+    const malformed = (body: string, headers: Record<string, string> = {}) =>
+      fetch(base + '/api/activity', { method: 'POST', headers: {
+        Origin: 'http://127.0.0.1:5173', 'Content-Type': 'application/json', ...headers,
+      }, body });
+    const invalid = await malformed('{"sensitive-test":bad}');
+    const oversized = await malformed('x'.repeat(2048));
+    const privateRequest = await malformed('{"sensitive-test":bad}', { DNT: '1' });
+    check("Parser errors never reach the unhandled error logger or echo activity payloads",
+      invalid.status === 400 && oversized.status === 400 && escaped.length === 0 &&
+      await invalid.text() === '' && await oversized.text() === '');
+    check("Privacy opt-out precedes JSON parsing", privateRequest.status === 204);
+    const sample = { event: 'discovery', gameId: 'prism-drop' };
+    check("Anonymous view counted without a session", await activity(sample) === 204);
+    check("Reject extra metadata, unknown games and unknown event keys",
+      await activity({ ...sample, name: 'sensitive-test' }) === 400 &&
+      await activity({ ...sample, gameId: 'constructor' }) === 400 &&
+      await activity({ ...sample, event: '__proto__' }) === 400);
+    check("Global privacy control accepted without tracking", await activity(sample, { 'Sec-GPC': '1' }) === 204);
+    check("Activity burst is rate limited", await activity(sample) === 429);
     const suffix = randomUUID().slice(0, 8);
     const pw = "AnalyticsPass123!";
     const pwHash = await hashPassword(pw);
@@ -203,7 +237,7 @@ async function main() {
 
     // Match 1: normal completed casual PvP match
     const match1Id = await createMatch(
-      "space-blaster",
+      "prism-drop",
       { socket: p1Sock.socket, userId: p1Id, username: regUsername, currency: "COINS", stake: 0 },
       { socket: p2Sock.socket, userId: p2Id, username: `an_p2_${suffix}`, currency: "COINS", stake: 0 },
       12345,
@@ -216,7 +250,7 @@ async function main() {
 
     // Match 2: rematch of Match 1
     const rematchOutcome = await createMatchForRematch({
-      gameId: "space-blaster",
+      gameId: "prism-drop",
       p1: { userId: p2Id, username: `an_p2_${suffix}`, socket: p2Sock.socket },
       p2: { userId: p1Id, username: regUsername, socket: p1Sock.socket },
       currency: "COINS",
@@ -232,7 +266,7 @@ async function main() {
     // Replay duplicate completion call — must be a no-op via dedupe_key
     await recordCompletedMatchAnalytics({
       matchId: rematchOutcome.matchId!,
-      gameId: "space-blaster",
+      gameId: "prism-drop",
       mode: "PvP",
       participants: [{ userId: p1Id }, { userId: p2Id }],
       isRematch: true,
@@ -253,7 +287,7 @@ async function main() {
     // Match 4: guest vs registered — guest must record ZERO events (registered gets 1)
     const guestSock = createMockSocket(guestId, "GuestPlayer", true);
     const guestMatchId = await createMatch(
-      "cyber-hopper",
+      "neon-snake",
       { socket: guestSock.socket, userId: guestId, username: "GuestPlayer", currency: "COINS", stake: 0 },
       { socket: p2Sock.socket, userId: p2Id, username: `an_p2_${suffix}`, currency: "COINS", stake: 0 },
       98765,
@@ -308,7 +342,7 @@ async function main() {
     await seedUser(playerId, `an_usr_${suffix}`, pwHash, "user");
 
     // Seed 4 cohort users for deterministic D1/D7 SQL verification
-    const c1 = `coh_1_${suffix}`; // 20d ago: retained D1 (30h) + retained D7 (9d) + rematch + plays cyber-hopper 5d ago with D1 return
+    const c1 = `coh_1_${suffix}`; // 20d ago: retained D1 (30h) + retained D7 (9d) + rematch + plays neon-snake 5d ago with D1 return
     const c2 = `coh_2_${suffix}`; // 20d ago: retained D1 (30h), NOT D7, no rematch
     const c3 = `coh_3_${suffix}`; // 20d ago: NOT D1 (only 12h), NOT D7, no rematch
     const c4 = `coh_4_${suffix}`; // 6h ago: IMMATURE for both D1 and D7
@@ -353,13 +387,13 @@ async function main() {
       await insertEvt(uid, "match_completed", "blitz-chess", anchor);
     }
 
-    // c1 returns at +30h (D1), +9d (D7), completes rematch in blitz-chess, and plays cyber-hopper at -5d + (-5d + 30h)
+    // c1 returns at +30h (D1), +9d (D7), completes rematch in blitz-chess, and plays neon-snake at -5d + (-5d + 30h)
     await insertEvt(c1, "return_activity", null, new Date(t20d.getTime() + 30 * HOUR));
     await insertEvt(c1, "return_activity", null, new Date(t20d.getTime() + 9 * DAY));
     await insertEvt(c1, "match_completed", "blitz-chess", new Date(t20d.getTime() + 10 * 60_000));
     await insertEvt(c1, "rematch_completed", "blitz-chess", new Date(t20d.getTime() + 10 * 60_000));
-    await insertEvt(c1, "match_completed", "cyber-hopper", t5d);
-    await insertEvt(c1, "match_completed", "cyber-hopper", new Date(t5d.getTime() + 30 * HOUR));
+    await insertEvt(c1, "match_completed", "neon-snake", t5d);
+    await insertEvt(c1, "match_completed", "neon-snake", new Date(t5d.getTime() + 30 * HOUR));
 
     // c2 returns at +30h (D1) only
     await insertEvt(c2, "return_activity", null, new Date(t20d.getTime() + 30 * HOUR));
@@ -408,6 +442,15 @@ async function main() {
 
     const cacheHeader = adminRes.headers.get("cache-control") ?? "";
     const report30d = (await adminRes.json()) as AdminAnalyticsResponse;
+    const activityReport = report30d.activity;
+    check("Only one anonymous view appears in the permission-protected snapshot",
+      activityReport?.games.find(g => g.gameId === 'prism-drop')?.counts.discovery === 1 &&
+      activityReport.games.length === GAME_MANIFESTS.length &&
+      !JSON.stringify(activityReport).includes('sensitive-test'));
+    check("API timing and main pool counts are available without URLs or identities",
+      !!activityReport && activityReport.api.some(group => group.group === 'activity' && group.requests === 9) &&
+      activityReport.pool.open >= activityReport.pool.idle &&
+      !JSON.stringify(activityReport).includes('127.0.0.1'));
 
     check(
       "GET /api/admin/analytics sets Cache-Control: no-store and returns all 12 games",
@@ -418,8 +461,8 @@ async function main() {
     );
 
     const bcFirst = report30d.firstGameCohort.find((g) => g.gameId === "blitz-chess");
-    const chFirst = report30d.firstGameCohort.find((g) => g.gameId === "cyber-hopper");
-    const chActive = report30d.perGameActiveCohort.find((g) => g.gameId === "cyber-hopper");
+    const chFirst = report30d.firstGameCohort.find((g) => g.gameId === "neon-snake");
+    const chActive = report30d.perGameActiveCohort.find((g) => g.gameId === "neon-snake");
 
     check(
       "SQL First-Game Cohort computes exact D1=2/3 (66.7%), D7=1/3 (33.3%), Rematch=1/4 (25%), excluding 6h immature user",
@@ -439,7 +482,7 @@ async function main() {
     );
 
     check(
-      "SQL Per-Game Active Cohort tracks cyber-hopper independently (D1=1/1=100%, D7=null immature) while First-Game keeps cyber-hopper at 0",
+      "SQL Per-Game Active Cohort tracks neon-snake independently (D1=1/1=100%, D7=null immature) while First-Game keeps neon-snake at 0",
       chFirst?.firstGameUsers === 0 &&
         chActive?.activeMatchUsers === 1 &&
         chActive?.d1MatureUsers === 1 &&
@@ -463,7 +506,7 @@ async function main() {
     ).json()) as AdminAnalyticsResponse;
 
     check(
-      "Range filtering separates 7d (1 signup, 1 blitz-chess player, 1 cyber-hopper player) from since_launch (4 signups)",
+      "Range filtering separates 7d (1 signup, 1 blitz-chess player, 1 neon-snake player) from since_launch (4 signups)",
       report7d.overview.totalSignups === 1 &&
         report7d.overview.d1MatureUsers === 0 &&
         report7d.overview.d1RetentionPct === null &&

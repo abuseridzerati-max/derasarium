@@ -93,6 +93,7 @@ export type DecisionRuleEvaluation = {
 };
 
 export type AdminAnalyticsResponse = {
+  activity?: import('./activity').ActivityReport;
   range: AnalyticsTimeRange;
   generatedAt: string;
   windowStart: string | null;

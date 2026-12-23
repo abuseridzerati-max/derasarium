@@ -3,12 +3,15 @@
   grid-template: 'art game streak play details' auto / auto minmax(0, 1fr) auto auto auto;
   align-items: center;
   gap: var(--space-3);
+  min-block-size: calc(45px + 2 * var(--space-2) + 2px);
   margin-block-end: var(--space-5);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
 }
+
+.player-progress--pending { visibility: hidden; }
 
 .player-progress__art {
   grid-area: art;
@@ -247,6 +250,7 @@ body:has(.player-progress-dialog[open]) { overflow: hidden; }
       'art game play details' auto
       'art streak play details' auto / auto minmax(0, 1fr) auto auto;
     gap: 0 var(--space-2);
+    min-block-size: calc(44px + 2 * var(--space-2) + 2px);
     margin-block-end: var(--space-4);
     padding: var(--space-2);
   }

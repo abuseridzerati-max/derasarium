@@ -33,6 +33,7 @@ import type {
 } from '@derasarium/shared'
 import { io, type Socket } from 'socket.io-client'
 import { API_URL } from '../lib/api'
+import { trackActivity } from '../lib/activity'
 import { getGuestProof } from '../lib/guestId'
 import {
   reduceRematchState,
@@ -153,6 +154,7 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
   const rematchMetaRef = useRef<RematchMeta | null>(null)
   const rematchStateRef = useRef<RematchState>({ kind: 'idle' })
   const hasMatchRef = useRef(false)
+  const activityAttempt = useRef<'queue' | 'invite' | null>(null)
   const readyAckedMatchIdRef = useRef<string | null>(null)
   const [connectionState, setConnectionState] = useState<MatchmakingConnectionState>('connecting')
   const [match, setMatch] = useState<MatchedPayload | null>(null)
@@ -226,6 +228,16 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     }
 
     function emitModeAction() {
+      if (!activityAttempt.current) {
+        if (mode.kind === 'queue' && (mode.stake ?? 0) === 0) {
+          activityAttempt.current = 'queue'
+          trackActivity('queue_start', gameId)
+        } else if (mode.kind === 'sendInvite' || mode.kind === 'acceptInvite' ||
+                   mode.kind === 'createGuest' || mode.kind === 'joinGuest') {
+          activityAttempt.current = 'invite'
+          trackActivity('invite_start', gameId)
+        }
+      }
       if (mode.kind === 'queue') {
         setWaitingLabel('Looking for an opponent…')
         socket.emit('joinQueue', { gameId, currency: mode.currency, stake: mode.stake })
@@ -461,6 +473,11 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
         setQueueEnded({ type: 'restoreMatch', matchId: payload.matchId })
         socket.disconnect()
         return
+      }
+      // Fresh matches carry currency; rebind and replay messages omit it.
+      if (!hasMatchRef.current && payload.gameId === gameId && payload.currency === 'COINS') {
+        if (activityAttempt.current === 'queue') trackActivity('queue_match', gameId)
+        if (activityAttempt.current === 'invite') trackActivity('invite_match', gameId)
       }
       applyMatched(payload, false)
     })

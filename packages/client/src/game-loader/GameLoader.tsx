@@ -1,5 +1,5 @@
 import { ProgressReceipt } from '../components/ProgressActivity'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   LEXIDUEL_GAME_ID,
   PEAKGUESS_GAME_ID,
@@ -10,6 +10,8 @@ import {
 import { LexiDuelPractice } from './LexiDuelPractice'
 import { PeakGuessPractice } from './PeakGuessPractice'
 import { LinkIcon } from '../components/icons'
+import { trackActivity } from '../lib/activity'
+import { usePracticeActivity } from './usePracticeActivity'
 
 type PracticeResult = GameOverPayload & { practiceSummary?: { correct: number; total: number; points: number } }
 
@@ -32,26 +34,39 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
   const containerRef = useRef<HTMLDivElement | null>(null)
   const moduleRef = useRef<GameModule | null>(null)
   const [result, setResult] = useState<PracticeResult | null>(null)
+  const { start, end } = usePracticeActivity(isCustomPractice ? undefined : gameId)
 
   const heist = gameId === 'memory-heist' ? result?.practiceSummary : undefined
 
-  function mount() {
+  const mount = useCallback(() => {
     if (isCustomPractice) return
     const container = containerRef.current
     if (!container) return
-    const mod = createModule()
-    moduleRef.current = mod
-    mod.addEventListener('gameOver', ((e: Event) => {
-      setResult((e as CustomEvent<PracticeResult>).detail)
-    }) as EventListener)
-    // A fresh seed per mount (including Play Again, which remounts via a new
-    // module instance) — this is the host picking an arbitrary starting
-    // point for one run, not gameplay-affecting randomness, so it doesn't
-    // go through the seeded gameplay/cosmetic streams inside the engine.
-    const seed = Math.floor(Math.random() * 0x100000000)
-    mod.init(container, 'practice', null, seed)
-    mod.start()
-  }
+    try {
+      const mod = createModule()
+      moduleRef.current = mod
+      mod.addEventListener('gameOver', (event) => {
+        if (moduleRef.current !== mod) return
+        const outcome = (event as CustomEvent<PracticeResult>).detail
+        end(outcome.reason !== 'quit' && outcome.reason !== 'backgrounded')
+        setResult(outcome)
+      })
+      // Each practice mount picks a fresh starting seed for the engine.
+      const seed = Math.floor(Math.random() * 0x100000000)
+      mod.init(container, 'practice', null, seed)
+      mod.start()
+      start()
+    } catch (error) {
+      if (gameId) trackActivity('load_failure', gameId)
+      throw error
+    }
+  }, [createModule, end, gameId, isCustomPractice, start])
+
+  const destroyModule = useCallback(() => {
+    const mod = moduleRef.current
+    moduleRef.current = null
+    mod?.destroy()
+  }, [])
 
   useEffect(() => {
     const prevTitle = document.title
@@ -63,20 +78,15 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
 
   useEffect(() => {
     mount()
-    return () => {
-      moduleRef.current?.destroy()
-      moduleRef.current = null
-    }
-    // Mount once per GameLoader instance — App.tsx remounts this component
-    // (fresh key) whenever a different game is selected.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    return destroyModule
+  }, [mount, destroyModule])
 
-  function handlePlayAgain() {
-    moduleRef.current?.destroy()
+  const handlePlayAgain = useCallback(() => {
+    end(false)
+    destroyModule()
     setResult(null)
     mount()
-  }
+  }, [destroyModule, end, mount])
 
   // Keyboard shortcut listener for instant Rematch / Play Again
   useEffect(() => {
@@ -94,7 +104,7 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [result])
+  }, [handlePlayAgain, onExit, result])
 
   return (
     <div className="ac-game-shell" data-practice={gameId}>

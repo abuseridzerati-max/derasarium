@@ -1,6 +1,6 @@
-import { useRef } from 'react'
+import { memo, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CLIENT_GAME_PLUGIN_LIST } from '../games/registry'
+import { GAME_MANIFESTS } from '@derasarium/shared'
 import { getLibraryTitle, LIBRARY_CATEGORIES, selectLibraryGames } from '../lib/library'
 import { usePersonalBests } from '../lib/usePersonalBests'
 import { usePlayerRatings } from '../lib/usePlayerRatings'
@@ -22,14 +22,13 @@ type TrendingArenaProps = {
   onClearSearch?: () => void
 }
 
-const manifests = CLIENT_GAME_PLUGIN_LIST.map(({ manifest }) => manifest)
 const categories = [{ id: 'all', label: 'All' }, ...LIBRARY_CATEGORIES]
 const libraryViews = [
   { id: 'favorites', label: 'Favorites' },
   { id: 'recent', label: 'Recent' },
 ]
 
-export default function TrendingArena({
+export default memo(function TrendingArena({
   onOpenCompetitions,
   loadingGameId,
   favorites,
@@ -50,7 +49,10 @@ export default function TrendingArena({
 
   const category = selectedCategory.toLowerCase() || 'all'
   const query = searchQuery.trim()
-  const games = selectLibraryGames(manifests, { category, query, favorites, recent })
+  const games = useMemo(
+    () => selectLibraryGames(GAME_MANIFESTS, { category, query, favorites, recent }),
+    [category, query, favorites, recent],
+  )
   const emptyView = category === 'favorites'
     ? { title: 'No favorites yet', hint: 'Select the star on a game to save it here.' }
     : { title: 'Nothing played yet', hint: 'Start a game and it will appear here.' }
@@ -175,4 +177,4 @@ export default function TrendingArena({
       )}
     </section>
   )
-}
+})

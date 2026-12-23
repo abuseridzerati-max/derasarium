@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getGameManifest, getGameTitle, type FriendMatchRules } from '@derasarium/shared'
 import { categoryColors } from '@derasarium/theme'
@@ -16,6 +16,7 @@ import RecentWinnersFeed from '../components/RecentWinnersFeed'
 import { ChevronRightIcon, CoinIcon, GamepadIcon, LinkIcon, SearchIcon, TrophyIcon } from '../components/icons'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch } from '../lib/api'
+import { trackActivity } from '../lib/activity'
 import { engineLabel } from '../lib/format'
 import { canViewSandboxGelUi } from '../lib/sandboxVisibility'
 import { usePersonalBests } from '../lib/usePersonalBests'
@@ -65,6 +66,13 @@ export default function CompetitionsPage({
   const [privateAuthPrompt, setPrivateAuthPrompt] = useState(false)
   const [funding, setFunding] = useState(false)
   const [fundingError, setFundingError] = useState(false)
+  const discoveredGame = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (discoveredGame.current === gameId) return
+    discoveredGame.current = gameId
+    trackActivity('discovery', gameId)
+  }, [gameId])
 
   useEffect(() => {
     setShowFriendModal(false)

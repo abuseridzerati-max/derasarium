@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180" fill="none">
+<rect width="320" height="180" fill="#070a10">
+</rect>
+<rect x="86" y="16" width="148" height="148" rx="8" fill="#0d1422" stroke="#60a5fa" stroke-opacity="0.55" stroke-width="1.75">
+</rect>
+<g>
+<rect x="94" y="24" width="33" height="33" fill="#1e2c44">
+</rect>
+<rect x="127" y="24" width="33" height="33" fill="#10192b">
+</rect>
+<rect x="160" y="24" width="33" height="33" fill="#1e2c44">
+</rect>
+<rect x="193" y="24" width="33" height="33" fill="#10192b">
+</rect>
+<rect x="94" y="57" width="33" height="33" fill="#10192b">
+</rect>
+<rect x="127" y="57" width="33" height="33" fill="#1e2c44">
+</rect>
+<rect x="160" y="57" width="33" height="33" fill="#10b981" fill-opacity="0.28">
+</rect>
+<rect x="193" y="57" width="33" height="33" fill="#1e2c44">
+</rect>
+<rect x="94" y="90" width="33" height="33" fill="#1e2c44">
+</rect>
+<rect x="127" y="90" width="33" height="33" fill="#10192b">
+</rect>
+<rect x="160" y="90" width="33" height="33" fill="#1e2c44">
+</rect>
+<rect x="193" y="90" width="33" height="33" fill="#10192b">
+</rect>
+<rect x="94" y="123" width="33" height="33" fill="#10192b">
+</rect>
+<rect x="127" y="123" width="33" height="33" fill="#1e2c44">
+</rect>
+<rect x="160" y="123" width="33" height="33" fill="#10192b">
+</rect>
+<rect x="193" y="123" width="33" height="33" fill="#1e2c44">
+</rect>
+</g>
+<circle cx="176" cy="73" r="12" fill="#e2e8f0" stroke="#38bdf8" stroke-width="1.75">
+</circle>
+<text x="176" y="79" text-anchor="middle" fill="#09101a" font-family="sans-serif" font-weight="bold" font-size="18">♘</text>
+<circle cx="143" cy="40" r="12" fill="#111827" stroke="#f59e0b" stroke-width="1.75">
+</circle>
+<text x="143" y="46" text-anchor="middle" fill="#f8fafc" font-family="sans-serif" font-weight="bold" font-size="18">♚</text>
+<circle cx="110" cy="139" r="12" fill="#e2e8f0" stroke="#38bdf8" stroke-width="1.75">
+</circle>
+<text x="110" y="145" text-anchor="middle" fill="#09101a" font-family="sans-serif" font-weight="bold" font-size="18">♔</text>
+</svg>

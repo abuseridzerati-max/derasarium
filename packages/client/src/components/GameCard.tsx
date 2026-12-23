@@ -10,7 +10,6 @@ type GameCardProps = {
   gameId: string
   title: string
   engine: GameGenre
-  tagline?: string
   thumbnailKey?: string
   certified?: boolean
   personalBest?: number
@@ -64,7 +63,12 @@ export default function GameCard({
         }}
       >
         <div className="ac-game-card__media">
-          <GameArtwork gameId={gameId} thumbnailKey={thumbnailKey ?? manifest?.thumbnail} />
+          <GameArtwork
+            gameId={gameId}
+            thumbnailKey={thumbnailKey ?? manifest?.thumbnail}
+            loading="lazy"
+            sizes="auto, (max-width: 690px) 45vw, (max-width: 1020px) 30vw, (max-width: 1280px) 23vw, 289px"
+          />
           {waitingCount > 0 && (
             <span className="ac-waiting-pill ac-game-card__live-badge">
               <span className="ac-live-dot ac-live-dot--pulse" aria-hidden="true" />

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180" fill="none">
+<rect width="320" height="180" fill="#070a10">
+</rect>
+<rect x="74" y="16" width="172" height="148" rx="10" fill="#2b1d14" stroke="#f0d9b5" stroke-opacity="0.28" stroke-width="2">
+</rect>
+<rect x="86" y="26" width="37" height="32" fill="#f0d9b5">
+</rect>
+<rect x="123" y="26" width="37" height="32" fill="#b58863">
+</rect>
+<rect x="160" y="26" width="37" height="32" fill="#f0d9b5">
+</rect>
+<rect x="197" y="26" width="37" height="32" fill="#b58863">
+</rect>
+<rect x="86" y="58" width="37" height="32" fill="#b58863">
+</rect>
+<rect x="123" y="58" width="37" height="32" fill="#f0d9b5">
+</rect>
+<rect x="160" y="58" width="37" height="32" fill="#b58863">
+</rect>
+<rect x="197" y="58" width="37" height="32" fill="#f0d9b5">
+</rect>
+<rect x="86" y="90" width="37" height="32" fill="#f0d9b5">
+</rect>
+<rect x="123" y="90" width="37" height="32" fill="#b58863">
+</rect>
+<rect x="160" y="90" width="37" height="32" fill="#f0d9b5">
+</rect>
+<rect x="197" y="90" width="37" height="32" fill="#b58863">
+</rect>
+<rect x="86" y="122" width="37" height="32" fill="#b58863">
+</rect>
+<rect x="123" y="122" width="37" height="32" fill="#f0d9b5">
+</rect>
+<rect x="160" y="122" width="37" height="32" fill="#b58863">
+</rect>
+<rect x="197" y="122" width="37" height="32" fill="#f0d9b5">
+</rect>
+<circle cx="141.5" cy="42" r="12" fill="#27272a" stroke="#09090b" stroke-width="2">
+</circle>
+<circle cx="215.5" cy="42" r="12" fill="#27272a" stroke="#09090b" stroke-width="2">
+</circle>
+<circle cx="178.5" cy="74" r="12" fill="#27272a" stroke="#09090b" stroke-width="2">
+</circle>
+<circle cx="104.5" cy="138" r="12" fill="#dc2626" stroke="#991b1b" stroke-width="2">
+</circle>
+<circle cx="178.5" cy="138" r="12" fill="#dc2626" stroke="#991b1b" stroke-width="2">
+</circle>
+<circle cx="141.5" cy="106" r="13" fill="#dc2626" stroke="#facc15" stroke-width="2.5">
+</circle>
+<path d="M135 110l-1-8 4 3 3.5-5 3.5 5 4-3-1 8h-13z" fill="#facc15">
+</path>
+</svg>

@@ -1,8 +1,10 @@
 import { ProgressReceipt } from '../components/ProgressActivity'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PEAKGUESS_ROUND_MS, type PeakGuessPracticeState } from '@derasarium/shared'
+import { PEAKGUESS_GAME_ID, PEAKGUESS_ROUND_MS, type PeakGuessPracticeState } from '@derasarium/shared'
 import { apiFetch, ApiError } from '../lib/api'
+import { trackActivity } from '../lib/activity'
+import { usePracticeActivity } from './usePracticeActivity'
 import { PeakGuessBoard } from './PeakGuessBoard'
 import { formatPeakValue, formatTotalSeconds } from './peakguessFormat'
 
@@ -25,7 +27,16 @@ export function PeakGuessPractice({ onExit, onPlayWithFriend }: PeakGuessPractic
   })
   const timeoutRequestedKeyRef = useRef<string | null>(null)
 
+  const startRequestRef = useRef<AbortController | null>(null)
+  const currentSessionId = useRef<string | null>(null)
+  const { start, end } = usePracticeActivity(PEAKGUESS_GAME_ID)
+
   const startSession = useCallback(async () => {
+    if (startRequestRef.current) return
+    const controller = new AbortController()
+    startRequestRef.current = controller
+    currentSessionId.current = null
+    end(false)
     setLoading(true)
     setLoadError(null)
     setGuessError(null)
@@ -34,25 +45,53 @@ export function PeakGuessPractice({ onExit, onPlayWithFriend }: PeakGuessPractic
       const res = await apiFetch<{ state: PeakGuessPracticeState }>('/api/peakguess/practice/start', {
         method: 'POST',
         body: JSON.stringify({ locale: 'en' }),
+        signal: controller.signal,
       })
+      if (controller.signal.aborted) return
+      currentSessionId.current = res.state.sessionId
       anchorRef.current = { remainingMs: res.state.remainingMs, localTimeMs: Date.now() }
       setDisplayRemainingMs(res.state.remainingMs)
       setState(res.state)
     } catch (err) {
+      if (controller.signal.aborted) return
+      trackActivity('load_failure', PEAKGUESS_GAME_ID)
       setLoadError(err instanceof ApiError ? err.message : 'Could not start PeakGuess practice run.')
     } finally {
-      setLoading(false)
+      if (!controller.signal.aborted) {
+        startRequestRef.current = null
+        setLoading(false)
+      }
     }
-  }, [])
+  }, [end])
 
   useEffect(() => {
-    void startSession()
+    let cancelled = false
+    queueMicrotask(() => {
+      if (!cancelled) void startSession()
+    })
+    return () => {
+      cancelled = true
+      startRequestRef.current?.abort()
+      startRequestRef.current = null
+      currentSessionId.current = null
+    }
   }, [startSession])
+
+  const sessionId = state?.sessionId
+  const ended = state?.ended
+  useEffect(() => {
+    if (sessionId) start()
+  }, [sessionId, start])
+
+  useEffect(() => {
+    if (ended) end(true)
+  }, [sessionId, ended, end])
 
   useEffect(() => {
     if (!state || state.phase !== 'guessing' || state.ended) return
     const roundKey = `${state.sessionId}:${state.roundIndex}`
     const id = window.setInterval(() => {
+      if (currentSessionId.current !== state.sessionId) return
       const elapsed = Date.now() - anchorRef.current.localTimeMs
       const rem = Math.max(0, anchorRef.current.remainingMs - elapsed)
       setDisplayRemainingMs(rem)
@@ -63,6 +102,7 @@ export function PeakGuessPractice({ onExit, onPlayWithFriend }: PeakGuessPractic
           body: JSON.stringify({ sessionId: state.sessionId }),
         })
           .then((res) => {
+            if (currentSessionId.current !== state.sessionId) return
             anchorRef.current = { remainingMs: res.state.remainingMs, localTimeMs: Date.now() }
             setDisplayRemainingMs(res.state.remainingMs)
             setState(res.state)
@@ -83,6 +123,7 @@ export function PeakGuessPractice({ onExit, onPlayWithFriend }: PeakGuessPractic
           method: 'POST',
           body: JSON.stringify({ sessionId: state.sessionId, guess }),
         })
+        if (currentSessionId.current !== state.sessionId) return
         anchorRef.current = { remainingMs: res.state.remainingMs, localTimeMs: Date.now() }
         setDisplayRemainingMs(res.state.remainingMs)
         setState(res.state)
@@ -104,6 +145,7 @@ export function PeakGuessPractice({ onExit, onPlayWithFriend }: PeakGuessPractic
         method: 'POST',
         body: JSON.stringify({ sessionId: state.sessionId }),
       })
+      if (currentSessionId.current !== state.sessionId) return
       anchorRef.current = { remainingMs: res.state.remainingMs, localTimeMs: Date.now() }
       setDisplayRemainingMs(res.state.remainingMs)
       setState(res.state)

@@ -50,7 +50,7 @@ The English variable fonts ship with the client through `styles/identity.css`. K
 - **Motion:** `--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1)`, `--ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1)`, `--ease-in-quick: cubic-bezier(0.4, 0, 1, 1)`, `--transition-fast: 140ms cubic-bezier(0.16, 1, 0.3, 1)`, `--transition-normal: 220ms cubic-bezier(0.16, 1, 0.3, 1)`, `--transition-slow: 320ms cubic-bezier(0.16, 1, 0.3, 1)`.
 
 ## 3. Typography (`packages/client/index.html`)
-Loaded Google Fonts: `Space Grotesk` (`600, 700`), `Inter` (`400, 500, 600, 700`), `JetBrains Mono` (`500, 700`).
+Self-hosted variable fonts from Fontsource: `Space Grotesk` (`600, 700`), `Inter` (`400, 500, 600, 700`), `JetBrains Mono` (`500, 700`).
 
 | Token | Font Stack | Role |
 |---|---|---|

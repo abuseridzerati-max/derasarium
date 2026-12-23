@@ -816,10 +816,10 @@ export function CompetitionEligibilityView({
     <div>
       <div style={{ ...noticeBannerStyle, background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.36)', color: '#cbd5e1' }}>
         <div>
-          <strong>TEST / SANDBOX ONLY:</strong> Level 3 TEST GEL competition authority is enabled for Space Blaster and Cyber Hopper. No real-money play is active.
+          <strong>Sandbox eligibility</strong> · Certification is shown for each game. Real-money play is disabled.
         </div>
         <span style={{ fontSize: '12px', fontWeight: 700, background: '#064e3b', color: '#34d399', padding: '3px 8px', borderRadius: '4px' }}>
-          2 GAMES ENABLED
+          {games.filter(game => game.testGelEligible).length} CERTIFIED
         </span>
       </div>
 

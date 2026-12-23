@@ -8,6 +8,7 @@ import {
   type AnalyticsTimeRange,
   type DecisionRuleStatus,
 } from '@derasarium/shared'
+import ActivityReportView from './ActivityReportView'
 import { copyTextToClipboard } from '../lib/clipboard'
 
 const RANGE_OPTIONS: Array<{ id: AnalyticsTimeRange; label: string }> = [
@@ -116,9 +117,9 @@ export default function AdminAnalyticsView({
     <section className="admin-analytics-root" aria-label="Per-game funnel analytics and Monday weekly review">
       <div className="admin-analytics-header">
         <div>
-          <h2 className="admin-analytics-title">Per-Game Funnel &amp; Monday Weekly Review</h2>
+          <h2 className="admin-analytics-title">Game activity and retention</h2>
           <p className="admin-analytics-subtitle">
-            First-party server-authoritative cohort funnel across all 12 games · REAL_MONEY_* = false
+            Select a date range for account cohorts. Live activity uses the current server session.
           </p>
         </div>
 
@@ -129,6 +130,7 @@ export default function AdminAnalyticsView({
                 key={opt.id}
                 type="button"
                 className={`admin-analytics-seg-btn${range === opt.id ? ' is-active' : ''}`}
+                aria-pressed={range === opt.id}
                 onClick={() => onRangeChange(opt.id)}
                 disabled={loading}
               >
@@ -143,6 +145,7 @@ export default function AdminAnalyticsView({
                 key={opt.id}
                 type="button"
                 className={`admin-analytics-seg-btn${cohortMode === opt.id ? ' is-active' : ''}`}
+                aria-pressed={cohortMode === opt.id}
                 onClick={() => setCohortMode(opt.id)}
               >
                 {opt.label}
@@ -303,6 +306,8 @@ export default function AdminAnalyticsView({
             </div>
           </div>
 
+          {data.activity && <ActivityReportView activity={data.activity} />}
+
           {/* Per-Game Comparison Table */}
           <div className="admin-analytics-table-card">
             <div className="admin-analytics-table-head">
@@ -326,8 +331,8 @@ export default function AdminAnalyticsView({
                     <th className="is-num">OTP %</th>
                     <th className="is-num">1st-Match %</th>
                     <th className="is-num">Rematch %</th>
-                    <th className="is-num">D1 % (n)</th>
-                    <th className="is-num">D7 % (n)</th>
+                    <th className="is-num">D1 % (returned / eligible)</th>
+                    <th className="is-num">D7 % (returned / eligible)</th>
                     <th className="is-num">Matches / User / Wk</th>
                     <th>March 1 Bar</th>
                   </tr>
@@ -369,11 +374,11 @@ export default function AdminAnalyticsView({
                         </td>
                         <td className={`is-num admin-analytics-mono${d1Pass ? ' is-metric-pass' : ''}`}>
                           {formatPct(row.d1RetentionPct)}
-                          <span className="admin-analytics-sub"> (n={row.d1MatureUsers})</span>
+                          <span className="admin-analytics-sub"> ({row.d1RetainedUsers}/{row.d1MatureUsers})</span>
                         </td>
                         <td className={`is-num admin-analytics-mono${d7Pass ? ' is-metric-pass' : ''}`}>
                           {formatPct(row.d7RetentionPct)}
-                          <span className="admin-analytics-sub"> (n={row.d7MatureUsers})</span>
+                          <span className="admin-analytics-sub"> ({row.d7RetainedUsers}/{row.d7MatureUsers})</span>
                         </td>
                         <td className="is-num admin-analytics-mono">{formatRatio(row.matchesPerUserPerWeek)}</td>
                         <td>

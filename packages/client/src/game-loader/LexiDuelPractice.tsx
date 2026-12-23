@@ -3,11 +3,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   LEXIDUEL_DURATION_MS,
+  LEXIDUEL_GAME_ID,
   LEXIDUEL_MAX_GUESSES,
   LEXIDUEL_WORD_LENGTH,
   type LexiDuelPracticeState,
 } from '@derasarium/shared'
 import { apiFetch, ApiError } from '../lib/api'
+import { trackActivity } from '../lib/activity'
+import { usePracticeActivity } from './usePracticeActivity'
 import { LexiDuelBoard } from './LexiDuelBoard'
 import { formatSolveSeconds } from './lexiduelFormat'
 
@@ -31,7 +34,16 @@ export function LexiDuelPractice({ onExit, onPlayWithFriend }: LexiDuelPracticeP
   })
   const timeoutRequestedRef = useRef<string | null>(null)
 
+  const startRequestRef = useRef<AbortController | null>(null)
+  const currentSessionId = useRef<string | null>(null)
+  const { start, end } = usePracticeActivity(LEXIDUEL_GAME_ID)
+
   const startRound = useCallback(async () => {
+    if (startRequestRef.current) return
+    const controller = new AbortController()
+    startRequestRef.current = controller
+    currentSessionId.current = null
+    end(false)
     setLoading(true)
     setLoadError(null)
     setGuessError(null)
@@ -40,24 +52,52 @@ export function LexiDuelPractice({ onExit, onPlayWithFriend }: LexiDuelPracticeP
       const res = await apiFetch<{ state: LexiDuelPracticeState }>('/api/lexiduel/practice/start', {
         method: 'POST',
         body: JSON.stringify({ locale: 'en' }),
+        signal: controller.signal,
       })
+      if (controller.signal.aborted) return
+      currentSessionId.current = res.state.sessionId
       anchorRef.current = { remainingMs: res.state.remainingMs, localTimeMs: Date.now() }
       setDisplayRemainingMs(res.state.remainingMs)
       setState(res.state)
     } catch (err) {
+      if (controller.signal.aborted) return
+      trackActivity('load_failure', LEXIDUEL_GAME_ID)
       setLoadError(err instanceof ApiError ? err.message : 'Could not start LexiDuel practice round.')
     } finally {
-      setLoading(false)
+      if (!controller.signal.aborted) {
+        startRequestRef.current = null
+        setLoading(false)
+      }
     }
-  }, [])
+  }, [end])
 
   useEffect(() => {
-    void startRound()
+    let cancelled = false
+    queueMicrotask(() => {
+      if (!cancelled) void startRound()
+    })
+    return () => {
+      cancelled = true
+      startRequestRef.current?.abort()
+      startRequestRef.current = null
+      currentSessionId.current = null
+    }
   }, [startRound])
+
+  const sessionId = state?.sessionId
+  const ended = state?.ended
+  useEffect(() => {
+    if (sessionId) start()
+  }, [sessionId, start])
+
+  useEffect(() => {
+    if (ended) end(true)
+  }, [sessionId, ended, end])
 
   useEffect(() => {
     if (!state || state.ended) return
     const id = window.setInterval(() => {
+      if (currentSessionId.current !== state.sessionId) return
       const elapsed = Date.now() - anchorRef.current.localTimeMs
       const rem = Math.max(0, anchorRef.current.remainingMs - elapsed)
       setDisplayRemainingMs(rem)
@@ -67,7 +107,9 @@ export function LexiDuelPractice({ onExit, onPlayWithFriend }: LexiDuelPracticeP
           method: 'POST',
           body: JSON.stringify({ sessionId: state.sessionId }),
         })
-          .then((res) => setState(res.state))
+          .then((res) => {
+            if (currentSessionId.current === state.sessionId) setState(res.state)
+          })
           .catch(() => {})
       }
     }, 100)
@@ -84,6 +126,7 @@ export function LexiDuelPractice({ onExit, onPlayWithFriend }: LexiDuelPracticeP
           method: 'POST',
           body: JSON.stringify({ sessionId: state.sessionId, guess }),
         })
+        if (currentSessionId.current !== state.sessionId) return
         anchorRef.current = { remainingMs: res.state.remainingMs, localTimeMs: Date.now() }
         setDisplayRemainingMs(res.state.remainingMs)
         setState(res.state)

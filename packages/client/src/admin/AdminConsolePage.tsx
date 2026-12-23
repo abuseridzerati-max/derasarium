@@ -20,8 +20,6 @@ import type {
   GameEligibilityAdminItem,
   AdminOperationsData,
   AdminLiveSnapshot,
-  AdminAnalyticsResponse,
-  AnalyticsTimeRange,
 } from './adminTypes'
 import { GrantTestFundsModal, TestFundingHistoryView, UserDetailDrawer } from './AdminFirstIncrementViews'
 import './adminConsole.css'
@@ -50,6 +48,7 @@ import { GAME_MANIFESTS, type AdminPermission } from '@derasarium/shared'
 import AdminOperationsView from './AdminOperationsView'
 import AdminLiveView from './AdminLiveView'
 import AdminSupportInboxView from './AdminSupportInboxView'
+import { useAnalyticsReport } from './useAnalyticsReport'
 import AdminAnalyticsView from './AdminAnalyticsView'
 import AdminPartnersView from './AdminPartnersView'
 import BrandLockup from '../components/BrandLockup'
@@ -110,9 +109,6 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
   const [supportUnreadCount, setSupportUnreadCount] = useState(0)
   const [supportRefreshNonce, setSupportRefreshNonce] = useState(0)
   const [partnersRefreshNonce, setPartnersRefreshNonce] = useState(0)
-  const [analyticsData, setAnalyticsData] = useState<AdminAnalyticsResponse | null>(null)
-  const [analyticsRange, setAnalyticsRange] = useState<AnalyticsTimeRange>('30d')
-  const [analyticsLoading, setAnalyticsLoading] = useState(false)
 
   // Tab 1: Dashboard
   const [metrics, setMetrics] = useState<Metrics | null>(null)
@@ -594,25 +590,13 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
     setGrantTestFundsOpen(true)
   }
 
-  const fetchAnalytics = useCallback(async (rangeToFetch: AnalyticsTimeRange) => {
-    setAnalyticsLoading(true)
-    setErrorMessage(null)
-    try {
-      const res = await apiFetch<AdminAnalyticsResponse>(`/api/admin/analytics?range=${encodeURIComponent(rangeToFetch)}`)
-      setAnalyticsData(res)
-    } catch (e: unknown) {
-      setErrorMessage(e instanceof ApiError ? e.message : 'Failed to load funnel analytics.')
-    } finally {
-      setAnalyticsLoading(false)
-    }
-  }, [])
+  const analytics = useAnalyticsReport(!!isAdminAuthenticated && activeTab === 'analytics' && hasPerm('ANALYTICS_VIEW'))
 
   // Switch tabs & trigger data loads
   useEffect(() => {
     if (!isAdminAuthenticated) return
     setStatusMessage(null)
     setErrorMessage(null)
-    if (activeTab === 'analytics' && hasPerm('ANALYTICS_VIEW')) void fetchAnalytics(analyticsRange)
     if (activeTab === 'competitions_overview') fetchCompMetrics()
     if (activeTab === 'competitions_templates') fetchCompTemplates()
     if (activeTab === 'competitions_instances') fetchCompInstances(1)
@@ -1095,7 +1079,7 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
               if (activeTab === 'operations') fetchOperations()
               if (activeTab === 'test_funding') fetchFundingGrants()
               if (activeTab === 'dashboard') fetchDashboard()
-              if (activeTab === 'analytics' && hasPerm('ANALYTICS_VIEW')) void fetchAnalytics(analyticsRange)
+              if (activeTab === 'analytics' && hasPerm('ANALYTICS_VIEW')) analytics.refresh()
               if (activeTab === 'users') fetchUsers()
               if (activeTab === 'matches') fetchMatches()
               if (activeTab === 'ledger') fetchLedger()
@@ -1261,16 +1245,16 @@ export default function AdminConsolePage({ onNavigateHome }: { onNavigateHome: (
         )}
 
         {activeTab === 'analytics' && hasPerm('ANALYTICS_VIEW') && (
-          <AdminAnalyticsView
-            data={analyticsData}
-            range={analyticsRange}
-            loading={analyticsLoading}
-            onRangeChange={(nextRange) => {
-              setAnalyticsRange(nextRange)
-              void fetchAnalytics(nextRange)
-            }}
-            onRefresh={() => void fetchAnalytics(analyticsRange)}
-          />
+          <>
+            {analytics.error && <p role="alert">{analytics.error}</p>}
+            <AdminAnalyticsView
+              data={analytics.data}
+              range={analytics.range}
+              loading={analytics.loading}
+              onRangeChange={analytics.setRange}
+              onRefresh={analytics.refresh}
+            />
+          </>
         )}
 
         {activeTab === 'test_funding' && (
