@@ -15,13 +15,13 @@ import {
   type PenaltyClashErrorPayload,
   type PenaltyClashStatePayload,
 } from "@derasarium/shared";
+import { PenaltyClashEngine } from "../games/penalty-clash/engine";
 import {
-  PenaltyClashEngine,
   classifyTimingGrade,
   computeShotTrajectory,
   evaluateShootoutStatus,
   resolveKickOutcome,
-} from "../games/penalty-clash/engine";
+} from "../games/penalty-clash/rules";
 import { PenaltyClashPvpRuntime } from "../packages/server/src/matchmaking/penaltyClashPvp";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -84,7 +84,7 @@ async function main() {
   const rocketShot = computeShotTrajectory({ aimX: 0.72, aimY: 0.78, power: 0.96, timingOffset: 0.02 }, 4242, 0);
 
   check(
-    "Power scales readable flight time smoothly within [430ms, 660ms] (low slower than rocket)",
+    "Power scales readable flight time smoothly within [700ms, 950ms] (low slower than rocket)",
     lowPowerShot.flightMs > optPowerShot.flightMs &&
       optPowerShot.flightMs > rocketShot.flightMs &&
       rocketShot.flightMs >= PENALTY_CLASH_MIN_FLIGHT_MS &&
@@ -168,6 +168,22 @@ async function main() {
     wrongHeightKeep.scored && wrongHeightKeep.outcome === "goal",
     `outcome=${wrongHeightKeep.outcome}, reachY=${wrongHeightKeep.diveReachY.toFixed(2)}`,
   );
+
+  const lateCornerDive = {
+    kickIndex: 0,
+    roundNumber: 1,
+    suddenDeath: false,
+    shooter: "p1",
+    keeper: "p2",
+    keeperStartX: -0.1,
+    dive: { diveX: 0.78, diveY: 0.82, diveElapsedMs: 450 },
+  } as const;
+  const cornerShot = { aimX: 0.78, aimY: 0.82, timingOffset: 0 };
+  const controlled = computeShotTrajectory({ ...cornerShot, power: 0.5 }, 777, 0);
+  const driven = computeShotTrajectory({ ...cornerShot, power: 1 }, 777, 0);
+  check("A late corner dive can reach a controlled shot but falls short against a driven strike",
+    !resolveKickOutcome({ ...lateCornerDive, trajectory: controlled }).scored &&
+      resolveKickOutcome({ ...lateCornerDive, trajectory: driven }).scored);
 
   // Dramatic highlights & slow-motion replay triggers
   check(
@@ -274,103 +290,159 @@ async function main() {
   const s1 = makeMockSocket("sock_p1", "u_p1", "StrikerOne");
   const s2 = makeMockSocket("sock_p2", "u_p2", "KeeperTwo");
   const outsider = makeMockSocket("sock_out", "u_out", "Intruder");
+  const clock = Date.now;
+  let now = 10_000;
+  Date.now = () => now;
 
-  let completion: any = null;
-  const started = runtime.startSession({
-    matchId: "m_pc_1",
-    seed: 9001,
-    regulationKicks: 3, // Short 3-kick regulation for fast end-to-end test
-    prepDurationMs: 10_000,
-    replayDurationMs: 400,
-    intermissionMs: 50,
-    startGraceMs: 0,
-    p1: { userId: "u_p1", username: "StrikerOne", socket: s1 as any },
-    p2: { userId: "u_p2", username: "KeeperTwo", socket: s2 as any },
-    onComplete: (c: any) => {
-      completion = c;
-    },
-  });
+  try {
+    const p1 = { userId: "u_p1", username: "StrikerOne", socket: s1 as any };
+    const p2 = { userId: "u_p2", username: "KeeperTwo", socket: s2 as any };
+    const completions: Array<{ winnerSeat: string | null; reason: string }> = [];
+    const startMatch = (matchId: string, regulationKicks: number) => runtime.startSession({
+      matchId, seed: 9001, regulationKicks, prepDurationMs: 10_000, replayDurationMs: 400,
+      intermissionMs: 50, startGraceMs: 0, p1, p2,
+      onComplete: (result) => { completions.push(result); },
+    });
+    const state = (socket: MockSocketRecord) =>
+      socket.events.findLast((event) => event.event === "penalty:state")?.payload as PenaltyClashStatePayload | undefined;
+    const error = (socket: MockSocketRecord) =>
+      (socket.events.at(-1)?.payload as PenaltyClashErrorPayload | undefined)?.code;
+    const advance = (matchId: string, to: number) => {
+      now = to;
+      runtime.handleSync(s1 as any, { matchId });
+    };
+    const shoot = (
+      socket: MockSocketRecord, matchId: string, kickIndex: number,
+      action?: "charge" | "release" | "strike", aimX = 0.76, aimY = 0.8,
+    ) => runtime.handleShoot(socket as any, { matchId, kickIndex, action, aimX, aimY, power: 1, timingOffset: -1 });
+    const dive = (socket: MockSocketRecord, matchId: string, kickIndex: number) =>
+      runtime.handleDive(socket as any, { matchId, kickIndex, diveX: -0.8, diveY: 0.2 });
+    const matchId = "penalty-skill";
+    check("The match starts with personalized shooter and keeper state", startMatch(matchId, 1) &&
+      state(s1)?.yourSeat === "p1" && state(s2)?.keeperSeat === "p2" && state(s2)?.activeLaunch === null);
+    shoot(outsider, matchId, 0, "charge");
+    shoot(s2, matchId, 0, "charge");
+    check("Outsiders and the keeper cannot shoot", error(outsider) === "NOT_A_PARTICIPANT" && error(s2) === "NOT_YOUR_TURN");
+    shoot(s1, matchId, 0);
+    check("Legacy one-shot payload cannot launch a kick", error(s1) === "INVALID_PAYLOAD" && state(s1)?.phase === "aiming");
+    shoot(s1, matchId, 0, "strike");
+    check("Strike before charge and release is rejected", error(s1) === "INVALID_PAYLOAD");
+    shoot(s1, matchId, 0, "charge", Number.NaN);
+    check("Non-finite coordinates are rejected", error(s1) === "INVALID_PAYLOAD");
+    runtime.handleStance(s2 as any, { matchId, kickIndex: 0, keeperX: -0.4 });
+    dive(s2, matchId, 0);
+    check("Shooter sees stance but never the keeper's precommit", state(s1)?.keeperStanceX === -0.4 &&
+      state(s1)?.yourDiveLocked === false && state(s2)?.yourDiveLocked === true &&
+      state(s1)?.keeperMotion === undefined && state(s2)?.keeperMotion === undefined);
 
-  check("PenaltyClashPvpRuntime starts session and emits initial personalized state to both seats", started && runtime.hasSession("m_pc_1"));
+    shoot(s1, matchId, 0, "charge");
+    check("Only the shooter sees their charge clock", state(s1)?.chargeAtMs === now && state(s2)?.chargeAtMs === undefined);
+    now += 400;
+    shoot(s1, matchId, 0, "charge");
+    check("Duplicate charge cannot restart the clock", error(s1) === "ALREADY_SUBMITTED");
+    now += 425;
+    shoot(s1, matchId, 0, "release");
+    check("Only the shooter sees their release clock", state(s1)?.releaseAtMs === now && state(s2)?.releaseAtMs === undefined);
+    const s1ChargeReconnect = makeMockSocket("sock_p1_charge", "u_p1", "StrikerOne");
+    check("Reconnect restores the shooter's private locked aim", runtime.rebindSocket(matchId, "u_p1", s1ChargeReconnect as any) &&
+      state(s1ChargeReconnect)?.lockedAim?.x === 0.76 && state(s1ChargeReconnect)?.lockedAim?.y === 0.8 &&
+      state(s2)?.lockedAim === undefined);
+    runtime.rebindSocket(matchId, "u_p1", s1 as any);
+    now += 600;
+    shoot(s1, matchId, 0, "strike", -1, 0);
+    const launch = state(s2);
+    check("A precommit still starts a full flight with no trajectory reveal", launch?.phase === "flight" &&
+      launch.activeLaunch === null && launch.ball?.t === 0 && launch.lastKick === null && state(s1)?.lockedAim === undefined);
+    check("Precommitted motion starts at launch from the keeper's current stance",
+      launch?.keeperMotion?.x === -0.4 && launch.keeperMotion.y === 0.34 && launch.keeperMotion.t === 0);
+    const launchedAt = now;
+    advance(matchId, now + 350);
+    const partial = state(s1);
+    check("Flight advances a partial ball sample without a target or outcome", partial?.phase === "flight" &&
+      partial.activeLaunch === null && partial.lastKick === null && (partial.ball?.t ?? 0) > 0 &&
+      !("targetX" in (partial.ball ?? {})));
+    check("The outgoing projected ball coordinates are quantized",
+      partial?.ball && Number.isInteger(partial.ball.x * 32) && Number.isInteger(partial.ball.y * 32));
+    check("The shooter can see the dive move during flight", partial?.keeperMotion &&
+      partial.keeperMotion.x < -0.4 && partial.keeperMotion.y < 0.34 && partial.keeperMotion.t > 0);
+    advance(matchId, (launch?.phaseDeadlineMs ?? now + 1_000) - 1);
+    const finalMotion = state(s1)?.keeperMotion;
+    advance(matchId, now + 1);
+    const first = state(s1)?.lastKick;
+    check("Live dive reach matches resolution and is then omitted", finalMotion && first &&
+      finalMotion.x === first.diveReachX && finalMotion.y === first.diveReachY && state(s1)?.keeperMotion === undefined);
+    check("Server charge duration, release aim and strike time override claimed values", first?.trajectory.power === 0.75 &&
+      first.trajectory.aimX === 0.76 && first.trajectory.aimY === 0.8 && first.trajectory.timingOffset === 0 && first.scored);
+    check("Resolution occurs after a full flight, within the 700–950 ms physical bounds", first &&
+      first.trajectory.flightMs >= 700 && first.trajectory.flightMs <= 950 &&
+      (state(s1)?.phaseStartedAtMs ?? 0) >= launchedAt + first.trajectory.flightMs);
 
-  const initP1 = s1.events.findLast((e) => e.event === "penalty:state")?.payload as PenaltyClashStatePayload | undefined;
-  const initP2 = s2.events.findLast((e) => e.event === "penalty:state")?.payload as PenaltyClashStatePayload | undefined;
-  check(
-    "Initial kick assigns P1 as shooter, P2 as keeper, and hides activeLaunch pre-shot",
-    initP1?.yourSeat === "p1" &&
-      initP2?.yourSeat === "p2" &&
-      initP1?.shooterSeat === "p1" &&
-      initP1?.keeperSeat === "p2" &&
-      initP1?.activeLaunch === null &&
-      initP2?.activeLaunch === null,
-    `p1Seat=${initP1?.yourSeat}, shooter=${initP1?.shooterSeat}`,
-  );
+    const s1Rebound = makeMockSocket("sock_p1_v2", "u_p1", "StrikerOne");
+    check("Reconnect restores the resolved scoreboard", runtime.rebindSocket(matchId, "u_p1", s1Rebound as any) &&
+      state(s1Rebound)?.you.goals === 1);
+    runtime.handleSync(s1 as any, { matchId });
+    runtime.handleForfeit(s1 as any, { matchId });
+    check("Replaced socket cannot retake the match through sync or forfeit", error(s1) === "NOT_A_PARTICIPANT" &&
+      runtime.hasSession(matchId));
 
-  // Outsider & out-of-turn anti-cheat rejections
-  runtime.handleShoot(outsider as any, { matchId: "m_pc_1", kickIndex: 0, aimX: 0, aimY: 0.5, power: 0.7, timingOffset: 0 });
-  const outsiderErr = outsider.events.at(-1)?.payload as PenaltyClashErrorPayload | undefined;
-  check("Rejects non-participant socket with NOT_A_PARTICIPANT", outsiderErr?.code === "NOT_A_PARTICIPANT", outsiderErr?.code);
+    now = state(s1Rebound)?.phaseDeadlineMs ?? now + 50;
+    runtime.handleSync(s2 as any, { matchId });
+    if (state(s2)?.phase === "replay") {
+      now = state(s2)?.phaseDeadlineMs ?? now + 400;
+      runtime.handleSync(s2 as any, { matchId });
+    }
+    shoot(s2, matchId, 0, "charge");
+    check("A previous kick index cannot charge the next shot", error(s2) === "WRONG_KICK");
+    now = state(s2)?.phaseDeadlineMs ?? now + 10_000;
+    shoot(s2, matchId, 1, "charge");
+    check("Input at the exact deadline is rejected before the timer callback", error(s2) === "WRONG_KICK");
+    runtime.handleSync(s2 as any, { matchId });
+    check("Expired preparation records a miss and no phantom save or perfect shot", state(s2)?.lastKick?.timedOut === true &&
+      state(s2)?.lastKick?.scored === false && state(s2)?.you.results[0] === "miss" &&
+      state(s2)?.you.perfectShots === 0 && state(s2)?.opponent.saves === 0);
+    runtime.handleForfeit(s1Rebound as any, { matchId });
+    const ended = s2.events.findLast((e) => e.event === "penalty:ended")?.payload as PenaltyClashEndedPayload | undefined;
+    check("A decisive kick survives winner forfeit and disconnect and settles once", ended?.winnerSeat === "p1" &&
+      completions.at(-1)?.reason === "regulation_win" && !runtime.forfeitByDisconnect(matchId, "u_p1") &&
+      completions.length === 1 && !runtime.hasSession(matchId));
 
-  runtime.handleShoot(s2 as any, { matchId: "m_pc_1", kickIndex: 0, aimX: 0, aimY: 0.5, power: 0.7, timingOffset: 0 });
-  const wrongTurnErr = s2.events.at(-1)?.payload as PenaltyClashErrorPayload | undefined;
-  check("Rejects keeper attempting to shoot out of turn with NOT_YOUR_TURN", wrongTurnErr?.code === "NOT_YOUR_TURN", wrongTurnErr?.code);
+    const reactiveId = "penalty-reaction";
+    startMatch(reactiveId, 5);
+    shoot(s1, reactiveId, 0, "charge");
+    now += 825;
+    shoot(s1, reactiveId, 0, "release");
+    now += 600;
+    shoot(s1, reactiveId, 0, "strike");
+    const reactiveLaunch = state(s2);
+    check("Keeper motion is omitted before a reactive dive is locked", reactiveLaunch?.keeperMotion === undefined);
+    now += 300;
+    dive(s2, reactiveId, 0);
+    check("A reactive dive locks immediately but never cuts flight short", state(s2)?.phase === "flight" &&
+      state(s2)?.yourDiveLocked === true && state(s2)?.lastKick === null &&
+      state(s1)?.yourDiveLocked === false && state(s1)?.keeperMotion && state(s2)?.keeperMotion);
+    dive(s2, reactiveId, 0);
+    check("A second dive cannot replace the first", error(s2) === "ALREADY_SUBMITTED");
+    now = reactiveLaunch?.phaseDeadlineMs ?? now + 750;
+    dive(s2, reactiveId, 0);
+    check("Dive at the exact deadline is rejected before the timer callback", error(s2) === "WRONG_KICK");
+    advance(reactiveId, now);
+    check("Reaction travel uses bounded server arrival credit", (state(s2)?.lastKick?.diveElapsedMs ?? 0) >= 220 &&
+      (state(s2)?.lastKick?.diveElapsedMs ?? 500) <= 300);
 
-  runtime.handleShoot(s1 as any, { matchId: "m_pc_1", kickIndex: 0, aimX: Number.NaN, aimY: 0.5, power: 0.7, timingOffset: 0 });
-  const nanErr = s1.events.at(-1)?.payload as PenaltyClashErrorPayload | undefined;
-  check("Rejects NaN/malformed shot coordinates with INVALID_PAYLOAD", nanErr?.code === "INVALID_PAYLOAD", nanErr?.code);
+    const idleId = "penalty-idle";
+    startMatch(idleId, 5);
+    for (let i = 0; i < 3; i++) {
+      if (i === 2) shoot(s1, idleId, 2, "charge");
+      advance(idleId, state(s1)?.phaseDeadlineMs ?? now + 10_000);
+      if (state(s1)?.phase === "result") advance(idleId, state(s1)?.phaseDeadlineMs ?? now + 50);
+    }
+    check("Two consecutive shooter timeouts terminate repeated inactivity", !runtime.hasSession(idleId) &&
+      completions.at(-1)?.reason === "forfeit");
+  } finally {
+    Date.now = clock;
+    runtime.close();
+  }
 
-  // Pre-shot stance visibility + hidden pre-committed dive separation
-  runtime.handleStance(s2 as any, { matchId: "m_pc_1", kickIndex: 0, keeperX: -0.4 });
-  const p1AfterStance = s1.events.findLast((e) => e.event === "penalty:state")?.payload as PenaltyClashStatePayload | undefined;
-  check(
-    "Keeper pre-shot stance is synced live to shooter (mind-games enabled)",
-    Math.abs((p1AfterStance?.keeperStanceX ?? 0) - -0.4) < 0.001,
-    `keeperStanceX=${p1AfterStance?.keeperStanceX}`,
-  );
-
-  // Keeper pre-commits dive BEFORE shot — shooter must NOT see dive lock or coordinates!
-  runtime.handleDive(s2 as any, { matchId: "m_pc_1", kickIndex: 0, diveX: -0.8, diveY: 0.2 });
-  const p2AfterPreDive = s2.events.findLast((e) => e.event === "penalty:state")?.payload as PenaltyClashStatePayload | undefined;
-  const p1AfterPreDive = s1.events.findLast((e) => e.event === "penalty:state")?.payload as PenaltyClashStatePayload | undefined;
-  check(
-    "Pre-committed dive sets yourDiveLocked=true for keeper while keeping shooter blind",
-    p2AfterPreDive?.yourDiveLocked === true && p1AfterPreDive?.yourDiveLocked === false,
-  );
-
-  // Shooter fires top-right away from keeper's left dive -> resolves immediately to GOAL!
-  runtime.handleShoot(s1 as any, { matchId: "m_pc_1", kickIndex: 0, aimX: 0.76, aimY: 0.8, power: 0.75, timingOffset: 0.02 });
-  const p1AfterKick0 = s1.events.findLast((e) => e.event === "penalty:state")?.payload as PenaltyClashStatePayload | undefined;
-  check(
-    "Kick 0 resolves server-side as a P1 goal and updates scoreboard (1-0)",
-    p1AfterKick0?.lastKick?.kickIndex === 0 &&
-      p1AfterKick0?.lastKick?.scored === true &&
-      p1AfterKick0?.you.goals === 1,
-    `lastKick=${JSON.stringify(p1AfterKick0?.lastKick?.outcome)}, goals=${p1AfterKick0?.you.goals}`,
-  );
-
-  // Reconnect & sync check
-  const s1Rebound = makeMockSocket("sock_p1_v2", "u_p1", "StrikerOne");
-  const reboundOk = runtime.rebindSocket("m_pc_1", "u_p1", s1Rebound as any);
-  runtime.handleSync(s1Rebound as any, { matchId: "m_pc_1" });
-  const syncState = s1Rebound.events.findLast((e) => e.event === "penalty:state")?.payload as PenaltyClashStatePayload | undefined;
-  check(
-    "Reconnect rebinds socket and sync restores exact scoreboard without resetting match",
-    reboundOk && syncState?.you.goals === 1 && syncState?.matchId === "m_pc_1",
-  );
-
-  // Explicit forfeit cleanly terminates match & awards win to opponent
-  runtime.handleForfeit(s2 as any, { matchId: "m_pc_1" });
-  const endedEvt = s1Rebound.events.findLast((e) => e.event === "penalty:ended")?.payload as PenaltyClashEndedPayload | undefined;
-  check(
-    "Forfeit ends session idempotently, invokes onComplete, and emits penalty:ended with P1 winner",
-    completion?.winnerSeat === "p1" &&
-      completion?.reason === "forfeit" &&
-      endedEvt?.winnerSeat === "p1" &&
-      !runtime.hasSession("m_pc_1"),
-    JSON.stringify(completion),
-  );
-
-  runtime.close();
 
   // -------------------------------------------------------------------------
   // 6. Catalog, Cover WebP & Zero-Purple Asset Verification

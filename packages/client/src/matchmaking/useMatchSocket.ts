@@ -122,7 +122,7 @@ export type UseMatchSocketResult = {
   forfeitPeakGuess: (matchId: string) => void
   syncPeakGuess: (matchId: string) => void
   sendPenaltyStance: (matchId: string, kickIndex: number, keeperX: number) => void
-  sendPenaltyShoot: (matchId: string, kickIndex: number, aimX: number, aimY: number, power: number, timingOffset: number) => void
+  sendPenaltyShoot: (matchId: string, kickIndex: number, aimX: number, aimY: number, action: 'charge'|'release'|'strike') => void
   sendPenaltyDive: (matchId: string, kickIndex: number, diveX: number, diveY: number) => void
   skipPenaltyReplay: (matchId: string, kickIndex: number) => void
   forfeitPenaltyClash: (matchId: string) => void
@@ -845,8 +845,8 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     socketRef.current?.emit('penalty:stance', { matchId, kickIndex, keeperX })
   }, [])
 
-  const sendPenaltyShoot = useCallback((matchId: string, kickIndex: number, aimX: number, aimY: number, power: number, timingOffset: number) => {
-    socketRef.current?.emit('penalty:shoot', { matchId, kickIndex, aimX, aimY, power, timingOffset })
+  const sendPenaltyShoot = useCallback((matchId: string, kickIndex: number, aimX: number, aimY: number, action: 'charge'|'release'|'strike') => {
+    socketRef.current?.emit('penalty:shoot', { matchId, kickIndex, aimX, aimY, action, power: 0, timingOffset: 0 })
   }, [])
 
   const sendPenaltyDive = useCallback((matchId: string, kickIndex: number, diveX: number, diveY: number) => {

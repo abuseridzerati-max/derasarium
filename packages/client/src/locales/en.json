@@ -320,7 +320,7 @@
     "reconnecting": "Connection interrupted. Reconnecting…",
     "connectionError": "Unable to connect. Retrying…",
     "connectionDelayed": "Connection delayed. Waiting for an update…",
-    "penaltyClashControls": "Aim in the goal, hold Space/Click for power, and tap in the green sweet spot to shoot. Position with A/D and click/tap or press Q/W/E/A/D to dive.",
+    "penaltyClashControls": "Aim with arrows or tap the goal. Hold Space for power, release, then press again at gold. In goal, use arrows to position and QWE, ASD, ZXC or swipe to dive.",
     "hopperControls": "Use arrow keys, WASD, or touch buttons to hop. Avoid the hovercars.",
     "prismDropControls": "Use Left / Right arrows or A / D to move, Up / W / Z to rotate, Down / S to soft drop, Space to hard drop, and C / Shift to hold.",
     "blasterControls": "Use arrow keys or WASD to move. Hold Space or Fire to shoot.",
@@ -624,7 +624,7 @@
     "signUpRequired": "Sign up",
     "controls": {
       "prism-drop": "Move with arrows or A / D · Z / X rotate · Space drops · C holds · Touch controls available",
-      "penalty-clash": "Aim + Hold Power + Tap Timing to shoot · A/D to position & click goal zone to dive · 5 kicks + sudden death",
+      "penalty-clash": "Aim + Hold Power + Tap Timing to shoot · Arrows to position & tap or swipe to dive · 5 kicks + sudden death",
       "stack-tower": "Space / Enter / Down Arrow or Tap to drop · Align perfectly for combo bonus",
       "2048-blitz": "Arrows / WASD or Swipe to merge tiles · 120s blitz · Highest score wins",
       "neon-snake": "Arrows / WASD or Swipe to steer · Eat apples and chase the golden bonus",

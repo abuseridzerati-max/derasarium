@@ -80,18 +80,23 @@ export type {
   PeakGuessSyncPayload,
 } from "./peakguess";
 export {
+  PENALTY_CLASH_CHARGE_MS,
   PENALTY_CLASH_DIVE_GRACE_MS,
   PENALTY_CLASH_GAME_ID,
   PENALTY_CLASH_INTERMISSION_MS,
   PENALTY_CLASH_KEEPER_STANCE_MAX,
   PENALTY_CLASH_MAX_FLIGHT_MS,
   PENALTY_CLASH_MIN_FLIGHT_MS,
+  PENALTY_CLASH_MIN_POWER,
   PENALTY_CLASH_PREP_MS,
   PENALTY_CLASH_REGULATION_KICKS,
   PENALTY_CLASH_REPLAY_MS,
+  PENALTY_CLASH_STRIKE_CENTER_MS,
+  PENALTY_CLASH_STRIKE_WINDOW_MS,
 } from "./penaltyClash";
 export type {
   PenaltyClashActiveLaunch,
+  PenaltyClashBallSample,
   PenaltyClashDiveInput,
   PenaltyClashDivePayload,
   PenaltyClashEndReason,

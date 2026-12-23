@@ -1231,6 +1231,7 @@ async function executeDisconnectForfeit(match: MatchState, disconnected: MatchPl
     });
     return;
   }
+  if (penaltyClashPvpRuntime.forfeitByDisconnect(match.id, disconnected.userId)) return;
   await emitResolved(match, disconnected);
 }
 

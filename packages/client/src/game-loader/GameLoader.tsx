@@ -1,3 +1,7 @@
+import {PenaltyMenu,PenaltyReport} from './PenaltyReport'
+import type {Training} from '@derasarium/games/penalty-clash/engine'
+import {savePenalty} from '../lib/penaltyProgress'
+import {progressPrefix} from '../lib/playerProgress'
 import { PrismAcademy, PrismReport, type PrismMode } from './PrismAcademy'
 import { prismValue, savePrismRun } from '../lib/playerProgress'
 import { ProgressReceipt } from '../components/ProgressActivity'
@@ -30,6 +34,8 @@ type GameLoaderProps = {
 // navigation) itself — "back to lobby" is a host concern the module has no
 // way to perform through its fixed init/start/pause/destroy interface.
 export default function GameLoader({ identity=null, createModule, gameTitle, gameId, onExit, onPlayWithFriend }: GameLoaderProps) {
+  const penalty=gameId==='penalty-clash'
+  const [training,train]=useState<{mode:Training,d:number}>()
   const prism = gameId === 'prism-drop'
   const [mode,setMode] = useState<PrismMode|null>(null)
   const [best,setBest] = useState(0)
@@ -46,7 +52,7 @@ export default function GameLoader({ identity=null, createModule, gameTitle, gam
   const resultCopy = result ? describePracticeResult(result) : null
 
   const mount = useCallback((sameSeed?:number) => {
-    if (isCustomPractice || (prism && !mode)) return
+    if ((penalty&&!training) || isCustomPractice || (prism && !mode)) return
     const container = containerRef.current
     if (!container) return
     try {
@@ -57,6 +63,7 @@ export default function GameLoader({ identity=null, createModule, gameTitle, gam
         container.dataset.prismBest=String(previous)
         container.dataset.prismMode=mode
       }
+      if(training){container.dataset.training=training.mode;container.dataset.difficulty=String(training.d)}
       const mod = createModule()
       moduleRef.current = mod
       mod.addEventListener('gameOver', (event) => {
@@ -66,6 +73,9 @@ export default function GameLoader({ identity=null, createModule, gameTitle, gam
         if(prism && mode && player && player===owner.current && !isPracticeAbandoned(outcome.reason)){
           savePrismRun(player,mode,outcome)
         }
+        const k=outcome.practiceOutcome
+        if(player&&owner.current===player&&training&&k?.game==='penalty-clash'&&k.history&&training.mode!=='Tutorial')
+          savePenalty(progressPrefix(player),{seat:'p1',history:k.history,full:training.mode==='Shootout',won:k.won,id:crypto.randomUUID()})
         setResult(outcome)
       })
       // Each practice mount picks a fresh starting seed for the engine.
@@ -77,7 +87,7 @@ export default function GameLoader({ identity=null, createModule, gameTitle, gam
       if (gameId) trackActivity('load_failure', gameId)
       throw error
     }
-  }, [createModule, end, gameId, isCustomPractice, start, mode, prism])
+  }, [createModule, end, gameId, isCustomPractice, start, mode, prism,penalty,training])
 
   const destroyModule = useCallback(() => {
     const mod = moduleRef.current
@@ -110,7 +120,7 @@ export default function GameLoader({ identity=null, createModule, gameTitle, gam
     if (!result) return
 
     function handleKeyDown(e: KeyboardEvent) {
-      if (prism && (e.repeat || (e.target instanceof HTMLButtonElement && e.code!=='Escape'))) return
+      if ((prism||penalty) && (e.repeat || (e.target instanceof HTMLButtonElement && e.code!=='Escape'))) return
       if (e.code === 'Space' || e.code === 'KeyR' || e.code === 'Enter') {
         e.preventDefault()
         handlePlayAgain()
@@ -122,7 +132,7 @@ export default function GameLoader({ identity=null, createModule, gameTitle, gam
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [handlePlayAgain, onExit, result, prism])
+  }, [handlePlayAgain, onExit, result, prism,penalty])
 
   return (
     <div className="ac-game-shell" data-practice={gameId}>
@@ -141,12 +151,20 @@ export default function GameLoader({ identity=null, createModule, gameTitle, gam
       </div>
 
       <div ref={containerRef} className="ac-game-shell__stage">
+        {penalty&&!training&&<PenaltyMenu identity={identity} play={(m,d)=>train({mode:m,d})}/>}
         {prism && !mode && identity && <PrismAcademy play={setMode} best={prismValue(identity,'blitz')}/>}
         {isLexiDuel && <LexiDuelPractice onExit={onExit} onPlayWithFriend={onPlayWithFriend} />}
         {isPeakGuess && <PeakGuessPractice onExit={onExit} onPlayWithFriend={onPlayWithFriend} />}
       </div>
 
-      {prism && mode && result?.practiceOutcome?.game==='prism-drop' ? (
+      {training&&result?.practiceOutcome?.game==='penalty-clash' ? (
+        <div className="pc-report-wrap"><div style={{maxWidth:'100%'}}>
+        <PenaltyReport seat="p1" history={result.practiceOutcome.history??[]} won={result.practiceOutcome.won} title={training.mode==='Shootout'||training.mode==='Pressure'?undefined:training.mode==='Tutorial'?'Tutorial complete':result.practiceOutcome.won?'Drill passed':'Keep training'} reason={training.mode==='Shootout'||training.mode==='Pressure'?result.practiceOutcome.cause:training.mode==='Tutorial'?'Both roles':training.mode}/>
+        <div className="pc-report pc-actions"><button className="pc-primary" onClick={handlePlayAgain}>Play again</button>
+        <button onClick={()=>{destroyModule();setResult(null);train(undefined)}}>Training ground</button>
+        {onPlayWithFriend&&<button onClick={onPlayWithFriend}>Challenge a friend</button>}<button onClick={onExit}>Back to hub</button>
+        {training.mode!=='Tutorial'&&<ProgressReceipt gameId="penalty-clash"/>}</div></div></div>
+      ) : prism && mode && result?.practiceOutcome?.game==='prism-drop' ? (
         <PrismReport mode={mode} best={best} result={result} again={handlePlayAgain} exit={onExit} invite={onPlayWithFriend}
           menu={()=>{destroyModule();setResult(null);setMode(null)}}
           retry={()=>{destroyModule();setResult(null);mount(result.seed)}}/>

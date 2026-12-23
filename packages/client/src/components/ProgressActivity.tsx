@@ -1,8 +1,9 @@
+import {savePenalty,type PenaltyRun} from '../lib/penaltyProgress'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { localDay, progressPrefix, readProgress, recordFinish, savePrism } from '../lib/playerProgress'
 import PlayerProgress from './PlayerProgress'
 
-type Finish = { prismWin?:boolean; gameId: string; day: number; notify: (message: string) => void }
+type Finish = { penalty?:PenaltyRun; prismWin?:boolean; gameId: string; day: number; notify: (message: string) => void }
 const Report = createContext<(finish: Finish) => void>(() => undefined)
 const changed = 'derasarium:progress-changed'
 
@@ -15,6 +16,7 @@ export function ProgressProvider({ identity, children }: { identity: string | nu
       pending.current.push(finish)
       return
     }
+    if(finish.penalty)savePenalty(progressPrefix(identity),finish.penalty)
     if(finish.prismWin)savePrism(identity, "win", 1)
     const message = recordFinish(identity, finish.gameId, finish.day)
     if (message !== undefined) window.dispatchEvent(new Event(changed))
@@ -34,7 +36,7 @@ export function ProgressReceipt({ gameId }: { gameId: string }) {
 
 // Capture completion on receipt of a result, even when presentation is
 // delayed by a final reveal. Only display feedback for the current result.
-export function useProgressReceipt(gameId: string, resultId?: string, prismWin=false) {
+export function useProgressReceipt(gameId: string, resultId?: string, prismWin=false, penalty?:PenaltyRun) {
   const report = useContext(Report)
   const reported = useRef<string | undefined>(undefined)
   const [receipt, setReceipt] = useState<{ id: string; text: string }>()
@@ -42,12 +44,12 @@ export function useProgressReceipt(gameId: string, resultId?: string, prismWin=f
     if (!resultId || reported.current === resultId) return
     reported.current = resultId
     report({
-      gameId, prismWin, day: localDay(),
+      gameId, prismWin, penalty, day: localDay(),
       notify: text => {
         if (reported.current === resultId) setReceipt({ id: resultId, text })
       },
     })
-  }, [report, gameId, resultId, prismWin])
+  }, [report, gameId, resultId, prismWin, penalty])
   const text = receipt && receipt.id === resultId ? receipt.text : undefined
   return text ? (
     <p role="status" style={{ margin: '0 0 var(--space-3)', fontSize: 'var(--font-size-sm)', color: 'var(--color-primary-hover)' }}>

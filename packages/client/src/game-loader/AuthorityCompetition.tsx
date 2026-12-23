@@ -1,3 +1,4 @@
+import {LiveReport} from './PenaltyReport'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { io, type Socket } from 'socket.io-client'
 import { PrismDropEngine } from '@derasarium/games/prism-drop/engine'
@@ -757,8 +758,8 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
   const sendPenaltyStance = useCallback((matchId: string, kickIndex: number, keeperX: number) => {
     connection.current?.emit('penalty:stance', { matchId, kickIndex, keeperX })
   }, [])
-  const sendPenaltyShoot = useCallback((matchId: string, kickIndex: number, aimX: number, aimY: number, power: number, timingOffset: number) => {
-    connection.current?.emit('penalty:shoot', { matchId, kickIndex, aimX, aimY, power, timingOffset })
+  const sendPenaltyShoot = useCallback((matchId: string, kickIndex: number, aimX: number, aimY: number, action: 'charge'|'release'|'strike') => {
+    connection.current?.emit('penalty:shoot', { matchId, kickIndex, aimX, aimY, action, power: 0, timingOffset: 0 })
   }, [])
   const sendPenaltyDive = useCallback((matchId: string, kickIndex: number, diveX: number, diveY: number) => {
     connection.current?.emit('penalty:dive', { matchId, kickIndex, diveX, diveY })
@@ -937,7 +938,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
         {roundLabel&&!terminal&&<p>{roundLabel}</p>}
       </>
     )}
-    {!isFullscreenActive&&(terminal?<CompetitionResult instance={instance} userId={user?.id} onRetry={()=>refreshInstance.current?.()}/>:!hasSession?<div className="competition-waiting">
+    {!isFullscreenActive&&(terminal?<>{penaltyEnded&&penaltyState&&penaltyEnded.matchId===penaltyState.matchId&&<LiveReport ended={penaltyEnded} seat={penaltyState.yourSeat}/>}<CompetitionResult instance={instance} userId={user?.id} onRetry={()=>refreshInstance.current?.()}/></>:!hasSession?<div className="competition-waiting">
       <h2>{t(instance?'competition.youreIn':'competition.connecting')}</h2>
       {instance?.tournament?.cycle&&<p>{t('competition.knockout.starts',{date:new Intl.DateTimeFormat(i18n.resolvedLanguage,{timeZone:instance.tournament.cycle.timezone,weekday:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(instance.tournament.cycle.startsAt)),zone:instance.tournament.cycle.timezone})}</p>}
       {terms&&<CompetitionTerms entryMinor={terms.entryFeeMinor} prizeMinor={terms.prizes?.find(p=>p.placement===1)?.amountMinor??0} currency={terms.currency}/>}
@@ -1072,6 +1073,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
         <div className="competition-play__stage-scroll">
           <div className="competition-play__result-view">
             <div className="competition-play__result-card">
+              {penaltyEnded&&penaltyState&&penaltyEnded.matchId===penaltyState.matchId&&<LiveReport ended={penaltyEnded} seat={penaltyState.yourSeat}/>}
               <CompetitionResult instance={instance} userId={user?.id} onRetry={() => refreshInstance.current?.()} />
             </div>
             {instance?.tournament && (

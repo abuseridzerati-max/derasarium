@@ -1,12 +1,15 @@
 import {
+  PENALTY_CLASH_CHARGE_MS,
   PENALTY_CLASH_DIVE_GRACE_MS,
   PENALTY_CLASH_GAME_ID,
   PENALTY_CLASH_INTERMISSION_MS,
   PENALTY_CLASH_KEEPER_STANCE_MAX,
+  PENALTY_CLASH_MIN_POWER,
   PENALTY_CLASH_PREP_MS,
   PENALTY_CLASH_REGULATION_KICKS,
   PENALTY_CLASH_REPLAY_MS,
-  type PenaltyClashActiveLaunch,
+  PENALTY_CLASH_STRIKE_CENTER_MS,
+  PENALTY_CLASH_STRIKE_WINDOW_MS,
   type PenaltyClashDiveInput,
   type PenaltyClashDivePayload,
   type PenaltyClashEndReason,
@@ -27,9 +30,11 @@ import {
 } from "@derasarium/shared";
 import {
   computeShotTrajectory,
+  diveMotion,
   evaluateShootoutStatus,
   resolveKickOutcome,
-} from "../../../../games/penalty-clash/engine";
+  sampleShotPosition,
+} from "../../../../games/penalty-clash/rules";
 import { logger } from "../utils/safeLogger";
 import type { MatchmakingSocket } from "./socketAuth";
 
@@ -45,6 +50,7 @@ type SeatState = {
   results: Array<"goal" | "miss">;
   forfeited: boolean;
   skippedReplay: boolean;
+  consecutiveTimeouts: number;
 };
 
 export type PenaltyClashMatchCompletion = {
@@ -73,7 +79,10 @@ type PenaltyClashSession = {
   phaseStartedAtMs: number;
   phaseDeadlineMs: number;
   activeTrajectory: PenaltyClashTrajectory | null;
-  activeLaunch: PenaltyClashActiveLaunch | null;
+  charge: {
+    startedAtMs: number;
+    release: (Omit<PenaltyClashShotInput, "timingOffset"> & { atMs: number }) | null;
+  } | null;
   pendingDive: PenaltyClashDiveInput | null;
   lastKick: PenaltyClashKickRecord | null;
   history: PenaltyClashKickRecord[];
@@ -85,7 +94,8 @@ type PenaltyClashSession = {
 };
 
 const START_GRACE_MS = 2_400;
-const TICK_INTERVAL_MS = 60;
+const TICK_INTERVAL_MS = 40;
+const TIMEOUTS_BEFORE_FORFEIT = 2;
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -143,6 +153,7 @@ export class PenaltyClashPvpRuntime {
       results: [],
       forfeited: false,
       skippedReplay: false,
+      consecutiveTimeouts: 0,
     });
 
     const initialPhase: PenaltyClashPhase = graceMs > 0 ? "countdown" : "aiming";
@@ -167,7 +178,7 @@ export class PenaltyClashPvpRuntime {
       phaseStartedAtMs: now,
       phaseDeadlineMs: initialDeadline,
       activeTrajectory: null,
-      activeLaunch: null,
+      charge: null,
       pendingDive: null,
       lastKick: null,
       history: [],
@@ -187,8 +198,8 @@ export class PenaltyClashPvpRuntime {
 
   private getSeatForSocket(session: PenaltyClashSession, socket: MatchmakingSocket): SeatState | null {
     const uid = socket.data.userId;
-    if (session.p1.userId === uid) return session.p1;
-    if (session.p2.userId === uid) return session.p2;
+    if (session.p1.userId === uid && session.p1.socket === socket) return session.p1;
+    if (session.p2.userId === uid && session.p2.socket === socket) return session.p2;
     return null;
   }
 
@@ -213,6 +224,23 @@ export class PenaltyClashPvpRuntime {
   private buildStateForSeat(session: PenaltyClashSession, viewer: SeatState, now: number): PenaltyClashStatePayload {
     const opp = viewer.seat === "p1" ? session.p2 : session.p1;
     const isKeeper = viewer.seat === session.keeperSeat;
+    const aimingShooter = !isKeeper && session.phase === "aiming";
+    const trajectory = session.activeTrajectory;
+    const release = aimingShooter ? session.charge?.release : null;
+    let ball: PenaltyClashStatePayload["ball"];
+    let keeperMotion: PenaltyClashStatePayload["keeperMotion"];
+    if (session.phase === "flight" && trajectory) {
+      // Both clients get the same coarse visual path. Hold the last visible point
+      // through the bounded input grace and reveal the goal-plane impact on resolution.
+      const elapsedMs = now - session.phaseStartedAtMs;
+      const progress = clamp(elapsedMs / trajectory.flightMs, 0, 0.97);
+      const sample = sampleShotPosition(trajectory, progress);
+      const quantize = (value: number) => Math.round(value * 32) / 32;
+      ball = { x: quantize(sample.x), y: quantize(sample.y), t: sample.t };
+      if (session.pendingDive) {
+        keeperMotion = diveMotion(trajectory, session.pendingDive, session.keeperStanceX, elapsedMs);
+      }
+    }
 
     return {
       matchId: session.matchId,
@@ -229,7 +257,14 @@ export class PenaltyClashPvpRuntime {
       phaseStartedAtMs: session.phaseStartedAtMs,
       phaseDeadlineMs: session.phaseDeadlineMs,
       serverTimeMs: now,
-      activeLaunch: session.phase === "flight" ? session.activeLaunch : null,
+      activeLaunch: null,
+      ...(ball && { ball }),
+      ...(keeperMotion && { keeperMotion }),
+      ...(release && { lockedAim: { x: release.aimX, y: release.aimY } }),
+      ...(aimingShooter && {
+        chargeAtMs: session.charge?.startedAtMs ?? null,
+        releaseAtMs: release?.atMs ?? null,
+      }),
       yourDiveLocked: isKeeper && Boolean(session.pendingDive),
       lastKick: session.lastKick,
       replayActive: session.phase === "replay",
@@ -254,7 +289,7 @@ export class PenaltyClashPvpRuntime {
     session.keeperSeat = session.shooterSeat === "p1" ? "p2" : "p1";
     session.keeperStanceX = 0;
     session.activeTrajectory = null;
-    session.activeLaunch = null;
+    session.charge = null;
     session.pendingDive = null;
     session.p1.skippedReplay = false;
     session.p2.skippedReplay = false;
@@ -267,24 +302,6 @@ export class PenaltyClashPvpRuntime {
   private launchShot(session: PenaltyClashSession, shot: PenaltyClashShotInput, now: number): void {
     const traj = computeShotTrajectory(shot, session.seed, session.kickIndex);
     session.activeTrajectory = traj;
-    session.activeLaunch = {
-      kickIndex: session.kickIndex,
-      launchAtMs: now,
-      flightMs: traj.flightMs,
-      targetX: traj.targetX,
-      targetY: traj.targetY,
-      curveX: traj.curveX,
-      power: traj.power,
-      timingGrade: traj.timingGrade,
-      woodworkHit: traj.woodworkHit,
-    };
-
-    // If keeper already pre-committed their dive before launch, resolve immediately!
-    if (session.pendingDive) {
-      this.resolveCurrentKick(session, now);
-      return;
-    }
-
     session.phase = "flight";
     session.phaseStartedAtMs = now;
     session.phaseDeadlineMs = now + traj.flightMs + PENALTY_CLASH_DIVE_GRACE_MS;
@@ -302,14 +319,6 @@ export class PenaltyClashPvpRuntime {
       preCommitted: false,
     };
 
-    const previewStatus = evaluateShootoutStatus({
-      p1Goals: session.p1.goals + (session.shooterSeat === "p1" ? 1 : 0),
-      p2Goals: session.p2.goals + (session.shooterSeat === "p2" ? 1 : 0),
-      p1Kicks: session.p1.kicksTaken + (session.shooterSeat === "p1" ? 1 : 0),
-      p2Kicks: session.p2.kicksTaken + (session.shooterSeat === "p2" ? 1 : 0),
-      regulationKicks: session.regulationKicks,
-    });
-
     const record = resolveKickOutcome({
       kickIndex: session.kickIndex,
       roundNumber: session.roundNumber,
@@ -319,12 +328,41 @@ export class PenaltyClashPvpRuntime {
       keeperStartX: session.keeperStanceX,
       trajectory: traj,
       dive,
-      isClutchWinner: previewStatus.ended && previewStatus.winner === session.shooterSeat,
     });
 
+    this.recordKick(session, record, now);
+  }
+
+  private recordTimeout(session: PenaltyClashSession, now: number): void {
+    this.recordKick(session, {
+      kickIndex: session.kickIndex,
+      roundNumber: session.roundNumber,
+      suddenDeath: session.suddenDeath,
+      shooter: session.shooterSeat,
+      keeper: session.keeperSeat,
+      keeperStartX: session.keeperStanceX,
+      diveX: session.keeperStanceX,
+      diveY: 0.34,
+      diveElapsedMs: 0,
+      diveReachX: session.keeperStanceX,
+      diveReachY: 0.34,
+      preCommitted: false,
+      trajectory: {
+        aimX: 0, aimY: 0, power: 0, timingOffset: 1, timingGrade: "poor",
+        targetX: 0, targetY: 0, curveX: 0, flightMs: 0, woodworkHit: "none",
+      },
+      outcome: "wide",
+      scored: false,
+      timedOut: true,
+      dramatic: false,
+      highlightTag: null,
+    }, now);
+  }
+
+  private recordKick(session: PenaltyClashSession, record: PenaltyClashKickRecord, now: number): void {
     session.history.push(record);
     session.lastKick = record;
-    session.activeLaunch = null;
+    session.charge = null;
     session.activeTrajectory = null;
     session.pendingDive = null;
 
@@ -338,7 +376,8 @@ export class PenaltyClashPvpRuntime {
     } else {
       shooter.results.push("miss");
     }
-    if (record.trajectory.timingGrade === "perfect") shooter.perfectShots++;
+    shooter.consecutiveTimeouts = record.timedOut ? shooter.consecutiveTimeouts + 1 : 0;
+    if (!record.timedOut && record.trajectory.timingGrade === "perfect") shooter.perfectShots++;
     if (record.outcome === "saved" || record.outcome === "fingertip_save") keeper.saves++;
 
     const status = evaluateShootoutStatus({
@@ -352,6 +391,16 @@ export class PenaltyClashPvpRuntime {
     if (status.ended) {
       session.winnerSeat = status.winner;
       session.endReason = status.reason;
+      if (record.scored && status.winner === record.shooter) {
+        record.dramatic = true;
+        record.highlightTag = "CLUTCH WINNER";
+      }
+    } else if (shooter.consecutiveTimeouts >= TIMEOUTS_BEFORE_FORFEIT) {
+      shooter.forfeited = true;
+      // If neither participant has taken any shot, inactivity shouldn't award a win.
+      keeper.forfeited = keeper.kicksTaken > 0 && keeper.consecutiveTimeouts === keeper.kicksTaken;
+      this.finishSession(session, keeper.forfeited ? null : keeper.seat, "forfeit", now);
+      return;
     }
 
     session.phase = "result";
@@ -365,16 +414,21 @@ export class PenaltyClashPvpRuntime {
     if (!session || session.ended) return;
 
     const now = Date.now();
-    if (now < session.phaseDeadlineMs) return;
+    if (now >= session.phaseDeadlineMs) {
+      this.advancePhase(session, now);
+    } else if (session.phase === "flight") {
+      this.broadcastState(session, now);
+    }
+  }
 
+  private advancePhase(session: PenaltyClashSession, now: number): void {
     if (session.phase === "countdown") {
       this.beginKick(session, 0, now);
       return;
     }
 
     if (session.phase === "aiming") {
-      // Anti-stall fallback: auto-execute weak scuffed center kick
-      this.launchShot(session, { aimX: 0, aimY: 0.25, power: 0.25, timingOffset: 0.9 }, now);
+      this.recordTimeout(session, now);
       return;
     }
 
@@ -426,7 +480,8 @@ export class PenaltyClashPvpRuntime {
       this.emitError(socket, payload.matchId, "NOT_YOUR_TURN", "Only the goalkeeper can adjust stance.");
       return;
     }
-    if (session.phase !== "aiming" || payload.kickIndex !== session.kickIndex) {
+    const now = Date.now();
+    if (session.phase !== "aiming" || now >= session.phaseDeadlineMs || payload.kickIndex !== session.kickIndex) {
       this.emitError(socket, payload.matchId, "WRONG_KICK", "Stance update does not match the active kick.");
       return;
     }
@@ -435,8 +490,12 @@ export class PenaltyClashPvpRuntime {
       return;
     }
 
+    if (session.pendingDive) {
+      this.emitError(socket, payload.matchId, "ALREADY_SUBMITTED", "Stance is locked with the dive.");
+      return;
+    }
     session.keeperStanceX = clamp(payload.keeperX, -PENALTY_CLASH_KEEPER_STANCE_MAX, PENALTY_CLASH_KEEPER_STANCE_MAX);
-    this.broadcastState(session);
+    this.broadcastState(session, now);
   }
 
   public handleShoot(socket: MatchmakingSocket, payload: PenaltyClashShootPayload): void {
@@ -457,34 +516,66 @@ export class PenaltyClashPvpRuntime {
       this.emitError(socket, payload.matchId, "NOT_YOUR_TURN", "It is not your turn to shoot.");
       return;
     }
+    const now = Date.now();
+    if (payload.kickIndex !== session.kickIndex || now >= session.phaseDeadlineMs || session.phase === "countdown") {
+      this.emitError(socket, payload.matchId, "WRONG_KICK", "Shot does not match the current kick window.");
+      return;
+    }
     if (session.phase !== "aiming") {
       this.emitError(socket, payload.matchId, "ALREADY_SUBMITTED", "Shot has already been launched.");
       return;
     }
-    if (!Number.isInteger(payload.kickIndex) || payload.kickIndex !== session.kickIndex) {
-      this.emitError(socket, payload.matchId, "WRONG_KICK", "Kick index mismatch.");
-      return;
-    }
+    const { action, aimX, aimY } = payload;
     if (
-      !isFiniteNum(payload.aimX) ||
-      !isFiniteNum(payload.aimY) ||
-      !isFiniteNum(payload.power) ||
-      !isFiniteNum(payload.timingOffset)
+      (action !== "charge" && action !== "release" && action !== "strike") ||
+      !isFiniteNum(aimX) || !isFiniteNum(aimY)
     ) {
-      this.emitError(socket, payload.matchId, "INVALID_PAYLOAD", "Shot coordinates must be finite numbers.");
+      this.emitError(socket, payload.matchId, "INVALID_PAYLOAD", "A valid shot action and finite aim are required.");
       return;
     }
 
-    this.launchShot(
-      session,
-      {
-        aimX: clamp(payload.aimX, -1, 1),
-        aimY: clamp(payload.aimY, 0, 1),
-        power: clamp(payload.power, 0, 1),
-        timingOffset: clamp(payload.timingOffset, -1, 1),
-      },
-      Date.now(),
-    );
+    const charge = session.charge;
+    if (action === "charge") {
+      if (charge) {
+        this.emitError(socket, payload.matchId, "ALREADY_SUBMITTED", "Shot charge has already started.");
+        return;
+      }
+      session.charge = { startedAtMs: now, release: null };
+      this.broadcastState(session, now);
+      return;
+    }
+    if (!charge) {
+      this.emitError(socket, payload.matchId, "INVALID_PAYLOAD", "Charge the shot first.");
+      return;
+    }
+    if (action === "release") {
+      if (charge.release) {
+        this.emitError(socket, payload.matchId, "ALREADY_SUBMITTED", "Shot charge has already been released.");
+        return;
+      }
+      charge.release = {
+        aimX: clamp(aimX, -1, 1),
+        aimY: clamp(aimY, 0, 1),
+        power: clamp((now - charge.startedAtMs) / PENALTY_CLASH_CHARGE_MS, PENALTY_CLASH_MIN_POWER, 1),
+        atMs: now,
+      };
+      this.broadcastState(session, now);
+      return;
+    }
+    if (!charge.release) {
+      this.emitError(socket, payload.matchId, "INVALID_PAYLOAD", "Release the charge before striking.");
+      return;
+    }
+    this.launchShot(session, {
+      aimX: charge.release.aimX,
+      aimY: charge.release.aimY,
+      power: charge.release.power,
+      timingOffset: clamp(
+        (now - charge.release.atMs - PENALTY_CLASH_STRIKE_CENTER_MS) / PENALTY_CLASH_STRIKE_WINDOW_MS,
+        -1,
+        1,
+      ),
+    }, now);
   }
 
   public handleDive(socket: MatchmakingSocket, payload: PenaltyClashDivePayload): void {
@@ -505,7 +596,8 @@ export class PenaltyClashPvpRuntime {
       this.emitError(socket, payload.matchId, "NOT_YOUR_TURN", "Only the goalkeeper can dive.");
       return;
     }
-    if (!Number.isInteger(payload.kickIndex) || payload.kickIndex !== session.kickIndex) {
+    const now = Date.now();
+    if (payload.kickIndex !== session.kickIndex || now >= session.phaseDeadlineMs) {
       this.emitError(socket, payload.matchId, "WRONG_KICK", "Kick index mismatch.");
       return;
     }
@@ -518,7 +610,6 @@ export class PenaltyClashPvpRuntime {
       return;
     }
 
-    const now = Date.now();
     const diveX = clamp(payload.diveX, -1, 1);
     const diveY = clamp(payload.diveY, 0, 1);
 
@@ -529,10 +620,14 @@ export class PenaltyClashPvpRuntime {
       return;
     }
 
-    if (session.phase === "flight" && session.activeLaunch) {
-      const diveElapsedMs = clamp(now - session.activeLaunch.launchAtMs, 0, session.activeLaunch.flightMs);
+    if (session.phase === "flight" && session.activeTrajectory) {
+      const diveElapsedMs = clamp(
+        now - session.phaseStartedAtMs - PENALTY_CLASH_DIVE_GRACE_MS,
+        0,
+        session.activeTrajectory.flightMs,
+      );
       session.pendingDive = { diveX, diveY, diveElapsedMs, preCommitted: false };
-      this.resolveCurrentKick(session, now);
+      this.broadcastState(session, now);
       return;
     }
 
@@ -546,10 +641,10 @@ export class PenaltyClashPvpRuntime {
 
     const seat = this.getSeatForSocket(session, socket);
     if (!seat) return;
-    if (payload.kickIndex !== session.kickIndex) return;
+    const now = Date.now();
+    if (payload.kickIndex !== session.kickIndex || now >= session.phaseDeadlineMs || seat.skippedReplay) return;
 
     seat.skippedReplay = true;
-    const now = Date.now();
     if (session.p1.skippedReplay && session.p2.skippedReplay) {
       if (session.winnerSeat !== null && session.endReason !== null) {
         this.finishSession(session, session.winnerSeat, session.endReason, now);
@@ -571,9 +666,7 @@ export class PenaltyClashPvpRuntime {
       this.emitError(socket, payload.matchId, "NOT_A_PARTICIPANT", "You are not a participant in this match.");
       return;
     }
-    seat.forfeited = true;
-    const winner: PenaltyClashSeat = seat.seat === "p1" ? "p2" : "p1";
-    this.finishSession(session, winner, "forfeit", Date.now());
+    this.resolveForfeit(session, seat, "forfeit");
   }
 
   public handleSync(socket: MatchmakingSocket, payload: PenaltyClashSyncPayload): void {
@@ -586,8 +679,12 @@ export class PenaltyClashPvpRuntime {
       this.emitError(socket, payload.matchId, "NOT_A_PARTICIPANT", "You are not a participant in this match.");
       return;
     }
-    seat.socket = socket;
-    socket.emit("penalty:state", this.buildStateForSeat(session, seat, Date.now()));
+    const now = Date.now();
+    if (now >= session.phaseDeadlineMs) {
+      this.advancePhase(session, now);
+      return;
+    }
+    socket.emit("penalty:state", this.buildStateForSeat(session, seat, now));
   }
 
   public rebindSocket(matchId: string, userId: string, socket: MatchmakingSocket): boolean {
@@ -611,10 +708,21 @@ export class PenaltyClashPvpRuntime {
     if (!session || session.ended) return false;
     const loser = session.p1.userId === disconnectedUserId ? session.p1 : session.p2.userId === disconnectedUserId ? session.p2 : null;
     if (!loser) return false;
-    loser.forfeited = true;
-    const winner: PenaltyClashSeat = loser.seat === "p1" ? "p2" : "p1";
-    this.finishSession(session, winner, "disconnect", Date.now());
+    this.resolveForfeit(session, loser, "disconnect");
     return true;
+  }
+
+  private resolveForfeit(session: PenaltyClashSession, loser: SeatState, reason: "forfeit" | "disconnect"): void {
+    const now = Date.now();
+    if (now >= session.phaseDeadlineMs) this.advancePhase(session, now);
+    if (session.ended) return;
+    if (session.endReason) {
+      this.finishSession(session, session.winnerSeat, session.endReason, now);
+      return;
+    }
+    loser.forfeited = true;
+    const winner = loser.seat === "p1" ? "p2" : "p1";
+    this.finishSession(session, winner, reason, now);
   }
 
   private finishSession(

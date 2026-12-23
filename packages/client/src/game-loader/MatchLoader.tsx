@@ -1,3 +1,4 @@
+import {LiveReport} from './PenaltyReport'
 import { playPrismResult } from '@derasarium/games/prism-drop/audio'
 import type { PrismDropModule } from '@derasarium/games/prism-drop'
 import { completedMatch } from '../lib/playerProgress'
@@ -370,7 +371,8 @@ function LegacyMatchLoader({
     }
   }, [gameId, resolution])
   const progressReceipt = useProgressReceipt(gameId,
-    matchMode.kind !== 'competition' && resolution && completedMatch(resolution) ? resolution.matchId : undefined, gameId === 'prism-drop' && resolution?.outcome === 'win')
+    matchMode.kind !== 'competition' && resolution && completedMatch(resolution) ? resolution.matchId : undefined, gameId === 'prism-drop' && resolution?.outcome === 'win',
+    penaltyEnded&&penaltyState&&penaltyEnded.matchId===resolution?.matchId&&penaltyState.matchId===resolution.matchId?{history:penaltyEnded.history,seat:penaltyState.yourSeat,won:resolution.outcome==='win',full:penaltyState.regulationKicks===5&&!['forfeit','disconnect'].includes(penaltyEnded.reason),id:resolution.matchId}:undefined)
 
   // Can arrive from any non-terminal phase — see the Phase type's comment.
   useEffect(() => {
@@ -1081,6 +1083,7 @@ function LegacyMatchLoader({
           <ResolvedPanel
             resolution={phase.resolution}
             progressReceipt={progressReceipt}
+            football={penaltyEnded&&penaltyState&&penaltyEnded.matchId===phase.resolution.matchId?<LiveReport ended={penaltyEnded} seat={penaltyState.yourSeat}/>:null}
             rematchState={rematchState}
             matchMode={matchMode}
             gameId={gameId}
@@ -1217,7 +1220,7 @@ function Overlay({ children }: { children: ReactNode }) {
 }
 
 function ResolvedPanel({
-  progressReceipt,
+  progressReceipt,football,
   resolution,
   rematchState,
   matchMode,
@@ -1235,6 +1238,7 @@ function ResolvedPanel({
   onPlayPractice,
   onLeave,
 }: {
+  football:ReactNode
   progressReceipt: ReactNode
   resolution: MatchResolvedPayload
   rematchState: RematchState
@@ -1554,7 +1558,7 @@ function ResolvedPanel({
               })()}
             </div>
           </div>
-        ) : (
+        ) : football ? football : (
           <div
             style={{
               display: 'grid',

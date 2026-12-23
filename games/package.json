@@ -11,6 +11,9 @@
     "./prism-drop/audio": "./prism-drop/audio.ts",
     "./penalty-clash/engine": "./penalty-clash/engine.ts",
     "./penalty-clash/constants": "./penalty-clash/constants.ts",
+    "./penalty-clash/scene": "./penalty-clash/scene.ts",
+    "./penalty-clash/audio": "./penalty-clash/audio.ts",
+    "./penalty-clash/rules": "./penalty-clash/rules.ts",
     "./stack-tower/engine": "./stack-tower/engine.ts",
     "./2048-blitz/engine": "./2048-blitz/engine.ts",
     "./neon-snake/engine": "./neon-snake/engine.ts",
@@ -78,6 +81,10 @@
   },
   "dependencies": {
     "@derasarium/shared": "*",
-    "chess.js": "^1.4.0"
+    "chess.js": "^1.4.0",
+    "three": "0.183.2"
+  },
+  "devDependencies": {
+    "@types/three": "0.183.1"
   }
 }

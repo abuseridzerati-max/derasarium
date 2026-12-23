@@ -1,4 +1,4 @@
-import type { PenaltyClashEndReason } from "./games/penaltyClash";
+import type { PenaltyClashKickRecord, PenaltyClashEndReason } from "./games/penaltyClash";
 import type { TurnBasedOutcome } from "./games/turnBased";
 
 // Standard interface every mini-game plugs into. "match" mode is accepted
@@ -29,7 +29,7 @@ export type PracticeOutcome =
   | { game: "prism-drop"; cause: "time" | "top_out"; linesCleared: number; piecesPlaced?: number; bestCombo?: number; quads?: number; perfectClears?: number; twists?: number; level?: number; dropPoints?: number }
   | { game: "stack-tower"; blocksPlaced: number; maxStreak: number }
   | BoardPracticeOutcome
-  | { game: "penalty-clash"; won: boolean; cause: PenaltyClashEndReason | null; goals: number; opponentGoals: number; saves: number };
+  | { game: "penalty-clash"; won: boolean; cause: PenaltyClashEndReason | null; goals: number; opponentGoals: number; saves: number; history?: PenaltyClashKickRecord[] };
 
 export type GameOverPayload = {
   score: number;

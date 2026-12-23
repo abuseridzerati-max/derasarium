@@ -2,11 +2,15 @@ export const PENALTY_CLASH_GAME_ID = "penalty-clash" as const;
 
 export const PENALTY_CLASH_REGULATION_KICKS = 5;
 export const PENALTY_CLASH_PREP_MS = 10_000;
-export const PENALTY_CLASH_DIVE_GRACE_MS = 140;
+export const PENALTY_CLASH_DIVE_GRACE_MS = 80;
+export const PENALTY_CLASH_CHARGE_MS = 1_100;
+export const PENALTY_CLASH_MIN_POWER = 0.15;
+export const PENALTY_CLASH_STRIKE_CENTER_MS = 600;
+export const PENALTY_CLASH_STRIKE_WINDOW_MS = 400;
 export const PENALTY_CLASH_REPLAY_MS = 2_400;
 export const PENALTY_CLASH_INTERMISSION_MS = 1_500;
-export const PENALTY_CLASH_MIN_FLIGHT_MS = 430;
-export const PENALTY_CLASH_MAX_FLIGHT_MS = 660;
+export const PENALTY_CLASH_MIN_FLIGHT_MS = 700;
+export const PENALTY_CLASH_MAX_FLIGHT_MS = 950;
 export const PENALTY_CLASH_KEEPER_STANCE_MAX = 0.65;
 
 export type PenaltyClashSeat = "p1" | "p2";
@@ -90,6 +94,7 @@ export type PenaltyClashKickRecord = {
   trajectory: PenaltyClashTrajectory;
   outcome: PenaltyClashKickOutcome;
   scored: boolean;
+  timedOut?: boolean;
   dramatic: boolean;
   highlightTag: PenaltyClashHighlightTag;
 };
@@ -124,9 +129,16 @@ export type PenaltyClashStancePayload = {
   keeperX: number;
 };
 
+export type PenaltyClashBallSample = {
+  x: number; // intermediate horizontal offset in goal half-widths
+  y: number; // intermediate height above the ground path in goal heights
+  t: number; // elapsed fraction of physical flight, between 0 and 1
+};
+
 export type PenaltyClashShootPayload = {
   matchId: string;
   kickIndex: number;
+  action?: "charge" | "release" | "strike";
   aimX: number;
   aimY: number;
   power: number;
@@ -169,6 +181,15 @@ export type PenaltyClashStatePayload = {
   phaseDeadlineMs: number;
   serverTimeMs: number;
   activeLaunch: PenaltyClashActiveLaunch | null;
+  ball?: PenaltyClashBallSample;
+  keeperMotion?: {
+    x: number; // live horizontal reach in goal half-widths
+    y: number; // live vertical reach in goal heights
+    t: number; // fraction of maximum dive travel
+  };
+  chargeAtMs?: number | null;
+  releaseAtMs?: number | null;
+  lockedAim?: { x: number; y: number };
   yourDiveLocked: boolean;
   lastKick: PenaltyClashKickRecord | null;
   replayActive: boolean;
