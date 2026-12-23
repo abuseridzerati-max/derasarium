@@ -3,12 +3,14 @@
 //
 // Run: npx tsx scripts/canvas-render-check.ts
 
+import { existsSync, readFileSync } from "node:fs";
 import { VIRTUAL_VIEWPORT } from "@derasarium/shared";
 import { PrismDropEngine } from "../games/prism-drop/engine";
 import { PenaltyClashEngine } from "../games/penalty-clash/engine";
 import { StackTowerEngine } from "../games/stack-tower/engine";
 import { Blitz2048Engine } from "../games/2048-blitz/engine";
 import { NeonSnakeEngine } from "../games/neon-snake/engine";
+import { HEIST_COLORS, HEIST_LOCALES } from "../games/memory-heist/constants";
 import { MemoryHeistEngine } from "../games/memory-heist/engine";
 import { BrickBreakerEngine } from "../games/brick-breaker/engine";
 import { BlitzChessEngine } from "../games/blitz-chess/engine";
@@ -30,7 +32,7 @@ function check(label: string, pass: boolean, detail?: string) {
 // ---------------------------------------------------------------------------
 // Mock CanvasRenderingContext2D with Strict Finite Number Guard
 // ---------------------------------------------------------------------------
-function createMockCanvasContext() {
+function createMockCanvasContext(onFill?: (style: CanvasRenderingContext2D["fillStyle"]) => void) {
   function assertFinite(methodName: string, ...args: Array<{ name: string; val: unknown }>) {
     for (const { name, val } of args) {
       if (typeof val === "number" && !Number.isFinite(val)) {
@@ -60,6 +62,7 @@ function createMockCanvasContext() {
     },
     fillRect(x: number, y: number, w: number, h: number) {
       assertFinite("fillRect", { name: "x", val: x }, { name: "y", val: y }, { name: "w", val: w }, { name: "h", val: h });
+      onFill?.(this.fillStyle);
     },
     strokeRect(x: number, y: number, w: number, h: number) {
       assertFinite("strokeRect", { name: "x", val: x }, { name: "y", val: y }, { name: "w", val: w }, { name: "h", val: h });
@@ -90,6 +93,7 @@ function createMockCanvasContext() {
     },
     fill() {
       totalVerifiedDrawCalls++;
+      onFill?.(this.fillStyle);
     },
     drawImage(_image: unknown, dx: number, dy: number, dw?: number, dh?: number) {
       assertFinite("drawImage", { name: "dx", val: dx }, { name: "dy", val: dy }, { name: "dw", val: dw ?? 0 }, { name: "dh", val: dh ?? 0 });
@@ -401,6 +405,53 @@ console.log("\nTest 3.78: Memory Heist 300-Frame Headless Canvas draw() Suite\n"
   check("Memory Heist 600 frames execute with 0 thrown exceptions", thrownError === null, thrownError?.message);
   check("Memory Heist verified draw calls > 1,000 without NaN/Infinity", callsInRun > 1000, `Recorded ${callsInRun} calls`);
   check("Memory Heist renders observe, question, and reveal phases and scores deterministically", sawObserve && sawQuestion && sawReveal && engine.score > 0, `obs=${sawObserve} q=${sawQuestion} rev=${sawReveal} score=${engine.score}`);
+}
+
+{
+  const atlas = readFileSync(new URL("../packages/client/public/games/memory-heist/cast.webp", import.meta.url));
+  // VP8X stores the canvas bounds minus one. Include the last row of four collectibles.
+  check("Memory Heist atlas contains the full cast, six cars and all twelve items",
+    atlas.toString("ascii", 12, 16) === "VP8X" && atlas.readUIntLE(24, 3) + 1 === 960 &&
+    atlas.readUIntLE(27, 3) + 1 === 1072 + 3 * 132);
+}
+
+for (const locale of HEIST_LOCALES) {
+  const path = new URL(`../packages/client/public/games/memory-heist/${locale.id}.webp`, import.meta.url);
+  const image = existsSync(path) ? readFileSync(path) : undefined;
+  const isWebp = image?.toString("ascii", 0, 4) === "RIFF" && image.toString("ascii", 8, 12) === "WEBP";
+  check(`Memory Heist ${locale.id} has a WebP background`, isWebp);
+}
+
+{
+  const engine = new MemoryHeistEngine(11223344);
+  const scene = engine.activeScene;
+  const sourceCar = scene?.cars[0];
+  if (scene && sourceCar) {
+    const car = { ...sourceCar, x: 0.5, y: 0.76, colorHex: "#a13921" };
+    engine.activeScene = {
+      ...scene,
+      people: [],
+      props: [],
+      cars: [car],
+      diamond: { x: car.x, y: car.y, size: scene.diamond.size },
+    };
+    const snapshot = () => JSON.stringify([engine.phase, engine.remainingMs, engine.tickCount, engine.score, engine.activeScene]);
+    const before = snapshot();
+    const fills: Array<CanvasRenderingContext2D["fillStyle"]> = [];
+    const ctx = createMockCanvasContext((style) => fills.push(style));
+    let rendered = false;
+    try {
+      engine.render(ctx);
+      rendered = true;
+    } catch {
+      // Keep the assertion output free of scene coordinates.
+    }
+    check("Memory Heist headless render preserves observe state", rendered && engine.phase === "observe" && snapshot() === before);
+    const carFill = fills.lastIndexOf(car.colorHex);
+    check("Memory Heist renders the diamond above an overlapping car", rendered && carFill >= 0 && fills.lastIndexOf(HEIST_COLORS.sky) > carFill);
+  } else {
+    check("Memory Heist observe fixture contains a parked car", false);
+  }
 }
 
 // ---------------------------------------------------------------------------

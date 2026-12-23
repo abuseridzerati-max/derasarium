@@ -1,5 +1,7 @@
+import { loadHeistArt } from "./art";
 import {
   createFixedTimestepLoop,
+  FIXED_TIMESTEP_SEC,
   VIRTUAL_VIEWPORT,
   type FixedTimestepLoop,
   type GameMode,
@@ -24,6 +26,7 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
   private resizeObserver: ResizeObserver | null = null;
   private countdownTimer: ReturnType<typeof setTimeout> | null = null;
   private destroyed = false;
+  private ready = false;
   private gameOverEmitted = false;
   private lastRenderedQuestionKey = "";
 
@@ -93,6 +96,7 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
     this.mode = mode;
     this.seed = seed;
     this.destroyed = false;
+    this.ready = false;
     this.gameOverEmitted = false;
     this.engine = new MemoryHeistEngine(this.seed);
     this.engine.resize(VIRTUAL_VIEWPORT.width, VIRTUAL_VIEWPORT.height);
@@ -109,9 +113,14 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
       "flex:1;min-height:0;width:100%;height:100%;object-fit:contain;display:block;touch-action:none;";
 
     this.dock = document.createElement("div");
+    this.dock.className = "heist-dock";
     this.dock.style.cssText =
       `display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;padding:12px 16px;min-height:76px;background:${HEIST_COLORS.surface};border-top:1px solid ${HEIST_COLORS.border};`;
 
+    const title = document.createElement("div");
+    title.className = "heist-title";
+    title.textContent = "Memory Heist";
+    this.root.appendChild(title);
     this.root.appendChild(this.canvas);
     this.root.appendChild(this.dock);
     this.container.appendChild(this.root);
@@ -134,7 +143,7 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
         this.canvas.width = VIRTUAL_VIEWPORT.width;
         this.canvas.height = VIRTUAL_VIEWPORT.height;
         this.engine.resize(VIRTUAL_VIEWPORT.width, VIRTUAL_VIEWPORT.height);
-        if (typeof this.ctx.clearRect === "function") {
+        if (this.ready && typeof this.ctx.clearRect === "function") {
           this.engine.render(this.ctx);
         }
       });
@@ -142,28 +151,31 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
     }
 
     this.loop = createFixedTimestepLoop({
-      update: (dtSec) => this.step(dtSec),
+      update: () => this.step(FIXED_TIMESTEP_SEC),
       render: () => this.renderFrame(),
     });
 
-    this.syncDock();
-    if (typeof this.ctx.clearRect === "function") {
-      this.engine.render(this.ctx);
-    }
+    this.dock.textContent = "Opening the case…";
   }
 
   public start(): void {
-    if (this.destroyed) return;
+    if (this.destroyed || this.ready) return;
     if (this.countdownTimer !== null) {
       clearTimeout(this.countdownTimer);
       this.countdownTimer = null;
     }
-    this.countdownTimer = setTimeout(() => {
+    const begin = () => {
+      if (this.destroyed || this.ready) return;
+      this.ready = true;
+      if (this.countdownTimer !== null) clearTimeout(this.countdownTimer);
       this.countdownTimer = null;
-      if (!this.destroyed) {
-        this.loop.start();
-      }
-    }, 0);
+      this.lastRenderedQuestionKey = "";
+      this.syncDock();
+      this.loop.start();
+    };
+    // Only guest practice waits for art. Online countdowns remain server-owned.
+    this.countdownTimer = setTimeout(begin, 3500);
+    void loadHeistArt().then(begin);
   }
 
   public pause(): void {
@@ -171,7 +183,7 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
   }
 
   public resume(): void {
-    if (!this.destroyed && !this.gameOverEmitted) {
+    if (this.ready && !this.destroyed && !this.gameOverEmitted) {
       this.loop?.start();
     }
   }
@@ -214,7 +226,12 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
     if (this.engine.gameOver && !this.gameOverEmitted) {
       this.gameOverEmitted = true;
       this.loop.stop();
-      const detail: GameOverPayload = {
+      const detail = {
+        practiceSummary: {
+          correct: this.engine.correctCount,
+          total: this.engine.totalRounds,
+          points: this.engine.practiceRecords.reduce((sum, item) => sum + item.points, 0),
+        },
         score: this.engine.score,
         reason: "completed",
         durationMs: Math.round(this.engine.tickCount * (1000 / 60)),
@@ -242,15 +259,19 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
       hint.style.cssText = `color:${HEIST_COLORS.textMuted};font-size:14px;font-weight:600;`;
       hint.textContent =
         this.engine.sceneVariant === "before"
-          ? "Study Image 1 carefully — Image 2 appears after 4 seconds."
+          ? "Study the display cases. One item will disappear."
           : this.engine.sceneVariant === "after"
-            ? "Spot which heist object vanished from the scene!"
-            : "Observe cars, people with hats, heist props, and the hidden diamond.";
+            ? "Which item is gone?"
+            : "Remember the cars, hats, valuables and diamond.";
       this.dock.appendChild(hint);
       return;
     }
 
     if (this.engine.phase === "question" && q) {
+      const prompt = document.createElement("strong");
+      prompt.className = "heist-prompt";
+      prompt.textContent = q.prompt;
+      this.dock.appendChild(prompt);
       if (q.kind === "diamond_location") {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -273,7 +294,7 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
           btn.type = "button";
           btn.className = "ac-btn ac-btn--secondary";
           btn.style.cssText =
-            "min-height:48px;min-width:168px;padding:10px 16px;font-size:15px;font-weight:700;";
+            "min-height:48px;min-width:0;flex:1 1 138px;max-width:280px;padding:10px 8px;font-size:15px;font-weight:700;";
           btn.textContent = `${idx + 1}. ${opt}`;
           btn.disabled = Boolean(this.engine.lockedAnswer);
           btn.addEventListener("click", () => {

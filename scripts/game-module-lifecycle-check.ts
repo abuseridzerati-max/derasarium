@@ -131,6 +131,22 @@ try {
       module.start();
       if (name === "neon-snake") check("Neon Snake draws its arena during countdown", canvas.drawCount > 0);
       check(`${name}: start schedules one countdown`, timers.size === 1);
+      if (name === "memory-heist") {
+        let frame: FrameRequestCallback | undefined;
+        replaceGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { frame = cb; return 1; });
+        replaceGlobal('cancelAnimationFrame', () => { frame = undefined; });
+        const render = MemoryHeistEngine.prototype.render;
+        let left = 0;
+        MemoryHeistEngine.prototype.render = function () { left = this.remainingMs; };
+        try {
+          (timers.values().next().value as () => void)();
+          const t = performance.now();
+          for (let i = 1; i <= 60; i++) frame?.(t + i * 1000 / 60);
+          check("Memory Heist practice leaves seven seconds after one second of observation", Math.abs(left - 7000) < 40);
+        } finally {
+          MemoryHeistEngine.prototype.render = render;
+        }
+      }
       module.destroy();
       check(`${name}: destroy cancels countdown`, timers.size === 0);
       check(`${name}: destroy removes input listeners`, windowFixture.listenerCount === 0 && documentFixture.listenerCount === 0 && canvas.listenerCount === 0);

@@ -10,6 +10,8 @@ import { LexiDuelPractice } from './LexiDuelPractice'
 import { PeakGuessPractice } from './PeakGuessPractice'
 import { LinkIcon } from '../components/icons'
 
+type PracticeResult = GameOverPayload & { practiceSummary?: { correct: number; total: number; points: number } }
+
 type GameLoaderProps = {
   createModule: GameModuleFactory
   gameTitle: string
@@ -28,7 +30,9 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
   const isCustomPractice = isLexiDuel || isPeakGuess
   const containerRef = useRef<HTMLDivElement | null>(null)
   const moduleRef = useRef<GameModule | null>(null)
-  const [result, setResult] = useState<GameOverPayload | null>(null)
+  const [result, setResult] = useState<PracticeResult | null>(null)
+
+  const heist = gameId === 'memory-heist' ? result?.practiceSummary : undefined
 
   function mount() {
     if (isCustomPractice) return
@@ -37,7 +41,7 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
     const mod = createModule()
     moduleRef.current = mod
     mod.addEventListener('gameOver', ((e: Event) => {
-      setResult((e as CustomEvent<GameOverPayload>).detail)
+      setResult((e as CustomEvent<PracticeResult>).detail)
     }) as EventListener)
     // A fresh seed per mount (including Play Again, which remounts via a new
     // module instance) — this is the host picking an arbitrary starting
@@ -158,7 +162,7 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
             </div>
             <h2 style={{ margin: '0 0 var(--space-1)', fontSize: 'var(--font-size-2xl)' }}>{gameTitle}</h2>
             <p className="ac-text-muted" style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>
-              {result.reason === 'quit' ? 'Run ended early' : 'Obstacle collision'}
+              {heist ? `${heist.correct} of ${heist.total} correct` : result.reason === 'quit' ? 'Run ended early' : 'Obstacle collision'}
             </p>
             <div
               style={{
@@ -182,7 +186,7 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
                   fontFamily: 'var(--font-mono)',
                 }}
               >
-                {result.score}
+                {heist ? heist.points.toLocaleString() : result.score}
               </div>
             </div>
 

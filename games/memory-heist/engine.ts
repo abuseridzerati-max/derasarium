@@ -1,3 +1,4 @@
+import { HeistIllustration, paintVault } from "./art";
 import {
   MEMORY_HEIST_DIFF_SPLIT_MS,
   MEMORY_HEIST_OBSERVE_MS,
@@ -332,6 +333,8 @@ export class MemoryHeistEngine {
     this.animPhase += Math.max(0, Math.min(0.1, dtSec));
   }
 
+  private readonly illustration = new HeistIllustration();
+
   public render(ctx: CanvasRenderingContext2D): void {
     const W = VIRTUAL_VIEWPORT.width;
     const H = VIRTUAL_VIEWPORT.height;
@@ -360,6 +363,20 @@ export class MemoryHeistEngine {
   }
 
   private drawIllustratedScene(
+    ctx: CanvasRenderingContext2D,
+    scene: MemoryHeistScenePublic,
+    W: number,
+    H: number,
+    reveal: MemoryHeistRoundReveal | null,
+  ): void {
+    if (!this.illustration.paint(ctx, scene, reveal, W, H)) {
+      this.drawFallbackScene(ctx, scene, W, H, reveal);
+    }
+    // Keep the actual target visible even when it shares a cell with a parked car.
+    this.drawDiamond(ctx, scene.diamond.x * W, scene.diamond.y * H, scene.diamond.size, Boolean(reveal?.diamondTarget));
+  }
+
+  private drawFallbackScene(
     ctx: CanvasRenderingContext2D,
     scene: MemoryHeistScenePublic,
     W: number,
@@ -395,9 +412,6 @@ export class MemoryHeistEngine {
     if (reveal?.kind === "missing_object" && reveal.missingProp) {
       this.drawProp(ctx, reveal.missingProp, W, H, true);
     }
-
-    // Hidden diamond (drawn in EVERY scene so players cannot metagame!)
-    this.drawDiamond(ctx, scene.diamond.x * W, scene.diamond.y * H, scene.diamond.size, Boolean(reveal?.diamondTarget));
 
     // People (sorted back to front by y)
     const sortedPeople = [...scene.people].sort((a, b) => a.y - b.y);
@@ -992,44 +1006,32 @@ export class MemoryHeistEngine {
     W: number,
     _H: number,
   ): void {
-    // Top translucent bar
-    ctx.fillStyle = "rgba(7, 10, 16, 0.86)";
+    ctx.save();
+    ctx.fillStyle = "#081422";
     ctx.fillRect(0, 0, W, 68);
-    ctx.fillStyle = HEIST_COLORS.border;
-    ctx.fillRect(0, 67, W, 2);
-
     ctx.textAlign = "left";
-    ctx.fillStyle = HEIST_COLORS.emeraldLight;
-    ctx.font = "bold 18px sans-serif";
-    ctx.fillText(
-      `ROUND ${this.roundIndex + 1}/${this.totalRounds} · ${scene.localeTitle.toUpperCase()}`,
-      24,
-      30,
-    );
-
-    ctx.fillStyle = HEIST_COLORS.textMuted;
-    ctx.font = "14px sans-serif";
-    const subLabel =
-      this.sceneVariant === "before"
-        ? "IMAGE 1 OF 2 (BEFORE) — MEMORIZE EVERY DETAIL"
-        : this.sceneVariant === "after"
-          ? "IMAGE 2 OF 2 (AFTER) — SPOT WHAT VANISHED!"
-          : `DIFFICULTY ${this.difficulty}/5 — MEMORIZE THE SCENE`;
-    ctx.fillText(subLabel, 24, 52);
-
-    // Countdown timer pill on right
-    const secLeft = (Math.max(0, this.remainingMs) / 1000).toFixed(1);
+    ctx.fillStyle = "#f7cd7b";
+    ctx.font = "bold 24px monospace";
+    ctx.fillText(`0${this.roundIndex + 1} / 0${this.totalRounds}`, 26, 42);
+    ctx.fillStyle = "#fff0d2";
+    ctx.font = "bold 31px Georgia, serif";
+    ctx.fillText(scene.localeTitle, 164, 43);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#c0e8e7";
+    ctx.font = "bold 22px sans-serif";
+    const hint = this.sceneVariant === "before" ? "1 / 2   Memorize the objects"
+      : this.sceneVariant === "after" ? "2 / 2   What disappeared?" : "Study the scene";
+    ctx.fillText(hint, W * 0.68, 41);
     ctx.textAlign = "right";
-    ctx.fillStyle = this.remainingMs <= 2_500 ? HEIST_COLORS.goldLight : HEIST_COLORS.sky;
-    ctx.font = "bold 28px monospace";
-    ctx.fillText(`${secLeft}s`, W - 24, 43);
-
-    // Progress bar at bottom of top HUD
+    ctx.fillStyle = this.remainingMs <= 2500 ? HEIST_COLORS.goldLight : HEIST_COLORS.emeraldLight;
+    ctx.font = "bold 35px monospace";
+    ctx.fillText((Math.max(0, this.remainingMs) / 1000).toFixed(1) + "s", W - 26, 44);
     const ratio = clamp(this.remainingMs / Math.max(1, this.observeDurationMs), 0, 1);
-    ctx.fillStyle = "#162033";
-    ctx.fillRect(0, 62, W, 6);
+    ctx.fillStyle = "#40382c";
+    ctx.fillRect(0, 63, W, 5);
     ctx.fillStyle = this.sceneVariant === "after" ? HEIST_COLORS.gold : HEIST_COLORS.emerald;
-    ctx.fillRect(0, 62, W * ratio, 6);
+    ctx.fillRect(0, 63, W * ratio, 5);
+    ctx.restore();
   }
 
   private drawDiamondBlueprint(
@@ -1042,7 +1044,8 @@ export class MemoryHeistEngine {
     ctx.fillStyle = "#08121f";
     ctx.fillRect(0, 0, W, H);
 
-    ctx.strokeStyle = "#13263d";
+    const illustrated = this.illustration.paintBlueprint(ctx, blueprint.locale, this.roundIndex, W, H);
+    ctx.strokeStyle = illustrated ? "rgba(127, 211, 252, 0.25)" : "#13263d";
     ctx.lineWidth = 1;
     for (let x = 0; x <= W; x += 64) {
       ctx.beginPath();
@@ -1058,7 +1061,7 @@ export class MemoryHeistEngine {
     }
 
     // Static landmark outlines only
-    for (const lm of blueprint.landmarks) {
+    for (const lm of illustrated ? [] : blueprint.landmarks) {
       const lx = lm.x * W;
       const ly = lm.y * H;
       const lw = lm.w * W;
@@ -1108,6 +1111,7 @@ export class MemoryHeistEngine {
   private drawVaultClosedBackdrop(ctx: CanvasRenderingContext2D, W: number, H: number): void {
     ctx.fillStyle = "#080d16";
     ctx.fillRect(0, 0, W, H);
+    if (paintVault(ctx, W, H)) return;
     // Subtle geometric vault rings
     ctx.strokeStyle = "#162235";
     ctx.lineWidth = 2;
@@ -1155,24 +1159,25 @@ export class MemoryHeistEngine {
 
     if (this.activeQuestion && this.activeQuestion.kind !== "diamond_location") {
       // Prompt card in center of canvas for clear visibility
-      const cardW = 860;
+      const cardW = 1020;
       const cardH = 190;
       const cardX = (W - cardW) / 2;
       const cardY = H * 0.34;
-      ctx.fillStyle = "#0e1524";
+      ctx.fillStyle = "rgba(5, 16, 30, 0.96)";
       ctx.fillRect(cardX, cardY, cardW, cardH);
-      ctx.strokeStyle = "#263954";
+      ctx.strokeStyle = "#c79b59";
       ctx.lineWidth = 2;
       ctx.strokeRect(cardX, cardY, cardW, cardH);
 
       ctx.fillStyle = HEIST_COLORS.sky;
-      ctx.font = "bold 15px monospace";
+      ctx.font = "bold 22px monospace";
       ctx.textAlign = "center";
-      ctx.fillText("SCENE DISAPPEARED · RECALL FROM MEMORY", W * 0.5, cardY + 46);
+      ctx.fillStyle = "#f6ca7b";
+      ctx.fillText("MEMORY HEIST   /   ROUND " + (this.roundIndex + 1), W * 0.5, cardY + 46);
 
       ctx.fillStyle = HEIST_COLORS.textPrimary;
-      ctx.font = "bold 32px sans-serif";
-      ctx.fillText(this.activeQuestion.prompt, W * 0.5, cardY + 112);
+      ctx.font = "bold 42px Georgia, serif";
+      ctx.fillText(this.activeQuestion.prompt, W * 0.5, cardY + 115, cardW - 48);
 
       if (this.lockedAnswer && this.lockedAnswer.kind === "mcq" && this.activeQuestion.options) {
         const picked = this.activeQuestion.options[this.lockedAnswer.choiceIndex] ?? "";
