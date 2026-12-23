@@ -1,4 +1,6 @@
-import { useEffect } from 'react'
+import { useAuth } from '../auth/AuthContext'
+import { useSupport } from '../support/SupportContext'
+import { useEffect, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { POLICIES, type PolicyDocument } from '../legal/policyData'
 import Navbar from '../components/Navbar'
@@ -31,9 +33,20 @@ function ContentBlocks({ lines }: { lines: string[] }) {
 
 export default function PolicyPage({ policySlug, onNavigate }: PolicyPageProps) {
   const { t } = useTranslation()
+  const { user } = useAuth()
+  const { openDrawer } = useSupport()
+  const follow = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+    event.preventDefault()
+    onNavigate(event.currentTarget.pathname)
+  }
   const doc: PolicyDocument | undefined = POLICIES[policySlug]
 
-  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [policySlug])
+  useEffect(() => {
+    const target = document.getElementById(window.location.hash.slice(1))
+    if (target) target.scrollIntoView()
+    else window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [policySlug])
 
   if (!doc) {
     return (
@@ -57,15 +70,21 @@ export default function PolicyPage({ policySlug, onNavigate }: PolicyPageProps) 
   }
 
   const extraRelatedLinks: Record<string, { slug: string; title: string }> = {
-    competitions: { slug: 'competitions', title: t('policyPage.extraCompetitions') },
+    faq: { slug: 'faq', title: 'FAQ' },
     wallet: { slug: 'wallet', title: t('policyPage.extraWallet') },
     help: { slug: 'help', title: t('policyPage.extraHelp') },
   }
 
   const relatedDocs = doc.relatedSlugs
+    .filter(slug => user || slug !== 'wallet')
     .map((slug) => POLICIES[slug] ?? extraRelatedLinks[slug])
     .filter(Boolean) as Array<{ slug: string; title: string }>
-  const isLegalDraft = doc.status === 'DRAFT_LEGAL_REVIEW' || doc.status === 'DRAFT_IMPLEMENTATION_REVIEW' || doc.status === 'PRODUCT_ALIGNED_DRAFT'
+  const isLegalDraft = doc.status !== 'INFORMATIONAL' && policySlug !== 'contact'
+  const directory: Record<string, string[]> = {
+    accounts: ['terms', 'privacy', 'contact'],
+    play: ['competition-model', 'rules', 'fair-play', 'entry-fees-prizes'],
+    balances: ['coins', 'test-gel', 'sandbox-notice'],
+  }
 
   return (
     <div className="public-page">
@@ -77,8 +96,8 @@ export default function PolicyPage({ policySlug, onNavigate }: PolicyPageProps) 
       />
       <main className="public-page__main">
         <nav className="public-breadcrumb" aria-label="Breadcrumb">
-          <a href="/" onClick={(e) => { e.preventDefault(); onNavigate('/') }}>{t('policyPage.home')}</a><span aria-hidden="true">/</span>
-          <a href="/legal" onClick={(e) => { e.preventDefault(); onNavigate('/legal') }}>{t('policyPage.publicPolicies')}</a><span aria-hidden="true">/</span>
+          <a href="/" onClick={follow}>{t('policyPage.home')}</a><span aria-hidden="true">/</span>
+          {policySlug !== 'legal' && <><a href="/legal" onClick={follow}>Policies and guides</a><span aria-hidden="true">/</span></>}
           <span aria-current="page">{doc.title}</span>
         </nav>
 
@@ -86,17 +105,36 @@ export default function PolicyPage({ policySlug, onNavigate }: PolicyPageProps) 
           <div className="public-doc__eyebrow">{doc.statusText}</div>
           <h1>{doc.title}</h1>
           <p className="public-doc__subtitle">{doc.subtitle}</p>
-          {doc.version && <div className="public-doc__metadata">{t('policyPage.draftVersion', { version: doc.version })}</div>}
+          {isLegalDraft && doc.version && <div className="public-doc__metadata">{t('policyPage.draftVersion', { version: doc.version })}</div>}
           {isLegalDraft && <p className="public-doc__review-note">{t('policyPage.draftNote')}</p>}
         </header>
 
         <div className="public-doc__layout">
           <article className="public-doc__body">
             <p className="public-doc__summary">{doc.summary}</p>
+            {policySlug === 'contact' && (
+              <div className="guide-actions">
+                {user
+                  ? <button className="ac-btn ac-btn--primary" type="button" aria-haspopup="dialog" onClick={openDrawer}>Open support chat</button>
+                  : <><a className="ac-btn ac-btn--primary" href="/login" onClick={follow}>Log in</a><a href="/reset-password" onClick={follow}>Reset password</a></>}
+                <a href="/help" onClick={follow}>Help Center</a>
+              </div>
+            )}
+            {['about', 'how-it-works', 'games-and-skill', 'competition-model'].includes(policySlug) && (
+              <div className="guide-actions">
+                <a className="ac-btn ac-btn--primary" href="/" onClick={follow}>Browse games</a>
+                <a href="/help" onClick={follow}>Get help</a>
+              </div>
+            )}
             {doc.sections.map((item) => (
               <section className="public-doc__section" key={item.id} id={item.id}>
                 <h2>{item.heading}</h2>
                 <ContentBlocks lines={item.content} />
+                {policySlug === 'legal' && <div className="guide-links">
+                  {directory[item.id]?.map(slug => (
+                    <a key={slug} href={'/' + slug} onClick={follow}>{POLICIES[slug].title}</a>
+                  ))}
+                </div>}
                 {item.note && <p className="public-doc__note">{item.note}</p>}
               </section>
             ))}
@@ -106,7 +144,7 @@ export default function PolicyPage({ policySlug, onNavigate }: PolicyPageProps) 
                 <ul>
                   {relatedDocs.map((related) => (
                     <li key={related.slug}>
-                      <a href={`/${related.slug}`} onClick={(e) => { e.preventDefault(); onNavigate(`/${related.slug}`) }}>
+                      <a href={`/${related.slug}`} onClick={follow}>
                         {related.title}
                       </a>
                     </li>
@@ -116,7 +154,7 @@ export default function PolicyPage({ policySlug, onNavigate }: PolicyPageProps) 
             )}
           </article>
           <aside className="public-doc__toc">
-            <details open>
+            <details key={policySlug} open={doc.sections.length <= 5}>
               <summary>{t('policyPage.onThisPage')}</summary>
               <nav aria-label={t('policyPage.onThisPage')}>
                 {doc.sections.map((item) => <a key={item.id} href={`#${item.id}`}>{item.heading}</a>)}

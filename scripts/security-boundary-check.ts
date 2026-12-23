@@ -1,4 +1,5 @@
 import './require-disposable-test-database';
+import { CURRENT_POLICY_VERSIONS } from '../packages/shared/src/policies';
 import { tournamentTestDatabase } from './tournament-test-database';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -93,7 +94,7 @@ async function main(){
     check('cross-user friend acceptance rejected',(await call('/api/friends/f_'+prefix+'/accept','POST',cookieA,{})).status===404);
     check('cross-user friend deletion rejected',(await call('/api/friends/f_'+prefix,'DELETE',cookieA)).status===404);
     const roleBefore=(await pool.query('SELECT role FROM users WHERE id=$1',[a])).rows[0].role;
-    check('mass assignment cannot grant privileges',(await call('/api/auth/policies/accept','POST',cookieA,{policyType:'TERMS',policyVersion:'draft-1.0',role:'OWNER',balance:999999})).status===200&&(await pool.query('SELECT role FROM users WHERE id=$1',[a])).rows[0].role===roleBefore);
+    check('mass assignment cannot grant privileges',(await call('/api/auth/policies/accept','POST',cookieA,{policyType:'TERMS',policyVersion:CURRENT_POLICY_VERSIONS.TERMS,role:'OWNER',balance:999999})).status===200&&(await pool.query('SELECT role FROM users WHERE id=$1',[a])).rows[0].role===roleBefore);
     check('foreign-origin cookie mutation denied',(await call('/api/auth/logout','POST',cookieA,{}, {Origin:'https://evil.example'})).status===403);
     check('cross-site fetch without Origin denied',(await call('/api/auth/logout','POST',cookieA,undefined,{'Sec-Fetch-Site':'cross-site'})).status===403);
     check('form encoded auth body denied',(await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'username=x&password=x'})).status===415);

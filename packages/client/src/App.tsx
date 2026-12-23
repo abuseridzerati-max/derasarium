@@ -135,6 +135,14 @@ function isLegacyGlobalCompetitionsPath(pathname: string): boolean {
   )
 }
 
+function decodeGameSegment(segment: string) {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return ''
+  }
+}
+
 function getViewFromPath(pathname: string, search = ''): View {
   const directMatchId = parseGameMatchPath(pathname)
   if (directMatchId) return `game:${directMatchId}`
@@ -144,7 +152,7 @@ function getViewFromPath(pathname: string, search = ''): View {
 
   const gameCompMatch = cleanPath.match(/^\/games\/([^/]+)\/competitions$/)
   if (gameCompMatch) {
-    const gameId = decodeURIComponent(gameCompMatch[1])
+    const gameId = decodeGameSegment(gameCompMatch[1])
     return getClientGamePlugin(gameId) ? `game-competitions:${gameId}` : 'not-found'
   }
 
@@ -155,7 +163,7 @@ function getViewFromPath(pathname: string, search = ''): View {
 
   const altGameCompMatch = cleanPath.match(/^\/(?:competitions|tournaments)\/([^/]+)$/)
   if (altGameCompMatch) {
-    const gameId = decodeURIComponent(altGameCompMatch[1])
+    const gameId = decodeGameSegment(altGameCompMatch[1])
     return getClientGamePlugin(gameId) ? `game-competitions:${gameId}` : 'home'
   }
 
@@ -183,7 +191,7 @@ function getViewFromPath(pathname: string, search = ''): View {
   if (cleanPath.startsWith('/invite/') || cleanPath.startsWith('/play/invite/')) return 'invite'
 
   const stripped = cleanPath.slice(1)
-  const alias = POLICY_ALIASES[stripped]
+  const alias = Object.hasOwn(POLICY_ALIASES, stripped) ? POLICY_ALIASES[stripped] : undefined
   if (alias === 'help') return 'help'
   if (alias) return `policy:${alias as PolicySlug}`
   if (POLICY_SLUGS.includes(stripped as PolicySlug)) {

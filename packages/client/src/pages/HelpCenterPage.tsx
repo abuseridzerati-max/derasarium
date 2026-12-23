@@ -1,76 +1,42 @@
-import { useMemo, useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useRef, useState, type MouseEvent } from 'react'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import { useAuth } from '../auth/AuthContext'
+import { FAQ_CATEGORIES, FAQ_ITEMS } from '../legal/faqData'
 import { useSupport } from '../support/SupportContext'
 import './public-content.css'
+import './helpCenter.css'
 
 type HelpCenterPageProps = { onNavigate: (path: string) => void; mode?: 'help' | 'faq' }
 
-type HelpSectionId = 's01' | 's02' | 's03' | 's04' | 's05' | 's06' | 's07' | 's08' | 's09'
-
-type HelpSectionContent = {
-  code: string
-  title: string
-  shortTitle: string
-  subtitle: string
-  summary: string
-  intro?: string
-  principlesTitle?: string
-  principles?: string[]
-  journeyTitle?: string
-  journey?: string[]
-  tableTitle?: string
-  tableHeaders?: string[]
-  tableRows?: string[][]
-  calloutTitle?: string
-  calloutBody?: string
-  calloutBullets?: string[]
+function searchText(text: string) {
+  return text.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 }
-
-type HelpFaqItem = {
-  id: string
-  section: HelpSectionId
-  q: string
-  a: string
-}
-
-type GlossaryItem = {
-  term: string
-  definition: string
-}
-
-const SECTION_IDS: HelpSectionId[] = ['s01', 's02', 's03', 's04', 's05', 's06', 's07', 's08', 's09']
 
 export default function HelpCenterPage({ onNavigate, mode = 'help' }: HelpCenterPageProps) {
-  const { t } = useTranslation()
   const { user } = useAuth()
   const { openDrawer } = useSupport()
-  const isFaq = mode === 'faq'
-  const [selectedSection, setSelectedSection] = useState<'all' | HelpSectionId>('all')
-  const [searchQuery, setSearchQuery] = useState('')
+  const [category, setCategory] = useState('all')
+  const [query, setQuery] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
+  const title = mode === 'faq' ? 'Frequently asked questions' : 'Help Center'
+  const keywords = searchText(query).split(' ').filter(Boolean)
+  const results = FAQ_ITEMS.filter((item) => {
+    if (category !== 'all' && item.categoryId !== category) return false
+    const searchable = searchText([item.question, item.answer, ...item.tags].join(' '))
+    return keywords.every((keyword) => searchable.includes(keyword))
+  })
 
-  const sections = t('helpCenter.sections', { returnObjects: true }) as Record<HelpSectionId, HelpSectionContent>
-  const faqs = t('helpCenter.faqs', { returnObjects: true }) as HelpFaqItem[]
-  const glossary = t('helpCenter.glossary', { returnObjects: true }) as GlossaryItem[]
+  function followLink(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+    event.preventDefault()
+    onNavigate(event.currentTarget.pathname)
+  }
 
-  const safeFaqs = Array.isArray(faqs) ? faqs : []
-  const safeGlossary = Array.isArray(glossary) ? glossary : []
-
-  const filteredFaqs = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
-    return safeFaqs.filter((item) => {
-      if (selectedSection !== 'all' && item.section !== selectedSection) return false
-      if (!query) return true
-      return item.q.toLowerCase().includes(query) || item.a.toLowerCase().includes(query)
-    })
-  }, [safeFaqs, selectedSection, searchQuery])
-
-  function handleSelectTopic(sectionId: HelpSectionId) {
-    setSelectedSection(sectionId)
-    const target = document.getElementById(`help-section-${sectionId}`) ?? document.getElementById('faq-list-title')
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  function clearFilters() {
+    setQuery('')
+    setCategory('all')
+    searchRef.current?.focus()
   }
 
   return (
@@ -81,260 +47,81 @@ export default function HelpCenterPage({ onNavigate, mode = 'help' }: HelpCenter
         onNavigateProfile={() => onNavigate('/profile')}
         onNavigateWallet={() => onNavigate('/wallet')}
       />
-      <main className="public-page__main">
+      <main className="public-page__main help-center">
         <nav className="public-breadcrumb" aria-label="Breadcrumb">
-          <a href="/" onClick={(e) => { e.preventDefault(); onNavigate('/') }}>
-            {t('helpCenter.breadcrumbHome')}
-          </a>
+          <a href="/" onClick={followLink}>Home</a>
           <span aria-hidden="true">/</span>
-          <span aria-current="page">
-            {isFaq ? t('helpCenter.breadcrumbFaq') : t('helpCenter.breadcrumbHelp')}
-          </span>
+          <span aria-current="page">{mode === 'faq' ? 'FAQ' : title}</span>
         </nav>
-
-        <header className="public-doc__header">
-          <div className="public-doc__eyebrow">{t('helpCenter.eyebrow')}</div>
-          <h1>{isFaq ? t('helpCenter.faqTitle') : t('helpCenter.title')}</h1>
-          <p className="public-doc__subtitle">{t('helpCenter.subtitle')}</p>
+        <header className="help-center__header">
+          <h1>{title}</h1>
+          <p>Find answers about playing, your account, and competition results.</p>
+          <div className="help-center__links">
+            <a href="/reset-password" onClick={followLink}>Reset password</a>
+            <a href="#help-contact">Contact support</a>
+          </div>
         </header>
 
-        {!isFaq && (
-          <>
-            {/* Topic Index Cards (Sections 01–09) */}
-            <section aria-labelledby="help-topics-title" style={{ marginBottom: '2.5rem' }}>
-              <h2 id="help-topics-title" className="public-doc__section-heading">
-                {t('helpCenter.tocHeading')}
-              </h2>
-              <div className="help-topics">
-                {SECTION_IDS.map((id) => {
-                  const sec = sections?.[id]
-                  if (!sec) return null
-                  return (
-                    <article key={id} className="help-topic help-topic--card">
-                      <span className="help-topic__code">{sec.code}</span>
-                      <h2>{sec.title}</h2>
-                      <p>{sec.summary}</p>
-                      <button
-                        type="button"
-                        className="help-topic__link"
-                        onClick={() => handleSelectTopic(id)}
-                      >
-                        {sec.shortTitle} →
-                      </button>
-                    </article>
-                  )
-                })}
-              </div>
-            </section>
-
-            {/* Structured How It Works & Platform Guide (Sections 01–09) */}
-            <section aria-labelledby="help-guide-title" style={{ marginBottom: '3rem' }}>
-              <h2 id="help-guide-title" className="public-doc__section-heading">
-                {t('helpCenter.guideHeading')}
-              </h2>
-
-              <div className="help-guide-stack">
-                {SECTION_IDS.map((id) => {
-                  const sec = sections?.[id]
-                  if (!sec) return null
-                  const hasGuideBody =
-                    Boolean(sec.intro) ||
-                    Boolean(sec.principles?.length) ||
-                    Boolean(sec.journey?.length) ||
-                    Boolean(sec.tableRows?.length) ||
-                    Boolean(sec.calloutTitle)
-
-                  if (!hasGuideBody) return null
-
-                  return (
-                    <article key={id} id={`help-section-${id}`} className="help-guide-card">
-                      <div className="help-guide-card__head">
-                        <span className="help-topic__code">{sec.code}</span>
-                        <h3>{sec.title}</h3>
-                        <p className="help-guide-card__sub">{sec.subtitle}</p>
-                      </div>
-
-                      {sec.intro && <p className="help-guide-card__intro">{sec.intro}</p>}
-
-                      {sec.principles && sec.principles.length > 0 && (
-                        <div className="help-guide-block">
-                          {sec.principlesTitle && <h4>{sec.principlesTitle}</h4>}
-                          <ul className="help-guide-list">
-                            {sec.principles.map((item, idx) => (
-                              <li key={idx}>{item}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-
-                      {sec.journey && sec.journey.length > 0 && (
-                        <div className="help-guide-block">
-                          {sec.journeyTitle && <h4>{sec.journeyTitle}</h4>}
-                          <ol className="help-guide-steps">
-                            {sec.journey.map((step, idx) => (
-                              <li key={idx}>{step}</li>
-                            ))}
-                          </ol>
-                        </div>
-                      )}
-
-                      {sec.tableHeaders && sec.tableRows && sec.tableRows.length > 0 && (
-                        <div className="help-guide-block">
-                          {sec.tableTitle && <h4>{sec.tableTitle}</h4>}
-                          <div className="help-table-wrap">
-                            <table className="help-table">
-                              <thead>
-                                <tr>
-                                  {sec.tableHeaders.map((head, idx) => (
-                                    <th key={idx}>{head}</th>
-                                  ))}
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {sec.tableRows.map((row, rIdx) => (
-                                  <tr key={rIdx}>
-                                    {row.map((cell, cIdx) => (
-                                      <td key={cIdx} className={cIdx === 0 ? 'help-table__lead' : undefined}>
-                                        {cell}
-                                      </td>
-                                    ))}
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-                      )}
-
-                      {sec.calloutTitle && (
-                        <aside className="help-callout">
-                          <strong>{sec.calloutTitle}</strong>
-                          {sec.calloutBody && <p>{sec.calloutBody}</p>}
-                          {sec.calloutBullets && sec.calloutBullets.length > 0 && (
-                            <ul>
-                              {sec.calloutBullets.map((b, idx) => (
-                                <li key={idx}>{b}</li>
-                              ))}
-                            </ul>
-                          )}
-                        </aside>
-                      )}
-                    </article>
-                  )
-                })}
-              </div>
-            </section>
-          </>
-        )}
-
-        {/* 42-Question Master FAQ */}
-        <section aria-labelledby="faq-list-title" style={{ marginBottom: '3rem' }}>
-          <h2 id="faq-list-title" className="public-doc__section-heading">
-            {t('helpCenter.faqHeading')}
-          </h2>
-
-          <label className="public-doc__eyebrow" htmlFor="faq-search" style={{ display: 'block', marginBottom: '0.4rem' }}>
-            {t('helpCenter.searchLabel')}
-          </label>
-          <input
-            id="faq-search"
-            className="help-search"
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t('helpCenter.searchPlaceholder')}
-          />
-
-          <div className="faq-controls" role="group" aria-label="FAQ sections">
-            <button
-              type="button"
-              className="faq-control"
-              aria-pressed={selectedSection === 'all'}
-              onClick={() => setSelectedSection('all')}
-            >
-              {t('helpCenter.allCategories')} ({safeFaqs.length})
-            </button>
-            {SECTION_IDS.map((id) => {
-              const sec = sections?.[id]
-              if (!sec) return null
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  className="faq-control"
-                  aria-pressed={selectedSection === id}
-                  onClick={() => setSelectedSection(id)}
-                >
-                  {sec.shortTitle}
-                </button>
-              )
-            })}
-          </div>
-
-          <div aria-live="polite">
-            {filteredFaqs.length > 0 ? (
-              filteredFaqs.map((item) => (
+        <div className="help-center__layout">
+          <section className="help-center__questions" aria-labelledby="help-questions">
+            <h2 id="help-questions">Browse questions</h2>
+            <div className="help-center__filters" role="search" aria-label="Help questions">
+              <label>
+                Search questions
+                <input
+                  ref={searchRef}
+                  className="help-search"
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Try ‘reset password’ or ‘refund’"
+                />
+              </label>
+              <label>
+                Topic
+                <select className="help-search" value={category} onChange={(event) => setCategory(event.target.value)}>
+                  <option value="all">All topics</option>
+                  {FAQ_CATEGORIES.map((topic) => <option value={topic.id} key={topic.id}>{topic.title}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="help-center__result-bar">
+              <p role="status">{results.length} {results.length === 1 ? 'question' : 'questions'}</p>
+              {(query || category !== 'all') && (
+                <button type="button" className="ac-btn ac-btn--ghost" onClick={clearFilters}>Clear filters</button>
+              )}
+            </div>
+            {results.length === 0 ? (
+              <p className="help-center__empty">Try a shorter search, choose another topic, or <a href="#help-contact">contact support</a>.</p>
+            ) : (
+              results.map((item) => (
                 <details className="faq-item" key={item.id}>
-                  <summary>{item.q}</summary>
+                  <summary>{item.question}</summary>
                   <div className="faq-item__answer">
-                    {item.a.split('\n').map((line, idx) => (
-                      <p key={idx}>{line}</p>
-                    ))}
+                    <p>{item.answer}</p>
+                    {item.action && <a href={item.action.href} onClick={followLink}>{item.action.label}</a>}
+                    {item.relatedPolicySlug && (
+                      <a href={`/${item.relatedPolicySlug}`} onClick={followLink}>{item.relatedPolicyLabel}</a>
+                    )}
                   </div>
                 </details>
               ))
-            ) : (
-              <p role="status" className="ac-text-muted">
-                {t('helpCenter.noResults')}
-              </p>
             )}
-          </div>
-        </section>
+          </section>
 
-        {/* Section 10: Player Glossary */}
-        {safeGlossary.length > 0 && (
-          <section aria-labelledby="glossary-heading" style={{ marginBottom: '2.5rem' }}>
-            <h2 id="glossary-heading" className="public-doc__section-heading">
-              {t('helpCenter.glossaryHeading')}
-            </h2>
-            <p className="ac-text-muted" style={{ margin: '0 0 1rem', fontSize: '0.9rem' }}>
-              {t('helpCenter.glossarySubtitle')}
-            </p>
-            <div className="help-table-wrap">
-              <table className="help-table">
-                <thead>
-                  <tr>
-                    <th>{t('helpCenter.glossaryTermCol')}</th>
-                    <th>{t('helpCenter.glossaryDefCol')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {safeGlossary.map((entry, idx) => (
-                    <tr key={idx}>
-                      <td className="help-table__lead">{entry.term}</td>
-                      <td>{entry.definition}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <section id="help-contact" className="help-center__contact" aria-labelledby="help-contact-title" tabIndex={-1}>
+            <h2 id="help-contact-title">Contact support</h2>
+            <p>{user ? 'Send a message and check the chat for replies.' : 'Log in to send a message through Support chat. If you’re locked out, you can request a password reset link.'}</p>
+            <div className="help-center__contact-actions">
+              {user ? (
+                <button type="button" className="ac-btn ac-btn--primary" aria-haspopup="dialog" onClick={openDrawer}>Open Support chat</button>
+              ) : (
+                <a href="/login" className="ac-btn ac-btn--primary" onClick={followLink}>Log in</a>
+              )}
+              <a href="/contact" onClick={followLink}>More contact information</a>
             </div>
           </section>
-        )}
-
-        <section className="public-doc__related" aria-labelledby="contact-heading">
-          <h2 id="contact-heading">{t('helpCenter.stillNeedHelpTitle')}</h2>
-          <p>{t('helpCenter.stillNeedHelpBody')}</p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-3)' }}>
-            {user && (
-              <button type="button" className="ac-btn ac-btn--primary" onClick={() => openDrawer()}>
-                {t('support.openSupportChatBtn')}
-              </button>
-            )}
-            <a href="/legal" onClick={(e) => { e.preventDefault(); onNavigate('/legal') }}>
-              {t('helpCenter.legalIndexLink')}
-            </a>
-          </div>
-        </section>
+        </div>
       </main>
       <Footer onNavigate={onNavigate} />
     </div>

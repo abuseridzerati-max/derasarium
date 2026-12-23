@@ -1,7 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import type { SupportUnreadSummary } from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch } from '../lib/api'
+import { createUnreadRequests } from './unreadRequests'
 import { subscribeSupportSocketUpdate } from './supportEvents'
 
 type SupportContextValue = {
@@ -24,38 +25,50 @@ export function SupportProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
 
+  const [session, setSession] = useState(() => ({ userId, requests: createUnreadRequests() }))
+  const { requests } = session
   const [isOpen, setIsOpen] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
   const [unreadThreadsCount, setUnreadThreadsCount] = useState(0)
   const [activeThreadsCount, setActiveThreadsCount] = useState(0)
 
+  // Reset before rendering children under a different identity. Keying the
+  // entire provider would also remount the game and navigation tree.
+  if (session.userId !== userId) {
+    setSession({ userId, requests: createUnreadRequests() })
+    setIsOpen(false)
+    setUnreadCount(0)
+    setUnreadThreadsCount(0)
+    setActiveThreadsCount(0)
+  }
+
+  useLayoutEffect(() => requests.activate(), [requests])
+
   const refreshUnread = useCallback(async () => {
     if (!userId) return
     try {
-      const res = await apiFetch<SupportUnreadSummary>('/api/support/unread-count')
-      setUnreadCount(res.unreadCount ?? 0)
-      setUnreadThreadsCount(res.unreadThreadsCount ?? 0)
-      setActiveThreadsCount(res.activeThreadsCount ?? 0)
+      await requests.run(
+        signal => apiFetch<SupportUnreadSummary>('/api/support/unread-count', { signal }),
+        res => {
+          setUnreadCount(res.unreadCount ?? 0)
+          setUnreadThreadsCount(res.unreadThreadsCount ?? 0)
+          setActiveThreadsCount(res.activeThreadsCount ?? 0)
+        },
+      )
     } catch {
       // Quietly ignore transient polling failures
     }
-  }, [userId])
+  }, [userId, requests])
 
   useEffect(() => {
-    if (!userId) {
-      setIsOpen(false)
-      setUnreadCount(0)
-      setUnreadThreadsCount(0)
-      setActiveThreadsCount(0)
-      return
-    }
     void refreshUnread()
-  }, [userId, refreshUnread])
+  }, [refreshUnread])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!userId) return
     const unsub = subscribeSupportSocketUpdate((payload) => {
       if (payload.event === 'read' && payload.senderRole === 'PLAYER') {
+        requests.cancel()
         setUnreadCount(0)
         setUnreadThreadsCount(0)
         return
@@ -63,7 +76,7 @@ export function SupportProvider({ children }: { children: ReactNode }) {
       void refreshUnread()
     })
     return unsub
-  }, [userId, refreshUnread])
+  }, [userId, refreshUnread, requests])
 
   useEffect(() => {
     if (!userId) return

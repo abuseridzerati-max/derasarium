@@ -266,12 +266,17 @@ const catalogLiveWired =
   compCatalogSrc.includes("competition-status") &&
   competitionCss.includes(".competition-status.is-live") &&
   competitionCss.includes(".competition-status.is-filling");
+const supportDrawer = readUtf8("packages/client/src/support/SupportChatDrawer.tsx");
 const presenceWired =
   privateTournSrc.includes("ac-live-dot--pulse") &&
-  supportCss.includes("ac-live-pulse");
+  !supportDrawer.includes("ac-support-chat__online-dot") &&
+  supportDrawer.includes("subscribeSupportTyping(") &&
+  /staffTyping && [\s\S]*?role="status"[\s\S]*?ac-support-typing-dots/.test(supportDrawer) &&
+  /\.ac-support-typing-dots span\s*\{[^}]*animation:\s*acSupportTypingPulse/.test(supportCss) &&
+  /prefers-reduced-motion\s*:\s*reduce[\s\S]*?\.ac-support-typing-dots span\s*\{[^}]*animation:\s*none/.test(supportCss);
 
 check(
-  "[Vitality REQ-3] Only selected game hubs display free waiting counts, RecentWinnersFeed has honest timestamps without LIVE labels & 45s visibility refresh, tournaments & presence pulse cleanly",
+  "[Vitality REQ-3] Only selected game hubs display free waiting counts, RecentWinnersFeed has honest timestamps without LIVE labels & 45s visibility refresh, tournament pulse and staff typing reflect actual activity",
   discoveryWired && winnersLiveWired && catalogLiveWired && presenceWired,
   JSON.stringify({ discoveryWired, winnersLiveWired, catalogLiveWired, presenceWired }),
 );

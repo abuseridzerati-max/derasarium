@@ -31,12 +31,12 @@
 .public-doc__toc a,
 .public-doc__related a,
 .help-topic a,
-.faq-item__answer a { color: #86e8f7; text-underline-offset: .18em; }
+.faq-item__answer a { color: var(--color-accent, #70e5bd); text-underline-offset: .18em; }
 .public-doc__toc a:focus-visible,
 .public-doc__body a:focus-visible,
 .help-topic a:focus-visible,
 .faq-item__answer a:focus-visible,
-.public-breadcrumb a:focus-visible { outline: 2px solid #86e8f7; outline-offset: 3px; }
+.public-breadcrumb a:focus-visible { outline: 2px solid var(--color-accent, #70e5bd); outline-offset: 3px; }
 .public-breadcrumb span[aria-current="page"] { color: #e2e8f0; }
 
 .public-doc__header {
@@ -60,18 +60,29 @@
 .public-doc__metadata { margin-top: 1rem; color: #94a3b8; font-size: .875rem; }
 .public-doc__review-note { margin: 1rem 0 0; color: #fcd34d; font-size: .875rem; line-height: 1.6; }
 
+.guide-actions, .guide-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .8rem 1.35rem;
+  align-items: center;
+  font-weight: 600;
+}
+.guide-actions { margin: -.5rem 0 2rem; }
+.guide-actions .ac-btn--primary { color: var(--color-on-accent, #04130d); text-decoration: none; }
+.guide-links { margin-top: 1rem; }
+.public-doc__toc a:hover { text-decoration: underline; }
 .public-doc__layout { display: grid; grid-template-columns: minmax(0, 760px) minmax(190px, 240px); justify-content: space-between; gap: clamp(2rem, 5vw, 4rem); align-items: start; }
 .public-doc__body { min-width: 0; font-size: 1rem; line-height: 1.8; color: #d1d5db; }
 .public-doc__summary { margin: 0 0 2rem; color: #f1f5f9; font-size: 1.125rem; line-height: 1.75; }
 .public-doc__section-heading { max-width: 820px; margin: 0 0 1rem; color: #fff; font-size: 1.35rem; line-height: 1.4; }
-.public-doc__section { padding: 0 0 1.75rem; margin: 0 0 1.75rem; border-bottom: 1px solid rgba(255,255,255,.1); scroll-margin-top: 1.5rem; }
+.public-doc__section { padding: 0 0 1.75rem; margin: 0 0 1.75rem; border-bottom: 1px solid rgba(255,255,255,.1); scroll-margin-top: 6rem; }
 .public-doc__section h2, .public-doc__related h2 { margin: 0 0 .75rem; color: #fff; font-size: 1.25rem; line-height: 1.35; }
 .public-doc__section p { max-width: 76ch; margin: 0 0 .85rem; }
 .public-doc__section p:last-child { margin-bottom: 0; }
 .public-doc__list { max-width: 76ch; margin: .25rem 0 1rem; padding-left: 1.5rem; }
 .public-doc__list li { margin: .35rem 0; padding-left: .2rem; }
 .public-doc__note { color: #fde68a; }
-.public-doc__toc { position: sticky; top: 1rem; color: #cbd5e1; }
+.public-doc__toc { position: sticky; top: 5rem; color: #cbd5e1; }
 .public-doc__toc details { border-left: 1px solid rgba(255,255,255,.18); padding-left: 1rem; }
 .public-doc__toc summary { margin-bottom: .75rem; color: #fff; font-weight: 700; cursor: pointer; }
 .public-doc__toc nav { display: flex; flex-direction: column; gap: .5rem; max-height: calc(100vh - 7rem); max-height: calc(100dvh - 7rem); overflow: auto; }
@@ -83,7 +94,7 @@
 .public-list__item { padding: 1rem 0; border-top: 1px solid rgba(255,255,255,.14); }
 .public-list__item h2 { margin: 0 0 .4rem; font-size: 1.1rem; color: #fff; }
 .public-list__item p { margin: 0; color: #cbd5e1; line-height: 1.65; }
-.public-list__item a { display: inline-block; margin-top: .65rem; color: #86e8f7; }
+.public-list__item a { display: inline-block; margin-top: .65rem; color: var(--color-accent, #70e5bd); }
 
 .help-topics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1rem; margin: 0 auto 2.5rem; }
 .help-topic { padding: 1rem 0; border-top: 1px solid rgba(255,255,255,.14); }

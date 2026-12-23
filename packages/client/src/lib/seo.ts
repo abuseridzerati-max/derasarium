@@ -1,4 +1,4 @@
-import { getGameManifest } from '@derasarium/shared'
+import { GAME_MANIFESTS } from '../../../shared/src/games/registry'
 
 export const PRODUCTION_ORIGIN = 'https://derasarium.com'
 
@@ -9,306 +9,240 @@ export const PRODUCTION_HOSTS: ReadonlySet<string> = new Set([
 
 export type RobotsDirective = 'index, follow' | 'noindex, nofollow'
 
+type PrivateView = 'history' | 'profile' | 'partner' | 'friends' | 'wallet' | 'login'
+  | 'signup' | 'admin' | 'verify-email' | 'reset-password' | 'invite' | 'private-tournament'
+
 export type SeoView =
   | 'home'
   | 'help'
   | 'faq'
-  | 'history'
-  | 'profile'
-  | 'partner'
-  | 'friends'
-  | 'wallet'
-  | 'login'
-  | 'signup'
-  | 'admin'
-  | 'verify-email'
-  | 'reset-password'
-  | 'invite'
-  | 'private-tournament'
-  | `private-tournament:${string}`
+  | PrivateView
   | 'not-found'
+  | `private-tournament:${string}`
   | `game:${string}`
   | `game-competitions:${string}`
   | `policy:${string}`
 
-export type RouteSeoMetadata = {
+type SocialImage = { path: string; alt: string; width?: number; height?: number }
+type PageCopy = { heading: string; description: string }
+
+export type RouteSeoMetadata = PageCopy & {
   title: string
-  description: string
   canonicalUrl: string | null
   ogUrl: string
   robots: RobotsDirective
+  image: SocialImage
 }
 
-type KnownPolicySlug =
-  | 'about'
-  | 'how-it-works'
-  | 'competition-model'
-  | 'entry-fees-prizes'
-  | 'games-and-skill'
-  | 'coins'
-  | 'test-gel'
-  | 'sandbox-notice'
-  | 'terms'
-  | 'privacy'
-  | 'rules'
-  | 'fair-play'
-  | 'contact'
-  | 'legal'
+const DEFAULT_IMAGE: SocialImage = {
+  path: '/og-image.png',
+  alt: 'Derasarium. Play solo. Challenge friends. Two helmeted rivals face off.',
+  width: 1200,
+  height: 630,
+}
 
-const POLICY_SEO_METADATA = {
-  about: {
-    title: 'About Derasarium | Derasarium',
-    description:
-      'Overview of Derasarium, a browser-based competitive skill-gaming platform with solo practice, casual play, and platform-defined competitions.',
-  },
-  'how-it-works': {
-    title: 'How Derasarium Works | Derasarium',
-    description:
-      'How practice, casual 1v1 play, friend challenges, and structured server-authoritative competitions work on Derasarium.',
-  },
-  'competition-model': {
-    title: 'Competition Model | Derasarium',
-    description:
-      'How Derasarium defines competition formats, participant capacities, entry fees, predetermined prizes, and immutable competition instances.',
-  },
-  'entry-fees-prizes': {
-    title: 'Entry Fees and Predetermined Prizes | Derasarium',
-    description:
-      'How Derasarium publishes competition entry fees and predetermined prize schedules transparently prior to entry.',
-  },
-  'games-and-skill': {
-    title: 'Games and Skill Certification | Derasarium',
-    description:
-      'Details on skill-based gameplay, server-authoritative scoring, deterministic seeded engines, and game certification on Derasarium.',
-  },
-  coins: {
-    title: 'Coins — Free Virtual Points | Derasarium',
-    description:
-      'How free virtual Coins work on Derasarium for casual matches and knockout tournaments, with zero real-world monetary value.',
-  },
-  'test-gel': {
-    title: 'TEST / Sandbox GEL Notice | Derasarium',
-    description:
-      'Information about simulated TEST / SANDBOX GEL values used solely for staging competition demonstrations with zero real-world value.',
-  },
-  'sandbox-notice': {
-    title: 'Sandbox & Test Money Notice | Derasarium',
-    description:
-      'Clarification that simulated sandbox values on review builds have no cash value and no real-money payment rails are active.',
-  },
-  terms: {
-    title: 'Terms of Service | Derasarium',
-    description:
-      'Draft Terms of Service covering account access, skill gameplay, competition rules, virtual Coins, and fair-play conduct on Derasarium.',
-  },
-  privacy: {
-    title: 'Privacy Policy | Derasarium',
-    description:
-      'Draft Privacy Policy framework describing account, gameplay, security, and session data handling on Derasarium.',
-  },
-  rules: {
-    title: 'General Competition Rules | Derasarium',
-    description:
-      'Standard rules for Derasarium platform-defined competitions, including eligibility, scoring authority, ties, forfeits, and disconnects.',
-  },
-  'fair-play': {
-    title: 'Fair Competition & Server Authority | Derasarium',
-    description:
-      'How Derasarium server-authoritative game verification and anti-cheat rules protect fair competition.',
-  },
-  contact: {
-    title: 'Contact & Operator Information | Derasarium',
-    description:
-      'Contact status, technical support reporting guidelines, and operator publication details for Derasarium.',
-  },
-  legal: {
-    title: 'Legal & Policy Index | Derasarium',
-    description:
-      'Index of Derasarium product information pages, competition rules, and policy review drafts.',
-  },
-} satisfies Record<KnownPolicySlug, { title: string; description: string }>
+const HOME_URL = `${PRODUCTION_ORIGIN}/`
+const HOME_DESCRIPTION = 'Play skill games in your browser. Practice solo, challenge a friend, or compete in 1v1 matches and knockout tournaments using free virtual Coins.'
 
-const HOME_OG_URL = `${PRODUCTION_ORIGIN}/`
+const PUBLIC_COPY = {
+  '/': { heading: 'Derasarium', description: HOME_DESCRIPTION },
+  '/help': {
+    heading: 'Help Center',
+    description: 'Get help with your Derasarium account, practice games, friend challenges, 1v1 matches, virtual Coins and tournament rules.',
+  },
+  '/faq': {
+    heading: 'Frequently Asked Questions',
+    description: 'Find answers about playing Derasarium games, inviting a friend, entering a tournament, using virtual Coins and managing your account.',
+  },
+  '/about': {
+    heading: 'About',
+    description: 'Explore Derasarium, a browser arcade for skill games, solo practice, friend challenges and organized competitions.',
+  },
+  '/how-it-works': {
+    heading: 'How to Play',
+    description: 'Learn how to practice games, challenge friends and join 1v1 matches or knockout tournaments on Derasarium.',
+  },
+  '/competition-model': {
+    heading: 'Competition Formats',
+    description: 'See how Derasarium organizes head-to-head matches and knockout brackets, how players enter, and how results are decided.',
+  },
+  '/entry-fees-prizes': {
+    heading: 'Competition Entries and Prizes',
+    description: 'See where Derasarium shows a competition’s entry requirements, prize schedule and rules before you enter.',
+  },
+  '/games-and-skill': {
+    heading: 'Games and Skill',
+    description: 'Explore the timing, strategy and accuracy skills used across Derasarium games, and see how the platform checks competitive results.',
+  },
+  '/coins': {
+    heading: 'Virtual Coins',
+    description: 'Learn how to get and use free virtual Coins for eligible Derasarium matches and tournaments. Coins have no cash value.',
+  },
+  '/terms': {
+    heading: 'Terms of Service',
+    description: 'Read the draft Derasarium Terms of Service covering accounts, gameplay, competitions, virtual Coins and player conduct.',
+  },
+  '/privacy': {
+    heading: 'Privacy Policy',
+    description: 'Read the draft Derasarium Privacy Policy about account, gameplay and security data.',
+  },
+  '/rules': {
+    heading: 'Competition Rules',
+    description: 'Review Derasarium’s competition rules for entries, scoring, ties, forfeits and interrupted matches.',
+  },
+  '/fair-play': {
+    heading: 'Fair Play',
+    description: 'See how Derasarium checks game results, handles cheating and enforces fair-play rules.',
+  },
+  '/contact': {
+    heading: 'Contact and Support',
+    description: 'Find out how to report a problem with your account, a game or a Derasarium competition.',
+  },
+  '/legal': {
+    heading: 'Policies and Rules',
+    description: 'Find Derasarium’s terms, privacy policy, competition rules and fair-play information.',
+  },
+} satisfies Record<string, PageCopy>
 
-function buildNoindexMetadata(title: string, description: string): RouteSeoMetadata {
+const SANDBOX_COPY = {
+  '/test-gel': {
+    heading: 'Test Funds',
+    description: 'Learn how simulated funds work in Derasarium’s test competitions. Test funds have no cash value.',
+  },
+  '/sandbox-notice': {
+    heading: 'Test Play Notice',
+    description: 'Derasarium test competitions use simulated funds with no cash value.',
+  },
+} satisfies Record<string, PageCopy>
+
+const GAME_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  'prism-drop': 'Build and clear falling-block combos in two minutes.',
+  'penalty-clash': 'Take turns shooting and saving penalties in a soccer shootout.',
+  'stack-tower': 'Time your drops and line up blocks to build a taller tower.',
+  '2048-blitz': 'Merge number tiles on a 4×4 board in a two-minute 2048 challenge.',
+  'neon-snake': 'Collect orbs and steer around walls and your own tail as the pace picks up.',
+  'memory-heist': 'Study each scene, then answer questions about what you saw.',
+  'brick-breaker': 'Aim your rebounds and clear waves of armored bricks.',
+  'blitz-chess': 'Think fast and play chess with three minutes per side.',
+  'connect-4': 'Drop pieces and connect four before your opponent does.',
+  checkers: 'Plan your jumps and captures on a classic checkers board.',
+  lexiduel: 'Solve a five-letter word puzzle in a three-minute duel.',
+  peakguess: 'Estimate answers to five trivia questions and aim for the closest guess.',
+}
+
+function publicGamePath(gameId: string): string {
+  return `/games/${encodeURIComponent(gameId)}/competitions`
+}
+
+export const INDEXABLE_PATHS = [
+  ...Object.keys(PUBLIC_COPY),
+  ...GAME_MANIFESTS.map(({ id }) => publicGamePath(id)),
+]
+export const PUBLIC_SEO_PATHS = [...INDEXABLE_PATHS, ...Object.keys(SANDBOX_COPY)]
+
+const PRIVATE_COPY: Record<PrivateView, PageCopy> = {
+  admin: { heading: 'Admin Console', description: 'Derasarium account administration.' },
+  login: { heading: 'Log In', description: 'Sign in to your Derasarium account.' },
+  signup: { heading: 'Create Account', description: 'Create an account to play on Derasarium.' },
+  'verify-email': { heading: 'Verify Your Email', description: 'Verify the email address for your Derasarium account.' },
+  'reset-password': { heading: 'Reset Password', description: 'Reset your Derasarium account password.' },
+  profile: { heading: 'Player Profile', description: 'View your Derasarium player stats and account details.' },
+  partner: { heading: 'Partner Portal', description: 'Sign in to the Derasarium Partner Portal.' },
+  wallet: { heading: 'Coins Balance', description: 'View your virtual Coins balance and activity.' },
+  friends: { heading: 'Friends and Challenges', description: 'Manage your friends and send match invites.' },
+  history: { heading: 'Competition History', description: 'Review your entries and match results.' },
+  invite: { heading: 'Match Invite', description: 'Join a private 1v1 match on Derasarium.' },
+  'private-tournament': { heading: 'Private Tournament Invite', description: 'Join a private Coins tournament on Derasarium.' },
+}
+
+function noindexMetadata(heading: string, description: string): RouteSeoMetadata {
   return {
-    title,
+    heading,
+    title: `${heading} | Derasarium`,
     description,
     canonicalUrl: null,
-    ogUrl: HOME_OG_URL,
+    ogUrl: HOME_URL,
     robots: 'noindex, nofollow',
+    image: DEFAULT_IMAGE,
   }
 }
 
-const NOT_FOUND_METADATA: RouteSeoMetadata = buildNoindexMetadata(
-  'Page Not Found (404) | Derasarium',
-  'The requested page could not be found on Derasarium.',
-)
+const NOT_FOUND = noindexMetadata('Page Not Found', 'This Derasarium page could not be found.')
+
+export const SPA_FALLBACK_METADATA: RouteSeoMetadata = {
+  ...noindexMetadata('Derasarium', HOME_DESCRIPTION),
+  title: 'Derasarium',
+}
 
 export function isProductionHost(hostname: string): boolean {
   return PRODUCTION_HOSTS.has(hostname.trim().toLowerCase())
 }
 
-function isKnownPolicySlug(slug: string): slug is KnownPolicySlug {
-  return Object.prototype.hasOwnProperty.call(POLICY_SEO_METADATA, slug)
+export function resolvePublicSeoMetadata(path: string, hostname: string): RouteSeoMetadata {
+  const game = GAME_MANIFESTS.find(({ id }) => publicGamePath(id) === path)
+  const indexedCopy = (PUBLIC_COPY as Record<string, PageCopy>)[path]
+  const sandboxCopy = (SANDBOX_COPY as Record<string, PageCopy>)[path]
+  const copy = game ? {
+    heading: game.title,
+    description: `Play ${game.title} on Derasarium. ${GAME_DESCRIPTIONS[game.id] ?? game.tagline} Practice solo or challenge a friend.`,
+  } : indexedCopy ?? sandboxCopy
+
+  if (!copy) return NOT_FOUND
+
+  const url = `${PRODUCTION_ORIGIN}${path}`
+  return {
+    ...copy,
+    title: game
+      ? `${copy.heading} Online | Derasarium`
+      : path === '/' ? 'Derasarium | Browser Arcade and Skill Games' : `${copy.heading} | Derasarium`,
+    canonicalUrl: url,
+    ogUrl: url,
+    robots: isProductionHost(hostname) && !sandboxCopy ? 'index, follow' : 'noindex, nofollow',
+    image: game ? { path: `/covers/${game.thumbnail}.webp`, alt: `${game.title} game artwork` } : DEFAULT_IMAGE,
+  }
 }
 
 export function resolveRouteSeoMetadata(
   view: SeoView,
   hostname = typeof window !== 'undefined' ? window.location.hostname : '',
 ): RouteSeoMetadata {
-  const publicRobots: RobotsDirective = isProductionHost(hostname)
-    ? 'index, follow'
-    : 'noindex, nofollow'
-
   if (view.startsWith('game-competitions:')) {
-    const gameId = view.slice('game-competitions:'.length)
-    const manifest = getGameManifest(gameId)
-    if (!manifest) {
-      return NOT_FOUND_METADATA
-    }
-    const url = `${PRODUCTION_ORIGIN}/games/${encodeURIComponent(gameId)}/competitions`
-    return {
-      title: `${manifest.title} — Tournaments & 1v1 | Derasarium`,
-      description: `Play ${manifest.title} on Derasarium — ${manifest.tagline}. Solo practice, 1v1 matches, and Coins knockout tournaments.`,
-      canonicalUrl: url,
-      ogUrl: url,
-      robots: publicRobots,
-    }
+    return resolvePublicSeoMetadata(publicGamePath(view.slice('game-competitions:'.length)), hostname)
   }
-
   if (view.startsWith('policy:')) {
-    const slug = view.slice('policy:'.length)
-    if (!isKnownPolicySlug(slug)) {
-      return NOT_FOUND_METADATA
-    }
-    const policyMeta = POLICY_SEO_METADATA[slug]
-    const url = `${PRODUCTION_ORIGIN}/${slug}`
-    return {
-      title: policyMeta.title,
-      description: policyMeta.description,
-      canonicalUrl: url,
-      ogUrl: url,
-      robots: publicRobots,
-    }
+    return resolvePublicSeoMetadata(`/${view.slice('policy:'.length)}`, hostname)
   }
-
+  if (view === 'home' || view === 'help' || view === 'faq') {
+    return resolvePublicSeoMetadata(view === 'home' ? '/' : `/${view}`, hostname)
+  }
   if (view.startsWith('game:')) {
-    return buildNoindexMetadata(
-      'Live Match | Derasarium',
-      'Active competitive match session on Derasarium.',
-    )
+    return noindexMetadata('Live Match', 'Play your Derasarium match.')
   }
-
-  if (view === 'private-tournament' || view.startsWith('private-tournament:')) {
-    return buildNoindexMetadata(
-      'Private Tournament Invite | Derasarium',
-      'Join an invite-only private Coins knockout tournament on Derasarium.',
-    )
+  if (view.startsWith('private-tournament:')) {
+    const { heading, description } = PRIVATE_COPY['private-tournament']
+    return noindexMetadata(heading, description)
   }
-
-  switch (view) {
-    case 'home':
-      return {
-        title: 'Derasarium — Competitive Browser Arcade & Skill Tournaments',
-        description:
-          'Play 12 server-verified browser skill games on Derasarium. Practice solo, challenge friends, or enter free Coins 1v1 matches and knockout tournaments.',
-        canonicalUrl: HOME_OG_URL,
-        ogUrl: HOME_OG_URL,
-        robots: publicRobots,
-      }
-    case 'help':
-      return {
-        title: 'Help Center & Player Guide | Derasarium',
-        description:
-          'Learn how Derasarium works: solo practice, 1v1 matchmaking, friend challenges, free virtual Coins, knockout tournament rules, and fair-play verification.',
-        canonicalUrl: `${PRODUCTION_ORIGIN}/help`,
-        ogUrl: `${PRODUCTION_ORIGIN}/help`,
-        robots: publicRobots,
-      }
-    case 'faq':
-      return {
-        title: 'Frequently Asked Questions | Derasarium',
-        description:
-          'Answers to 42 common questions about Derasarium skill games, free virtual Coins, 1v1 matches, knockout brackets, account setup, and fair play.',
-        canonicalUrl: `${PRODUCTION_ORIGIN}/faq`,
-        ogUrl: `${PRODUCTION_ORIGIN}/faq`,
-        robots: publicRobots,
-      }
-    case 'admin':
-      return buildNoindexMetadata(
-        'Admin Console | Derasarium',
-        'Derasarium operator administration console.',
-      )
-    case 'login':
-      return buildNoindexMetadata(
-        'Log In | Derasarium',
-        'Sign in to your Derasarium account to join 1v1 matches and Coins knockout tournaments.',
-      )
-    case 'signup':
-      return buildNoindexMetadata(
-        'Create Account | Derasarium',
-        'Create a free Derasarium account to receive 1,000 starter Coins and compete in skill tournaments.',
-      )
-    case 'verify-email':
-      return buildNoindexMetadata(
-        'Verify Account | Derasarium',
-        'Email verification for your Derasarium account.',
-      )
-    case 'reset-password':
-      return buildNoindexMetadata(
-        'Reset Password | Derasarium',
-        'Reset the password for your Derasarium account.',
-      )
-    case 'profile':
-      return buildNoindexMetadata(
-        'Player Profile | Derasarium',
-        'View your Derasarium player stats, personal bests, and account details.',
-      )
-    case 'partner':
-      return buildNoindexMetadata(
-        'Partner Portal | Derasarium',
-        'Derasarium partner referral analytics, anonymized player activity, and monthly Net-10 commission statements.',
-      )
-    case 'wallet':
-      return buildNoindexMetadata(
-        'Wallet & Coins Ledger | Derasarium',
-        'View your virtual Coins balance, monthly top-up schedule, and transaction history on Derasarium.',
-      )
-    case 'friends':
-      return buildNoindexMetadata(
-        'Friends & Challenges | Derasarium',
-        'Manage your Derasarium friends list and send 1v1 match invites.',
-      )
-    case 'history':
-      return buildNoindexMetadata(
-        'Competition History | Derasarium',
-        'Review your active entries and completed match results on Derasarium.',
-      )
-    case 'invite':
-      return buildNoindexMetadata(
-        'Match Invite | Derasarium',
-        'Join a private 1v1 skill game invite on Derasarium.',
-      )
-    case 'not-found':
-    default:
-      return NOT_FOUND_METADATA
-  }
+  const copy = (PRIVATE_COPY as Record<string, PageCopy>)[view]
+  return copy ? noindexMetadata(copy.heading, copy.description) : NOT_FOUND
 }
 
-function upsertMetaTag(
-  doc: Document,
-  attrName: 'name' | 'property',
-  attrValue: string,
-  content: string,
-): void {
-  let el = doc.querySelector(`meta[${attrName}="${attrValue}"]`)
-  if (!el) {
-    el = doc.createElement('meta')
-    el.setAttribute(attrName, attrValue)
-    doc.head?.appendChild(el)
-  }
-  el.setAttribute('content', content)
+export function getRouteMetaTags(meta: RouteSeoMetadata) {
+  const imageUrl = `${PRODUCTION_ORIGIN}${meta.image.path}`
+  return [
+    ['name', 'description', meta.description],
+    ['name', 'robots', meta.robots],
+    ['property', 'og:title', meta.title],
+    ['property', 'og:description', meta.description],
+    ['property', 'og:url', meta.ogUrl],
+    ['property', 'og:image', imageUrl],
+    ['property', 'og:image:alt', meta.image.alt],
+    ['property', 'og:image:width', meta.image.width?.toString()],
+    ['property', 'og:image:height', meta.image.height?.toString()],
+    ['name', 'twitter:title', meta.title],
+    ['name', 'twitter:description', meta.description],
+    ['name', 'twitter:image', imageUrl],
+    ['name', 'twitter:image:alt', meta.image.alt],
+  ] as const
 }
 
 export function applyRouteSeoMetadata(
@@ -317,25 +251,23 @@ export function applyRouteSeoMetadata(
 ): void {
   doc.title = meta.title
 
-  upsertMetaTag(doc, 'name', 'description', meta.description)
-  upsertMetaTag(doc, 'name', 'robots', meta.robots)
-  upsertMetaTag(doc, 'property', 'og:title', meta.title)
-  upsertMetaTag(doc, 'property', 'og:description', meta.description)
-  upsertMetaTag(doc, 'property', 'og:url', meta.ogUrl)
-  upsertMetaTag(doc, 'name', 'twitter:title', meta.title)
-  upsertMetaTag(doc, 'name', 'twitter:description', meta.description)
+  for (const [attrName, attrValue, content] of getRouteMetaTags(meta)) {
+    const existing = doc.querySelector(`meta[${attrName}="${attrValue}"]`)
+    if (content === undefined) {
+      existing?.remove()
+      continue
+    }
+    const element = existing ?? doc.head.appendChild(doc.createElement('meta'))
+    element.setAttribute(attrName, attrValue)
+    element.setAttribute('content', content)
+  }
 
   const existingCanonical = doc.querySelector('link[rel="canonical"]')
-  if (meta.canonicalUrl !== null) {
-    if (existingCanonical) {
-      existingCanonical.setAttribute('href', meta.canonicalUrl)
-    } else {
-      const link = doc.createElement('link')
-      link.setAttribute('rel', 'canonical')
-      link.setAttribute('href', meta.canonicalUrl)
-      doc.head?.appendChild(link)
-    }
-  } else if (existingCanonical) {
-    existingCanonical.remove()
+  if (meta.canonicalUrl === null) {
+    existingCanonical?.remove()
+    return
   }
+  const canonical = existingCanonical ?? doc.head.appendChild(doc.createElement('link'))
+  canonical.setAttribute('rel', 'canonical')
+  canonical.setAttribute('href', meta.canonicalUrl)
 }

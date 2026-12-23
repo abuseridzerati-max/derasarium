@@ -2,6 +2,7 @@
 // (Player live chat widget + Admin real-time Support Chat console).
 // Run: npx tsx scripts/support-chat-check.ts
 
+import { createUnreadRequests } from "../packages/client/src/support/unreadRequests";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -258,5 +259,49 @@ check(
     !supportCopyStr.includes("support threads"),
 );
 
-console.log(`\nSupport chat read-only check: ${passed} PASS, ${failed} FAIL`);
-if (failed > 0) process.exit(1);
+async function verifySupportLifetime() {
+  const counts: number[] = [];
+  const apply = (count: number) => { counts.push(count); };
+  const first = createUnreadRequests();
+  const deactivate = first.activate();
+  let resolveOld!: (value: number) => void;
+  const old = first.run(signal => new Promise<number>(resolve => {
+    resolveOld = value => {
+      check("Changing accounts aborts an in-flight unread request", signal.aborted);
+      resolve(value);
+    };
+  }), apply);
+  deactivate();
+  const second = createUnreadRequests();
+  const stop = second.activate();
+  await second.run(async () => 8, apply);
+  resolveOld(6);
+  await old;
+  await first.run(async () => 7, apply);
+  check("Late responses and callbacks cannot replace the next account's count", counts.join() === "8");
+  const superseded = second.run(async () => 9, apply);
+  second.cancel();
+  await superseded;
+  check("A read receipt invalidates even a buffered unread response", counts.join() === "8");
+  stop();
+  const submit = drawerSrc.slice(drawerSrc.indexOf("const submitMessage ="), drawerSrc.indexOf("function handleFormSubmit"));
+  check("Chat sends remain independent of the drawer visibility signal",
+    submit.includes("/api/support/chat/messages") && submit.includes("const signal = sendSignalRef.current") &&
+    /sendSignalRef\.current = controller\.signal\s+return \(\) => controller\.abort\(\)\s+\}, \[\]\)/.test(drawerSrc) &&
+    /method: 'POST',\s+signal,/.test(submit) && submit.includes("sendPendingRef.current = true") &&
+    submit.includes("signal.aborted") && submit.includes("setDraft('')"));
+  check("Reopening chat cannot reset a pending send",
+    !drawerSrc.slice(0, drawerSrc.indexOf("const submitMessage =")).includes("setSending(false)") &&
+    submit.includes("setSending(true)") && submit.includes("setSending(false)"));
+  check("Drawer checks request lifetime before sending a follow-up read",
+    /await apiFetch<SupportChatDetail>[\s\S]*?if \(signal.aborted\) return[\s\S]*?void markRead\(signal\)/.test(drawerSrc) &&
+    drawerSrc.includes("controller.abort()"));
+}
+
+verifySupportLifetime().then(() => {
+  console.log("\nSupport chat read-only check: " + passed + " PASS, " + failed + " FAIL");
+  if (failed > 0) process.exitCode = 1;
+}).catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

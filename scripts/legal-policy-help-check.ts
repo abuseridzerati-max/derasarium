@@ -12,6 +12,9 @@ import { db } from "../packages/server/src/db/client";
 import { policyAcceptances, users } from "../packages/server/src/db/schema";
 import { CURRENT_POLICY_VERSIONS, POLICY_NAV_ITEMS, type PolicyType } from "../packages/shared/src/policies";
 
+import { POLICIES } from "../packages/client/src/legal/policyData";
+import { FAQ_ITEMS, FAQ_CATEGORIES } from "../packages/client/src/legal/faqData";
+
 let passes = 0;
 let failures = 0;
 
@@ -53,12 +56,12 @@ async function runLegalPolicyHelpSuite(): Promise<void> {
   ];
 
   check("All legacy and current policy types retain version identifiers", expectedPolicyTypes.concat("SANDBOX_NOTICE").every((p) => typeof CURRENT_POLICY_VERSIONS[p] === "string" && CURRENT_POLICY_VERSIONS[p].length > 0));
-  check("Terms are marked draft pending legal review", CURRENT_POLICY_VERSIONS.TERMS === "draft-1.0");
-  check("Privacy is marked draft pending legal and implementation review", CURRENT_POLICY_VERSIONS.PRIVACY === "draft-1.0");
-  check("Competition rules are versioned as a product-aligned draft", CURRENT_POLICY_VERSIONS.RULES === "draft-1.0");
-  check("Sandbox notice has a current draft version", CURRENT_POLICY_VERSIONS.SANDBOX_NOTICE === "draft-1.0");
+  check("Terms are marked draft pending legal review", CURRENT_POLICY_VERSIONS.TERMS === "draft-1.1");
+  check("Privacy is marked draft pending legal and implementation review", CURRENT_POLICY_VERSIONS.PRIVACY === "draft-1.1");
+  check("Competition rules are versioned as a product-aligned draft", CURRENT_POLICY_VERSIONS.RULES === "draft-1.1");
+  check("Sandbox notice has a current draft version", CURRENT_POLICY_VERSIONS.SANDBOX_NOTICE === "draft-1.1");
 
-  check("POLICY_NAV_ITEMS has 14 mapped product, help, and legal routes", POLICY_NAV_ITEMS.length === 14);
+  check("POLICY_NAV_ITEMS has 15 mapped product, help, and legal routes", POLICY_NAV_ITEMS.length === 15);
   const categories = new Set(POLICY_NAV_ITEMS.map((item) => item.category));
   check("POLICY_NAV_ITEMS contains DERASARIUM category", categories.has("DERASARIUM"));
   check("POLICY_NAV_ITEMS contains HELP category", categories.has("HELP"));
@@ -78,13 +81,27 @@ async function runLegalPolicyHelpSuite(): Promise<void> {
   check("Current legal copy avoids obsolete replay-verification claims", !policyContent.includes("headlessly simulating gameplay input logs") && !policyContent.includes("real-value skill matches"));
   check("Policy content preserves TEST / SANDBOX GEL zero-value notice", policyContent.includes("TEST / SANDBOX GEL") && policyContent.includes("zero real-world value"));
   check("Terms and privacy remain visibly draft content", policyContent.includes("DRAFT_LEGAL_REVIEW") && policyContent.includes("DRAFT_IMPLEMENTATION_REVIEW"));
-  check("Public pages use neutral operator/contact publication wording", policyContent.includes("Operator and contact details will be published before commercial launch") && policyContent.includes("No contact channels are provided on this review build"));
+  const docs = Object.values(POLICIES);
+  const publicText = JSON.stringify([docs, FAQ_ITEMS]);
+  check("No internal review notes or retired games in public guidance",
+    !/Revenue Service|review build|level 3|product-aligned|operator input|Space Blaster|Cyber Hopper|English source/i.test(publicText));
+  check("Contact explains chat access and missing verified details",
+    /support chat/i.test(JSON.stringify(POLICIES.contact)) && /not yet published/i.test(JSON.stringify(POLICIES.contact)));
+  check("Related links and FAQ references resolve", docs.every(doc => doc.relatedSlugs.every(slug =>
+    Object.hasOwn(POLICIES, slug) || ['help', 'faq', 'wallet'].includes(slug))) &&
+    FAQ_ITEMS.every(item => !item.relatedPolicySlug || Object.hasOwn(POLICIES, item.relatedPolicySlug)));
+  check("All document anchors are unique within each page", docs.every(doc =>
+    new Set(doc.sections.map(section => section.id)).size === doc.sections.length));
+  check("Published draft versions match consent records", docs.every(doc => !doc.type || doc.version === CURRENT_POLICY_VERSIONS[doc.type]));
+  check("Knockout draws and refunds are distinct", /replay/i.test(JSON.stringify(POLICIES.rules)) && /refund/i.test(JSON.stringify(POLICIES.rules)));
+  check("Privacy explains browser progress and anonymous counts", /browser/i.test(JSON.stringify(POLICIES.privacy)) &&
+    /progress/i.test(JSON.stringify(POLICIES.privacy)) && /Do Not Track/.test(JSON.stringify(POLICIES.privacy)));
   check("No editor placeholders are rendered in public policy copy", !/\[(?:REQUIRES|LEGAL REVIEW|OPERATOR INPUT|POLICY DECISION)/i.test(policyContent));
   const internalChecklistPath = path.resolve(process.cwd(), "docs/LEGAL_REVIEW_REQUIRED.md");
   check("Internal content checklist exists outside public page data", fs.existsSync(internalChecklistPath));
   const internalChecklist = fs.readFileSync(internalChecklistPath, "utf-8");
   check("Internal checklist retains missing operator, legal, privacy and filing inputs", ["entity name", "registration or identification number", "support, legal/regulatory and privacy contact", "retention periods", "Revenue Service filing"].every((item) => internalChecklist.toLowerCase().includes(item.toLowerCase())));
-  check("Draft legal pages do not invent an effective date", policyContent.includes("do not claim an approved effective date"));
+  check("Draft legal pages do not invent an effective date", docs.filter(doc => doc.version).every(doc => doc.status !== "INFORMATIONAL" && !/effective (from|on) [0-9]/i.test(JSON.stringify(doc))));
   const requiredPolicySlugs = ["about", "how-it-works", "competition-model", "entry-fees-prizes", "games-and-skill", "coins", "test-gel", "sandbox-notice", "terms", "privacy", "rules", "fair-play", "contact", "legal"];
   for (const slug of requiredPolicySlugs) check(`Policy data defines document for '${slug}'`, policyContent.includes(`slug: '${slug}'`));
   check("Freeroll entry is explicitly labeled FREE", policyContent.includes("Entry Fee: FREE"));
@@ -105,7 +122,9 @@ async function runLegalPolicyHelpSuite(): Promise<void> {
   for (const cat of expectedFaqCategories) {
     check(`FAQ data defines category '${cat}'`, faqContent.includes(`id: '${cat}'`));
   }
-  check("FAQ answers explain sandbox zero-value and Coins", faqContent.includes("zero real-world value") && faqContent.includes("What are Coins?"));
+  check("FAQ explains virtual balances", /Coins/.test(faqContent) && /TEST GEL/.test(faqContent) && /cash|real money/i.test(faqContent));
+  check("Every category is populated and all questions are reachable", FAQ_CATEGORIES.every(c => FAQ_ITEMS.some(i => i.categoryId === c.id)) &&
+    FAQ_ITEMS.every(i => FAQ_CATEGORIES.some(c => c.id === i.categoryId)) && new Set(FAQ_ITEMS.map(i => i.id)).size === FAQ_ITEMS.length);
 
   const appRoutes = fs.readFileSync(path.resolve(process.cwd(), "packages/client/src/App.tsx"), "utf-8");
   for (const slug of requiredPolicySlugs) check(`Application route is registered for '/${slug}'`, appRoutes.includes(`'${slug}'`));

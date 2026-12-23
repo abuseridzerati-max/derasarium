@@ -1,0 +1,104 @@
+.help-center__header {
+  margin-bottom: var(--space-8);
+}
+
+.help-center__header h1 {
+  margin: 0 0 var(--space-2);
+  font-size: clamp(var(--font-size-2xl), 5vw, var(--font-size-4xl));
+}
+
+.help-center__header p,
+.help-center__contact p {
+  color: var(--color-text-secondary);
+  margin: 0 0 var(--space-3);
+}
+
+.help-center a:not(.ac-btn) {
+  color: var(--color-primary-hover);
+  text-underline-offset: .2em;
+}
+
+.help-center a:focus-visible,
+.help-center summary:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.help-center__links,
+.help-center__contact-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.help-center__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.help-center__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(235px, 320px);
+  align-items: start;
+  gap: var(--space-6);
+}
+
+.help-center__questions h2,
+.help-center__contact h2 {
+  font-size: var(--font-size-xl);
+  margin: 0 0 var(--space-4);
+}
+
+.help-center__filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 245px);
+  gap: var(--space-3);
+}
+
+.help-center__filters label {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.help-center__filters .help-search {
+  width: 100%;
+  min-height: 44px;
+  font-size: 1rem;
+}
+
+.help-center__result-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  margin-block: var(--space-1);
+}
+
+.help-center__result-bar p,
+.help-center__empty {
+  color: var(--color-text-secondary);
+}
+
+.help-center .faq-item {
+  border-color: var(--color-border);
+}
+
+.help-center__contact {
+  scroll-margin-top: calc(var(--navbar-height) + var(--space-3));
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+@media (max-width: 850px) {
+  .help-center__layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 540px) {
+  .help-center__filters { grid-template-columns: minmax(0, 1fr); }
+}

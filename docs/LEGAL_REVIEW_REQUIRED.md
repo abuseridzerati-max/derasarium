@@ -11,7 +11,7 @@ Current active currencies in code are free non-monetary **COINS** (casual play a
 
 | Item | Current System Status | Open Legal / Compliance Determination | Action Needed Before Real-Money Launch |
 | :--- | :--- | :--- | :--- |
-| **Skill-Gaming Classification** | Level 3 server-authoritative competition runtime for certified games (`Space Blaster`, `Cyber Hopper`). | Formal jurisdictional classification of Derasarium games under skill-based gaming vs. prize gaming vs. gambling statutes in primary target markets (Georgia, EU, UK). | Obtain legal opinion letters per operating territory confirming skill-game status. |
+| **Skill-Gaming Classification** | The server validates competitive play. Verify the current game registry and event configuration for each title under review. | Formal jurisdictional classification of Derasarium games under skill-based gaming vs. prize gaming vs. gambling statutes in primary target markets (Georgia, EU, UK). | Obtain legal opinion letters per operating territory confirming skill-game status. |
 | **Platform Licensing** | Code makes zero claims of specific gaming or lottery licenses. | Determine whether operating as a skill-gaming operator requires a specific licence, corporate registration, or regulatory notification. | Consult gaming regulatory counsel. |
 | **Tax Treatment of Winnings** | Double-entry PostgreSQL ledgers track entry fees and predetermined prizes. | Tax reporting and withholding obligations (local Georgian tax rules, DAC7 in EU, etc.) on player competition prizes. | Retain tax advisor for gaming platform reporting rules. |
 
@@ -21,8 +21,8 @@ Current active currencies in code are free non-monetary **COINS** (casual play a
 
 | Item | Current System Status | Open Legal / Compliance Determination | Action Needed Before Real-Money Launch |
 | :--- | :--- | :--- | :--- |
-| **Minimum Age** | Policy drafts specify legal age to form a binding contract and participate in skill-based competitions. | Confirm hard minimum age threshold (e.g. 18+ vs. 21+) for free COINS vs. future real-money GEL competitions. | Update registration gate and age verification rules once counsel confirms. |
-| **Geographical Restrictions** | Policy drafts reserve rights to block restricted or sanctioned territories. | Finalize explicit list of permitted vs. restricted countries/jurisdictions. | Configure geo-IP blocking middleware and publish final territory list. |
+| **Minimum Age** | The draft Terms state that final age requirements are unpublished. Players must follow applicable rules and event restrictions. | Confirm hard minimum age threshold (e.g. 18+ vs. 21+) for free COINS vs. future real-money GEL competitions. | Update registration gate and age verification rules once counsel confirms. |
+| **Geographical Restrictions** | The draft Terms require players to follow local rules and event restrictions. Final location requirements are unpublished. | Finalize explicit list of permitted vs. restricted countries/jurisdictions. | Configure geo-IP blocking middleware and publish final territory list. |
 
 ---
 
@@ -46,10 +46,13 @@ Public pages intentionally use neutral publication-pending language where facts 
 - [ ] Confirm the operating legal **entity name** and entity type.
 - [ ] Confirm the entity **registration or identification number**, if applicable.
 - [ ] Confirm the jurisdiction of establishment and registered office/address.
+- [ ] Confirm an account recovery route for players unable to access signed-in support chat.
 - [ ] Supply verified public **support, legal/regulatory and privacy contact** channels.
 
 ### Terms, Privacy & Data Handling
+- [ ] Review draft-1.1 against the live registration flow. Earlier draft acceptances retain their original version. Decide when renewed acceptance is required.
 - [ ] Approve final Terms & Privacy versions, governing law, dispute resolution, suspension/appeals, and effective dates; verify `CURRENT_POLICY_VERSIONS` matches.
+- [ ] Review browser-local progress, aggregate activity counters, account analytics, chat attachments, anti-abuse checks and optional Cloudflare analytics for notice, consent and transfer requirements.
 - [ ] Verify active hosting/data-processing providers and set approved **retention periods** (do not invent fixed periods).
 - [ ] Confirm user-rights request process and whether any non-essential analytics/cookies are enabled.
 

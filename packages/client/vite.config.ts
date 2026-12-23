@@ -4,6 +4,7 @@ import { defineConfig, loadEnv, normalizePath } from 'vite'
 import react from '@vitejs/plugin-react'
 import { createCloudflareAnalyticsPlugin } from './cfAnalytics.ts'
 import { getClientDeployment } from './deploymentConfig.ts'
+import { createSeoPagesPlugin } from './seoPages.mjs'
 
 const displayFont = fileURLToPath(import.meta.resolve(
   '@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2',
@@ -14,7 +15,7 @@ export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env };
   const deployment = getClientDeployment(env);
   return {
-  plugins: [react(), createCloudflareAnalyticsPlugin(env.VITE_CF_ANALYTICS_TOKEN), {
+  plugins: [react(), createCloudflareAnalyticsPlugin(env.VITE_CF_ANALYTICS_TOKEN), createSeoPagesPlugin(deployment.environment), {
     name: 'derasarium-display-font-preload',
     transformIndexHtml: {
       order: 'pre',

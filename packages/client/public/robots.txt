@@ -1,12 +1,17 @@
 User-agent: *
-Allow: /
+# Keep account, match and invite URLs out of crawl queues.
 
+Disallow: /api$
 Disallow: /api/
 Disallow: /reset-password
 Disallow: /verify-email
+Disallow: /game$
 Disallow: /game/
+Disallow: /invite$
 Disallow: /invite/
+Disallow: /play/invite$
 Disallow: /play/invite/
+Disallow: /tournaments/invite$
 Disallow: /tournaments/invite/
 Disallow: /admin
 Disallow: /partner

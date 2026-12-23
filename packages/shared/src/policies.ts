@@ -19,21 +19,21 @@ export type PolicyType =
   | "SANDBOX_NOTICE";
 
 export const CURRENT_POLICY_VERSIONS: Record<PolicyType, string> = {
-  TERMS: "draft-1.0",
-  PRIVACY: "draft-1.0",
+  TERMS: "draft-1.1",
+  PRIVACY: "draft-1.1",
   COOKIES: "2026-08-18",
-  RULES: "draft-1.0",
+  RULES: "draft-1.1",
   WITHDRAWALS: "2026-08-18",
   REFUNDS: "2026-08-18",
   RESPONSIBLE_PLAY: "2026-08-18",
   ELIGIBILITY: "2026-08-18",
-  FAIR_PLAY: "draft-1.0",
+  FAIR_PLAY: "draft-1.1",
   DISPUTES: "2026-08-18",
   DATA_RIGHTS: "2026-08-18",
   SECURITY: "2026-08-18",
   ABOUT: "draft-1.0",
-  CONTACT: "draft-1.0",
-  SANDBOX_NOTICE: "draft-1.0",
+  CONTACT: "draft-1.1",
+  SANDBOX_NOTICE: "draft-1.1",
 };
 
 export type PolicyAcceptanceRecord = {
@@ -66,6 +66,8 @@ export const POLICY_NAV_ITEMS: PolicyNavItem[] = [
   { id: "GAMES_SKILL", titleKey: "policies.nav.games", path: "/games-and-skill", category: "DERASARIUM" },
   { id: "COMPETITIONS", titleKey: "policies.nav.competitions", path: "/competition-model", category: "DERASARIUM" },
   { id: "ENTRY_PRIZES", titleKey: "policies.nav.entryPrizes", path: "/entry-fees-prizes", category: "DERASARIUM" },
+
+  { id: "COINS", titleKey: "policies.nav.coins", path: "/coins", category: "DERASARIUM" },
 
   // Help and contact
   { id: "HELP", titleKey: "policies.nav.help", path: "/help", category: "HELP" },

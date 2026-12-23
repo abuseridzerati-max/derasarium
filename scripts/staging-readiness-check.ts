@@ -8,6 +8,8 @@ import { getAppEnvironment, getRuntimeMode } from "../packages/server/src/config
 import { getHealthPayload } from "../packages/server/src/config/health";
 import { getDatabaseTargetIdentity } from '../packages/server/src/config/deploymentIdentity';
 import { getClearCookieOptions, getSessionCookieOptions } from "../packages/server/src/auth/jwt";
+import { INDEXABLE_PATHS, resolvePublicSeoMetadata, SPA_FALLBACK_METADATA } from "../packages/client/src/lib/seo";
+import { renderSeoHtml } from "../packages/client/seoPages.mjs";
 
 let passes = 0;
 let failures = 0;
@@ -100,8 +102,25 @@ check("packages/client/vercel.json exists", fs.existsSync(vercelJsonPath));
 if (fs.existsSync(vercelJsonPath)) {
   const vercelJson = JSON.parse(fs.readFileSync(vercelJsonPath, "utf-8"));
   check("vercel.json contains rewrites array", Array.isArray(vercelJson.rewrites));
-  check("vercel.json rewrites /(.*) to /index.html", vercelJson.rewrites?.[0]?.source === "/(.*)" && vercelJson.rewrites?.[0]?.destination === "/index.html");
+  check("vercel.json serves clean public URLs and falls back to the SPA shell", vercelJson.cleanUrls === true && vercelJson.trailingSlash === false &&
+    vercelJson.rewrites?.[0]?.source === "/(.*)" && vercelJson.rewrites?.[0]?.destination === "/spa");
 }
+const clientDirectory = path.dirname(vercelJsonPath);
+const sourceHtml = fs.readFileSync(path.join(clientDirectory, "index.html"), "utf-8");
+const sitemap = fs.readFileSync(path.join(clientDirectory, "public", "sitemap.xml"), "utf-8");
+const sitemapUrls = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), ([, url]) => url).sort();
+const publicPages = INDEXABLE_PATHS.map((route) => resolvePublicSeoMetadata(route, "derasarium.com"));
+check("Sitemap contains every canonical indexable page exactly once", JSON.stringify(sitemapUrls) ===
+  JSON.stringify(publicPages.map((page) => page.canonicalUrl).sort()));
+const stagingGame = resolvePublicSeoMetadata("/games/prism-drop/competitions", "staging.derasarium.com");
+const stagingGameHtml = renderSeoHtml(sourceHtml, stagingGame);
+check("Staging game HTML contains its own social metadata and noindex directive",
+  stagingGameHtml.includes('<meta property="og:title" content="Prism Drop Online | Derasarium"') &&
+  stagingGameHtml.includes('<meta property="og:image" content="https://derasarium.com/covers/prism-drop.webp"') &&
+  stagingGameHtml.includes('<meta name="robots" content="noindex, nofollow"'));
+const fallbackHtml = renderSeoHtml(sourceHtml, SPA_FALLBACK_METADATA);
+check("SPA fallback HTML has noindex and no canonical URL", fallbackHtml.includes('<meta name="robots" content="noindex, nofollow"') &&
+  !fallbackHtml.includes('rel="canonical"'));
 
 // 4. Render Blueprint Specification
 console.log("\nSection 4: Render Deployment Specification");

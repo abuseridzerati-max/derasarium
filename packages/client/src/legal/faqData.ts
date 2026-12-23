@@ -1,64 +1,141 @@
-export type FAQCategory = { id: string; title: string; description: string }
+export type FAQCategory = { id: string; title: string }
 export type FAQItem = {
   id: string
   categoryId: string
   question: string
   answer: string
   tags: string[]
+  action?: { href: string; label: string }
   relatedPolicySlug?: string
   relatedPolicyLabel?: string
 }
 
 export const FAQ_CATEGORIES: FAQCategory[] = [
-  { id: 'getting-started', title: 'Getting Started', description: 'Accounts, play modes and finding competitions.' },
-  { id: 'competitions-and-prizes', title: 'Competitions and Prizes', description: 'Published terms, entry, prizes, formats and outcomes.' },
-  { id: 'games-and-authority', title: 'Games and Results', description: 'Current certified games and server-authoritative results.' },
-  { id: 'coins-and-sandbox', title: 'Coins and TEST GEL', description: 'Non-monetary Coins and simulated test value.' },
-  { id: 'fair-play', title: 'Fair Play', description: 'Competition integrity, disconnects and reports.' },
-  { id: 'account-and-privacy', title: 'Account and Privacy', description: 'Account access, data and privacy policy status.' },
-  { id: 'support-and-help', title: 'Help and Support', description: 'Troubleshooting and contact information.' },
+  { id: 'account-and-privacy', title: 'Account and privacy' },
+  { id: 'getting-started', title: 'Getting started' },
+  { id: 'competitions-and-prizes', title: 'Competitions and prizes' },
+  { id: 'games-and-authority', title: 'Games and results' },
+  { id: 'coins-and-sandbox', title: 'Coins and TEST GEL' },
+  { id: 'fair-play', title: 'Fair play and connection issues' },
+  { id: 'support-and-help', title: 'Troubleshooting and support' },
 ]
 
 export const FAQ_ITEMS: FAQItem[] = [
-  { id: 'what-is-derasarium', categoryId: 'getting-started', question: 'What is Derasarium?', answer: 'Derasarium is a competitive skill-gaming platform. Players directly participate in short games under rules published by the platform. Derasarium supports practice, casual/social play and structured competitions. In prize-bearing competition mode, the server maintains authoritative game state and determines the result.', tags: ['platform', 'about', 'games'], relatedPolicySlug: 'about', relatedPolicyLabel: 'About Derasarium' },
-  { id: 'is-casino', categoryId: 'getting-started', question: 'Is Derasarium a casino?', answer: 'Derasarium is designed as a competitive skill-gaming platform rather than as a casino-style product. The current website describes the actual mechanics: players directly play the game, Derasarium defines the competition terms, and the server determines the result from gameplay. This is not a legal classification or a statement that a regulator has approved a classification.', tags: ['casino', 'classification', 'legal'], relatedPolicySlug: 'legal', relatedPolicyLabel: 'Legal and Policy Index' },
-  { id: 'sports-events', categoryId: 'getting-started', question: 'Do players bet on sports or outside events?', answer: 'No. The current product does not provide betting on sports, elections, external events or another person’s outside performance. Derasarium competitions involve the participants directly playing the listed game.', tags: ['sports', 'external events', 'bet'], relatedPolicySlug: 'competition-model', relatedPolicyLabel: 'Competitions' },
-  { id: 'choose-stake', categoryId: 'competitions-and-prizes', question: 'Can players choose their own stake?', answer: 'No. In the current target competition model, players do not create arbitrary monetary terms or negotiate the amount of the Entry Fee. Derasarium publishes the competition terms before entry.', tags: ['stake', 'entry fee', 'terms'], relatedPolicySlug: 'competition-model', relatedPolicyLabel: 'Competitions' },
-  { id: 'challenge-friend-money', categoryId: 'competitions-and-prizes', question: 'Can I challenge a friend for money?', answer: 'Not under the current target model. Friend and guest interactions may support free or Coins-based play, but private player-defined monetary challenges are not part of the current competition architecture.', tags: ['friend', 'challenge', 'money'], relatedPolicySlug: 'competition-model', relatedPolicyLabel: 'Competitions' },
-  { id: 'who-sets-entry', categoryId: 'competitions-and-prizes', question: 'Who sets the Entry Fee?', answer: 'Derasarium sets the Entry Fee as part of the published Competition Template. A participant can choose whether to enter but cannot alter the published fee.', tags: ['entry fee', 'template'], relatedPolicySlug: 'entry-fees-prizes', relatedPolicyLabel: 'Entry Fees and Predetermined Prizes' },
-  { id: 'who-sets-prize', categoryId: 'competitions-and-prizes', question: 'Who sets the prize?', answer: 'Derasarium publishes the Predetermined Prize schedule as part of the Competition Template before participants enter.', tags: ['prize', 'template'], relatedPolicySlug: 'entry-fees-prizes', relatedPolicyLabel: 'Entry Fees and Predetermined Prizes' },
-  { id: 'predetermined-prize', categoryId: 'competitions-and-prizes', question: 'What is a Predetermined Prize?', answer: 'A Predetermined Prize is a prize amount or placement schedule defined before participants enter a competition. It is stored as a competition term rather than being created by participants after entry.', tags: ['prize', 'definition'], relatedPolicySlug: 'entry-fees-prizes', relatedPolicyLabel: 'Entry Fees and Predetermined Prizes' },
-  { id: 'prize-equals-fees', categoryId: 'competitions-and-prizes', question: 'Does the prize always equal the total Entry Fees?', answer: 'No. Entry and prize are separate competition properties. A promotional competition can have a prize larger than aggregate entries, and a freeroll can have a prize even though entry is free.', tags: ['prize', 'entry', 'promotion'], relatedPolicySlug: 'entry-fees-prizes', relatedPolicyLabel: 'Entry Fees and Predetermined Prizes' },
-  { id: 'freeroll', categoryId: 'competitions-and-prizes', question: 'What is a freeroll?', answer: 'A freeroll is a competition with FREE entry and a published Predetermined Prize. The current staging build uses TEST / SANDBOX GEL only.', tags: ['free', 'freeroll'], relatedPolicySlug: 'entry-fees-prizes', relatedPolicyLabel: 'Entry Fees and Predetermined Prizes' },
-  { id: 'promotional', categoryId: 'competitions-and-prizes', question: 'What is a promotional competition?', answer: 'A promotional competition is a format in which the published prize may be subsidized by the platform or another permitted promotional source and can exceed aggregate Entry Fees.', tags: ['promotion', 'subsidy'], relatedPolicySlug: 'entry-fees-prizes', relatedPolicyLabel: 'Entry Fees and Predetermined Prizes' },
-  { id: 'guest-testgel', categoryId: 'competitions-and-prizes', question: 'Can guests enter TEST GEL competitions?', answer: 'No. Prize-bearing sandbox competition entry requires an eligible signed-in account. Guest play remains non-monetary.', tags: ['guest', 'sign in', 'eligibility'], relatedPolicySlug: 'rules', relatedPolicyLabel: 'General Competition Rules' },
-  { id: 'own-competition', categoryId: 'competitions-and-prizes', question: 'Can I create my own monetary competition?', answer: 'No. The current target model uses platform-defined competition formats.', tags: ['player-created', 'competition'], relatedPolicySlug: 'competition-model', relatedPolicyLabel: 'Competitions' },
-  { id: 'bet-player', categoryId: 'competitions-and-prizes', question: 'Can I bet on another player?', answer: 'No. The platform does not provide an external spectator-betting product.', tags: ['bet', 'spectator'], relatedPolicySlug: 'competition-model', relatedPolicyLabel: 'Competitions' },
-  { id: 'bet-events', categoryId: 'competitions-and-prizes', question: 'Can I bet on external events?', answer: 'No.', tags: ['bet', 'external events'], relatedPolicySlug: 'competition-model', relatedPolicyLabel: 'Competitions' },
-  { id: 'winner', categoryId: 'games-and-authority', question: 'How is a winner determined?', answer: 'In Level 3 competition games, the live server maintains authoritative game state and score. The player’s device sends control actions, while the server applies the game’s rules and determines the result.', tags: ['winner', 'server', 'score'], relatedPolicySlug: 'fair-play', relatedPolicyLabel: 'Fair Competition and Server Authority' },
-  { id: 'browser-score', categoryId: 'games-and-authority', question: 'Does Derasarium trust the score shown by my browser?', answer: 'No. In certified competition mode, the browser is not authoritative for the final score or winner.', tags: ['browser', 'score', 'authority'], relatedPolicySlug: 'fair-play', relatedPolicyLabel: 'Fair Competition and Server Authority' },
-  { id: 'eligible-games', categoryId: 'games-and-authority', question: 'How can I check competition availability?', answer: 'Open a game to check its available modes. Competition access depends on server certification and the current review configuration. Practice access alone does not establish eligibility.', tags: ['competition', 'eligibility', 'Level 3'], relatedPolicySlug: 'games-and-skill', relatedPolicyLabel: 'Games and Skill' },
-  { id: 'practice-only', categoryId: 'games-and-authority', question: 'Why are some games practice or casual only?', answer: 'Competition eligibility requires additional server-authority, integrity and acceptance work. A game can remain available for practice or casual play without being certified for TEST GEL competition.', tags: ['certification', 'practice', 'casual'], relatedPolicySlug: 'games-and-skill', relatedPolicyLabel: 'Games and Skill' },
-  { id: 'random-generation', categoryId: 'games-and-authority', question: 'Does Derasarium use random generation?', answer: 'Some game engines may use deterministic server-controlled seeded generation for hazards, obstacles or other game elements. The exact effect depends on the game. The server controls the authoritative competitive state; the website does not make a blanket claim that the platform contains no randomness.', tags: ['random', 'seed', 'hazards'], relatedPolicySlug: 'games-and-skill', relatedPolicyLabel: 'Games and Skill' },
-  { id: 'protect-results', categoryId: 'games-and-authority', question: 'How does Derasarium protect competition results?', answer: 'Certified competition games use live server-authoritative state and scoring. Session binding, controller ownership, input validation, terminal decision controls and idempotent accounting are used to protect the competition flow.', tags: ['session', 'score', 'accounting'], relatedPolicySlug: 'fair-play', relatedPolicyLabel: 'Fair Competition and Server Authority' },
-  { id: 'coins', categoryId: 'coins-and-sandbox', question: 'What are Coins?', answer: 'Coins are free non-monetary virtual points used in supported casual and social contexts. They are not cash, cryptocurrency or a claim against Derasarium.', tags: ['coins', 'virtual points'], relatedPolicySlug: 'coins', relatedPolicyLabel: 'Coins' },
-  { id: 'withdraw-coins', categoryId: 'coins-and-sandbox', question: 'Can Coins be withdrawn?', answer: 'No.', tags: ['coins', 'withdrawal'], relatedPolicySlug: 'coins', relatedPolicyLabel: 'Coins' },
-  { id: 'convert-coins', categoryId: 'coins-and-sandbox', question: 'Can Coins be converted to GEL?', answer: 'No. Coins are deliberately separated from GEL-denominated competition accounting.', tags: ['coins', 'GEL', 'conversion'], relatedPolicySlug: 'coins', relatedPolicyLabel: 'Coins' },
-  { id: 'test-gel', categoryId: 'coins-and-sandbox', question: 'What is TEST GEL?', answer: 'TEST / SANDBOX GEL is simulated value used only to demonstrate the intended product and accounting flows. It has zero real-world monetary value.', tags: ['TEST GEL', 'sandbox', 'simulated'], relatedPolicySlug: 'test-gel', relatedPolicyLabel: 'TEST / Sandbox GEL' },
-  { id: 'real-money', categoryId: 'coins-and-sandbox', question: 'Is TEST GEL real money?', answer: 'No. It is simulated, has zero real-world value, cannot be purchased, withdrawn or redeemed, and is not actual GEL held on the user’s behalf.', tags: ['TEST GEL', 'real money'], relatedPolicySlug: 'sandbox-notice', relatedPolicyLabel: 'Sandbox / Test Money Notice' },
-  { id: 'deposit-real-gel', categoryId: 'coins-and-sandbox', question: 'Can I deposit real GEL?', answer: 'No. Real-money deposits are not active in the current Revenue Service review build.', tags: ['deposit', 'real GEL'], relatedPolicySlug: 'sandbox-notice', relatedPolicyLabel: 'Sandbox / Test Money Notice' },
-  { id: 'withdraw-money', categoryId: 'coins-and-sandbox', question: 'Can I withdraw money?', answer: 'No. Real-money withdrawal functionality is not active.', tags: ['withdrawal', 'money'], relatedPolicySlug: 'sandbox-notice', relatedPolicyLabel: 'Sandbox / Test Money Notice' },
-  { id: 'disconnect', categoryId: 'fair-play', question: 'What happens if a player disconnects?', answer: 'The authority system supports controlled reconnect behavior for a defined period. The exact outcome depends on the competition rules and whether a valid authoritative result can still be established. A player-caused forfeit can be treated differently from a platform or infrastructure failure.', tags: ['disconnect', 'reconnect'], relatedPolicySlug: 'rules', relatedPolicyLabel: 'General Competition Rules' },
-  { id: 'technical-failure', categoryId: 'fair-play', question: 'What happens if Derasarium has a technical failure?', answer: 'If the system cannot safely establish an authoritative result, the intended policy is to avoid inventing a winner. Depending on the competition state, the competition may be voided and affected sandbox entries released or refunded according to the lifecycle rules.', tags: ['failure', 'void', 'refund'], relatedPolicySlug: 'rules', relatedPolicyLabel: 'General Competition Rules' },
-  { id: 'tie', categoryId: 'fair-play', question: 'What happens in a tie?', answer: 'For the current head-to-head sandbox formats, an exact authoritative tie is handled as a void with full entry refund rather than choosing a random winner. A future format can define a different deterministic skill-based tiebreak only if its rules explicitly say so.', tags: ['tie', 'refund'], relatedPolicySlug: 'rules', relatedPolicyLabel: 'General Competition Rules' },
-  { id: 'cancel', categoryId: 'fair-play', question: 'What happens if a competition is cancelled?', answer: 'A pending competition can be cancelled under the applicable rules. Reserved TEST GEL is released when the lifecycle requires cancellation before capture.', tags: ['cancel', 'reservation'], relatedPolicySlug: 'rules', relatedPolicyLabel: 'General Competition Rules' },
-  { id: 'void', categoryId: 'fair-play', question: 'What happens when a competition is voided?', answer: 'A void is a terminal safety outcome. Where captured TEST entries must be reversed, the sandbox accounting system records the corresponding refund. A void does not create an arbitrary winner.', tags: ['void', 'refund'], relatedPolicySlug: 'rules', relatedPolicyLabel: 'General Competition Rules' },
-  { id: 'rematch', categoryId: 'fair-play', question: 'How do rematches work?', answer: 'A rematch is a new Competition Instance with a new entry decision, new authority session and new accounting lifecycle. It is not a continuation of the old competition transaction.', tags: ['rematch', 'instance'], relatedPolicySlug: 'how-it-works', relatedPolicyLabel: 'How Derasarium Works' },
-  { id: 'reset-password', categoryId: 'account-and-privacy', question: 'How do I reset a forgotten password?', answer: 'Use the account sign-in flow and choose its password reset option. Do not send a password, reset token or session credential to anyone. If the flow does not work, use the Contact / Who We Are page once verified support details are available.', tags: ['password', 'reset', 'account'], relatedPolicySlug: 'contact', relatedPolicyLabel: 'Contact / Who We Are' },
-  { id: 'multiple-accounts', categoryId: 'account-and-privacy', question: 'Can I create multiple accounts?', answer: 'The final multi-account policy requires operator approval. The current draft prohibits using multiple accounts, coordinated behavior or account sharing to manipulate competition outcomes or evade restrictions.', tags: ['multiple accounts', 'policy'], relatedPolicySlug: 'terms', relatedPolicyLabel: 'Terms of Service' },
-  { id: 'privacy-data', categoryId: 'account-and-privacy', question: 'What information does Derasarium handle?', answer: 'The Privacy Policy draft describes account, competition, gameplay, security, technical and audit information that may be processed where the enabled product actually records it. Provider details, retention criteria and rights/contact language remain pending implementation and legal review.', tags: ['privacy', 'data', 'retention'], relatedPolicySlug: 'privacy', relatedPolicyLabel: 'Privacy Policy' },
-  { id: 'close-account', categoryId: 'account-and-privacy', question: 'How do I close my account or request a data copy?', answer: 'The final rights process and privacy contact have not yet been supplied. See the Privacy Policy and Contact / Who We Are pages for the review status and required operator inputs.', tags: ['close account', 'data rights', 'privacy'], relatedPolicySlug: 'privacy', relatedPolicyLabel: 'Privacy Policy' },
-  { id: 'report-technical', categoryId: 'support-and-help', question: 'How can I report a technical problem?', answer: 'Use the support contact once verified details are published. Include the approximate time, game, device/browser and a description of what happened. Do not send passwords, session cookies or other credentials.', tags: ['technical', 'problem', 'support'], relatedPolicySlug: 'contact', relatedPolicyLabel: 'Contact / Who We Are' },
-  { id: 'report-cheating', categoryId: 'support-and-help', question: 'How can I report suspected cheating?', answer: 'Use the support or fair-play reporting channel once verified contact details are published. Reports should include relevant competition information and a factual description. Derasarium may review authority and competition records according to its policies.', tags: ['cheating', 'report', 'fair play'], relatedPolicySlug: 'fair-play', relatedPolicyLabel: 'Fair Competition and Server Authority' },
-  { id: 'contact-support', categoryId: 'support-and-help', question: 'How can I contact support?', answer: 'The Contact / Who We Are page lists the support channels required for publication. Those details are currently marked as pending verified operator input; no support email has been invented.', tags: ['contact', 'support'], relatedPolicySlug: 'contact', relatedPolicyLabel: 'Contact / Who We Are' },
+  {
+    id: 'reset-password', categoryId: 'account-and-privacy', question: 'How do I reset my password?',
+    answer: 'Request a reset link using the email or username for your account. Open the latest link sent to your registered email, choose a new password, then log in again. Keep the reset link private.',
+    tags: ['forgot password', 'forgot username', 'account recovery', 'login', 'log in', 'sign in'],
+    action: { href: '/reset-password', label: 'Request a reset link' },
+  },
+  {
+    id: 'missing-reset-email', categoryId: 'account-and-privacy', question: 'I cannot find my reset email. What can I try?',
+    answer: 'Check the inbox and spam folder for the email address you used to register. If you entered a username, try the registered email address instead. If a link expired or you already used it, request a new one and open the latest email.',
+    tags: ['missing reset link', 'forgot password', 'account recovery', 'no email'],
+    action: { href: '/reset-password', label: 'Request a new reset link' },
+  },
+  {
+    id: 'privacy-data', categoryId: 'account-and-privacy', question: 'What information does Derasarium collect?',
+    answer: 'Derasarium handles account details, match and competition activity, and information used to keep the service secure. The Privacy Policy describes the information handled when you use the service.',
+    tags: ['privacy', 'data', 'cookies'], relatedPolicySlug: 'privacy', relatedPolicyLabel: 'Privacy Policy',
+  },
+  {
+    id: 'close-account', categoryId: 'account-and-privacy', question: 'Where can I ask about closing my account or getting a copy of my data?',
+    answer: 'See the Privacy Policy for information about personal data. If you can log in, use Support chat to ask about account closure or your data. Include what you want to request and keep sensitive information out of the message.',
+    tags: ['delete account', 'data export', 'personal information'], relatedPolicySlug: 'privacy', relatedPolicyLabel: 'Privacy Policy',
+  },
+  {
+    id: 'what-is-derasarium', categoryId: 'getting-started', question: 'How do I start playing?',
+    answer: 'Pick a game from the library and open its game page. Choose Practice to play solo or pick one of the other modes listed for that game.',
+    tags: ['game library', 'solo', 'guest', 'practice'], relatedPolicySlug: 'how-it-works', relatedPolicyLabel: 'How it works',
+  },
+  {
+    id: 'challenge-friend', categoryId: 'getting-started', question: 'How do I play with a friend?',
+    answer: 'Open the game page and choose Challenge a friend. Follow the invite steps to start a private match with your friend.',
+    tags: ['invite', 'friend', 'guest link', 'multiplayer', 'private challenge'], relatedPolicySlug: 'how-it-works', relatedPolicyLabel: 'How it works',
+  },
+  {
+    id: 'eligible-games', categoryId: 'games-and-authority', question: 'How can I tell which game modes are available?',
+    answer: 'Open a game’s page to see its play options. If it shows Free public 1v1, select Find opponent to look for a free match. Check the Tournaments section for available brackets.',
+    tags: ['modes', 'practice', '1v1', 'free match', 'tournament', 'matchmaking'], relatedPolicySlug: 'games-and-skill', relatedPolicyLabel: 'Games and skill',
+  },
+  {
+    id: 'winner', categoryId: 'games-and-authority', question: 'How are tournament results decided?',
+    answer: 'The game server applies the rules to the players’ moves and records the result. In a knockout tournament, the winner advances and the loser is eliminated. Open the bracket to see the result and the next round.',
+    tags: ['winner', 'final score', 'server'], relatedPolicySlug: 'fair-play', relatedPolicyLabel: 'Fair play',
+  },
+  {
+    id: 'rematch', categoryId: 'games-and-authority', question: 'What happens when I accept a rematch?',
+    answer: 'If you see a rematch offer after a casual match, you can accept it to play a new match against the same opponent.',
+    tags: ['replay', 'play again', 'new match'], relatedPolicySlug: 'rules', relatedPolicyLabel: 'Competition rules',
+  },
+  {
+    id: 'who-sets-entry', categoryId: 'competitions-and-prizes', question: 'How do I enter a tournament?',
+    answer: 'Log in, open your game’s Tournaments section, and choose an open bracket. Check the number of players, any entry fee, the balance it uses and the listed prize before you join. Stay on the tournament page to respond to the ready prompt.',
+    tags: ['entry fee', 'entry cost', 'predetermined prize', 'tournament', 'stake'], relatedPolicySlug: 'entry-fees-prizes', relatedPolicyLabel: 'Entry fees and prizes',
+  },
+  {
+    id: 'guest-testgel', categoryId: 'competitions-and-prizes', question: 'Can I enter a tournament as a guest?',
+    answer: 'Log in to your own account to enter a Coins tournament or a TEST GEL competition. Open the game page to see the modes available to you.',
+    tags: ['guest', 'sign in', 'login', 'eligibility'], relatedPolicySlug: 'rules', relatedPolicyLabel: 'Competition rules',
+  },
+  {
+    id: 'entry-hold', categoryId: 'competitions-and-prizes', question: 'Why is part of my balance on hold after I enter?',
+    answer: 'An entry fee in Coins or TEST GEL can be held while the competition waits to start. If the competition is cancelled before the fee is collected, the held amount becomes available again in the same balance.',
+    tags: ['pending', 'waiting', 'hold', 'reservation', 'balance'], relatedPolicySlug: 'rules', relatedPolicyLabel: 'Competition rules',
+  },
+  {
+    id: 'coins', categoryId: 'coins-and-sandbox', question: 'What are Coins?',
+    answer: 'Coins are an in-game balance used in modes that display Coins. They have no cash value, and you cannot withdraw them or exchange them for TEST GEL or real money.',
+    tags: ['coins wallet', 'coins balance', 'convert', 'withdraw'], relatedPolicySlug: 'coins', relatedPolicyLabel: 'Coins',
+  },
+  {
+    id: 'test-gel', categoryId: 'coins-and-sandbox', question: 'What is TEST GEL?',
+    answer: 'TEST GEL is a separate, simulated balance for testing competition entries, prizes and refunds. It has no real-world value and cannot be bought, withdrawn, redeemed or converted into Coins.',
+    tags: ['sandbox', 'test balance', 'test lari', 'simulated currency', 'convert'], relatedPolicySlug: 'test-gel', relatedPolicyLabel: 'TEST GEL',
+  },
+  {
+    id: 'real-money', categoryId: 'coins-and-sandbox', question: 'Can I deposit or withdraw real money?',
+    answer: 'Real-money deposits and withdrawals are unavailable. The balances shown as Coins and TEST GEL are for play or testing.',
+    tags: ['cash', 'deposit', 'cash out', 'withdrawal', 'money', 'lari'], relatedPolicySlug: 'sandbox-notice', relatedPolicyLabel: 'Test balance notice',
+  },
+  {
+    id: 'disconnect', categoryId: 'fair-play', question: 'What should I do if I lose my connection mid-match?',
+    answer: 'Return to the match as soon as your connection comes back. If the match allows time to reconnect, you may still be able to continue. If you run out of time, you can lose by forfeit. If a connection problem prevents the game from recording a fair result, it may be called off.',
+    tags: ['disconnect', 'reconnect', 'internet', 'connection lost', 'forfeit', 'network'], relatedPolicySlug: 'rules', relatedPolicyLabel: 'Competition rules',
+  },
+  {
+    id: 'cancel', categoryId: 'fair-play', question: 'What happens when a competition is cancelled or voided?',
+    answer: 'If a competition is cancelled before it starts, held entry fees are released. If a competition is voided after its fees are collected, the fees are refunded to the balance used to enter. Coins return to your Coins balance and TEST GEL returns to your TEST GEL balance.',
+    tags: ['cancellation', 'cancelled', 'canceled', 'void', 'refund', 'outcome', 'technical failure'], relatedPolicySlug: 'rules', relatedPolicyLabel: 'Competition rules',
+  },
+  {
+    id: 'tie', categoryId: 'fair-play', question: 'What happens if a head-to-head TEST GEL competition ends in a tie?',
+    answer: 'In a standalone head-to-head TEST GEL competition, an exact tie ends without a winner and any TEST GEL entry fee that was collected is refunded.',
+    tags: ['draw', 'tie', 'refund'], relatedPolicySlug: 'rules', relatedPolicyLabel: 'Competition rules',
+  },
+  {
+    id: 'knockout-draw', categoryId: 'fair-play', question: 'What happens if a knockout match ends in a draw?',
+    answer: 'The same two players replay the match. Stay on the tournament page and watch for the next ready prompt.',
+    tags: ['draw', 'tie', 'replay', 'knockout', 'bracket', 'coins tournament'], relatedPolicySlug: 'rules', relatedPolicyLabel: 'Competition rules',
+  },
+  {
+    id: 'report-cheating', categoryId: 'fair-play', question: 'How can I report suspected cheating?',
+    answer: 'Log in and open Support chat. Include the game, the match or competition ID if shown, the approximate time, and what you observed.',
+    tags: ['report player', 'cheating', 'fair play'], relatedPolicySlug: 'contact', relatedPolicyLabel: 'Contact options',
+  },
+  {
+    id: 'game-will-not-load', categoryId: 'support-and-help', question: 'A game will not load. What can I try?',
+    answer: 'Check your connection. Outside a live match, reload the game page and try again in an up-to-date browser. If it still fails, send support the game and mode, your device and browser, and the error you saw.',
+    tags: ['loading', 'blank screen', 'stuck', 'crash', 'browser', 'mobile', 'troubleshoot'], relatedPolicySlug: 'contact', relatedPolicyLabel: 'Contact options',
+  },
+  {
+    id: 'report-technical', categoryId: 'support-and-help', question: 'What should I include in a bug report?',
+    answer: 'Tell support what you were doing, what happened, and the approximate time. Include the game, your device and browser, and any match ID or error shown. Keep passwords, reset links and private account details out of the message.',
+    tags: ['technical problem', 'report issue', 'error', 'bug'], relatedPolicySlug: 'contact', relatedPolicyLabel: 'Contact options',
+  },
+  {
+    id: 'contact-support', categoryId: 'support-and-help', question: 'How can I contact support?',
+    answer: 'Log in and open Support chat to send a message. Reopen the chat to read replies. If you cannot log in, start by requesting a password reset link.',
+    tags: ['contact', 'support ticket', 'chat', 'locked out', 'help'], relatedPolicySlug: 'contact', relatedPolicyLabel: 'Contact options',
+  },
 ]

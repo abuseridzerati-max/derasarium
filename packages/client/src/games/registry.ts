@@ -71,7 +71,7 @@ export const CLIENT_GAME_PLUGIN_LIST: readonly ClientGamePlugin[] = GAME_MANIFES
 });
 
 export function getClientGamePlugin(gameId: string): ClientGamePlugin | undefined {
-  return CLIENT_GAME_PLUGINS[gameId];
+  return Object.hasOwn(CLIENT_GAME_PLUGINS, gameId) ? CLIENT_GAME_PLUGINS[gameId] : undefined;
 }
 
 export function assertClientGamePluginsValid(): void {

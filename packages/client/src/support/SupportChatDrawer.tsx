@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
@@ -75,14 +76,19 @@ function appendMessageDeduped(list: SupportMessageItem[], incoming: SupportMessa
   return [...list, incoming]
 }
 
-export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerProps) {
-  const { t } = useTranslation()
+export default function SupportChatDrawer({ hidden }: SupportChatDrawerProps) {
   const { user } = useAuth()
+  return user ? <PlayerSupportChat key={user.id} hidden={hidden} /> : null
+}
+
+function PlayerSupportChat({ hidden = false }: SupportChatDrawerProps) {
+  const { t } = useTranslation()
   const { isOpen, unreadCount, openDrawer, closeDrawer, refreshUnread } = useSupport()
 
   const [conversation, setConversation] = useState<SupportChatConversation | null>(null)
   const [messages, setMessages] = useState<SupportMessageItem[]>([])
   const [loading, setLoading] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const [selectedCategory, setSelectedCategory] = useState<SupportCategory | null>(null)
@@ -90,8 +96,14 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
   const [sending, setSending] = useState(false)
   const [staffTyping, setStaffTyping] = useState(false)
 
-  const messagesEndRef = useRef<HTMLDivElement | null>(null)
+  const dialogRef = useRef<HTMLDialogElement | null>(null)
+  const launcherRef = useRef<HTMLButtonElement | null>(null)
+  const streamRef = useRef<HTMLDivElement | null>(null)
+  const followMessagesRef = useRef(true)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
+  const requestSignalRef = useRef<AbortSignal | null>(null)
+  const sendSignalRef = useRef<AbortSignal | null>(null)
+  const sendPendingRef = useRef(false)
   const conversationRef = useRef<SupportChatConversation | null>(null)
   conversationRef.current = conversation
 
@@ -132,41 +144,45 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
     }, 2_500)
   }, [stopPlayerTyping])
 
-  const markRead = useCallback(async () => {
-    if (!user) return
+  const markRead = useCallback(async (signal: AbortSignal) => {
+    if (signal.aborted) return
     try {
       await apiFetch('/api/support/chat/read', {
         method: 'POST',
         body: JSON.stringify({}),
+        signal,
       })
+      if (signal.aborted) return
       setConversation((prev) => (prev ? { ...prev, unreadCount: 0 } : prev))
       void refreshUnread()
     } catch {
       // Non-fatal
     }
-  }, [user, refreshUnread])
+  }, [refreshUnread])
 
   const loadChat = useCallback(
     async (quiet = false) => {
-      if (!user) return
+      const signal = requestSignalRef.current
+      if (!signal || signal.aborted) return
       if (!quiet) setLoading(true)
       try {
-        const res = await apiFetch<SupportChatDetail>('/api/support/chat')
+        const res = await apiFetch<SupportChatDetail>('/api/support/chat', { signal })
+        if (signal.aborted) return
         setConversation(res.conversation)
         setMessages(res.messages ?? [])
-        setError(null)
+        setLoadError(null)
         if (res.conversation && res.conversation.unreadCount > 0) {
-          void markRead()
+          void markRead(signal)
         }
       } catch (err) {
-        if (!quiet) {
-          setError(err instanceof ApiError ? err.message : t('support.errors.loadChat'))
+        if (!quiet && !signal.aborted) {
+          setLoadError(err instanceof ApiError ? err.message : t('support.errors.loadChat'))
         }
       } finally {
-        if (!quiet) setLoading(false)
+        if (!quiet && !signal.aborted) setLoading(false)
       }
     },
-    [user, markRead, t],
+    [markRead, t],
   )
 
   // Auto-close widget when entering a live match, game view, admin, or fullscreen tournament
@@ -177,32 +193,78 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
     }
   }, [hidden, isOpen, closeDrawer, stopPlayerTyping])
 
-  // Escape key closes chat widget
-  useEffect(() => {
-    if (!isOpen) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        stopPlayerTyping()
-        closeDrawer()
+  function dismissChat() {
+    stopPlayerTyping()
+    closeDrawer()
+  }
+
+  useLayoutEffect(() => {
+    if (!isOpen || hidden) return
+    const controller = new AbortController()
+    requestSignalRef.current = controller.signal
+    return () => controller.abort()
+  }, [isOpen, hidden])
+
+  // An accepted send can finish while the drawer is closed or hidden.
+  useLayoutEffect(() => {
+    const controller = new AbortController()
+    sendSignalRef.current = controller.signal
+    return () => controller.abort()
+  }, [])
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    const opener = document.activeElement
+    const launcher = launcherRef.current
+    const mobile = window.matchMedia('(max-width: 600px)')
+    const viewport = window.visualViewport
+
+    function updateViewport() {
+      if (!dialog || !viewport || viewport.scale !== 1) return
+      dialog.style.setProperty('--support-viewport-top', `${viewport.offsetTop}px`)
+      dialog.style.setProperty('--support-viewport-height', `${viewport.height}px`)
+    }
+
+    function setDialogMode() {
+      if (!dialog) return
+      dialog.close()
+      if (mobile.matches) dialog.showModal()
+      else dialog.show()
+      updateViewport()
+    }
+
+    setDialogMode()
+    mobile.addEventListener('change', setDialogMode)
+    viewport?.addEventListener('resize', updateViewport)
+    viewport?.addEventListener('scroll', updateViewport)
+    return () => {
+      mobile.removeEventListener('change', setDialogMode)
+      viewport?.removeEventListener('resize', updateViewport)
+      viewport?.removeEventListener('scroll', updateViewport)
+      dialog.close()
+      if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) {
+        opener.focus({ preventScroll: true })
+      } else if (launcher) {
+        window.requestAnimationFrame(() => {
+          if (document.activeElement === document.body && !launcher.hidden) {
+            launcher.focus({ preventScroll: true })
+          }
+        })
       }
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isOpen, closeDrawer, stopPlayerTyping])
+  }, [isOpen, hidden])
 
   // Load conversation directly whenever chat opens; clean up typing on close
   useEffect(() => {
-    if (!isOpen || !user) {
+    if (!isOpen || hidden) {
       stopPlayerTyping()
       setStaffTyping(false)
       return
     }
+    followMessagesRef.current = true
     void loadChat(false)
-    const focusTimer = window.setTimeout(() => {
-      inputRef.current?.focus()
-    }, 60)
-    return () => window.clearTimeout(focusTimer)
-  }, [isOpen, user, loadChat, stopPlayerTyping])
+  }, [isOpen, hidden, loadChat, stopPlayerTyping])
 
   // Clear timers on unmount
   useEffect(() => {
@@ -216,8 +278,10 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
 
   // Real-time Socket.IO message, status, and read-receipt updates
   useEffect(() => {
-    if (!isOpen || !user) return
+    const signal = requestSignalRef.current
+    if (!isOpen || hidden || !signal) return
     return subscribeSupportSocketUpdate((payload) => {
+      if (signal.aborted) return
       if (payload.message) {
         const incomingMsg = payload.message
         setMessages((prev) => appendMessageDeduped(prev, incomingMsg))
@@ -238,7 +302,7 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
         )
         if (incomingMsg.senderRole === 'STAFF') {
           setStaffTyping(false)
-          void markRead()
+          void markRead(signal)
         }
         return
       }
@@ -272,13 +336,14 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
 
       void loadChat(true)
     })
-  }, [isOpen, user, loadChat, markRead])
+  }, [isOpen, hidden, loadChat, markRead])
 
   // Real-time staff typing indicator
   useEffect(() => {
-    if (!isOpen || !user) return
+    const signal = requestSignalRef.current
+    if (!isOpen || hidden || !signal) return
     return subscribeSupportTyping((payload) => {
-      if (payload.senderRole !== 'STAFF') return
+      if (signal.aborted || payload.senderRole !== 'STAFF') return
       if (staffTypingTimeoutRef.current !== null) {
         window.clearTimeout(staffTypingTimeoutRef.current)
         staffTypingTimeoutRef.current = null
@@ -286,26 +351,28 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
       setStaffTyping(Boolean(payload.isTyping))
       if (payload.isTyping) {
         staffTypingTimeoutRef.current = window.setTimeout(() => {
-          setStaffTyping(false)
+          if (!signal.aborted) setStaffTyping(false)
         }, 6_000)
       }
     })
-  }, [isOpen, user])
+  }, [isOpen, hidden])
 
   // Gentle 20s visibility-aware fallback poll while open
   useEffect(() => {
-    if (!isOpen || !user) return
+    const signal = requestSignalRef.current
+    if (!isOpen || hidden || !signal) return
     const timer = window.setInterval(() => {
-      if (document.visibilityState === 'hidden') return
+      if (signal.aborted || document.visibilityState === 'hidden') return
       void loadChat(true)
     }, 20_000)
     return () => window.clearInterval(timer)
-  }, [isOpen, user, loadChat])
+  }, [isOpen, hidden, loadChat])
 
   // Auto-scroll to latest message or typing bubble
   useEffect(() => {
-    if (isOpen) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'auto' })
+    const stream = streamRef.current
+    if (isOpen && stream && followMessagesRef.current) {
+      stream.scrollTop = stream.scrollHeight
     }
   }, [isOpen, messages.length, staffTyping])
 
@@ -313,11 +380,13 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
   const resizeComposer = useCallback((el: HTMLTextAreaElement | null) => {
     if (!el) return
     el.style.height = 'auto'
-    el.style.height = `${Math.min(112, Math.max(40, el.scrollHeight))}px`
+    el.style.height = `${el.scrollHeight}px`
   }, [])
 
   const submitMessage = useCallback(async () => {
-    if (sending) return
+    const drawerSignal = requestSignalRef.current
+    const signal = sendSignalRef.current
+    if (!drawerSignal || drawerSignal.aborted || !signal || signal.aborted || sendPendingRef.current) return
     setError(null)
 
     const bodyCheck = validateSupportBody(draft)
@@ -326,30 +395,39 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
       return
     }
 
-    stopPlayerTyping()
+    sendPendingRef.current = true
     setSending(true)
+    stopPlayerTyping()
     try {
       const res = await apiFetch<SupportChatMessageResponse>('/api/support/chat/messages', {
         method: 'POST',
+        signal,
         body: JSON.stringify({
           message: bodyCheck.value,
           ...(selectedCategory ? { category: selectedCategory } : {}),
         }),
       })
+      if (signal.aborted) return
       setDraft('')
       if (inputRef.current) {
-        inputRef.current.style.height = '40px'
+        inputRef.current.style.height = ''
       }
       setSelectedCategory(null)
       setConversation(res.conversation)
+      followMessagesRef.current = true
       setMessages((prev) => appendMessageDeduped(prev, res.message))
       void refreshUnread()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('support.errors.sendFailed'))
+      if (!signal.aborted) {
+        setError(err instanceof ApiError ? err.message : t('support.errors.sendFailed'))
+      }
     } finally {
-      setSending(false)
+      if (!signal.aborted) {
+        sendPendingRef.current = false
+        setSending(false)
+      }
     }
-  }, [draft, selectedCategory, sending, stopPlayerTyping, refreshUnread, t])
+  }, [draft, selectedCategory, stopPlayerTyping, refreshUnread, t])
 
   function handleFormSubmit(e: FormEvent) {
     e.preventDefault()
@@ -357,7 +435,7 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
   }
 
   function handleComposerKeyDown(e: ReactKeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !window.matchMedia('(pointer: coarse)').matches) {
       e.preventDefault()
       if (draft.trim().length > 0 && !sending) {
         void submitMessage()
@@ -370,7 +448,7 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
     inputRef.current?.focus()
   }
 
-  if (hidden || !user) return null
+  if (hidden) return null
 
   const lastPlayerMsgId = [...messages].reverse().find((m) => m.senderRole === 'PLAYER')?.id ?? null
   const lastPlayerMsg = lastPlayerMsgId ? messages.find((m) => m.id === lastPlayerMsgId) ?? null : null
@@ -382,30 +460,43 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
 
   return (
     <>
-      {!isOpen && (
-        <button
-          type="button"
-          className="ac-support-fab"
-          onClick={() => openDrawer()}
-          aria-label={t('support.openButtonAria')}
-        >
-          <span className="ac-support-fab__icon">
-            <SupportIcon size={17} />
+      <button
+        ref={launcherRef}
+        type="button"
+        className="ac-support-fab"
+        hidden={isOpen}
+        onClick={openDrawer}
+        aria-haspopup="dialog"
+        aria-label={unreadCount > 0
+          ? `${t('support.openButtonAria')}. ${t('support.unreadAria', { count: unreadCount })}`
+          : t('support.openButtonAria')}
+      >
+        <span className="ac-support-fab__icon">
+          <SupportIcon size={17} />
+        </span>
+        <span className="ac-support-fab__label">{t('support.fabLabel')}</span>
+        {unreadCount > 0 && (
+          <span className="ac-support-fab__badge" aria-hidden="true">
+            {unreadCount > 99 ? '99+' : unreadCount}
           </span>
-          <span className="ac-support-fab__label">{t('support.fabLabel')}</span>
-          {unreadCount > 0 && (
-            <span className="ac-support-fab__badge" aria-label={t('support.unreadAria', { count: unreadCount })}>
-              {unreadCount > 99 ? '99+' : unreadCount}
-            </span>
-          )}
-        </button>
-      )}
+        )}
+      </button>
 
       {isOpen && (
-        <section
+        <dialog
+          ref={dialogRef}
           className="ac-support-chat"
-          role="dialog"
           aria-label={t('support.chatTitle')}
+          onCancel={(event) => {
+            event.preventDefault()
+            dismissChat()
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && !event.defaultPrevented) {
+              event.preventDefault()
+              dismissChat()
+            }
+          }}
         >
           <header className="ac-support-chat__header">
             <div className="ac-support-chat__brand">
@@ -414,29 +505,35 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
               </div>
               <div className="ac-support-chat__heading">
                 <h2 className="ac-support-chat__title">{t('support.chatTitle')}</h2>
-                <p className="ac-support-chat__subtitle">
-                  <span className="ac-support-chat__online-dot" aria-hidden="true" />
-                  <span>{t('support.chatSubtitle')}</span>
-                </p>
               </div>
             </div>
             <button
               type="button"
               className="ac-support-chat__close"
-              onClick={() => {
-                stopPlayerTyping()
-                closeDrawer()
-              }}
+              onClick={dismissChat}
               aria-label={t('support.close')}
             >
               <CloseIcon size={17} />
             </button>
           </header>
 
-          <div className="ac-support-chat__stream">
-            {error && (
-              <div role="alert" className="ac-support-alert ac-support-alert--error">
-                {error}
+          <div
+            ref={streamRef}
+            className="ac-support-chat__stream"
+            tabIndex={0}
+            aria-label="Conversation history"
+            role="region"
+            onScroll={(event) => {
+              const stream = event.currentTarget
+              followMessagesRef.current = stream.scrollHeight - stream.scrollTop - stream.clientHeight < 48
+            }}
+          >
+            {loadError && (
+              <div>
+                <p role="alert" className="ac-support-alert ac-support-alert--error">{loadError}</p>
+                <button type="button" className="ac-btn ac-btn--ghost" disabled={loading} onClick={() => void loadChat()}>
+                  Retry loading messages
+                </button>
               </div>
             )}
 
@@ -444,19 +541,9 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
               <p className="ac-support-chat__loading" role="status">{t('support.loading')}</p>
             ) : (
               <>
-                {messages.length === 0 && (
+                {messages.length === 0 && !loadError && (
                   <div className="ac-support-welcome">
-                    <div className="ac-support-msg-row ac-support-msg-row--staff">
-                      <div className="ac-support-msg-avatar" aria-hidden="true">
-                        <SupportIcon size={13} />
-                      </div>
-                      <div className="ac-support-msg-stack ac-support-msg-stack--staff">
-                        <span className="ac-support-msg-sender">{t('support.staffLabel')}</span>
-                        <div className="ac-support-bubble ac-support-bubble--staff">
-                          {t('support.welcomeMessage')}
-                        </div>
-                      </div>
-                    </div>
+                    <p>Choose a topic or tell us what you need help with.</p>
 
                     <div className="ac-support-quick-topics" role="group" aria-label={t('support.quickTopicsLabel')}>
                       {QUICK_TOPICS.map((topic) => (
@@ -465,6 +552,7 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
                           type="button"
                           className={`ac-support-topic-chip${selectedCategory === topic ? ' is-selected' : ''}`}
                           onClick={() => handleQuickTopicSelect(topic)}
+                          disabled={sending}
                           aria-pressed={selectedCategory === topic}
                         >
                           {t(`support.categories.${topic}`)}
@@ -474,78 +562,80 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
                   </div>
                 )}
 
-                {messages.map((msg, idx) => {
-                  const isStaff = msg.senderRole === 'STAFF'
-                  const prev = idx > 0 ? messages[idx - 1] : null
-                  const next = idx < messages.length - 1 ? messages[idx + 1] : null
+                <div className="ac-support-chat__messages" role="log" aria-label="Support messages">
+                  {messages.map((msg, idx) => {
+                    const isStaff = msg.senderRole === 'STAFF'
+                    const prev = idx > 0 ? messages[idx - 1] : null
+                    const next = idx < messages.length - 1 ? messages[idx + 1] : null
 
-                  const curDay = getDayKey(msg.createdAt)
-                  const prevDay = prev ? getDayKey(prev.createdAt) : null
-                  const showDayDivider = curDay !== prevDay
+                    const curDay = getDayKey(msg.createdAt)
+                    const prevDay = prev ? getDayKey(prev.createdAt) : null
+                    const showDayDivider = curDay !== prevDay
 
-                  const curTs = new Date(msg.createdAt).getTime()
-                  const prevTs = prev ? new Date(prev.createdAt).getTime() : 0
-                  const nextTs = next ? new Date(next.createdAt).getTime() : 0
+                    const curTs = new Date(msg.createdAt).getTime()
+                    const prevTs = prev ? new Date(prev.createdAt).getTime() : 0
+                    const nextTs = next ? new Date(next.createdAt).getTime() : 0
 
-                  const groupedWithPrev = Boolean(
-                    prev &&
-                      !showDayDivider &&
-                      prev.senderRole === msg.senderRole &&
-                      Math.abs(curTs - prevTs) <= GROUP_WINDOW_MS,
-                  )
-                  const groupedWithNext = Boolean(
-                    next &&
-                      getDayKey(next.createdAt) === curDay &&
-                      next.senderRole === msg.senderRole &&
-                      Math.abs(nextTs - curTs) <= GROUP_WINDOW_MS,
-                  )
+                    const groupedWithPrev = Boolean(
+                      prev &&
+                        !showDayDivider &&
+                        prev.senderRole === msg.senderRole &&
+                        Math.abs(curTs - prevTs) <= GROUP_WINDOW_MS,
+                    )
+                    const groupedWithNext = Boolean(
+                      next &&
+                        getDayKey(next.createdAt) === curDay &&
+                        next.senderRole === msg.senderRole &&
+                        Math.abs(nextTs - curTs) <= GROUP_WINDOW_MS,
+                    )
 
-                  const isLastPlayer = msg.id === lastPlayerMsgId
+                    const isLastPlayer = msg.id === lastPlayerMsgId
 
-                  return (
-                    <div key={msg.id} className="ac-support-msg-block">
-                      {showDayDivider && (
-                        <div className="ac-support-date-divider">
-                          <span>{formatDayLabel(msg.createdAt, t('support.today'), t('support.yesterday'))}</span>
-                        </div>
-                      )}
-
-                      <div
-                        className={`ac-support-msg-row ${isStaff ? 'ac-support-msg-row--staff' : 'ac-support-msg-row--player'}${groupedWithPrev ? ' is-grouped-prev' : ''}`}
-                      >
-                        {isStaff && (
-                          <div
-                            className={`ac-support-msg-avatar${groupedWithNext ? ' is-hidden' : ''}`}
-                            aria-hidden="true"
-                          >
-                            <SupportIcon size={13} />
+                    return (
+                      <div key={msg.id} className="ac-support-msg-block">
+                        {showDayDivider && (
+                          <div className="ac-support-date-divider">
+                            <span>{formatDayLabel(msg.createdAt, t('support.today'), t('support.yesterday'))}</span>
                           </div>
                         )}
 
                         <div
-                          className={`ac-support-msg-stack ${isStaff ? 'ac-support-msg-stack--staff' : 'ac-support-msg-stack--player'}`}
+                          className={`ac-support-msg-row ${isStaff ? 'ac-support-msg-row--staff' : 'ac-support-msg-row--player'}${groupedWithPrev ? ' is-grouped-prev' : ''}`}
                         >
-                          {isStaff && !groupedWithPrev && (
-                            <span className="ac-support-msg-sender">{t('support.staffLabel')}</span>
-                          )}
-                          <div
-                            className={`ac-support-bubble ${isStaff ? 'ac-support-bubble--staff' : 'ac-support-bubble--player'}${groupedWithPrev ? ' is-grouped-prev' : ''}${groupedWithNext ? ' is-grouped-next' : ''}`}
-                          >
-                            {msg.body}
-                          </div>
-                          {(!groupedWithNext || (isLastPlayer && staffSeenLastPlayerMsg)) && (
-                            <div className="ac-support-msg-foot">
-                              <span className="ac-support-mono">{formatShortTime(msg.createdAt)}</span>
-                              {isLastPlayer && staffSeenLastPlayerMsg && (
-                                <span className="ac-support-seen">{t('support.seenReceipt')}</span>
-                              )}
+                          {isStaff && (
+                            <div
+                              className={`ac-support-msg-avatar${groupedWithNext ? ' is-hidden' : ''}`}
+                              aria-hidden="true"
+                            >
+                              <SupportIcon size={13} />
                             </div>
                           )}
+
+                          <div
+                            className={`ac-support-msg-stack ${isStaff ? 'ac-support-msg-stack--staff' : 'ac-support-msg-stack--player'}`}
+                          >
+                            {isStaff && !groupedWithPrev && (
+                              <span className="ac-support-msg-sender">{t('support.staffLabel')}</span>
+                            )}
+                            <div
+                              className={`ac-support-bubble ${isStaff ? 'ac-support-bubble--staff' : 'ac-support-bubble--player'}${groupedWithPrev ? ' is-grouped-prev' : ''}${groupedWithNext ? ' is-grouped-next' : ''}`}
+                            >
+                              {msg.body}
+                            </div>
+                            {(!groupedWithNext || (isLastPlayer && staffSeenLastPlayerMsg)) && (
+                              <div className="ac-support-msg-foot">
+                                <span className="ac-support-mono">{formatShortTime(msg.createdAt)}</span>
+                                {isLastPlayer && staffSeenLastPlayerMsg && (
+                                  <span className="ac-support-seen">{t('support.seenReceipt')}</span>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  )
-                })}
+                    )
+                  })}
+                </div>
 
                 {conversation?.status === 'RESOLVED' && (
                   <div className="ac-support-system-divider" role="status">
@@ -571,18 +661,19 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
                   </div>
                 )}
 
-                <div ref={messagesEndRef} />
               </>
             )}
           </div>
 
           <form className="ac-support-composer" onSubmit={handleFormSubmit}>
+            {error && <p role="alert" className="ac-support-alert ac-support-alert--error">{error}</p>}
             {selectedCategory && (
               <div className="ac-support-selected-topic">
                 <span>{t(`support.categories.${selectedCategory}`)}</span>
                 <button
                   type="button"
                   onClick={() => setSelectedCategory(null)}
+                  disabled={sending}
                   aria-label="Clear topic"
                 >
                   <CloseIcon size={13} />
@@ -598,6 +689,7 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
                 maxLength={SUPPORT_BODY_MAX_LENGTH}
                 value={draft}
                 onChange={(e) => {
+                  if (sendPendingRef.current) return
                   setDraft(e.target.value)
                   resizeComposer(e.target)
                   if (e.target.value.trim().length > 0) {
@@ -610,7 +702,7 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
                 onBlur={stopPlayerTyping}
                 placeholder={t('support.messagePlaceholder')}
                 aria-label={t('support.messagePlaceholder')}
-                disabled={sending}
+                readOnly={sending}
               />
               <button
                 type="submit"
@@ -624,7 +716,7 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
             </div>
 
             <div className="ac-support-composer__meta">
-              <span>{t('support.composerHint')}</span>
+              <span>Keep passwords and reset links private.</span>
               {draft.length > 1600 && (
                 <span className="ac-support-mono">
                   {draft.length}/{SUPPORT_BODY_MAX_LENGTH}
@@ -632,7 +724,7 @@ export default function SupportChatDrawer({ hidden = false }: SupportChatDrawerP
               )}
             </div>
           </form>
-        </section>
+        </dialog>
       )}
     </>
   )

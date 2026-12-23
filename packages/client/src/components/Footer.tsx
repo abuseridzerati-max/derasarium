@@ -60,7 +60,7 @@ export default function Footer({ onNavigate }: FooterProps) {
       <div className="site-footer__bottom">
         <p>
           {showSandboxDisclaimer
-            ? 'TEST / SANDBOX ENVIRONMENT — NO REAL MONEY. GEL-denominated values shown here are simulated and have zero real-world value. They cannot be deposited, withdrawn or redeemed. No real payment rails or real-money prizes are active.'
+            ? 'TEST GEL is simulated. It has no cash value and cannot be deposited, withdrawn or redeemed. Coins are separate free game points.'
             : t('footer.coinsNotice')}
         </p>
       </div>
