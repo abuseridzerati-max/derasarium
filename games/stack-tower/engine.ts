@@ -185,7 +185,7 @@ export class StackTowerEngine {
       const top = this.tower[this.tower.length - 1];
       const deltaX = block.x - top.x;
 
-      if (Math.abs(deltaX) <= PERFECT_TOLERANCE_PX) {
+      if (Math.abs(deltaX) <= Math.min(PERFECT_TOLERANCE_PX,block.width/2)) {
         // Perfect drop: snap cleanly with zero trim
         const snapped: TowerBlock = {
           level: block.level,
@@ -328,7 +328,7 @@ export class StackTowerEngine {
     ctx.stroke();
 
     // 3. Draw stacked tower blocks (visible viewport culling)
-    for (const block of this.tower) {
+    for (const block of this.tower.slice(-24)) {
       const screenY = this.levelToScreenY(block.level);
       if (screenY > VIRTUAL_HEIGHT + BLOCK_HEIGHT || screenY < -BLOCK_HEIGHT) continue;
 

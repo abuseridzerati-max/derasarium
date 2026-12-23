@@ -324,7 +324,7 @@
     "hopperControls": "Use arrow keys, WASD, or touch buttons to hop. Avoid the hovercars.",
     "prismDropControls": "Use Left / Right arrows or A / D to move, Up / W / Z to rotate, Down / S to soft drop, Space to hard drop, and C / Shift to hold.",
     "blasterControls": "Use arrow keys or WASD to move. Hold Space or Fire to shoot.",
-    "stackTowerControls": "Press Space, Enter, Down Arrow, or tap to drop each neon block on the tower.",
+    "stackTowerControls": "Classic · Single axis. Tap or press Space, Enter or ↓ to drop.",
     "blitz2048Controls": "Use arrow keys, WASD, swipe, or D-pad to slide and merge tiles before the 120s blitz ends.",
     "neonSnakeControls": "Use arrow keys, WASD, swipe, or D-pad to steer the snake. Eat apples and avoid the walls and your tail.",
     "memoryHeistControls": "Study each illustrated heist scene for 8 seconds, then answer with keys 1–4 or click/tap the blueprint to pinpoint the hidden diamond. Accuracy comes first; speed breaks ties.",
@@ -625,7 +625,7 @@
     "controls": {
       "prism-drop": "Move with arrows or A / D · Z / X rotate · Space drops · C holds · Touch controls available",
       "penalty-clash": "Aim + Hold Power + Tap Timing to shoot · Arrows to position & tap or swipe to dive · 5 kicks + sudden death",
-      "stack-tower": "Space / Enter / Down Arrow or Tap to drop · Align perfectly for combo bonus",
+      "stack-tower": "Tap, Space, Enter or ↓ to drop · Alternate X and Z · Perfect drops build a streak",
       "2048-blitz": "Arrows / WASD or Swipe to merge tiles · 120s blitz · Highest score wins",
       "neon-snake": "Arrows / WASD or Swipe to steer · Eat apples and chase the golden bonus",
       "memory-heist": "Study each illustrated scene for 8s · Answer 1–4 or tap the blueprint for the hidden diamond · Accuracy first, speed breaks ties",
@@ -746,9 +746,9 @@
     },
     "stackTower": {
       "title": "Stack Tower",
-      "description": "Drop each block onto the tower. Stack it perfectly to keep your tower wide.",
+      "description": "Climb through the clouds. Line up each new floor on alternating axes.",
       "controls": "Press Space, Enter, Down Arrow, or tap anywhere to drop the moving block.",
-      "rules": "Drop each oscillating block cleanly onto the tower. Overhangs are sliced off; perfect drops keep full width and build streak bonus points. Missing completely ends the run."
+      "rules": "Overhangs fall away. A perfect drop keeps both sides intact. Seven in a row can restore lost width. Score most in 90 seconds to win a free duel. A miss or 20 seconds without dropping ends your run. Tournaments use Classic single-axis rules."
     },
     "blitz2048": {
       "title": "Seeded 2048 Blitz",

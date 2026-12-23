@@ -6,6 +6,7 @@ export const PRISM_DROP_AUTHORITY_VERSION = 'prism-drop-rv001-v1';
 export const AUTHORITY_VERSION = PRISM_DROP_AUTHORITY_VERSION;
 export const CYBER_HOPPER_AUTHORITY_VERSION = 'cyber-hopper-rv001-v1';
 export const PENALTY_CLASH_AUTHORITY_VERSION = 'penalty-clash-rv001-v1';
+export const STACK_DUEL_VERSION = 'stack-duel-v2';
 export const STACK_TOWER_AUTHORITY_VERSION = 'stack-tower-rv001-v1';
 export const BLITZ_2048_AUTHORITY_VERSION = '2048-blitz-rv001-v1';
 export const NEON_SNAKE_AUTHORITY_VERSION = 'neon-snake-rv001-v1';
@@ -28,6 +29,7 @@ export interface AuthorityControls extends AuthorityBinding {
   left?: boolean; right?: boolean; up?: boolean; down?: boolean; fire?: boolean;
   hopUp?: boolean; hopDown?: boolean; hopLeft?: boolean; hopRight?: boolean;
   drop?: boolean;
+  stackLevel?: number; stackTick?: number;
   moveUp?: boolean; moveDown?: boolean; moveLeft?: boolean; moveRight?: boolean;
   softDrop?: boolean; softDropTap?: boolean; hardDrop?: boolean; rotateCw?: boolean; rotateCcw?: boolean; holdPiece?: boolean;
   cellAction?: 'reveal' | 'flag'; cellCol?: number; cellRow?: number;
@@ -48,6 +50,18 @@ export interface StackTowerActiveBlockSnapshot extends StackTowerBlockSnapshot {
 export interface StackTowerFallingPieceSnapshot {
   x: number; y: number; width: number; height: number; vy: number; vx: number; color: string; alpha: number;
 }
+export interface TowerBlock {
+  x: number; z: number; w: number; d: number; level: number;
+}
+export interface TowerPlacement {
+  block: TowerBlock; offset: number; grade: 'perfect' | 'excellent' | 'good' | 'close' | 'critical' | 'miss';
+  points: number; axis: 'x' | 'z'; trim?: TowerBlock; early: boolean; recovered: boolean;
+}
+export interface TowerSnapshot {
+  blocks: TowerBlock[]; active: TowerBlock; axis: 'x' | 'z'; velocity: number; tick: number;
+  score: number; perfects: number; streak: number; best: number; recoveries: number;
+  accuracy: number; meanError: number; over: boolean; last?: TowerPlacement;
+}
 export interface AuthoritySnapshot {
   sessionId: string; epoch: number; createdAt: number; emittedAt: number;
   seq: number; serverTime: number; startAt: number | null; deadline: number | null;
@@ -58,6 +72,9 @@ export interface AuthoritySnapshot {
   gridX?: number; gridY?: number; roundsCompleted?: number;
   obstacles?: CyberHopperObstacleSnapshot[];
   tower?: StackTowerBlockSnapshot[];
+  stack?: TowerSnapshot;
+  stackRival?: { name: string; score: number; height: number; finished: boolean; blocks: TowerBlock[]; perfects: number; best: number; accuracy: number };
+  stackAck?: number;
   activeBlock?: StackTowerActiveBlockSnapshot;
   fallingPieces?: StackTowerFallingPieceSnapshot[];
   cameraY?: number;

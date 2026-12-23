@@ -14,6 +14,8 @@
 // Runs ONLY through guarded scripts/run-regression.mjs against loopback *_test PostgreSQL.
 import "./require-disposable-test-database.ts";
 
+import {TowerDuel} from "../packages/server/src/matchmaking/towerDuel.ts";
+import {STACK_DUEL_VERSION,type AuthoritySnapshot} from "@derasarium/shared";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
@@ -285,9 +287,10 @@ async function main() {
       const debug = getMatchDebugState ? getMatchDebugState(matchId) : null;
       const err1Before = c1.queueErrors.length;
       const err2Before = c2.queueErrors.length;
-      c1.socket.emit("joinQueue", { gameId: "stack-tower", currency: "COINS", stake: 10 });
+      // This fixture exercises the client-submit path. Stack Tower now owns its duel timer and score.
+      c1.socket.emit("joinQueue", { gameId: "2048-blitz", currency: "COINS", stake: 10 });
       const c1Requeued = await waitUntil(() => queueMod.getPublicQueueState().some((e) => e.userId === u1.userId), 1_000);
-      c2.socket.emit("joinQueue", { gameId: "stack-tower", currency: "COINS", stake: 10 });
+      c2.socket.emit("joinQueue", { gameId: "2048-blitz", currency: "COINS", stake: 10 });
       const pairedAgain = await waitUntil(() => c1.matched.length === 2 && c2.matched.length === 2, 1_500);
       // Mark both present & clean up the second match
       if (pairedAgain) {
@@ -405,6 +408,55 @@ async function main() {
         settlements.length === 1 && settlements[0].status === "PAYOUT" &&
         paid.length === 1 && paid[0].userId === b.userId && paid[0].amount === 40 &&
         (await getBalances(a.userId)).coins === 80 && (await getBalances(b.userId)).coins === 120);
+    }
+
+    // Advance only the Tower simulation clock. The socket grace clock stays real.
+    for (const reconnect of [false,true]) {
+      configureTimers?.({ noShowAbortMs: 5000, arcadeWatchdogMs: null, reconnectGraceMs: 1400 });
+      const a = await createUser("towerA"+Number(reconnect), 100);
+      const b = await createUser("towerB"+Number(reconnect), 100);
+      const left = await connectUser(a,{readyAck:true});
+      const right = await connectUser(b,{readyAck:true});
+      let started = false;
+      let shift = 0;
+      let terminal = false;
+      const original = TowerDuel.prototype.advance;
+      TowerDuel.prototype.advance = function(now = performance.now()) {
+        const frame = original.call(this,now+shift);
+        if(frame && !frame.timeout && frame.done) terminal = true;
+        return frame;
+      };
+      try {
+        for(const c of [left,right]){
+          let seq=0;
+          c.socket.on("prism:frame",(f:AuthoritySnapshot)=>{
+            if(f.startAt!==null){started=true;return}
+            c.socket.emit("prism:input",{sessionId:f.sessionId,instanceId:f.sessionId,matchId:f.sessionId,
+              gameId:"stack-tower",version:STACK_DUEL_VERSION,nonce:"",epoch:f.epoch,seq:++seq,snapshot:f.seq});
+          });
+        }
+        const id=await pairViaQueue(left,right,"stack-tower",20);
+        for(const c of [left,right])c.socket.emit("match:ready",{matchId:id});
+        const ready=await waitUntil(()=>started&&matchesMod.getMatchDebugStateForTests(id).joinedCount===2);
+        left.socket.disconnect();
+        await sleep(120);
+        shift=25000;
+        const ended=await waitUntil(()=>terminal,500);
+        await sleep(160);
+        const held=right.resolved.length===0&&matchesMod.getMatchDebugStateForTests(id).inMatches;
+        const back=reconnect?await connectUser(a,{readyAck:true}):null;
+        await waitUntil(()=>right.resolved.length===1&&(!back||back.resolved.length===1));
+        const row=await db.query.matchesHistory.findFirst({where:eq(matchesHistory.id,id)});
+        const settlements=await db.select().from(matchSettlements).where(eq(matchSettlements.matchId,id));
+        const expected=reconnect?"draw":"win";
+        check("Tower inactivity during disconnect waits for "+(reconnect?"rebind":"forfeit"),
+          ready&&ended&&held&&right.resolved[0]?.outcome===expected&&
+          (!back||back.resolved[0]?.outcome==="draw")&&row?.status===(reconnect?"DRAW":"DISCONNECTED")&&
+          settlements.length===1&&(await getBalances(b.userId)).coins===(reconnect?100:120),
+          "ready="+ready+" terminal="+ended+" held="+held+" status="+row?.status+" outcomes="+right.resolved[0]?.outcome+"/"+back?.resolved[0]?.outcome+" settlements="+settlements.length+" balance="+(await getBalances(b.userId)).coins);
+      } finally {
+        TowerDuel.prototype.advance=original;
+      }
     }
 
     // T16 & T28: Both join before timer -> no abort, timer cleared; match:ready no loop; match:join counts as presence
@@ -576,7 +628,7 @@ async function main() {
       const c1 = await connectUser(u1);
       const c2 = await connectUser(u2);
 
-      const m1 = await pairViaQueue(c1, c2, "stack-tower", 20);
+      const m1 = await pairViaQueue(c1, c2, "2048-blitz", 20);
       const watchdogFired = await waitUntil(() => c1.resolved.length === 1 && c2.resolved.length === 1, 1_500);
       const row1 = await db.query.matchesHistory.findFirst({ where: eq(matchesHistory.id, m1) });
       const settlements1 = await db.select().from(matchSettlements).where(eq(matchSettlements.matchId, m1));

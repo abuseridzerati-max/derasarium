@@ -1,3 +1,5 @@
+import {TowerMenu,TowerReport} from './TowerReport'
+import {saveTower,towerBook} from '../lib/towerProgress'
 import {PenaltyMenu,PenaltyReport} from './PenaltyReport'
 import type {Training} from '@derasarium/games/penalty-clash/engine'
 import {savePenalty} from '../lib/penaltyProgress'
@@ -34,6 +36,8 @@ type GameLoaderProps = {
 // navigation) itself — "back to lobby" is a host concern the module has no
 // way to perform through its fixed init/start/pause/destroy interface.
 export default function GameLoader({ identity=null, createModule, gameTitle, gameId, onExit, onPlayWithFriend }: GameLoaderProps) {
+  const tower=gameId==='stack-tower'
+  const [towerMode,selectTower]=useState('')
   const penalty=gameId==='penalty-clash'
   const [training,train]=useState<{mode:Training,d:number}>()
   const prism = gameId === 'prism-drop'
@@ -52,7 +56,7 @@ export default function GameLoader({ identity=null, createModule, gameTitle, gam
   const resultCopy = result ? describePracticeResult(result) : null
 
   const mount = useCallback((sameSeed?:number) => {
-    if ((penalty&&!training) || isCustomPractice || (prism && !mode)) return
+    if ((tower&&!towerMode)||(penalty&&!training) || isCustomPractice || (prism && !mode)) return
     const container = containerRef.current
     if (!container) return
     try {
@@ -62,6 +66,12 @@ export default function GameLoader({ identity=null, createModule, gameTitle, gam
         setBest(previous)
         container.dataset.prismBest=String(previous)
         container.dataset.prismMode=mode
+      }
+      if(towerMode){
+        const height=player?towerBook(progressPrefix(player)).bests[towerMode]?.height??0:0
+        setBest(height)
+        container.dataset.towerMode=towerMode
+        container.dataset.towerBest=String(height)
       }
       if(training){container.dataset.training=training.mode;container.dataset.difficulty=String(training.d)}
       const mod = createModule()
@@ -74,6 +84,7 @@ export default function GameLoader({ identity=null, createModule, gameTitle, gam
           savePrismRun(player,mode,outcome)
         }
         const k=outcome.practiceOutcome
+        if(player&&owner.current===player&&towerMode&&k?.game==='stack-tower'&&k.stats)saveTower(progressPrefix(player),{id:crypto.randomUUID(),stats:k.stats,mode:towerMode})
         if(player&&owner.current===player&&training&&k?.game==='penalty-clash'&&k.history&&training.mode!=='Tutorial')
           savePenalty(progressPrefix(player),{seat:'p1',history:k.history,full:training.mode==='Shootout',won:k.won,id:crypto.randomUUID()})
         setResult(outcome)
@@ -87,7 +98,7 @@ export default function GameLoader({ identity=null, createModule, gameTitle, gam
       if (gameId) trackActivity('load_failure', gameId)
       throw error
     }
-  }, [createModule, end, gameId, isCustomPractice, start, mode, prism,penalty,training])
+  }, [createModule, end, gameId, isCustomPractice, start, mode, prism,penalty,training,tower,towerMode])
 
   const destroyModule = useCallback(() => {
     const mod = moduleRef.current
@@ -120,7 +131,7 @@ export default function GameLoader({ identity=null, createModule, gameTitle, gam
     if (!result) return
 
     function handleKeyDown(e: KeyboardEvent) {
-      if ((prism||penalty) && (e.repeat || (e.target instanceof HTMLButtonElement && e.code!=='Escape'))) return
+      if ((prism||penalty||tower) && (e.repeat || ((e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) && e.code!=='Escape'))) return
       if (e.code === 'Space' || e.code === 'KeyR' || e.code === 'Enter') {
         e.preventDefault()
         handlePlayAgain()
@@ -132,7 +143,7 @@ export default function GameLoader({ identity=null, createModule, gameTitle, gam
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [handlePlayAgain, onExit, result, prism,penalty])
+  }, [handlePlayAgain, onExit, result, prism,penalty,tower])
 
   return (
     <div className="ac-game-shell" data-practice={gameId}>
@@ -151,13 +162,26 @@ export default function GameLoader({ identity=null, createModule, gameTitle, gam
       </div>
 
       <div ref={containerRef} className="ac-game-shell__stage">
+        {tower&&!towerMode&&<TowerMenu prefix={identity?progressPrefix(identity):''} play={selectTower}/>}
         {penalty&&!training&&<PenaltyMenu identity={identity} play={(m,d)=>train({mode:m,d})}/>}
         {prism && !mode && identity && <PrismAcademy play={setMode} best={prismValue(identity,'blitz')}/>}
         {isLexiDuel && <LexiDuelPractice onExit={onExit} onPlayWithFriend={onPlayWithFriend} />}
         {isPeakGuess && <PeakGuessPractice onExit={onExit} onPlayWithFriend={onPlayWithFriend} />}
       </div>
 
-      {training&&result?.practiceOutcome?.game==='penalty-clash' ? (
+      {towerMode&&result?.practiceOutcome?.game==='stack-tower'&&result.practiceOutcome.stats?(
+        <div className="st-menu"><div className="st-box">
+        <TowerReport s={result.practiceOutcome.stats} replay={result.practiceOutcome.replay??[]} best={best} mode={towerMode}/>
+        <div className="st-grid">
+        <button onClick={handlePlayAgain}>Play again</button>
+        <button onClick={()=>{destroyModule();setResult(null);mount(result.seed)}}>Retry same sequence</button>
+        <button onClick={()=>{destroyModule();setResult(null);selectTower('')}}>Practice menu</button>
+        {onPlayWithFriend&&<button onClick={onPlayWithFriend}>Challenge a friend</button>}
+        <button onClick={onExit}>Back to hub</button>
+        </div>
+        {['Endless','Blitz'].includes(towerMode)&&<ProgressReceipt gameId="stack-tower"/>}
+        </div></div>
+      ):training&&result?.practiceOutcome?.game==='penalty-clash' ? (
         <div className="pc-report-wrap"><div style={{maxWidth:'100%'}}>
         <PenaltyReport seat="p1" history={result.practiceOutcome.history??[]} won={result.practiceOutcome.won} title={training.mode==='Shootout'||training.mode==='Pressure'?undefined:training.mode==='Tutorial'?'Tutorial complete':result.practiceOutcome.won?'Drill passed':'Keep training'} reason={training.mode==='Shootout'||training.mode==='Pressure'?result.practiceOutcome.cause:training.mode==='Tutorial'?'Both roles':training.mode}/>
         <div className="pc-report pc-actions"><button className="pc-primary" onClick={handlePlayAgain}>Play again</button>

@@ -1,3 +1,4 @@
+import {TowerDuel} from "./towerDuel";
 import { PrismDuel } from "./prismDuel";
 import type { AuthorityControls } from "@derasarium/shared";
 import { logger } from '../utils/safeLogger';
@@ -158,7 +159,7 @@ export type LiveActiveMatchRecord = {
 };
 
 type MatchState = {
-  prism?: PrismDuel;
+  prism?: PrismDuel | TowerDuel;
   prismTimer?: ReturnType<typeof setInterval>;
   id: string;
   gameId: string;
@@ -880,30 +881,38 @@ async function createMatchInternal(
     const isPeakGuess = peakguessPvpRuntime.isSupported(gameId);
     const isPenaltyClash = penaltyClashPvpRuntime.isSupported(gameId);
     const isMemoryHeist = memoryHeistPvpRuntime.isSupported(gameId);
-    if (gameId === "prism-drop") {
-      const duel = new PrismDuel(matchId, seed, [a.username, b.username], performance.now(), match.customRules?.forfeitGraceSec);
+    if (gameId === "prism-drop" || gameId==="stack-tower") {
+      const duel = gameId==="stack-tower" ? new TowerDuel(matchId,seed,[a.username,b.username],performance.now(),match.customRules?.forfeitGraceSec,match.customRules?.durationSec) : new PrismDuel(matchId, seed, [a.username, b.username], performance.now(), match.customRules?.forfeitGraceSec);
       match.prism = duel;
+      // Tower emits the terminal frame only once. An unfinished disconnected
+      // seat must rebind before its inactivity can count as a submission.
+      let heldFinal: ReturnType<typeof duel.advance>;
       match.prismTimer = setInterval(() => {
-        const update = duel.advance();
+        const update = heldFinal ?? duel.advance();
         if (!update) return;
         if (update.timeout) {
           void emitResolved(match,undefined,{
-            abortCode:"no_show", reason:"Both players need the latest Prism Drop. Refresh and try again.",
-            statusReason:"Aborted: Prism Drop ready timeout",
+            abortCode:"no_show", reason:"Both players need the latest game version. Refresh and try again.",
+            statusReason:"Aborted: Duel ready timeout",
           });
           return;
         }
+        const pending = (player:MatchPlayer) =>
+          gameId==="stack-tower" && !player.result && disconnectTimers.has(match.id+":"+player.userId);
+        const waiting = update.done && match.players.some(pending);
+        if (waiting && heldFinal) return;
+        if (waiting) heldFinal = update;
         update.frames.forEach((frame,i) => {
           const player = match.players[i];
-          if (frame.gameOver && !player.result) {
-            player.result = { score:frame.score, reason:frame.ticksRemaining ? "top_out" : "time" };
+          if (frame.gameOver && !player.result && !pending(player)) {
+            player.result = { score:frame.score, reason:frame.ticksRemaining ? frame.stack ? frame.stack.last?.grade==="miss" ? "collision":"inactive" : "top_out" : "time" };
             const key = match.id + ":" + player.userId;
             clearTimeout(disconnectTimers.get(key));
             disconnectTimers.delete(key);
           }
-          if (player.socket.connected) player.socket.volatile.emit("prism:frame",frame);
+          if (!waiting && player.socket.connected) (frame.stack&&update.done?player.socket:player.socket.volatile).emit("prism:frame",frame);
         });
-        if (update.done) void emitResolved(match);
+        if (update.done && !waiting) void emitResolved(match);
       }, 1000/60);
       unrefTimer(match.prismTimer);
     } else if (isTurnBased) {

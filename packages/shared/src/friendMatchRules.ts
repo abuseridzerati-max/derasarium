@@ -193,6 +193,7 @@ export function getFriendMatchRuleConfig(gameId: string): FriendMatchRuleConfig 
       };
     case "arcade":
     default:
+      if(gameId==="stack-tower")return {gameId,category:"arcade",fields:[{key:"durationSec",label:"Duel length",options:[60,90,120].map(value=>({value,label:value+"s"}))}],defaults:{durationSec:90,allowRematch:true}};
       return {
         gameId,
         category: "arcade",
@@ -322,6 +323,8 @@ export function formatFriendMatchRulesSummary(gameId: string, rules: FriendMatch
     const answerSec = merged.roundDurationSec ?? config.defaults.roundDurationSec ?? 12;
     badges.push(`${rounds} Rounds`);
     badges.push(`${answerSec}s / Answer`);
+  } else if(gameId==="stack-tower"){
+    badges.push((merged.durationSec??90)+"s duel");
   } else {
     const grace = merged.forfeitGraceSec ?? config.defaults.forfeitGraceSec ?? 120;
     badges.push(`${grace}s Finish Limit`);

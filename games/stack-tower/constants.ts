@@ -41,7 +41,7 @@ export const NEON_PALETTE = [
   "#10b981", // Emerald
   "#06b6d4", // Cyan
   "#3b82f6", // Electric Blue
-  "#8b5cf6", // Violet
-  "#ec4899", // Magenta
+  "#7dd3fc", // Sky
+  "#fbbf24", // Gold
   "#f59e0b", // Amber
 ] as const;

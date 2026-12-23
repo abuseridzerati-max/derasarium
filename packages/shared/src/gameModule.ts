@@ -27,7 +27,7 @@ export type PracticeOutcome =
   | { game: "brick-breaker"; cause: "time" | "no_lives"; wavesCleared: number }
   | { game: "neon-snake"; cause: NeonSnakeEndCause; orbsEaten: number }
   | { game: "prism-drop"; cause: "time" | "top_out"; linesCleared: number; piecesPlaced?: number; bestCombo?: number; quads?: number; perfectClears?: number; twists?: number; level?: number; dropPoints?: number }
-  | { game: "stack-tower"; blocksPlaced: number; maxStreak: number }
+  | { game: "stack-tower"; blocksPlaced: number; maxStreak: number; stats?:import("./authority").TowerSnapshot; replay?:import("./authority").TowerSnapshot[] }
   | BoardPracticeOutcome
   | { game: "penalty-clash"; won: boolean; cause: PenaltyClashEndReason | null; goals: number; opponentGoals: number; saves: number; history?: PenaltyClashKickRecord[] };
 

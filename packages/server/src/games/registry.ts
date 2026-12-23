@@ -73,6 +73,9 @@ interface StackTowerServerState {
   engine: StackTowerEngine;
   guard: ControlGuard;
   dropPending: boolean;
+  positions: Map<number,{level:number,x:number}>;
+  tap?:{seq:number,x:number};
+  ack?:number;
 }
 
 interface Blitz2048ServerState {
@@ -258,7 +261,7 @@ const prismDropServerPlugin: ServerGamePlugin<PrismDropServerState> = {
 const stackTowerServerPlugin: ServerGamePlugin<StackTowerServerState> = {
   gameId: "stack-tower",
   authorityVersion: STACK_TOWER_AUTHORITY_VERSION,
-  allowedControlKeys: [...BASE_CONTROL_KEYS, "drop"],
+  allowedControlKeys: [...BASE_CONTROL_KEYS, "drop","stackLevel"],
   defaultReferenceEntryMinor: 400,
 
   createState(seed: number): StackTowerServerState {
@@ -267,7 +270,7 @@ const stackTowerServerPlugin: ServerGamePlugin<StackTowerServerState> = {
     return {
       engine,
       guard: new ControlGuard(),
-      dropPending: false,
+      dropPending: false, positions:new Map(),
     };
   },
 
@@ -277,7 +280,12 @@ const stackTowerServerPlugin: ServerGamePlugin<StackTowerServerState> = {
       throw Error("INPUT_SHAPE");
     }
     state.guard.commit(controls.seq, now);
-    state.dropPending = state.dropPending || Boolean(controls.drop);
+    if(!controls.drop||state.dropPending)return;
+    const shown=state.positions.get(controls.snapshot);
+    if(!shown||shown.level!==state.engine.activeBlock.level||(controls.stackLevel!==undefined&&controls.stackLevel!==shown.level)||
+       now-(snapshotTimes.get(controls.snapshot)??-Infinity)>200)return;
+    state.tap={seq:controls.seq,x:shown.x};
+    state.dropPending=true;
   },
 
   tick(state, dtSec, now) {
@@ -286,6 +294,12 @@ const stackTowerServerPlugin: ServerGamePlugin<StackTowerServerState> = {
     }
     const input = { drop: state.dropPending };
     state.dropPending = false;
+    if(input.drop&&state.tap){
+      state.engine.activeBlock.x=state.tap.x;
+      state.ack=state.tap.seq;
+      state.tap=undefined;
+      return Boolean(state.engine.update(0,input));
+    }
     return Boolean(state.engine.update(dtSec, input));
   },
 
@@ -302,6 +316,11 @@ const stackTowerServerPlugin: ServerGamePlugin<StackTowerServerState> = {
   },
 
   serializeSnapshot(state, base): AuthoritySnapshot {
+    if(base.state==="ACTIVE"){
+      const {level,x}=state.engine.activeBlock;
+      state.positions.set(base.seq,{level,x});
+      if(state.positions.size>32)state.positions.delete(state.positions.keys().next().value!);
+    }
     const visibleTower = state.engine.tower.slice(-24).map((b) => ({
       level: b.level,
       x: Math.round(b.x * 10) / 10,
@@ -313,7 +332,7 @@ const stackTowerServerPlugin: ServerGamePlugin<StackTowerServerState> = {
       tickCount: state.engine.tickCount,
       score: state.engine.score,
       gameOver: state.engine.gameOver,
-      tower: visibleTower,
+      tower: visibleTower,stackAck:state.ack,
       activeBlock: {
         level: state.engine.activeBlock.level,
         x: Math.round(state.engine.activeBlock.x * 10) / 10,
@@ -344,7 +363,7 @@ const stackTowerServerPlugin: ServerGamePlugin<StackTowerServerState> = {
   },
 
   resetControls(state, resetSession = false) {
-    state.dropPending = false;
+    state.dropPending = false;state.tap=undefined;state.positions.clear();state.ack=undefined;
     if (resetSession) state.guard = new ControlGuard();
   },
 

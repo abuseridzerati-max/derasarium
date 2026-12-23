@@ -65,7 +65,7 @@ export const GAME_MANIFESTS: readonly GameManifest[] = [
   {
     id: "stack-tower",
     title: "Stack Tower",
-    tagline: "Precision neon block stacking with perfect-drop combos",
+    tagline: "Build a skyline on alternating axes and chain perfect drops",
     genre: "reflex-timing",
     certified: true,
     modes: ["practice", "casual", "tournament"],

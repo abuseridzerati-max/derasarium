@@ -1,3 +1,4 @@
+import {towerBook,towerBadges} from './towerProgress'
 import {penaltyProgress} from './penaltyProgress'
 import type { GameOverPayload } from '@derasarium/shared'
 import { GAME_MANIFESTS, type GameManifest, type MatchResolvedPayload } from '@derasarium/shared'
@@ -124,6 +125,7 @@ export function readProgress(identity: string, today = localDay()): PlayerProgre
       { id: 'daily', title: 'Five dailies', description: 'Complete five daily challenges.', value: challenges.size, target: 5 },
       { id: 'week', title: 'Perfect week', description: 'Play seven days in a row.', value: bestStreak, target: 7 },
       { id: 'regular', title: 'Regular', description: 'Play on 30 different days.', value: active.size, target: 30 },
+      ...towerBadges(towerBook(progressPrefix(identity))).map(([title,value,target],i)=>({id:'stack-'+i,title,description:'Stack Tower · Endless, Blitz or duel',value,target})),
       ...penaltyProgress(progressPrefix(identity)),
       { id:'light',title:'First light',description:'Clear a line in Prism Drop practice.',value:prismValue(identity,'lines'),target:1 },
       { id:'refraction',title:'Perfect refraction',description:'Empty the Prism Drop board in practice.',value:prismValue(identity,'perfect'),target:1 },

@@ -1,4 +1,4 @@
-import { PRISM_DUEL_VERSION, type AuthoritySnapshot } from '@derasarium/shared'
+import { STACK_DUEL_VERSION, PRISM_DUEL_VERSION, type AuthoritySnapshot } from '@derasarium/shared'
 import type { PrismDropInput } from '@derasarium/games/prism-drop/engine'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -80,6 +80,7 @@ export type RematchStartedInfo = Pick<
 
 export type UseMatchSocketResult = {
   prismFrame: AuthoritySnapshot | null
+  sendTower:(frame:AuthoritySnapshot,tick:number)=>number
   sendPrism: (input: PrismDropInput) => void
   connectionState: MatchmakingConnectionState
   match: MatchedPayload | null
@@ -470,14 +471,15 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     socket.on('inviteError', onInviteError)
 
     socket.on('prism:frame',frame => {
+      if(frame.sessionId!==currentMatchIdRef.current||socket!==socketRef.current)return
       const prev = prismLatest.current
       if(prev && prev.sessionId === frame.sessionId && prev.seq >= frame.seq)return
       prismLatest.current = frame
       setPrismFrame(frame)
       if (frame.state === 'READY' && frame.startAt === null) {
         socket.volatile.emit('prism:input',{
-          sessionId:frame.sessionId,instanceId:frame.sessionId,matchId:frame.sessionId,gameId:'prism-drop',
-          version:PRISM_DUEL_VERSION,nonce:'',epoch:frame.epoch,seq:++prismSeq.current,snapshot:frame.seq,
+          sessionId:frame.sessionId,instanceId:frame.sessionId,matchId:frame.sessionId,gameId:frame.stack?'stack-tower':'prism-drop',
+          version:frame.stack?STACK_DUEL_VERSION:PRISM_DUEL_VERSION,nonce:'',epoch:frame.epoch,seq:++prismSeq.current,snapshot:frame.seq,
         })
       }
     })
@@ -793,6 +795,13 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const sendTower=useCallback((frame:AuthoritySnapshot,tick:number)=>{
+    const socket=socketRef.current
+    if(!socket?.connected||!frame.stack||frame.sessionId!==currentMatchIdRef.current||frame.epoch!==prismLatest.current?.epoch)return 0
+    const seq=++prismSeq.current
+    socket.emit('prism:input',{sessionId:frame.sessionId,instanceId:frame.sessionId,matchId:frame.sessionId,gameId:'stack-tower',version:STACK_DUEL_VERSION,nonce:'',epoch:frame.epoch,seq,snapshot:frame.seq,drop:true,stackLevel:frame.stack.active.level,stackTick:tick})
+    return seq
+  },[])
   const sendPrism = useCallback((input: PrismDropInput) => {
     const socket=socketRef.current, frame=prismLatest.current
     if(!socket?.connected || frame?.state!=='ACTIVE') return
@@ -997,7 +1006,7 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     memoryHeistEnded,
     memoryHeistError,
     cancelCompetition,
-    prismFrame, sendPrism,
+    prismFrame, sendPrism,sendTower,
     submitScore,
     sendTurnMove,
     resignTurnMatch,

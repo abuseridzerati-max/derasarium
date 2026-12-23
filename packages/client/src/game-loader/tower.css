@@ -1,0 +1,338 @@
+.st-menu,
+.st-world {
+  position: absolute;
+  inset: 0;
+  color: #fff;
+  isolation: isolate;
+  background: #103352;
+  font-size: 15px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.st-world {
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+  container-type: size;
+}
+.st-world [hidden] {
+  display: none;
+}
+.st-menu {
+  z-index: 7;
+  overflow: auto;
+  display: flex;
+  padding: 16px;
+  background:
+    linear-gradient(120deg, #051a30fa, #05223bbe),
+    url('/covers/stack-tower.webp') center/cover;
+}
+.st-box {
+  margin: auto;
+  width: min(100%, 640px);
+  background: #071e33ed;
+  border: 1px solid #ffffff35;
+  border-radius: 22px;
+  box-shadow: 0 20px 60px #00112250;
+  padding: clamp(16px, 4vw, 32px);
+}
+.st-box h2 {
+  font-size: clamp(23px, 4vw, 36px);
+  margin: 6px 0;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+.st-box > span,
+.st-box small,
+.st-top span {
+  color: #ace8ff;
+  font-weight: 700;
+  font-size: 13px;
+}
+.st-box p,
+.st-analysis {
+  margin: 10px 0 16px;
+  color: #dbedff;
+}
+.st-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.st-box button,
+.st-world button {
+  cursor: pointer;
+  border: 1px solid #ffffff42;
+  background: #123b57;
+  color: white;
+  font: inherit;
+  font-weight: 700;
+  border-radius: 14px;
+  min-height: 44px;
+  min-width: 44px;
+}
+.st-box button {
+  padding: 14px;
+  text-align: left;
+  font-weight: 500;
+}
+.st-box button strong,
+.st-panel strong {
+  display: block;
+  font-size: 20px;
+  line-height: 1.3;
+  margin-bottom: 5px;
+}
+.st-grid small {
+  display: block;
+  margin-top: 8px;
+}
+.st-grid button:first-child,
+.st-world .st-drop,
+.st-panel .st-back {
+  background: #ffcf70;
+  color: #102335;
+  border-color: #ffe3a4;
+  font-weight: 800;
+}
+.st-grid button:first-child small {
+  color: #43300c;
+}
+.st-box button:hover,
+.st-world button:hover {
+  filter: brightness(1.14);
+}
+.st-box :focus-visible,
+.st-world :focus-visible {
+  outline: 3px solid #9ceeff;
+  outline-offset: 3px;
+}
+.st-box summary {
+  min-height: 40px;
+  cursor: pointer;
+  padding-top: 15px;
+  font-weight: 600;
+}
+.st-analysis input {
+  width: 100%;
+  accent-color: #ffcf70;
+}
+.st-track {
+  position: relative;
+  height: 36px;
+  overflow: hidden;
+  margin: 12px 0;
+  background: #041322;
+  border-radius: 8px;
+}
+.st-track i {
+  position: absolute;
+  height: 14px;
+  left: 50%;
+  top: 3px;
+  transform: translateX(-50%);
+  background: #ffce64;
+}
+.st-track i + i {
+  top: 18px;
+  background: #4ad6ee;
+}
+.st-art,
+.st-art canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.st-top,
+.st-base {
+  position: absolute;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  left: 3%;
+  right: 3%;
+  pointer-events: none;
+}
+.st-top {
+  top: max(8px, 2%);
+  justify-content: center;
+}
+.st-top > div,
+.st-rival,
+.st-hint,
+.st-grade:not(:empty) {
+  background: #051c32e8;
+  border: 1px solid #ffffff40;
+  border-radius: 14px;
+  padding: 8px 16px;
+  box-shadow: 0 5px 20px #071c3822;
+}
+.st-top > div {
+  min-width: min(160px, 32%);
+  display: grid;
+}
+.st-top strong {
+  font-size: clamp(18px, 4cqh, 32px);
+  line-height: 1.15;
+}
+.st-top button,
+.st-drop {
+  pointer-events: auto;
+}
+.st-top button {
+  font-size: 20px;
+  background: #051c32e8;
+}
+.st-base,
+.st-grade {
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 98%;
+  text-align: center;
+}
+.st-base {
+  bottom: max(10px, 3%);
+  align-items: center;
+  flex-direction: column;
+}
+.st-base .st-drop {
+  min-width: min(200px, 52cqw);
+  font-size: 19px;
+  box-shadow: 0 4px #ac6d24;
+  min-height: 48px;
+}
+.st-drop:active {
+  transform: translateY(2px);
+}
+.st-grade {
+  position: absolute;
+  top: 23%;
+  color: #ffdc86;
+  font-size: clamp(16px, 3.5cqh, 26px);
+  font-weight: 900;
+  text-transform: capitalize;
+  pointer-events: none;
+}
+.st-rival {
+  position: absolute;
+  right: 2%;
+  top: 22%;
+  max-width: 26%;
+  font-size: 13px;
+  text-align: center;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.st-rival canvas {
+  display: block;
+  margin: auto;
+  width: 64px;
+  max-width: 100%;
+}
+.st-panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  background: #01152aa8;
+  overflow: auto;
+  padding: 8px;
+  touch-action: pan-y;
+}
+.st-panel > div {
+  margin: auto;
+  width: min(320px, 100%);
+  background: #081e34;
+  padding: 20px;
+  border-radius: 20px;
+}
+.st-panel label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+}
+.st-panel input {
+  accent-color: #ffcf70;
+}
+.st-panel button {
+  width: 100%;
+  margin-top: 8px;
+}
+.st-comparison {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+@container (max-width:550px) or (max-height:480px) {
+  .st-top {
+    gap: 4px;
+  }
+  .st-top > div,
+  .st-hint,
+  .st-grade:not(:empty),
+  .st-rival {
+    padding: 5px 7px;
+    border-radius: 10px;
+  }
+  .st-top > div {
+    min-width: 0;
+    flex: 1;
+  }
+  .st-top span,
+  .st-rival,
+  .st-hint {
+    font-size: 12px;
+  }
+  .st-rival canvas {
+    width: 36px;
+  }
+  .st-rival {
+    top: 30%;
+    max-width: 23%;
+  }
+  .st-grade {
+    top: 18%;
+  }
+}
+@container (max-height:480px) {
+  .st-top > div {
+    flex: none;
+  }
+  .st-top > div span:last-child,
+  .st-rival canvas {
+    display: none;
+  }
+  .st-top {
+    justify-content: space-between;
+  }
+  .st-top > div:nth-child(2) {
+    margin-right: auto;
+  }
+  .st-base {
+    flex-direction: row;
+  }
+  .st-base .st-drop {
+    min-width: 110px;
+    min-height: 44px;
+  }
+  .st-grade {
+    top: 24%;
+  }
+}
+@media (max-width: 440px) {
+  .st-menu {
+    padding: 8px;
+  }
+  .st-box button {
+    padding: 10px;
+    font-size: 14px;
+  }
+  .st-box button strong {
+    font-size: 17px;
+  }
+  .st-grid {
+    gap: 6px;
+  }
+}

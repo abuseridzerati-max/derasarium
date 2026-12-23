@@ -1,3 +1,5 @@
+import type {StackTowerModule} from '@derasarium/games/stack-tower'
+import {TowerDuelReport} from './TowerReport'
 import {LiveReport} from './PenaltyReport'
 import { playPrismResult } from '@derasarium/games/prism-drop/audio'
 import type { PrismDropModule } from '@derasarium/games/prism-drop'
@@ -166,7 +168,7 @@ function LegacyMatchLoader({
     memoryHeistEnded,
     memoryHeistError,
     cancelCompetition,
-    prismFrame, sendPrism,
+    prismFrame, sendPrism,sendTower,
     submitScore,
     sendTurnMove,
     resignTurnMatch,
@@ -292,14 +294,19 @@ function LegacyMatchLoader({
   }, [queueEnded, onQueueEnded])
 
   useEffect(() => {
-    if(gameId !== 'prism-drop' || !prismFrame) return
+    if((gameId !== 'prism-drop'&&gameId!=='stack-tower') || !prismFrame) return
     if(phase.kind === 'countdown' && phase.match.matchId === prismFrame.sessionId) {
       const count = prismFrame.startAt === null ? 3 : Math.max(0, Math.ceil((prismFrame.startAt-prismFrame.serverTime)/1000))
       if(count !== phase.count) setPhase({...phase,count})
     }
     if(phase.kind === 'playing' && phase.match.matchId === prismFrame.sessionId) {
-      const mod = moduleRef.current as PrismDropModule | null
-      mod?.receiveDuel(prismFrame,prismFrame.state==='ACTIVE')
+      if(gameId==='stack-tower'){
+        const tower=moduleRef.current as StackTowerModule|null
+        tower?.receiveDuel(prismFrame)
+      }else{
+        const mod = moduleRef.current as PrismDropModule | null
+        mod?.receiveDuel(prismFrame,prismFrame.state==='ACTIVE')
+      }
     }
   }, [gameId,phase,prismFrame])
 
@@ -327,6 +334,14 @@ function LegacyMatchLoader({
       try {
         const mod = createModule()
         moduleRef.current = mod
+        if(gameId==='stack-tower'){
+          const tower=mod as StackTowerModule
+          tower.init(container,'match',null,matchInfo.seed)
+          tower.connectDuel(sendTower)
+          tower.start()
+          setPhase({kind:'playing',match:matchInfo})
+          return
+        }
         if (gameId === 'prism-drop') {
           const prism = mod as PrismDropModule
           prism.init(container,'match',null,matchInfo.seed)
@@ -356,12 +371,12 @@ function LegacyMatchLoader({
       return
     }
 
-    if (gameId === 'prism-drop') return
+    if (gameId === 'prism-drop'||gameId==='stack-tower') return
     const timeoutId = setTimeout(() => {
       setPhase((prev) => (prev.kind === 'countdown' ? { ...prev, count: prev.count - 1 } : prev))
     }, COUNTDOWN_STEP_MS)
     return () => clearTimeout(timeoutId)
-  }, [phase, match, createModule, submitScore, gameId, sendPrism])
+  }, [phase, match, createModule, submitScore, gameId, sendPrism,sendTower])
 
   const { refreshUser } = useAuth()
 
@@ -372,7 +387,8 @@ function LegacyMatchLoader({
   }, [gameId, resolution])
   const progressReceipt = useProgressReceipt(gameId,
     matchMode.kind !== 'competition' && resolution && completedMatch(resolution) ? resolution.matchId : undefined, gameId === 'prism-drop' && resolution?.outcome === 'win',
-    penaltyEnded&&penaltyState&&penaltyEnded.matchId===resolution?.matchId&&penaltyState.matchId===resolution.matchId?{history:penaltyEnded.history,seat:penaltyState.yourSeat,won:resolution.outcome==='win',full:penaltyState.regulationKicks===5&&!['forfeit','disconnect'].includes(penaltyEnded.reason),id:resolution.matchId}:undefined)
+    penaltyEnded&&penaltyState&&penaltyEnded.matchId===resolution?.matchId&&penaltyState.matchId===resolution.matchId?{history:penaltyEnded.history,seat:penaltyState.yourSeat,won:resolution.outcome==='win',full:penaltyState.regulationKicks===5&&!['forfeit','disconnect'].includes(penaltyEnded.reason),id:resolution.matchId}:undefined,
+    resolution&&gameId==='stack-tower'&&prismFrame?.sessionId===resolution.matchId&&prismFrame.stack?{id:resolution.matchId,mode:'Duel',stats:prismFrame.stack,won:resolution.outcome==='win'}:undefined)
 
   // Can arrive from any non-terminal phase — see the Phase type's comment.
   useEffect(() => {
@@ -447,6 +463,9 @@ function LegacyMatchLoader({
   // Direct lookup already established an active match. Reconnect packets
   // omit the stake, including while the socket is restoring the board.
   const restoringMatch = matchMode.kind === 'match' && phase.kind === 'queued'
+  useEffect(()=>{
+    if(gameId==='stack-tower'&&phase.kind==='countdown')void import('@derasarium/games/stack-tower').then(m=>m.preloadTower()).catch(()=>{})
+  },[gameId,phase.kind])
   const activeMatch = phase.kind === 'playing' || phase.kind === 'countdown' || phase.kind === 'awaiting-opponent'
     ? phase.match : null
   const matchConnection = activeMatch ? connectionState : null
@@ -1057,7 +1076,7 @@ function LegacyMatchLoader({
               {!recoveringConnection && (
                 <>
                   {matchMode.kind !== 'competition' && (
-                    <p style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>{gameId==='prism-drop' ? prismFrame?.startAt ? 'Same sequence · Two minutes' : 'Waiting for both players' : 'Match starting in'}</p>
+                    <p style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>{gameId==='stack-tower' ? prismFrame?.startAt ? 'Same sequence · Drop within 20s' : 'Waiting for both players' : gameId==='prism-drop' ? prismFrame?.startAt ? 'Same sequence · Two minutes' : 'Waiting for both players' : 'Match starting in'}</p>
                   )}
                   <div style={{ fontSize: 'var(--font-size-4xl)', fontWeight: 'var(--font-weight-bold)' }}>
                     {phase.count > 0 ? phase.count : 'GO!'}
@@ -1083,7 +1102,9 @@ function LegacyMatchLoader({
           <ResolvedPanel
             resolution={phase.resolution}
             progressReceipt={progressReceipt}
-            football={penaltyEnded&&penaltyState&&penaltyEnded.matchId===phase.resolution.matchId?<LiveReport ended={penaltyEnded} seat={penaltyState.yourSeat}/>:null}
+            gameReport={gameId==='stack-tower'&&phase.resolution.outcome!=='void'&&
+              phase.resolution.you.status==='completed'&&phase.resolution.opponent.status==='completed'&&
+              prismFrame?.sessionId===phase.resolution.matchId&&prismFrame.gameOver&&prismFrame.stackRival?.finished?<TowerDuelReport frame={prismFrame}/>:penaltyEnded&&penaltyState&&penaltyEnded.matchId===phase.resolution.matchId?<LiveReport ended={penaltyEnded} seat={penaltyState.yourSeat}/>:null}
             rematchState={rematchState}
             matchMode={matchMode}
             gameId={gameId}
@@ -1220,7 +1241,7 @@ function Overlay({ children }: { children: ReactNode }) {
 }
 
 function ResolvedPanel({
-  progressReceipt,football,
+  progressReceipt,gameReport,
   resolution,
   rematchState,
   matchMode,
@@ -1238,7 +1259,7 @@ function ResolvedPanel({
   onPlayPractice,
   onLeave,
 }: {
-  football:ReactNode
+  gameReport:ReactNode
   progressReceipt: ReactNode
   resolution: MatchResolvedPayload
   rematchState: RematchState
@@ -1558,7 +1579,7 @@ function ResolvedPanel({
               })()}
             </div>
           </div>
-        ) : football ? football : (
+        ) : gameReport ? gameReport : (
           <div
             style={{
               display: 'grid',

@@ -218,6 +218,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
     if (canvas.current) prismCanvasObserver?.observe(canvas.current)
     window.addEventListener('resize', syncCanvasBacking)
     const storageKey=`authority:${templateId}`
+    let towerFrame:AuthoritySnapshot|null=null
     let instanceId:string|null=sessionStorage.getItem(storageKey), seq=0, snapshot:AuthoritySnapshot|null=null, complete=false, pendingRecovery=false
     activeInstanceIdRef.current=instanceId
     exitedRef.current=false
@@ -420,7 +421,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       void readInstance()
       if(p.code==='CONTROLLER_REPLACED') {socket.disconnect();setActive(false)}
     })
-    socket.on('authority:session',p=>{if(complete||exitedRef.current)return;binding.current=p;pendingRecovery=false;setHasSession(true);setEnteredPlay(true);waitingInstance.current=null;setCanCancel(false);instanceId=p.instanceId;activeInstanceIdRef.current=p.instanceId;sessionStorage.setItem(storageKey,p.instanceId);seq=0;snapshot=null;neutral();presentation=new AuthorityPresentation();socket.emit('authority:ready',p);void readInstance()})
+    socket.on('authority:session',p=>{if(complete||exitedRef.current)return;binding.current=p;pendingRecovery=false;setHasSession(true);setEnteredPlay(true);waitingInstance.current=null;setCanCancel(false);instanceId=p.instanceId;activeInstanceIdRef.current=p.instanceId;sessionStorage.setItem(storageKey,p.instanceId);seq=0;snapshot=null;towerFrame=null;neutral();presentation=new AuthorityPresentation();socket.emit('authority:ready',p);void readInstance()})
     socket.on('authority:snapshot',p=>{
       if(complete)return
       const received=performance.now()
@@ -560,13 +561,15 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
         })
         movePulses.current={moveUp:false,moveDown:false,moveLeft:false,moveRight:false}
       }else if(gameId==='stack-tower'){
-        socket.volatile.emit('authority:controls',{
-          ...binding.current,
-          seq:++seq,
-          snapshot:snapshot.seq,
-          drop:dropPulse.current,
-        })
+        const drop=dropPulse.current
         dropPulse.current=false
+        if(drop&&(!towerFrame?.activeBlock||towerFrame.activeBlock.level!==snapshot.activeBlock?.level))return
+        const channel=drop?socket:socket.volatile
+        channel.emit('authority:controls',{
+          ...binding.current,seq:++seq,
+          snapshot:drop?towerFrame!.seq:snapshot.seq,
+          ...(drop?{stackLevel:towerFrame!.activeBlock!.level}:{}),drop,
+        })
       }else if(prismRenderer){
         const now = performance.now()
         if (now - lastPrismSend < 18) return
@@ -641,7 +644,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
     const keydown=(e:KeyboardEvent)=>key(e,true),keyup=(e:KeyboardEvent)=>key(e,false)
     window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);window.addEventListener('blur',neutral);document.addEventListener('visibilitychange',visibility)
     const draw=()=>{
-      const state=presentation.visual(performance.now()),ctx=canvas.current?.getContext('2d')
+      const state=gameId==='stack-tower'?snapshot:presentation.visual(performance.now()),ctx=canvas.current?.getContext('2d')
       if(state&&ctx){
         if(gameId==='checkers'&&renderer instanceof CheckersEngine){
           renderer.hydrateFromSnapshot(state)
@@ -694,6 +697,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
             ticksRemaining:state.ticksRemaining??0,
           })
         }else if(gameId==='stack-tower'){
+          towerFrame=state
           Object.assign(renderer,{
             tickCount:state.tickCount,
             score:state.score,
@@ -1151,7 +1155,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
         engine.selectedSquare = targets.length > 0 ? sq : null
         engine.legalTargets = targets
       } : gameId==='stack-tower' ? e => {
-        if (!active || (e.pointerType === 'mouse' && e.button !== 0)) return
+        if (!e.isPrimary||!active || (e.pointerType === 'mouse' && e.button !== 0)) return
         e.preventDefault()
         dropPulse.current = true
         triggerSend.current?.()
@@ -1249,7 +1253,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
           disabled={!active}
           style={{minWidth:160,minHeight:52,touchAction:'none',fontWeight:'bold',letterSpacing:'0.08em'}}
           onClick={e=>{if(e.detail===0){dropPulse.current=true;triggerSend.current?.()}}}
-          onPointerDown={e=>{e.preventDefault();try{e.currentTarget.setPointerCapture(e.pointerId)}catch{/* ignore */};dropPulse.current=true;triggerSend.current?.()}}
+          onPointerDown={e=>{if(!e.isPrimary||e.button!==0)return;e.preventDefault();try{e.currentTarget.setPointerCapture(e.pointerId)}catch{/* ignore */};dropPulse.current=true;triggerSend.current?.()}}
         >{t('competition.controls.drop')}</button>
       ) : null}
     </div>}
