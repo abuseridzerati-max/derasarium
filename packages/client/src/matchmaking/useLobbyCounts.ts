@@ -8,7 +8,7 @@ import {
   type ServerToClientEvents,
 } from '@derasarium/shared'
 import { io, type Socket } from 'socket.io-client'
-import { API_URL, apiFetch } from '../lib/api'
+import { API_URL } from '../lib/api'
 
 export interface LobbyCountsStoreState {
   counts: Record<string, number>
@@ -58,7 +58,6 @@ let state: LobbyCountsStoreState = {
 
 const listeners = new Set<(next: LobbyCountsStoreState) => void>()
 let sharedSocket: Socket<ServerToClientEvents, ClientToServerEvents> | null = null
-let bootstrapController: AbortController | null = null
 
 function publish(next: LobbyCountsStoreState) {
   state = next
@@ -105,34 +104,27 @@ function applyQueueUpdatePayload(payload: QueueStateUpdatePayload) {
   })
 }
 
+function clearLobbySnapshot() {
+  publish({ counts: createZeroCounts(), entries: [], totalWaiting: 0, updatedAt: 0, loaded: false })
+}
+
 function startSharedConnection() {
   if (!sharedSocket) {
     const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(API_URL, {
       withCredentials: true,
     })
+    // The server emits a fresh snapshot on every connection, including reconnects.
+    socket.on('disconnect', clearLobbySnapshot)
     socket.on('lobby:counts', applyCountsPayload)
     socket.on('queueStateUpdate', applyQueueUpdatePayload)
     sharedSocket = socket
   }
-
-  // Single lightweight REST bootstrap on mount (zero polling intervals).
-  bootstrapController?.abort()
-  const controller = new AbortController()
-  bootstrapController = controller
-  void apiFetch<LobbyCountsPayload>('/api/matches/lobby-counts', { signal: controller.signal })
-    .then((snapshot) => {
-      if (controller.signal.aborted) return
-      applyCountsPayload(snapshot)
-    })
-    .catch(() => {
-      // Non-blocking fallback; Socket.IO push delivers live updates as soon as connected.
-    })
 }
 
 function stopSharedConnection() {
-  bootstrapController?.abort()
-  bootstrapController = null
   if (sharedSocket) {
+    sharedSocket.off('disconnect', clearLobbySnapshot)
+    clearLobbySnapshot()
     sharedSocket.off('lobby:counts', applyCountsPayload)
     sharedSocket.off('queueStateUpdate', applyQueueUpdatePayload)
     sharedSocket.disconnect()

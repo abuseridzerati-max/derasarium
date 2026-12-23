@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { getGameManifest, type GameGenre, type PlayerGameRatingSummary } from '@derasarium/shared'
 import { engineLabel } from '../lib/format'
+import { formatGameDuration, getLibraryCategoryLabel } from '../lib/library'
 import GameArtwork from './GameArtwork'
-import { PlayIcon } from './icons'
+import { ChevronRightIcon, PlayIcon } from './icons'
 import { RatingBadge } from './RatingBadge'
 
 type GameCardProps = {
@@ -16,6 +17,10 @@ type GameCardProps = {
   playerRating?: PlayerGameRatingSummary
   waitingCount?: number
   onOpenCompetitions?: () => void
+  onPractice?: () => void
+  practiceDisabled?: boolean
+  favorite?: boolean
+  onToggleFavorite?: () => void
   loading?: boolean
 }
 
@@ -29,44 +34,57 @@ export default function GameCard({
   playerRating,
   waitingCount = 0,
   onOpenCompetitions,
+  onPractice,
+  practiceDisabled,
+  favorite = false,
+  onToggleFavorite,
   loading,
 }: GameCardProps) {
   const { t } = useTranslation()
   const manifest = getGameManifest(gameId)
   const isCertified = certified ?? manifest?.certified ?? false
+  const category = (manifest && getLibraryCategoryLabel(manifest)) ?? engineLabel(engine)
   const seconds = manifest?.matchConfig.defaultDurationSec
-  const duration = seconds && (seconds % 60 ? `${seconds} s` : `${seconds / 60} min`)
   const competitionsHref = `/games/${encodeURIComponent(gameId)}/competitions`
+  const hasRating = playerRating && playerRating.gamesPlayed > 0
+  const hasBest = typeof personalBest === 'number' && personalBest > 0
+  const favoriteAction = favorite ? 'Remove from favorites' : 'Add to favorites'
 
   return (
-    <a
-      href={competitionsHref}
-      className={`ac-game-card ac-game-card--link${isCertified ? ' ac-game-card--certified' : ''}`}
-      aria-label={`${title} — ${t('competition.title')}`}
-      aria-busy={loading || undefined}
-      onClick={(e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
-        e.preventDefault()
-        onOpenCompetitions?.()
-      }}
-    >
-      <div className="ac-game-card__media">
-        <GameArtwork gameId={gameId} thumbnailKey={thumbnailKey ?? manifest?.thumbnail} />
-        {waitingCount > 0 && (
-          <span className="ac-waiting-pill ac-game-card__live-badge">
-            <span className="ac-live-dot ac-live-dot--pulse" aria-hidden="true" />
-            <span>{t('lobby.liveShort', { count: waitingCount, defaultValue: `${waitingCount} live` })}</span>
-          </span>
-        )}
-      </div>
+    <article className="arcade-library-tile">
+      <a
+        href={competitionsHref}
+        className={`ac-game-card ac-game-card--link${isCertified ? ' ac-game-card--certified' : ''}`}
+        aria-label={`${title} game hub`}
+        aria-busy={loading || undefined}
+        onClick={(event) => {
+          if (!onOpenCompetitions || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+          event.preventDefault()
+          onOpenCompetitions()
+        }}
+      >
+        <div className="ac-game-card__media">
+          <GameArtwork gameId={gameId} thumbnailKey={thumbnailKey ?? manifest?.thumbnail} />
+          {waitingCount > 0 && (
+            <span className="ac-waiting-pill ac-game-card__live-badge">
+              <span className="ac-live-dot ac-live-dot--pulse" aria-hidden="true" />
+              <span>{waitingCount} waiting</span>
+            </span>
+          )}
+        </div>
 
-      <div className="ac-game-card__body">
-        <div style={{ minWidth: 0 }}>
-          <div className="ac-game-card__title-row">
-            <h3 className="ac-game-card__title" title={title}>{title}</h3>
-            {((playerRating && playerRating.gamesPlayed > 0) || (typeof personalBest === 'number' && personalBest > 0)) && (
+        <div className={`ac-game-card__body${onPractice ? ' arcade-library-tile__body--solo' : ''}`}>
+          <div>
+            <h3 className="ac-game-card__title">{title} <ChevronRightIcon size={13} /></h3>
+            <p className="arcade-caption">
+              <span>{category}</span>
+              {seconds !== undefined && seconds > 0 && (
+                <time dateTime={`PT${seconds}S`}>{formatGameDuration(seconds)}</time>
+              )}
+            </p>
+            {(hasRating || hasBest) && (
               <div className="ac-game-card__meta-badges">
-                {playerRating && playerRating.gamesPlayed > 0 && (
+                {hasRating && (
                   <RatingBadge
                     rating={playerRating.rating}
                     tier={playerRating.tier}
@@ -74,7 +92,7 @@ export default function GameCard({
                     compact
                   />
                 )}
-                {typeof personalBest === 'number' && personalBest > 0 && (
+                {hasBest && (
                   <span className="ac-pb-badge" title={t('leaderboards.personalBest', { defaultValue: 'Personal Best' })}>
                     {t('leaderboards.pbShort', { defaultValue: 'PB' })} {personalBest.toLocaleString()}
                   </span>
@@ -82,13 +100,37 @@ export default function GameCard({
               </div>
             )}
           </div>
-          <p className="arcade-caption">
-            <span>{t(`home.filters.${engine}`, { defaultValue: engineLabel(engine) })}</span>
-            {duration && <span>{duration}</span>}
-          </p>
         </div>
-        <span className="arcade-play" aria-hidden="true"><PlayIcon size={14} /></span>
-      </div>
-    </a>
+      </a>
+
+      {onToggleFavorite && (
+        <button
+          type="button"
+          className="arcade-library-tile__favorite"
+          aria-label={`Favorite ${title}`}
+          aria-pressed={favorite}
+          title={favoriteAction}
+          onClick={onToggleFavorite}
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill={favorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden="true">
+            <path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9L12 2.8Z" />
+          </svg>
+        </button>
+      )}
+
+      {onPractice && (
+        <button
+          type="button"
+          className="arcade-library-tile__solo"
+          aria-label={`Play ${title} solo`}
+          title="Play solo"
+          disabled={loading || practiceDisabled}
+          onClick={onPractice}
+        >
+          <PlayIcon size={13} />
+          <span>Solo</span>
+        </button>
+      )}
+    </article>
   )
 }

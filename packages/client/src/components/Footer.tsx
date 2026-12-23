@@ -3,6 +3,7 @@ import { POLICY_NAV_ITEMS } from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
 import { canViewSandboxGelUi } from '../lib/sandboxVisibility'
 import BrandLockup from './BrandLockup'
+import '../styles/activity.css'
 
 type FooterProps = { onNavigate: (path: string) => void }
 
@@ -16,8 +17,7 @@ export default function Footer({ onNavigate }: FooterProps) {
   const showSandboxDisclaimer = (commercialMoneyEnabled || isStaffRole) && canViewSandboxGelUi(user)
   const currentPath = globalThis.location?.pathname.replace(/\/+$/, '') || '/'
   const columns = [
-    { id: 'DERASARIUM', heading: t('policies.footer.productHeading', 'Derasarium'), items: POLICY_NAV_ITEMS.filter((item) => item.category === 'DERASARIUM') },
-    { id: 'HELP', heading: t('policies.footer.helpHeading', 'Help'), items: POLICY_NAV_ITEMS.filter((item) => item.category === 'HELP') },
+    { id: 'EXPLORE', heading: t('policies.footer.exploreHeading', 'Explore and support'), items: POLICY_NAV_ITEMS.filter((item) => item.category !== 'LEGAL') },
     { id: 'LEGAL', heading: t('policies.footer.legalHeading', 'Legal'), items: POLICY_NAV_ITEMS.filter((item) => item.category === 'LEGAL') },
   ]
 
@@ -30,7 +30,7 @@ export default function Footer({ onNavigate }: FooterProps) {
   }
 
   return (
-    <footer className="site-footer">
+    <footer className="site-footer site-footer--compact">
       <div className="site-footer__columns">
         <div className="site-footer__brand">
           <a className="site-footer__logo" href="/" aria-label="Derasarium Home" onClick={(e) => handleLinkClick(e, '/')}>
@@ -39,11 +39,7 @@ export default function Footer({ onNavigate }: FooterProps) {
           <p>{t('footer.tagline')}</p>
         </div>
         {columns.map((column) => (
-          <nav
-            key={column.id}
-            className={column.id === 'LEGAL' ? 'site-footer__legal' : undefined}
-            aria-label={column.heading}
-          >
+          <nav key={column.id} aria-label={column.heading}>
             <h2>{column.heading}</h2>
             <ul>
               {column.items.map((item) => (
@@ -67,7 +63,6 @@ export default function Footer({ onNavigate }: FooterProps) {
             ? 'TEST / SANDBOX ENVIRONMENT — NO REAL MONEY. GEL-denominated values shown here are simulated and have zero real-world value. They cannot be deposited, withdrawn or redeemed. No real payment rails or real-money prizes are active.'
             : t('footer.coinsNotice')}
         </p>
-        <a href="/legal" onClick={(e) => handleLinkClick(e, '/legal')}>{t('policies.nav.legalIndex', 'Legal and Policy Index')}</a>
       </div>
     </footer>
   )

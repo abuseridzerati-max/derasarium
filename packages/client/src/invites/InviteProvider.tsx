@@ -9,6 +9,7 @@ import { getGameTitle, type ClientToServerEvents, type InviteReceivedPayload, ty
 import { io, type Socket } from 'socket.io-client'
 import { useAuth } from '../auth/AuthContext'
 import { API_URL } from '../lib/api'
+import { UsersIcon } from '../components/icons'
 import {
   dispatchSupportSocketUpdate,
   dispatchSupportTyping,
@@ -80,38 +81,33 @@ export function InviteProvider({ children, onAcceptInvite, enabled = true }: Inv
     onAcceptInvite(invite)
   }, [incoming, onAcceptInvite])
 
+  const onHome = globalThis.location?.pathname === '/'
+
   return (
     <>
-      {children}
-      {incoming && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: 'var(--space-6)',
-            right: 'var(--space-6)',
-            zIndex: 60,
-            maxWidth: 360,
-          }}
-        >
-          <div className="ac-panel" style={{ padding: 'var(--space-4)' }}>
-            <h3 style={{ margin: '0 0 var(--space-2)', fontSize: 'var(--font-size-lg)' }}>
-              Match invite
-            </h3>
-            <p className="ac-text-muted" style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>
-              <strong style={{ color: 'var(--color-text)' }}>{incoming.fromUsername}</strong> invited you to
-              play <strong style={{ color: 'var(--color-text)' }}>{getGameTitle(incoming.gameId)}</strong>.
-            </p>
-            <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-              <button type="button" className="ac-btn ac-btn--primary" onClick={acceptIncoming} style={{ flex: 1 }}>
-                Accept
-              </button>
-              <button type="button" className="ac-btn ac-btn--ghost" onClick={declineIncoming} style={{ flex: 1 }}>
-                Decline
-              </button>
-            </div>
-          </div>
+      <div className={`ac-invite-notice${onHome ? ' ac-invite-notice--home' : ''}`} data-pending={Boolean(incoming)}>
+        <div role="status" aria-atomic="true">
+          {incoming && (
+            <>
+              <p className="ac-invite-notice__title"><UsersIcon size={20} /> Friend challenge</p>
+              <p className="ac-invite-notice__message">
+                <strong>{incoming.fromUsername}</strong> invited you to play <strong>{getGameTitle(incoming.gameId)}</strong>.
+              </p>
+            </>
+          )}
         </div>
-      )}
+        {incoming && (
+          <div className="ac-invite-notice__actions">
+            <button type="button" className="ac-btn ac-btn--primary" onClick={acceptIncoming}>
+              Accept challenge
+            </button>
+            <button type="button" className="ac-btn ac-btn--ghost" onClick={declineIncoming}>
+              Decline
+            </button>
+          </div>
+        )}
+      </div>
+      {children}
     </>
   )
 }

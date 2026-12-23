@@ -1,6 +1,10 @@
 // Read-only brand invariant check: enforces complete Derasarium (derasarium.com)
 // brand identity across tracked files, workspace packages, icons/PNGs, SEO/CSP,
 // and server defaults while keeping historical migrations 0000-0023 untouched.
+import { GAME_MANIFESTS } from "@derasarium/shared";
+import { formatGameDuration, LIBRARY_CATEGORIES, selectLibraryGames } from "../packages/client/src/lib/library";
+import { parseShelf, shelfKey, subscribeShelf, updateShelf } from "../packages/client/src/lib/arcadeShelf";
+import { featuredBracket, type HomeCatalog } from "../packages/client/src/lib/featuredBracket";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -340,6 +344,58 @@ check(
     serverIndexSrc.includes("Derasarium API Server") &&
     !LEGACY_BRAND_RE.test(serverIndexSrc),
 );
+
+// The arcade should expose each registered game once, including with saved browser data.
+const gameIds = GAME_MANIFESTS.map(game => game.id);
+const grouped = LIBRARY_CATEGORIES.flatMap(({ id }) => selectLibraryGames(GAME_MANIFESTS, { category: id }));
+check("Every game has one library category", grouped.length === gameIds.length && new Set(grouped.map(g => g.id)).size === gameIds.length);
+check("Football search finds Penalty Clash", selectLibraryGames(GAME_MANIFESTS, { query: "FOOTBALL" })[0]?.id === "penalty-clash");
+check("Spelled-out Connect Four search", selectLibraryGames(GAME_MANIFESTS, { query: "connect-four" })[0]?.id === "connect-4");
+check("Category and search combine", !selectLibraryGames(GAME_MANIFESTS, { category: "board", query: "football" }).length);
+check("Precise short and mixed durations", formatGameDuration(45) === "45 sec" && formatGameDuration(90) === "1 min 30 sec");
+check("Separate guest and player storage", new Set([shelfKey(), shelfKey("guest"), shelfKey("other")]).size === 3);
+check("Corrupt preferences recover", !parseShelf("{").favorites.length && !parseShelf("null").recent.length);
+const saved = parseShelf(JSON.stringify({ favorites: [gameIds[0], gameIds[0], "unknown", 42], recent: [...gameIds].reverse() }));
+check("Unique registered favorites", saved.favorites.length === 1 && selectLibraryGames(GAME_MANIFESTS, { ...saved, category: "favorites" })[0]?.id === gameIds[0]);
+check("Six most recent games in play order", saved.recent.length === 6 && selectLibraryGames(GAME_MANIFESTS, { ...saved, category: "recent" }).every((g, i) => g.id === saved.recent[i]));
+// Reproduce the child effect subscribing before the pending play is saved.
+// Use isolated storage so this read-only check never touches a real profile.
+const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+try {
+  const storage = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+  } });
+  const player = shelfKey("delayed-session");
+  const renders: string[][] = [];
+  const stop = subscribeShelf(player, data => renders.push(data.recent));
+  updateShelf(player, "played", gameIds[1]);
+  check("Pending solo play updates Replay and Recent without remount", renders[0]?.length === 0 && renders[1]?.[0] === gameIds[1]);
+  updateShelf(shelfKey(), "played", gameIds[0]);
+  check("Guest writes do not refresh the player shelf", renders.length === 2);
+  stop();
+  updateShelf(player, "played", gameIds[2]);
+  check("Unmounted home stops receiving updates", renders.length === 2);
+  const remounted: string[][] = [];
+  const unsubscribe = subscribeShelf(player, data => remounted.push(data.recent));
+  check("A write before subscription also appears newest first", remounted[0]?.join() === [gameIds[2], gameIds[1]].join());
+  unsubscribe();
+} finally {
+  if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
+  else Reflect.deleteProperty(globalThis, "localStorage");
+}
+
+const catalog: HomeCatalog = {
+  playerMode: "coins", joiningAvailable: true,
+  templates: [{ id: "bracket", currency: "COINS", gameId: gameIds[0], enabled: true }],
+  rooms: [{ templateId: "bracket", currency: "COINS", currentParticipants: 2, participantCapacity: 4, status: "PENDING_ENTRANTS", viewerJoined: false }],
+};
+check("Feature a real open Coins bracket", featuredBracket(catalog)?.game.id === gameIds[0]);
+check("Hide unavailable competition modes", !featuredBracket({ ...catalog, joiningAvailable: false }) && !featuredBracket({ ...catalog, playerMode: "sandbox" }));
+check("Hide empty, full and overfilled brackets", [0, 4, 5].every(currentParticipants => !featuredBracket({ ...catalog, rooms: [{ ...catalog.rooms[0], currentParticipants }] })));
+check("Hide joined brackets", !featuredBracket({ ...catalog, rooms: [{ ...catalog.rooms[0], viewerJoined: true }] }));
+check("Hide missing and disabled templates", !featuredBracket({ ...catalog, templates: [] }) && !featuredBracket({ ...catalog, templates: [{ ...catalog.templates[0], enabled: false }] }));
 
 console.log(`\nBrand invariant check: ${passed} PASS, ${failed} FAIL`);
 if (failed > 0) {

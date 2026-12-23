@@ -1,16 +1,21 @@
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getAvailableGenres } from '@derasarium/shared'
 import { CLIENT_GAME_PLUGIN_LIST } from '../games/registry'
-import { engineLabel } from '../lib/format'
+import { getLibraryTitle, LIBRARY_CATEGORIES, selectLibraryGames } from '../lib/library'
 import { usePersonalBests } from '../lib/usePersonalBests'
 import { usePlayerRatings } from '../lib/usePlayerRatings'
 import { useLobbyCounts } from '../matchmaking/useLobbyCounts'
 import GameCard from './GameCard'
-import { CloseIcon, GamepadIcon, SearchIcon } from './icons'
+import { CloseIcon, SearchIcon } from './icons'
+import '../styles/library.css'
 
 type TrendingArenaProps = {
   onOpenCompetitions: (id: string, title: string) => void
   loadingGameId: string | null
+  favorites: string[]
+  recent: string[]
+  onToggleFavorite?: (id: string) => void
+  onPractice: (id: string, title: string) => void
   selectedCategory?: string
   onSelectCategory?: (category: string) => void
   searchQuery?: string
@@ -18,9 +23,20 @@ type TrendingArenaProps = {
   onClearSearch?: () => void
 }
 
+const manifests = CLIENT_GAME_PLUGIN_LIST.map(({ manifest }) => manifest)
+const categories = [{ id: 'all', label: 'All' }, ...LIBRARY_CATEGORIES]
+const libraryViews = [
+  { id: 'favorites', label: 'Favorites' },
+  { id: 'recent', label: 'Recent' },
+]
+
 export default function TrendingArena({
   onOpenCompetitions,
   loadingGameId,
+  favorites,
+  recent,
+  onToggleFavorite,
+  onPractice,
   selectedCategory = 'all',
   onSelectCategory,
   searchQuery = '',
@@ -31,78 +47,91 @@ export default function TrendingArena({
   const { bests } = usePersonalBests()
   const { ratings } = usePlayerRatings()
   const { counts } = useLobbyCounts()
+  const searchInput = useRef<HTMLInputElement>(null)
+  const allGamesButton = useRef<HTMLButtonElement>(null)
 
-  const trimmedQuery = searchQuery.trim().toLowerCase()
+  const category = selectedCategory.toLowerCase() || 'all'
+  const query = searchQuery.trim()
+  const games = selectLibraryGames(manifests, { category, query, favorites, recent })
+  const emptyView = category === 'favorites'
+    ? { title: 'No favorites yet', hint: 'Select the star on a game to save it here.' }
+    : { title: 'Nothing played yet', hint: 'Start a game and it will appear here.' }
+  const personalView = libraryViews.some(({ id }) => id === category)
 
-  const genreFilters = [
-    { label: 'All', genre: 'all' as const },
-    ...getAvailableGenres().map((genre) => ({ label: engineLabel(genre), genre })),
-  ]
+  function clearSearch() {
+    if (onClearSearch) onClearSearch()
+    else onSearchChange?.('')
+    searchInput.current?.focus()
+  }
 
-  const filteredPlugins = CLIENT_GAME_PLUGIN_LIST.filter(({ manifest }) => {
-    const categoryMatches =
-      !selectedCategory ||
-      selectedCategory.toLowerCase() === 'all' ||
-      manifest.genre.toLowerCase() === selectedCategory.toLowerCase()
-    if (!categoryMatches) return false
-
-    if (trimmedQuery) {
-      const titleMatches = manifest.title.toLowerCase().includes(trimmedQuery)
-      const genreMatches = t(`home.filters.${manifest.genre}`).toLowerCase().includes(trimmedQuery)
-      const taglineMatches = manifest.tagline.toLowerCase().includes(trimmedQuery)
-      return Boolean(titleMatches || genreMatches || taglineMatches)
+  function resetFilters() {
+    if (query) clearSearch()
+    if (category !== 'all') {
+      onSelectCategory?.('all')
+      allGamesButton.current?.focus()
     }
-
-    return true
-  })
-
-  const certifiedPlugins = filteredPlugins.filter(({ manifest }) => manifest.certified)
-  const casualPlugins = filteredPlugins.filter(({ manifest }) => !manifest.certified)
+  }
 
   return (
-    <section id="arena-games" style={{ margin: '0 0 var(--space-8)' }}>
-      <h2 className="arcade-library-title">{t('home.library')}</h2>
+    <section id="arena-games" className="arcade-library" aria-labelledby="arcade-library-title">
+      <div className="arcade-library__heading">
+        <h2 id="arcade-library-title" className="arcade-library-title">Game library</h2>
+        {onSelectCategory && (
+          <div className="arcade-library__views" role="group" aria-label="Your games">
+            {libraryViews.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                className="arcade-library__view"
+                aria-pressed={category === id}
+                onClick={() => onSelectCategory(category === id ? 'all' : id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       {(onSelectCategory || onSearchChange) && (
-        <div className="ac-arena-toolbar" role="region" aria-label="Filter and search games">
+        <div className="arcade-library__toolbar">
           {onSelectCategory && (
-            <div className="ac-arena-toolbar__filters" role="group" aria-label="Game genres">
-              {genreFilters.map((f) => {
-                const isActive = selectedCategory.toLowerCase() === f.genre.toLowerCase()
-                return (
-                  <button
-                    key={f.genre}
-                    type="button"
-                    aria-pressed={isActive}
-                    className={`ac-pill${isActive ? ' ac-pill--active' : ''}`}
-                    onClick={() => onSelectCategory(f.genre)}
-                  >
-                    {t(`home.filters.${f.genre}`, { defaultValue: f.label })}
-                  </button>
-                )
-              })}
+            <div className="arcade-library__categories" role="group" aria-label="Game categories">
+              {categories.map(({ id, label }) => (
+                <button
+                  key={id}
+                  ref={id === 'all' ? allGamesButton : undefined}
+                  type="button"
+                  className={`ac-pill${category === id ? ' ac-pill--active' : ''}`}
+                  aria-pressed={category === id}
+                  onClick={() => onSelectCategory(id)}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           )}
 
           {onSearchChange && (
-            <div className="ac-search ac-arena-toolbar__search">
-              <SearchIcon size={15} />
+            <div className="ac-search arcade-library__search" role="search">
+              <SearchIcon size={16} />
               <input
+                ref={searchInput}
                 aria-label={t('common.search')}
                 type="search"
                 value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder={t('common.search', { defaultValue: 'Search games…' })}
-                style={{ paddingRight: searchQuery ? '28px' : undefined }}
+                onChange={(event) => onSearchChange(event.target.value)}
+                placeholder={t('common.search')}
               />
               {searchQuery && (
                 <button
                   type="button"
-                  className="ac-arena-toolbar__clear"
-                  onClick={() => onSearchChange('')}
-                  title={t('common.clearSearch', { defaultValue: 'Clear search' })}
-                  aria-label={t('common.clearSearch', { defaultValue: 'Clear search' })}
+                  className="arcade-library__clear"
+                  onClick={clearSearch}
+                  title={t('common.clearSearch')}
+                  aria-label={t('common.clearSearch')}
                 >
-                  <CloseIcon size={12} />
+                  <CloseIcon size={14} />
                 </button>
               )}
             </div>
@@ -110,99 +139,42 @@ export default function TrendingArena({
         </div>
       )}
 
-      {trimmedQuery && (
-        <div className="ac-section-head">
-          <h2 className="ac-section-title">{t('home.searchResults', { query: searchQuery })}</h2>
-          {onClearSearch && (
-            <button type="button" className="ac-btn ac-btn--ghost ac-btn--sm" onClick={onClearSearch}>
-              {t('common.clearSearch')}
+      <p className="arcade-library__status" role="status" aria-atomic="true">
+        {games.length} {games.length === 1 ? 'game' : 'games'}
+      </p>
+
+      {games.length === 0 ? (
+        <div className="arcade-library__empty">
+          <h3>{query ? `No games match “${query}”` : personalView ? emptyView.title : 'No games in this category'}</h3>
+          <p>{query ? 'Try a different name or keyword.' : personalView ? emptyView.hint : 'Browse all games to find another one.'}</p>
+          {(onSelectCategory || onSearchChange || onClearSearch) && (
+            <button type="button" className="ac-btn ac-btn--ghost" onClick={resetFilters}>
+              {category === 'all' && query ? t('common.clearSearch') : 'Show all games'}
             </button>
           )}
         </div>
-      )}
-
-      {filteredPlugins.length === 0 ? (
-        <div
-          style={{
-            textAlign: 'center',
-            padding: 'var(--space-8)',
-            background: 'var(--color-surface)',
-            border: '1px dashed var(--color-border-strong)',
-            borderRadius: 'var(--radius-lg)',
-            color: 'var(--color-text-muted)',
-            fontSize: 'var(--font-size-md)',
-          }}
-        >
-          {trimmedQuery ? (
-            <div>
-              <p style={{ margin: '0 0 var(--space-3)' }}>{t('home.noSearchResults', { query: searchQuery })}</p>
-              {onClearSearch && (
-                <button type="button" className="ac-btn ac-btn--primary" onClick={onClearSearch}>
-                  {t('common.clearSearch')}
-                </button>
-              )}
-            </div>
-          ) : (
-            <p style={{ margin: 0 }}>{t('home.noCategoryResults')}</p>
-          )}
-        </div>
       ) : (
-        <>
-          {certifiedPlugins.length > 0 && (
-            <div style={{ marginBottom: casualPlugins.length > 0 ? 'var(--space-6)' : 0 }}>
-              <div className="ac-game-grid ac-game-grid--certified">
-                {certifiedPlugins.map(({ manifest }) => (
-                  <GameCard
-                    key={manifest.id}
-                    gameId={manifest.id}
-                    title={manifest.title}
-                    engine={manifest.genre}
-                    tagline={manifest.tagline}
-                    thumbnailKey={manifest.thumbnail}
-                    certified
-                    personalBest={bests[manifest.id]}
-                    playerRating={ratings[manifest.id]}
-                    waitingCount={counts[manifest.id] ?? 0}
-                    loading={loadingGameId === manifest.id}
-                    onOpenCompetitions={() => onOpenCompetitions(manifest.id, manifest.title)}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {casualPlugins.length > 0 && (
-            <div>
-              <div className="ac-section-head">
-                <div className="ac-section-title-group">
-                  <GamepadIcon size={18} />
-                  <h2 className="ac-section-title">{t('home.practiceCasual')}</h2>
-                </div>
-                <p className="ac-section-sub">
-                  {t('home.casualSubtitle')}
-                </p>
-              </div>
-
-              <div className="ac-game-grid">
-                {casualPlugins.map(({ manifest }) => (
-                  <GameCard
-                    key={manifest.id}
-                    gameId={manifest.id}
-                    title={manifest.title}
-                    engine={manifest.genre}
-                    tagline={manifest.tagline}
-                    thumbnailKey={manifest.thumbnail}
-                    personalBest={bests[manifest.id]}
-                    playerRating={ratings[manifest.id]}
-                    waitingCount={counts[manifest.id] ?? 0}
-                    loading={loadingGameId === manifest.id}
-                    onOpenCompetitions={() => onOpenCompetitions(manifest.id, manifest.title)}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-        </>
+        <div className="ac-game-grid">
+          {games.map((manifest) => (
+            <GameCard
+              key={manifest.id}
+              gameId={manifest.id}
+              title={getLibraryTitle(manifest)}
+              engine={manifest.genre}
+              thumbnailKey={manifest.thumbnail}
+              certified={manifest.certified}
+              personalBest={bests[manifest.id]}
+              playerRating={ratings[manifest.id]}
+              waitingCount={counts[manifest.id] ?? 0}
+              loading={loadingGameId === manifest.id}
+              favorite={favorites.includes(manifest.id)}
+              onToggleFavorite={onToggleFavorite ? () => onToggleFavorite(manifest.id) : undefined}
+              practiceDisabled={loadingGameId !== null}
+              onPractice={manifest.modes.includes('practice') ? () => onPractice(manifest.id, manifest.title) : undefined}
+              onOpenCompetitions={() => onOpenCompetitions(manifest.id, manifest.title)}
+            />
+          ))}
+        </div>
       )}
     </section>
   )

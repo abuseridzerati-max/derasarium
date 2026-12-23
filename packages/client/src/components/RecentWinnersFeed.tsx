@@ -1,21 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getGameTitle, type RecentTournamentWinner, type RecentWinnersResponse } from '@derasarium/shared'
+import { getGameManifest, getGameTitle, type RecentTournamentWinner, type RecentWinnersResponse } from '@derasarium/shared'
 import { apiFetch } from '../lib/api'
 import { formatRelativeTime } from '../lib/format'
-import { CoinIcon, TrophyIcon } from './icons'
+import { ChevronRightIcon, CoinIcon, TrophyIcon } from './icons'
 
 type RecentWinnersFeedProps = {
   limit?: number
   gameId?: string
   hideWhenEmpty?: boolean
+  onOpenCompetitions?: (gameId: string, title: string) => void
 }
 
 const WINNERS_REFRESH_INTERVAL_MS = 45_000
 const RELATIVE_TIME_TICK_MS = 30_000
+const RECENT_WINNER_MAX_AGE_MS = 86_400_000
 
-export default function RecentWinnersFeed({ limit = 8, gameId, hideWhenEmpty = false }: RecentWinnersFeedProps) {
+export default function RecentWinnersFeed({ limit = 8, gameId, hideWhenEmpty = false, onOpenCompetitions }: RecentWinnersFeedProps) {
   const { t, i18n } = useTranslation()
+  const headingId = useId()
   const [winners, setWinners] = useState<RecentTournamentWinner[]>([])
   const [loaded, setLoaded] = useState(false)
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -76,7 +79,8 @@ export default function RecentWinnersFeed({ limit = 8, gameId, hideWhenEmpty = f
   const seen = new Set<string>()
   const recent = winners.filter((winner) => {
     const age = nowMs - Date.parse(winner.completedAt)
-    if (!Number.isFinite(age) || age > 86_400_000 || seen.has(winner.username)) return false
+    if (!Number.isFinite(age) || age > RECENT_WINNER_MAX_AGE_MS || seen.has(winner.username)) return false
+    if (!gameId && !getGameManifest(winner.gameId)) return false
     seen.add(winner.username)
     return true
   })
@@ -85,52 +89,64 @@ export default function RecentWinnersFeed({ limit = 8, gameId, hideWhenEmpty = f
   }
 
   const locale = i18n.resolvedLanguage || 'en'
+  const timestamp = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
 
   return (
-    <section
-      className="ac-winners-feed"
-      aria-label={t('leaderboards.recentWinnersTitle', { defaultValue: 'Recent Tournament Winners' })}
-    >
-      <div className="ac-winners-feed__head">
-        <div className="ac-section-title-group">
-          <TrophyIcon size={15} />
-          <h2 className="ac-winners-feed__title">
-            {t('leaderboards.recentWinnersTitle', { defaultValue: 'Recent Tournament Winners' })}
-          </h2>
-        </div>
-
-      </div>
+    <section className="arcade-winners" aria-labelledby={headingId}>
+      <h2 className="arcade-winners__title" id={headingId}>
+        <TrophyIcon size={20} />
+        {t('leaderboards.recentWinnersTitle', { defaultValue: 'Recent Tournament Winners' })}
+      </h2>
 
       {!loaded ? (
-        <p className="ac-text-muted" style={{ margin: 0, fontSize: 'var(--font-size-xs)' }}>
+        <p className="arcade-winners__message" role="status">
           {t('common.loading', { defaultValue: 'Loading…' })}
         </p>
       ) : recent.length === 0 ? (
-        <p className="ac-text-muted" style={{ margin: 0, fontSize: 'var(--font-size-xs)' }}>
+        <p className="arcade-winners__message">
           {t('leaderboards.recentWinnersEmpty', { defaultValue: 'No completed Coins tournaments yet — join a bracket to be the first champion!' })}
         </p>
       ) : (
-        <div className="ac-winners-feed__strip">
-          {recent.map((winner, idx) => {
+        <ul className="arcade-winners__list" role="list">
+          {recent.map((winner) => {
+            const title = getGameTitle(winner.gameId)
             const relativeAge = formatRelativeTime(winner.completedAt, nowMs)
+            const completedAt = timestamp.format(new Date(winner.completedAt))
             return (
-              <div key={`${winner.username}-${winner.completedAt}-${idx}`} className="ac-winner-chip">
-                <div className="ac-winner-chip__top">
-                  <strong className="ac-winner-chip__name">{winner.username}</strong>
-                  <span className="ac-winner-chip__prize">
-                    <CoinIcon size={12} />+{winner.prizeCoins.toLocaleString(locale)}
+              <li key={winner.username} className="arcade-winners__result">
+                <div className="arcade-winners__details">
+                  <strong>{winner.username}</strong>
+                  <span>
+                    {gameId ? `${title} · ` : ''}
+                    {t('leaderboards.bracketSizeLabel', { count: winner.bracketSize, defaultValue: `${winner.bracketSize}-Player` })}
+                    {' · '}
+                    <time dateTime={winner.completedAt} title={completedAt} aria-label={`${relativeAge} (${completedAt})`}>
+                      {relativeAge}
+                    </time>
                   </span>
                 </div>
-                <div className="ac-winner-chip__meta">
-                  <span>{getGameTitle(winner.gameId)}</span>
-                  <span>·</span>
-                  <span>{t('leaderboards.bracketSizeLabel', { count: winner.bracketSize, defaultValue: `${winner.bracketSize}-Player` })}</span>
-                  {relativeAge && <span className="ac-winner-chip__time">{relativeAge}</span>}
-                </div>
-              </div>
+                <span className="arcade-winners__prize">
+                  <CoinIcon size={16} />
+                  {t('leaderboards.recentWinnerPrize', { amount: winner.prizeCoins.toLocaleString(locale), defaultValue: '+{{amount}} Coins' })}
+                </span>
+                {!gameId && (
+                  <a
+                    className="arcade-winners__game"
+                    href={`/games/${encodeURIComponent(winner.gameId)}/competitions`}
+                    onClick={(event) => {
+                      if (!onOpenCompetitions || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+                      event.preventDefault()
+                      onOpenCompetitions(winner.gameId, title)
+                    }}
+                  >
+                    {t('leaderboards.recentWinnerGameAction', { game: title, defaultValue: '{{game}} hub' })}
+                    <ChevronRightIcon />
+                  </a>
+                )}
+              </li>
             )
           })}
-        </div>
+        </ul>
       )}
     </section>
   )

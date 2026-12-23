@@ -23,6 +23,7 @@ import {
   type StoredActiveMatch,
 } from './matchmaking/matchRouteState'
 import BrandLockup from './components/BrandLockup'
+import { shelfKey, updateShelf } from './lib/arcadeShelf'
 import HomePage from './pages/HomePage'
 import { apiFetch, ApiError } from './lib/api'
 import { applyRouteSeoMetadata, resolveRouteSeoMetadata } from './lib/seo'
@@ -240,7 +241,17 @@ function getPathForView(view: View): string {
 }
 
 function AppShell() {
-  const { user } = useAuth()
+  const { user, loading: sessionLoading } = useAuth()
+  const currentShelf = sessionLoading ? null : shelfKey(user?.id)
+  const [played, setPlayed] = useState<string | null>(null)
+  const launch = useRef(0)
+
+  // A direct match can load before the session check finishes.
+  useEffect(() => {
+    if (!currentShelf || !played) return
+    updateShelf(currentShelf, 'played', played)
+    setPlayed(null)
+  }, [currentShelf, played])
   const [view, setViewState] = useState<View>(() => getViewFromPath(window.location.pathname, window.location.search))
   const [activeGame, setActiveGame] = useState<ActiveGame | null>(null)
   const [loadingGameId, setLoadingGameId] = useState<string | null>(null)
@@ -379,10 +390,18 @@ function AppShell() {
     const plugin = getClientGamePlugin(id)
     if (!plugin) return
     recordSignupGameIntent(id)
+    const request = ++launch.current
     setLoadingGameId(id)
-    const mod = await plugin.loadModule()
-    setLoadingGameId(null)
-    setActiveGame({ id, title, factory: mod.default, mode, matchMode })
+    try {
+      const mod = await plugin.loadModule()
+      if (request !== launch.current) return
+      if (mode === 'practice') setPlayed(id)
+      setActiveGame({ id, title, factory: mod.default, mode, matchMode })
+    } catch {
+      if (request === launch.current) setQueueNotice('Could not load the game. Please try again.')
+    } finally {
+      if (request === launch.current) setLoadingGameId(null)
+    }
   }
 
   useEffect(() => {
@@ -510,6 +529,7 @@ function AppShell() {
   }, [])
 
   const handleMatchStarted = useCallback((matched: MatchedPayload) => {
+    setPlayed(matched.gameId)
     const title = getGameTitle(matched.gameId)
     storeActiveMatch({ id: matched.gameId, title, matchId: matched.matchId })
     const targetPath = buildGameMatchPath(matched.matchId)
@@ -520,6 +540,7 @@ function AppShell() {
   }, [])
 
   const handleDirectMatchLoaded = useCallback((info: { gameId: string; title: string; matchId: string }) => {
+    setPlayed(info.gameId)
     storeActiveMatch({ id: info.gameId, title: info.title, matchId: info.matchId })
   }, [])
 
@@ -792,6 +813,7 @@ function AppShell() {
         />
       ) : (
         <HomePage
+          currentShelf={currentShelf}
           onPractice={handlePlayGame}
           onChallenge={handleOpenFriendSetup}
           onOpenCompetitions={(id) => navigateToGameCompetitions(id)}

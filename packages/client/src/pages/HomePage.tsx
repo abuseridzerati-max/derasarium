@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
+import { useTranslation } from 'react-i18next'
+import { getGameManifest } from '@derasarium/shared'
+import { parseShelf, readShelf, subscribeShelf, updateShelf } from '../lib/arcadeShelf'
+import { getLibraryTitle } from '../lib/library'
+import FeaturedBracket from '../components/FeaturedBracket'
+import GameArtwork from '../components/GameArtwork'
 import AuthModal from '../components/AuthModal'
 import Footer from '../components/Footer'
 import GamePicker from '../components/GamePicker'
@@ -10,6 +15,7 @@ import TrendingArena from '../components/TrendingArena'
 import { PlayIcon, UsersIcon, TrophyIcon } from '../components/icons'
 
 type HomePageProps = {
+  currentShelf: string | null
   onPractice: (id: string, title: string) => void
   onChallenge: (id: string, title: string) => void
   onOpenCompetitions: (id: string, title: string) => void
@@ -22,6 +28,7 @@ type HomePageProps = {
 }
 
 export default function HomePage({
+  currentShelf: key,
   onOpenCompetitions,
   onPractice,
   onChallenge,
@@ -34,6 +41,14 @@ export default function HomePage({
 }: HomePageProps) {
   const { t } = useTranslation()
   const { user } = useAuth()
+  const [saved, setSaved] = useState(() => ({ key, data: key ? readShelf(key) : parseShelf(null) }))
+  const shelf = saved.key === key ? saved.data : parseShelf(null)
+  const lastGame = getGameManifest(shelf.recent[0])
+  useEffect(() => {
+    if (!key) return
+    return subscribeShelf(key, data => setSaved({ key, data }))
+  }, [key])
+
   const [pickMode, setPickMode] = useState<'practice' | 'challenge' | null>(null)
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [searchQuery, setSearchQuery] = useState<string>('')
@@ -56,22 +71,42 @@ export default function HomePage({
         onNavigateWallet={onNavigateWallet}
       />
       <main className="ac-main arcade-home">
-        <section className="arcade-hero" aria-labelledby="arcade-title">
-          <img src="/covers/rivals.webp" fetchPriority="high" alt="" width={2098} height={749} />
+        <section className={lastGame ? 'arcade-hero arcade-hero--return' : 'arcade-hero'} aria-labelledby="arcade-title">
+          {lastGame ? <GameArtwork gameId={lastGame.id} /> : (
+            <img src="/covers/rivals.webp" fetchPriority="high" alt="" width={2098} height={749} />
+          )}
           <div className="arcade-hero__copy">
-            <h1 id="arcade-title">{t('home.heroFirst')} <span>{t('home.heroSecond')}</span></h1>
-            <p>{t('home.heroSub')}</p>
+            {lastGame ? (
+              <>
+                <span className="arcade-hero__eyebrow">Last played</span>
+                <h1 id="arcade-title">{getLibraryTitle(lastGame)}</h1>
+                <button className="arcade-hero__switch" onClick={() => setPickMode('practice')}>
+                  Choose another game
+                </button>
+              </>
+            ) : (
+              <>
+                <h1 id="arcade-title">{t('home.heroFirst')} <span>{t('home.heroSecond')}</span></h1>
+                <p>{t('home.heroSub')}</p>
+              </>
+            )}
             <div className="arcade-hero__actions">
-              <button className="ac-btn ac-btn--primary" onClick={() => setPickMode('practice')}>
-                <PlayIcon size={16} />{t('home.playNow')}
+              <button className="ac-btn ac-btn--primary" disabled={!!loadingGameId}
+                onClick={() => lastGame ? onPractice(lastGame.id, lastGame.title) : setPickMode('practice')}>
+                <PlayIcon size={16} />{lastGame ? 'Play solo' : t('home.playNow')}
               </button>
-              <button className="ac-btn arcade-challenge" onClick={() => setPickMode('challenge')}>
+              <button className="ac-btn arcade-challenge" disabled={!!loadingGameId}
+                onClick={() => lastGame ? onChallenge(lastGame.id, lastGame.title) : setPickMode('challenge')}>
                 <UsersIcon size={18} />{t('gameHub.playWithFriendCta')}
               </button>
             </div>
           </div>
         </section>
         <TrendingArena
+          favorites={shelf.favorites}
+          recent={shelf.recent}
+          onToggleFavorite={key ? id => updateShelf(key, 'favorite', id) : undefined}
+          onPractice={onPractice}
           onOpenCompetitions={onOpenCompetitions}
           loadingGameId={loadingGameId}
           selectedCategory={selectedCategory}
@@ -80,13 +115,15 @@ export default function HomePage({
           onSearchChange={setSearchQuery}
           onClearSearch={() => setSearchQuery('')}
         />
-        <RecentWinnersFeed limit={6} hideWhenEmpty />
+        <FeaturedBracket onOpen={onOpenCompetitions} />
+        <RecentWinnersFeed limit={6} hideWhenEmpty onOpenCompetitions={onOpenCompetitions} />
         <a className="arcade-fair" href="/fair-play">
           <TrophyIcon size={16} /> {t('home.tournamentCertified')} · {t('home.fairPlayVerified')}
         </a>
         {pickMode && (
           <GamePicker
             mode={pickMode}
+            preferred={[...shelf.recent, ...shelf.favorites]}
             onClose={() => setPickMode(null)}
             onPick={(id, title) => {
               setPickMode(null)
