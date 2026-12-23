@@ -1,20 +1,15 @@
+import { SnakeRenderer } from "./renderer";
 import { createSeededRandom, type RandomFn } from "@derasarium/shared";
 import {
-  ARENA_HEIGHT,
-  ARENA_WIDTH,
-  ARENA_X,
-  ARENA_Y,
   BASE_STEP_TICKS,
   BONUS_ORB_INTERVAL,
   BONUS_ORB_LIFETIME_TICKS,
   BONUS_ORB_POINTS,
-  CELL_SIZE,
   GRID_COLS,
   GRID_ROWS,
   MATCH_DURATION_TICKS,
   MIN_STEP_TICKS,
   ORBS_PER_SPEED_TIER,
-  SNAKE_COLORS,
   STANDARD_ORB_POINTS,
   VIRTUAL_HEIGHT,
   VIRTUAL_WIDTH,
@@ -237,209 +232,10 @@ export class NeonSnakeEngine {
     return null;
   }
 
-  private formatTimeRemaining(): string {
-    const totalSec = Math.ceil(this.ticksRemaining / 60);
-    const mins = Math.floor(totalSec / 60);
-    const secs = totalSec % 60;
-    return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
-  }
+  private renderer?: SnakeRenderer;
 
   public render(ctx: CanvasRenderingContext2D): void {
-    const backingW = ctx.canvas?.width && ctx.canvas.width > 0 ? ctx.canvas.width : this.width;
-    const backingH = ctx.canvas?.height && ctx.canvas.height > 0 ? ctx.canvas.height : this.height;
-    const scaleX = backingW / VIRTUAL_WIDTH;
-    const scaleY = backingH / VIRTUAL_HEIGHT;
-
-    ctx.save();
-    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-
-    // 1. Background
-    ctx.fillStyle = SNAKE_COLORS.bg;
-    ctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
-
-    // 2. Top HUD Bar (Score, Length, Speed, Time Remaining)
-    const hudY = 14;
-    const hudH = 58;
-    const speedMult = (BASE_STEP_TICKS / Math.max(1, this.stepIntervalTicks)).toFixed(1);
-
-    const hudCards = [
-      { x: ARENA_X, w: 260, label: "SCORE", value: String(this.score), accent: "#34d399" },
-      { x: ARENA_X + 276, w: 200, label: "LENGTH", value: String(this.snake.length), accent: "#38bdf8" },
-      { x: ARENA_X + 492, w: 200, label: "SPEED", value: `${speedMult}x`, accent: "#a855f7" },
-    ];
-
-    for (const card of hudCards) {
-      ctx.fillStyle = SNAKE_COLORS.hudBg;
-      ctx.fillRect(card.x, hudY, card.w, hudH);
-      ctx.strokeStyle = SNAKE_COLORS.hudBorder;
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(card.x, hudY, card.w, hudH);
-
-      ctx.textAlign = "left";
-      ctx.fillStyle = SNAKE_COLORS.textMuted;
-      ctx.font = "bold 12px monospace";
-      ctx.fillText(card.label, card.x + 14, hudY + 20);
-
-      ctx.fillStyle = card.accent;
-      ctx.font = "bold 24px monospace";
-      ctx.fillText(card.value, card.x + 14, hudY + 47);
-    }
-
-    // Timer Card
-    const secLeft = Math.ceil(this.ticksRemaining / 60);
-    const timerColor =
-      secLeft <= 10
-        ? SNAKE_COLORS.timerCritical
-        : secLeft <= 30
-          ? SNAKE_COLORS.timerWarn
-          : SNAKE_COLORS.timerNormal;
-
-    const timerX = ARENA_X + 708;
-    const timerW = ARENA_WIDTH - 708; // 380
-    ctx.fillStyle = SNAKE_COLORS.hudBg;
-    ctx.fillRect(timerX, hudY, timerW, hudH);
-    ctx.strokeStyle = timerColor;
-    ctx.lineWidth = 1.75;
-    ctx.strokeRect(timerX, hudY, timerW, hudH);
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = SNAKE_COLORS.textMuted;
-    ctx.font = "bold 12px monospace";
-    ctx.fillText("TIME LEFT", timerX + 14, hudY + 20);
-
-    ctx.fillStyle = timerColor;
-    ctx.font = "bold 24px monospace";
-    ctx.fillText(this.formatTimeRemaining(), timerX + 14, hudY + 47);
-
-    const barX = timerX + 126;
-    const barY = hudY + 32;
-    const barW = timerW - 144;
-    const barH = 12;
-    const ratio = Math.max(0, Math.min(1, this.ticksRemaining / MATCH_DURATION_TICKS));
-    ctx.fillStyle = "#131d30";
-    ctx.fillRect(barX, barY, barW, barH);
-    ctx.fillStyle = timerColor;
-    ctx.fillRect(barX, barY, barW * ratio, barH);
-    ctx.strokeStyle = "rgba(255,255,255,0.2)";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(barX, barY, barW, barH);
-
-    // 3. Arena Surface & Grid
-    ctx.fillStyle = SNAKE_COLORS.arenaBg;
-    ctx.fillRect(ARENA_X, ARENA_Y, ARENA_WIDTH, ARENA_HEIGHT);
-
-    ctx.strokeStyle = SNAKE_COLORS.gridLine;
-    ctx.lineWidth = 1;
-    for (let c = 1; c < GRID_COLS; c++) {
-      const gx = ARENA_X + c * CELL_SIZE;
-      ctx.beginPath();
-      ctx.moveTo(gx, ARENA_Y);
-      ctx.lineTo(gx, ARENA_Y + ARENA_HEIGHT);
-      ctx.stroke();
-    }
-    for (let r = 1; r < GRID_ROWS; r++) {
-      const gy = ARENA_Y + r * CELL_SIZE;
-      ctx.beginPath();
-      ctx.moveTo(ARENA_X, gy);
-      ctx.lineTo(ARENA_X + ARENA_WIDTH, gy);
-      ctx.stroke();
-    }
-
-    ctx.strokeStyle = SNAKE_COLORS.arenaBorder;
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(ARENA_X, ARENA_Y, ARENA_WIDTH, ARENA_HEIGHT);
-
-    // 4. Pulsing Standard Food Orb
-    const pulse = 0.85 + 0.15 * Math.sin(this.tickCount * 0.18);
-    const fx = ARENA_X + this.food.x * CELL_SIZE + CELL_SIZE / 2;
-    const fy = ARENA_Y + this.food.y * CELL_SIZE + CELL_SIZE / 2;
-
-    ctx.fillStyle = SNAKE_COLORS.foodGlow;
-    ctx.beginPath();
-    ctx.arc(fx, fy, 15 * pulse, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = SNAKE_COLORS.foodFill;
-    ctx.beginPath();
-    ctx.arc(fx, fy, 10 * pulse, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.arc(fx - 3, fy - 3, 3, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 5. Optional Timed Bonus Orb
-    if (this.bonusFood !== null) {
-      const bx = ARENA_X + this.bonusFood.x * CELL_SIZE + CELL_SIZE / 2;
-      const by = ARENA_Y + this.bonusFood.y * CELL_SIZE + CELL_SIZE / 2;
-      const bonusPulse = 0.88 + 0.18 * Math.sin(this.tickCount * 0.3);
-
-      ctx.fillStyle = SNAKE_COLORS.bonusGlow;
-      ctx.beginPath();
-      ctx.arc(bx, by, 17 * bonusPulse, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = SNAKE_COLORS.bonusFill;
-      ctx.beginPath();
-      ctx.arc(bx, by, 12 * bonusPulse, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Remaining lifetime ring around bonus orb
-      const bonusRatio = Math.max(0, Math.min(1, this.bonusFoodTicks / BONUS_ORB_LIFETIME_TICKS));
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(bx, by, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * bonusRatio);
-      ctx.stroke();
-    }
-
-    // 6. Segmented Neon Snake
-    for (let i = this.snake.length - 1; i >= 0; i--) {
-      const seg = this.snake[i];
-      const sx = ARENA_X + seg.x * CELL_SIZE;
-      const sy = ARENA_Y + seg.y * CELL_SIZE;
-
-      if (i === 0) {
-        // Head with outer glow & directional eyes
-        ctx.fillStyle = SNAKE_COLORS.bodyGlow;
-        ctx.fillRect(sx - 2, sy - 2, CELL_SIZE + 4, CELL_SIZE + 4);
-
-        ctx.fillStyle = SNAKE_COLORS.headFill;
-        ctx.fillRect(sx + 2, sy + 2, CELL_SIZE - 4, CELL_SIZE - 4);
-        ctx.strokeStyle = SNAKE_COLORS.headStroke;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(sx + 2, sy + 2, CELL_SIZE - 4, CELL_SIZE - 4);
-
-        // Directional eyes
-        ctx.fillStyle = "#070a10";
-        const cx = sx + CELL_SIZE / 2;
-        const cy = sy + CELL_SIZE / 2;
-        if (this.direction === "right") {
-          ctx.fillRect(cx + 4, cy - 7, 5, 5);
-          ctx.fillRect(cx + 4, cy + 2, 5, 5);
-        } else if (this.direction === "left") {
-          ctx.fillRect(cx - 9, cy - 7, 5, 5);
-          ctx.fillRect(cx - 9, cy + 2, 5, 5);
-        } else if (this.direction === "up") {
-          ctx.fillRect(cx - 7, cy - 9, 5, 5);
-          ctx.fillRect(cx + 2, cy - 9, 5, 5);
-        } else {
-          ctx.fillRect(cx - 7, cy + 4, 5, 5);
-          ctx.fillRect(cx + 2, cy + 4, 5, 5);
-        }
-      } else {
-        // Tapered neon body segment
-        const pad = i === this.snake.length - 1 ? 6 : 4;
-        ctx.fillStyle = i % 2 === 0 ? SNAKE_COLORS.bodyPrimary : SNAKE_COLORS.bodySecondary;
-        ctx.fillRect(sx + pad, sy + pad, CELL_SIZE - pad * 2, CELL_SIZE - pad * 2);
-
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(sx + pad, sy + pad, CELL_SIZE - pad * 2, CELL_SIZE - pad * 2);
-      }
-    }
-
-    ctx.restore();
+    this.renderer ??= new SnakeRenderer();
+    this.renderer.draw(ctx, this, this.width, this.height);
   }
 }

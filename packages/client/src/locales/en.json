@@ -331,7 +331,7 @@
     "blasterControls": "Use arrow keys or WASD to move. Hold Space or Fire to shoot.",
     "stackTowerControls": "Press Space, Enter, Down Arrow, or tap to drop each neon block on the tower.",
     "blitz2048Controls": "Use arrow keys, WASD, swipe, or D-pad to slide and merge tiles before the 120s blitz ends.",
-    "neonSnakeControls": "Use arrow keys, WASD, swipe, or D-pad to steer the snake. Eat orbs and avoid walls or your tail.",
+    "neonSnakeControls": "Use arrow keys, WASD, swipe, or D-pad to steer the snake. Eat apples and avoid the walls and your tail.",
     "memoryHeistControls": "Study each illustrated heist scene for 8 seconds, then answer with keys 1–4 or click/tap the blueprint to pinpoint the hidden diamond. Accuracy comes first; speed breaks ties.",
     "brickBreakerControls": "Use Left / Right arrow keys, A / D, or touch buttons to steer the paddle and clear brick waves.",
     "blitzChessControls": "Click or tap a White piece to highlight legal squares, then click or tap a destination square to move.",
@@ -1128,7 +1128,7 @@
       "penalty-clash": "Aim + Hold Power + Tap Timing to shoot · A/D to position & click goal zone to dive · 5 kicks + sudden death",
       "stack-tower": "Space / Enter / Down Arrow or Tap to drop · Align perfectly for combo bonus",
       "2048-blitz": "Arrows / WASD or Swipe to merge tiles · 120s blitz · Highest score wins",
-      "neon-snake": "Arrows / WASD or Swipe to steer · Eat orbs to grow & grab timed bonus orbs",
+      "neon-snake": "Arrows / WASD or Swipe to steer · Eat apples and chase the golden bonus",
       "memory-heist": "Study each illustrated scene for 8s · Answer 1–4 or tap the blueprint for the hidden diamond · Accuracy first, speed breaks ties",
       "brick-breaker": "Left / Right Arrows, A / D, or drag paddle · Chain brick combos & clear waves",
       "blitz-chess": "Click / Tap a piece, then a highlighted square · 3+0 Blitz live PvP or AI",
@@ -1259,9 +1259,9 @@
     },
     "neonSnake": {
       "title": "Neon Snake",
-      "description": "Collect glowing orbs and grow longer. Dodge the walls and your own tail.",
+      "description": "Eat glowing apples to grow longer. Dodge the walls and your own tail.",
       "controls": "Use Arrow keys, WASD, swipe on canvas, or the on-screen D-pad to steer.",
-      "rules": "Collect neon orbs to grow (+100 pts) and speed up. Every 5th orb spawns a timed bonus orb (+300 pts). Avoid walls and your own tail until the 120-second timer expires."
+      "rules": "Eat red apples to grow (+100 points). Every fifth apple increases your speed up to the limit and reveals a golden apple worth 300 points for six seconds. Avoid walls and your own tail until the 120-second timer expires."
     },
     "memoryHeist": {
       "title": "Memory Heist",

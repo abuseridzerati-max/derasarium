@@ -92,7 +92,7 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
   }, [result])
 
   return (
-    <div className="ac-game-shell">
+    <div className="ac-game-shell" data-practice={gameId}>
       <div className="ac-game-shell__header">
         <span className="ac-text-muted" style={{ fontSize: 'var(--font-size-sm)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {gameTitle} · Practice
@@ -114,6 +114,7 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
 
       {result && (
         <div
+          className="practice-result"
           style={{
             position: 'absolute',
             inset: 0,

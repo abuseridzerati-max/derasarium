@@ -1,0 +1,97 @@
+.snake-banner, .snake-guide { display: none; }
+
+.neon-snake-root {
+  container-type: size;
+}
+
+.neon-snake-root .ac-touch-dock {
+  background: transparent;
+  border: none;
+}
+
+.neon-snake-root .ac-touch-btn {
+  background: #082725;
+  border: 1px solid #297665;
+  box-shadow: inset 0 -4px #041b19, inset 0 1px #4b9383;
+  color: #9efbce;
+}
+
+.neon-snake-root .ac-touch-btn.is-pressed {
+  color: #041b19;
+  background: #a8f848;
+}
+
+@container (max-aspect-ratio: 4/5) and (min-height: 490px) {
+  .snake-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #041418;
+  }
+
+  .snake-banner, .snake-guide {
+    width: 100%;
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    justify-content: center;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .snake-banner {
+    padding-left: 6%;
+    background: linear-gradient(90deg, #021a18 5%, transparent 67%), url('/covers/neon-snake.webp') center 60% / cover;
+    color: #baff45;
+    font: italic 1000 min(12cqw, 6cqh)/.92 var(--font-display, system-ui);
+    text-shadow: 0 3px #075348;
+    letter-spacing: -.05em;
+  }
+  .snake-banner b {
+    color: #effffb;
+    font-size: .78em;
+  }
+
+  .snake-stage canvas {
+    flex: none !important;
+    width: min(118cqw, 80cqh) !important;
+    height: auto !important;
+    aspect-ratio: 16/9;
+  }
+
+  .snake-guide {
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+    color: #b9d6d0;
+    font-size: min(3.6cqw, 1.9cqh);
+    background: linear-gradient(#04141888, #041418), url('/games/neon-snake/temple.webp') center 96% / cover;
+  }
+  .snake-guide strong {
+    color: #e2fff2;
+    font-size: 1.2em;
+  }
+  .neon-snake-root .ac-touch-dock {
+    width: 100%;
+    background: #041418;
+  }
+  .neon-snake-root .ac-touch-dpad {
+    grid-template-columns: repeat(3, clamp(54px, 16cqw, 76px));
+    grid-template-rows: repeat(3, clamp(44px, 7cqh, 64px));
+  }
+}
+
+[data-practice="neon-snake"] .practice-result {
+  background: #010e10ae !important;
+  backdrop-filter: blur(2px) !important;
+}
+[data-practice="neon-snake"] .practice-result .ac-modal-panel {
+  background: linear-gradient(#021617aa, #031416 38%), url('/games/neon-snake/temple.webp') center top / 100% auto no-repeat, #031416;
+  border-color: #328571 !important;
+}
+[data-practice="neon-snake"] .practice-result [data-testid="practice-invite-friend-cta"] {
+  background: #09332c;
+  color: #b2ffdf;
+  box-shadow: none;
+}

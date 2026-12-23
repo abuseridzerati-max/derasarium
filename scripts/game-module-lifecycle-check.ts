@@ -37,7 +37,24 @@ class ElementFixture extends EventTarget {
   constructor(readonly tagName = 'div') { super(); }
   appendChild(child: ElementFixture) { child.parent = this; this.children.push(child); return child; }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); }
-  getContext() { return {}; }
+  // A game may paint the arena while the countdown is visible.
+  drawCount = 0;
+  getContext() {
+    return {
+      canvas: this,
+      save() {}, restore() {}, setTransform() {}, transform() {},
+      beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {},
+      fill() {}, stroke() {}, fillText() {}, strokeRect() {},
+      fillRect: () => { this.drawCount++; },
+    };
+  }
+  findCanvas(): ElementFixture | undefined {
+    if (this.tagName === 'canvas') return this;
+    for (const child of this.children) {
+      const canvas = child.findCanvas();
+      if (canvas) return canvas;
+    }
+  }
   override addEventListener(type: string, listener: EventListenerOrEventListenerObject | null) {
     if (!listener) return;
     const set = this.listeners.get(type) ?? new Set(); set.add(listener); this.listeners.set(type, set);
@@ -100,7 +117,7 @@ try {
     try {
       module.init(container as unknown as HTMLElement, 'practice', null, 424242);
       const observer = observers.at(-1)!;
-      const canvas = container.children[0].children.find(child => child.tagName === 'canvas')!;
+      const canvas = container.findCanvas()!;
       const canonical = () => calls.at(-1)?.[0] === VIRTUAL_VIEWPORT.width && calls.at(-1)?.[1] === VIRTUAL_VIEWPORT.height;
       check(`${name}: initialization uses canonical physics coordinates`, canonical());
       observer.resize(375, 812);
@@ -112,6 +129,7 @@ try {
       check(`${name}: canvas backing dimensions remain 1280x720`, canvas.width === 1280 && canvas.height === 720);
       check(`${name}: canvas preserves contained presentation`, canvas.style.cssText.includes('object-fit:contain'));
       module.start();
+      if (name === "neon-snake") check("Neon Snake draws its arena during countdown", canvas.drawCount > 0);
       check(`${name}: start schedules one countdown`, timers.size === 1);
       module.destroy();
       check(`${name}: destroy cancels countdown`, timers.size === 0);

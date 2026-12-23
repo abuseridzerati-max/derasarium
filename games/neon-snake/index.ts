@@ -194,7 +194,7 @@ export class NeonSnakeModule extends EventTarget implements GameModule {
 
     this.countdownEl = document.createElement("div");
     this.countdownEl.style.cssText =
-      "position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:sans-serif;font-size:72px;font-weight:bold;color:#34d399;display:none;pointer-events:none;";
+      "position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font:italic 950 clamp(38px,7vw,84px)/1 system-ui;color:#eaffad;text-shadow:0 3px 0 #137d45,0 0 20px #65ff50,0 0 48px #043028;display:none;pointer-events:none;";
 
     this.pauseOverlay = document.createElement("div");
     this.pauseOverlay.style.cssText =
@@ -221,8 +221,20 @@ export class NeonSnakeModule extends EventTarget implements GameModule {
     dpad.appendChild(this.createDirButton("▼", "Turn Down", "moveDown", "ac-touch-dpad__down"));
     touchDock.appendChild(dpad);
 
-    this.root.appendChild(this.canvas);
-    this.root.appendChild(this.countdownEl);
+    const stage = document.createElement("div");
+    stage.className = "snake-stage";
+    stage.style.cssText = "position:relative;flex:1;min-height:0;width:100%;overflow:hidden";
+    const banner = document.createElement("div");
+    banner.className = "snake-banner";
+    banner.innerHTML = "<b>NEON</b> SNAKE";
+    stage.appendChild(banner);
+    stage.appendChild(this.canvas);
+    stage.appendChild(this.countdownEl);
+    const guide = document.createElement("div");
+    guide.className = "snake-guide";
+    guide.innerHTML = "<strong>Swipe or tap to steer</strong><span>Eat 5 red apples to reveal a golden apple.</span>";
+    stage.appendChild(guide);
+    this.root.appendChild(stage);
     this.root.appendChild(touchDock);
     this.root.appendChild(this.pauseOverlay);
     container.appendChild(this.root);
@@ -257,6 +269,7 @@ export class NeonSnakeModule extends EventTarget implements GameModule {
       this.beginRun();
       return;
     }
+    this.render();
     this.countdownEl.style.display = "block";
     this.countdownEl.textContent = COUNTDOWN_STEPS[stepIndex];
     this.countdownTimeoutId = setTimeout(() => this.runCountdown(stepIndex + 1), COUNTDOWN_STEP_MS);

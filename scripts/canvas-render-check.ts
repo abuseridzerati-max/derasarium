@@ -339,6 +339,26 @@ console.log("\nTest 3.77: Neon Snake 300-Frame Headless Canvas draw() Suite\n");
 }
 
 // ---------------------------------------------------------------------------
+// Exercise both pickup effects without changing gameplay state during drawing.
+{
+  const ctx = createMockCanvasContext();
+  const game = new NeonSnakeEngine(84);
+  game.orbsEaten = 4;
+  game.food = { x: 11, y: 9 };
+  game.render(ctx);
+  for (let i = 0; i < 9; i++) game.update(1 / 60, {});
+  const snapshot = () => JSON.stringify([game.score, game.snake, game.food, game.bonusFood, game.bonusFoodTicks, game.tickCount]);
+  const afterApple = snapshot();
+  game.render(ctx);
+  check("Drawing the fifth apple pickup preserves the bonus and snake", game.score === 100 && !!game.bonusFood && snapshot() === afterApple);
+  game.bonusFood = { x: 12, y: 9 };
+  game.food = { x: 1, y: 1 };
+  for (let i = 0; i < 8; i++) game.update(1 / 60, {});
+  const afterBonus = snapshot();
+  game.render(ctx);
+  check("Golden apple effect preserves score and length", game.score === 400 && game.snake.length === 5 && snapshot() === afterBonus);
+}
+
 // Test 3.78: Memory Heist 300-Frame Headless Canvas draw() Suite
 // ---------------------------------------------------------------------------
 console.log("\nTest 3.78: Memory Heist 300-Frame Headless Canvas draw() Suite\n");
