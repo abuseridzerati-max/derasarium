@@ -137,6 +137,7 @@ type SubmittedResult = {
 };
 
 type MatchPlayer = {
+  controllerId?: string;
   socket: MatchmakingSocket;
   userId: string;
   username: string;
@@ -1226,21 +1227,38 @@ export async function handleDisconnect(socket: MatchmakingSocket, graceMs?: numb
   disconnectTimers.set(timerKey, timer);
 }
 
+// An automatic retry can only follow the same controller. An explicit
+// fresh page may take over after participant authorization.
+function staleRetry(player: MatchPlayer, socket: MatchmakingSocket) {
+  const resume = socket.handshake?.auth?.resumeControllerId;
+  return player.socket !== socket && resume !== undefined && resume !== (player.controllerId ?? player.socket.id);
+}
+
+function bindController(matchId: string, player: MatchPlayer, socket: MatchmakingSocket) {
+  const previous = player.socket;
+  if (previous === socket) return;
+  player.controllerId = socket.handshake?.auth?.resumeControllerId ?? socket.id;
+  socketToMatch.delete(previous);
+  player.socket = socket;
+  socketToMatch.set(socket, matchId);
+  if (previous.connected) previous.emit("match:replaced", { matchId });
+}
+
 // Re-attaches a reconnected socket to an active match if within the grace window.
 export function handleReconnect(userId: string, newSocket: MatchmakingSocket): boolean {
   rematchManager.rebindSocket(userId, newSocket);
   for (const [matchId, match] of matches) {
     const player = playerForUserId(match, userId);
     if (player && !player.result) {
+      // Bind before Socket.IO flushes buffered inputs for a legitimate retry.
+      if (staleRetry(player, newSocket)) return false;
       const timerKey = `${matchId}:${userId}`;
       const timer = disconnectTimers.get(timerKey);
       if (timer) {
         clearTimeout(timer);
         disconnectTimers.delete(timerKey);
       }
-      socketToMatch.delete(player.socket);
-      player.socket = newSocket;
-      socketToMatch.set(newSocket, matchId);
+      bindController(matchId, player, newSocket);
 
       const opponent = otherPlayer(match, newSocket);
       newSocket.emit("matched", {
@@ -1310,18 +1328,19 @@ export function handleMatchJoin(socket: MatchmakingSocket, payload: { matchId?: 
     return false;
   }
 
-  const timerKey = `${matchId}:${player.userId}`;
+  if (staleRetry(player, socket)) {
+    socket.emit("match:replaced", { matchId });
+    return false;
+  }
+
+  const timerKey = matchId + ":" + player.userId;
   const timer = disconnectTimers.get(timerKey);
   if (timer) {
     clearTimeout(timer);
     disconnectTimers.delete(timerKey);
   }
 
-  if (player.socket !== socket) {
-    socketToMatch.delete(player.socket);
-    player.socket = socket;
-  }
-  socketToMatch.set(socket, matchId);
+  bindController(matchId, player, socket);
   markMatchPlayerPresent(matchId, player.userId);
 
   const opponent = match.players[0].userId === player.userId ? match.players[1] : match.players[0];
@@ -1331,6 +1350,7 @@ export function handleMatchJoin(socket: MatchmakingSocket, payload: { matchId?: 
       gameId: match.gameId,
       seed: match.seed,
       opponentUsername: opponent.username,
+      ...(player.result ? { submittedScore: player.result.score } : {}),
     });
   }
   turnBasedPvpRuntime.rebindSocket(matchId, player.userId, socket);

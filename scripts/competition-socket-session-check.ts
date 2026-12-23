@@ -284,8 +284,22 @@ async function main(){
           resumedActiveSnap = snap
         }
       })
+      // The scheduler can launch the next round while the prior run still
+      // awaits post-decision work. Reproduce insertion order during overlap.
+      const live = [...runtime.runs.values()].find(r => r.instanceId === instanceId)!
+      const own = live.players.find(player => player.userId === 'tourney_p2')!
+      const entries = [...runtime.runs.entries()]
+      runtime.runs.clear()
+      runtime.runs.set('previous-round', { ...live, stopped: true, matchId: 'previous-round' })
+      for (const [key, run] of entries) runtime.runs.set(key, run)
+      let authenticated = false
+      try {
+        authenticated = runtime.authenticate(own.socket!, own.binding!).r === live
+      } catch {}
+      check('Final binding selects the correct match while a semifinal is finalizing', authenticated)
       p1Resumed.emit('authority:resume', { instanceId })
       const resumedOk = await waitUntil(() => Boolean(resumedSession && resumedActiveSnap), 4_000)
+      runtime.runs.delete('previous-round')
       check(
         'Reconnecting player resumes active tournament match with incremented epoch and live snapshots',
         resumedOk && resumedSession?.epoch === prevEpoch + 1 && resumedActiveSnap?.state === 'ACTIVE',

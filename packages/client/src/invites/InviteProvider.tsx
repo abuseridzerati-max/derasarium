@@ -39,7 +39,7 @@ export function InviteProvider({ children, onAcceptInvite, enabled = true, gameS
     if (guestViewer && enabled) {
       // Observe public availability without binding the guest's match proof.
       setIncoming(null)
-      const observer: Socket<ServerToClientEvents, ClientToServerEvents> = io(API_URL, { withCredentials: false })
+      const observer: Socket<ServerToClientEvents, ClientToServerEvents> = io(API_URL, { withCredentials: false, auth: { observeOnly: true } })
       const stop = observeLobby(observer)
       return () => {
         stop()
@@ -55,6 +55,7 @@ export function InviteProvider({ children, onAcceptInvite, enabled = true, gameS
 
     const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(API_URL, {
       withCredentials: true,
+      auth: { observeOnly: true },
     })
     socketRef.current = socket
     const stop = observeLobby(socket)

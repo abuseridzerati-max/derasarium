@@ -48,7 +48,7 @@ async function waitUntil(predicate: () => boolean, timeoutMs = 4_000): Promise<b
 type TrackedClient = {
   userId: string;
   socket: ClientSocket;
-  matched: Array<{ matchId: string; gameId: string; seed: number; opponentUsername: string }>;
+  matched: Array<{ matchId: string; gameId: string; seed: number; submittedScore?: number; opponentUsername: string }>;
   matchResolved: Array<{ matchId: string; outcome: string }>;
   matchErrors: Array<{ matchId: string; code: string; message: string }>;
   turnStates: Array<{ matchId: string; yourSeat: string; activeTurn: string }>;
@@ -89,7 +89,7 @@ async function main() {
   const port = (httpServer.address() as { port: number }).port;
   const baseUrl = `http://127.0.0.1:${port}`;
 
-  async function connectSocket(auth: { token?: string; guestTicket?: string }, userId: string): Promise<TrackedClient> {
+  async function connectSocket(auth: { token?: string; guestTicket?: string; observeOnly?: boolean; resumeControllerId?: string }, userId: string): Promise<TrackedClient> {
     const socket = ioClient(baseUrl, {
       transports: ["websocket"],
       reconnection: false,
@@ -144,15 +144,15 @@ async function main() {
     const cBob = await connectSocket({ token: bob.token }, bob.userId);
     const cCarol = await connectSocket({ token: carol.token }, carol.userId);
 
-    // Pair Alice and Bob into a real active arcade match ("space-blaster")
-    cAlice.socket.emit("joinQueue", { gameId: "space-blaster", currency: "COINS", stake: 0 });
+    // Pair Alice and Bob into a real active arcade match ("neon-snake")
+    cAlice.socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 0 });
     await sleep(60);
-    cBob.socket.emit("joinQueue", { gameId: "space-blaster", currency: "COINS", stake: 0 });
+    cBob.socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 0 });
     const matched = await waitUntil(() => cAlice.matched.length === 1 && cBob.matched.length === 1);
     const matchId = cAlice.matched[0]?.matchId ?? "";
     const matchSeed = cAlice.matched[0]?.seed;
 
-    check("Setup: Alice and Bob paired into active space-blaster match", matched && matchId.length > 0, `matchId=${matchId}`);
+    check("Setup: Alice and Bob paired into active neon-snake match", matched && matchId.length > 0, `matchId=${matchId}`);
 
     // -----------------------------------------------------------------------
     // T7, T7b, T7c: Participant isolation, identical 404 body, unauth 401
@@ -165,7 +165,7 @@ async function main() {
       const forgedGuestHttp = await fetchMatch(matchId, { "X-Guest-Ticket": "not-a-valid-jwt" });
 
       const leaksMatchData =
-        thirdPartyHttp.rawText.includes("space-blaster") ||
+        thirdPartyHttp.rawText.includes("neon-snake") ||
         thirdPartyHttp.rawText.includes(alice.username) ||
         thirdPartyHttp.rawText.includes(bob.username) ||
         thirdPartyHttp.rawText.includes(String(matchSeed));
@@ -226,7 +226,7 @@ async function main() {
         "T17a: participant mid-game GET /api/matches/:id returns 200 ACTIVE and hides opponent's submitted score",
         bobMidGame.status === 200 &&
           bobMidGame.json?.match?.matchId === matchId &&
-          bobMidGame.json?.match?.gameId === "space-blaster" &&
+          bobMidGame.json?.match?.gameId === "neon-snake" &&
           bobMidGame.json?.match?.seed === matchSeed &&
           bobMidGame.json?.match?.opponentUsername === alice.username &&
           bobMidGame.json?.match?.status === "ACTIVE" &&
@@ -235,9 +235,18 @@ async function main() {
         `status=${bobMidGame.status} body=${bobMidGame.rawText.slice(0, 200)}`,
       );
 
+      // An already submitted player rejoins by ID without submitting twice.
+      cAlice.socket.io.engine.close();
+      const waiting = await connectSocket({ token: alice.token }, alice.userId);
+      waiting.socket.emit("match:join", { matchId });
+      check("Submitted player can restore while awaiting the opponent",
+        await waitUntil(() => waiting.matched.some(match => match.matchId === matchId && match.submittedScore === 777)));
+      cBob.socket.emit("match:join", { matchId });
+      check("Opponent cannot see accepted score on rejoin", await waitUntil(() => cBob.matched.length > 1) &&
+        cBob.matched.every(match => match.submittedScore === undefined));
       // Bob submits score 333 -> match resolves and leaves in-memory `matches`
       cBob.socket.emit("submitScore", { matchId, score: 333, reason: "collision" });
-      const resolvedBoth = await waitUntil(() => cAlice.matchResolved.length === 1 && cBob.matchResolved.length === 1);
+      const resolvedBoth = await waitUntil(() => waiting.matchResolved.length === 1 && cBob.matchResolved.length === 1);
       const stillInMemory = getActiveMatchesSummary().some((m) => m.matchId === matchId);
 
       check(
@@ -314,9 +323,53 @@ async function main() {
         `gotTurnState=${gotTurnState}`,
       );
 
-      // Resign to clean up turn-based session cleanly
+      // A passive homepage in another tab must never take the board.
+      const replaced: string[] = [];
+      c1.socket.on("match:replaced", ({ matchId }) => replaced.push(matchId));
+      const observer = await connectSocket({ token: p1.token, observeOnly: true }, p1.userId);
+      // Fence the connection callback with a participant lookup on the same socket.
+      observer.socket.emit("match:join", { matchId: "missing" });
+      await waitUntil(() => observer.matchErrors.length > 0);
+      check("Passive authenticated tab leaves the board alone", observer.matchErrors.length === 1 &&
+        !observer.matched.length && !observer.turnStates.length && !replaced.length);
+
+      const device = await connectSocket({ token: p1.token }, p1.userId);
+      device.socket.emit("match:join", { matchId: chessMatchId });
+      check("Second device receives the same board and notifies the previous controller once",
+        await waitUntil(() => device.turnStates.length > 0 && replaced.length > 0) &&
+        device.turnStates[0]?.yourSeat === c1.turnStates[0]?.yourSeat && replaced.length === 1 && replaced[0] === chessMatchId);
       c1.socket.emit("turn_match:resign", { matchId: chessMatchId });
-      await waitUntil(() => c1.matchResolved.length === 1, 2_000);
+      await sleep(150);
+      check("Replaced socket cannot resign for the new device",
+        (await fetchMatch(chessMatchId, { Cookie: p1.cookie })).json?.match?.status === "ACTIVE");
+      device.socket.emit("visibilityHidden", { matchId: chessMatchId });
+      // Transport loss on both sides followed by fresh transports (network
+      // change / refresh). The live runtime, seat and seed must survive.
+      const priorController = device.socket.id!;
+      const secondController = c2.socket.id!;
+      device.socket.io.engine.close();
+      c2.socket.io.engine.close();
+      const [first, second] = await Promise.all([
+        connectSocket({ token: p1.token }, p1.userId),
+        connectSocket({ token: p2.token, resumeControllerId: secondController }, p2.userId),
+      ]);
+      first.socket.emit("match:join", { matchId: chessMatchId });
+      second.socket.emit("match:join", { matchId: chessMatchId });
+      check("Simultaneous transport loss restores both seats and original seed",
+        await waitUntil(() => first.turnStates.length > 0 && second.turnStates.length > 0) &&
+        [first, second].every((client, i) => client.matched[0]?.matchId === chessMatchId &&
+          client.matched[0]?.seed === c1.matched[0]?.seed && client.turnStates[0]?.yourSeat === [c1,c2][i].turnStates[0]?.yourSeat));
+      const retry = await connectSocket({ token: p1.token, resumeControllerId: priorController }, p1.userId);
+      const notices: string[] = [];
+      retry.socket.on("match:replaced", p => notices.push(p.matchId));
+      retry.socket.emit("match:join", { matchId: chessMatchId });
+      check("Offline retry cannot displace the newer device", await waitUntil(() => notices.includes(chessMatchId), 1000) &&
+        retry.matched.length === 0 && retry.turnStates.length === 0);
+      first.socket.emit("turn_match:resign", { matchId: chessMatchId });
+      check("Resignation after recovery settles exactly once for both controllers",
+        await waitUntil(() => first.matchResolved.length > 0 && second.matchResolved.length > 0) &&
+        first.matchResolved.length === 1 && first.matchResolved[0].outcome === "loss" &&
+        second.matchResolved.length === 1 && second.matchResolved[0].outcome === "win");
     }
 
     // -----------------------------------------------------------------------
@@ -334,10 +387,10 @@ async function main() {
       const cGuest1 = await connectSocket({ guestTicket: guestTicket1 }, guestId1);
       const cGuest2 = await connectSocket({ guestTicket: guestTicket2 }, guestId2);
 
-      // Pair host & guest1 into a free-play space-blaster match (guest stake=0)
-      cHost.socket.emit("joinQueue", { gameId: "space-blaster", currency: "COINS", stake: 0 });
+      // Pair host & guest1 into a free-play neon-snake match (guest stake=0)
+      cHost.socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 0 });
       await sleep(60);
-      cGuest1.socket.emit("joinQueue", { gameId: "space-blaster", currency: "COINS", stake: 0 });
+      cGuest1.socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 0 });
       const guestMatched = await waitUntil(() => cHost.matched.length === 1 && cGuest1.matched.length === 1);
       const guestMatchId = cGuest1.matched[0]?.matchId ?? "";
 
@@ -415,7 +468,7 @@ async function main() {
       for (const r of rowsToInsert) {
         await db.insert(matchesHistory).values({
           id: r.id,
-          gameId: "space-blaster",
+          gameId: "neon-snake",
           player1Id: h1.userId,
           player2Id: h2.userId,
           winnerId: r.winnerId,

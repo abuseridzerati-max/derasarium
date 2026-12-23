@@ -23,6 +23,7 @@ async function main() {
     FORFEIT_GRACE_MS,
     handleDisconnect,
     handleReconnect,
+    getMatchIdForSocket,
     RECONNECT_GRACE_MS,
   } = await import("../packages/server/src/matchmaking/matches.ts");
   const { generateSeed } = await import("../packages/server/src/matchmaking/queue.ts");
@@ -132,7 +133,7 @@ check("Forfeit grace window is 120,000ms (2 minutes)", FORFEIT_GRACE_MS === 120_
   const entryA: QueueEntry = { socket: alice, userId: aliceId, username: "Alice", currency: "COINS", stake: 0 };
   const entryB: QueueEntry = { socket: bob, userId: bobId, username: "Bob", currency: "COINS", stake: 0 };
 
-  await createMatch("neon-runner", entryA, entryB, seed);
+  await createMatch("neon-snake", entryA, entryB, seed);
 
   // @ts-expect-error test helper access
   const matchedPayload = alice.emitted.find((e) => e.event === "matched")?.payload as any;
@@ -141,12 +142,11 @@ check("Forfeit grace window is 120,000ms (2 minutes)", FORFEIT_GRACE_MS === 120_
 
   // Simulate socket disconnect with grace window active (10s)
   alice.connected = false;
-  handleDisconnect(alice, RECONNECT_GRACE_MS);
+  await handleDisconnect(alice, RECONNECT_GRACE_MS);
 
   // Verify match is NOT immediately forfeited
-  // @ts-expect-error test helper access
-  const bobEmittedBefore = bob.emitted.length;
-  check("Disconnect within grace window does not immediately forfeit match for opponent", true);
+  check("Disconnect within grace window keeps the match active",
+    Boolean(currentMatchId) && getMatchIdForSocket(bob) === currentMatchId);
 
   // Reconnect Alice with a new socket before grace period expires
   const aliceNewSocket = fakeSocket(aliceId, "Alice");
@@ -159,6 +159,10 @@ check("Forfeit grace window is 120,000ms (2 minutes)", FORFEIT_GRACE_MS === 120_
     "Reconnected player receives state resync event",
     aliceReconnectedMatched?.matchId === currentMatchId && aliceReconnectedMatched?.opponentUsername === "Bob",
   );
+  await handleDisconnect(alice, 0);
+  check("Late disconnect from the old transport cannot forfeit the rebound seat",
+    getMatchIdForSocket(alice) === undefined && getMatchIdForSocket(aliceNewSocket) === currentMatchId &&
+    getMatchIdForSocket(bob) === currentMatchId);
   if (currentMatchId) await db.delete(matchesHistory).where(eq(matchesHistory.id, currentMatchId));
   await db.delete(users).where(eq(users.id, aliceId));
   await db.delete(users).where(eq(users.id, bobId));

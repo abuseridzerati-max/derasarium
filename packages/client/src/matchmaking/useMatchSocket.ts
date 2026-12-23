@@ -43,7 +43,8 @@ import {
 
 export type { RematchState }
 
-export type MatchmakingConnectionState = 'connecting' | 'queued' | 'matched' | 'reconnecting' | 'closed'
+export type MatchmakingConnectionState =
+  | 'connecting' | 'queued' | 'matched' | 'reconnecting' | 'restoring' | 'closed' | 'replaced'
 
 export type CompetitionWaitingState = {
   instanceId: string
@@ -214,6 +215,15 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     })
     socketRef.current = socket
     intentionalDisconnectRef.current = false
+    let matchBound = false
+    let restoringMatchId: string | null = null
+
+    function closeConnection(message: string, state: 'closed' | 'replaced' = 'closed') {
+      intentionalDisconnectRef.current = true
+      socket.disconnect()
+      setError(message)
+      setConnectionState(state)
+    }
 
     function emitModeAction() {
       if (mode.kind === 'queue') {
@@ -254,6 +264,27 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     }
 
     function applyMatched(payload: MatchedPayload, preserveRematchInfo: boolean) {
+      const sameMatch = hasMatchRef.current && currentMatchIdRef.current === payload.matchId
+      matchBound = true
+      restoringMatchId = null
+      setError(null)
+      setConnectionState('matched')
+      setWaitingLabel(null)
+      // The server replays live state on rebind. Keep the existing board and
+      // metadata visible until that state arrives, including a submitted score.
+      if (sameMatch) {
+        const submittedScore = payload.submittedScore
+        if (submittedScore !== undefined) {
+          setMatch((previous) => previous && previous.submittedScore !== submittedScore
+            ? { ...previous, submittedScore }
+            : previous)
+        }
+        return
+      }
+
+      // A retry keeps the original controller ID even though the transport
+      // receives a new ID. A new match starts with the current controller.
+      socket.auth = { ...(socket.auth as Record<string, unknown>), resumeControllerId: socket.id }
       hasMatchRef.current = true
       currentMatchIdRef.current = payload.matchId
       resolutionMatchIdRef.current = null
@@ -264,10 +295,7 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
         readyAckedMatchIdRef.current = payload.matchId
         socket.emit('match:ready', { matchId: payload.matchId })
       }
-      setError(null)
       setGuestLinkCode(null)
-      setConnectionState('matched')
-      setWaitingLabel(null)
       dispatchRematch({ type: 'matched' })
       if (!preserveRematchInfo) {
         setRematchStartedInfo(null)
@@ -292,10 +320,19 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     }
 
     socket.on('connect', () => {
+      if (intentionalDisconnectRef.current) return
       setError(null)
-      const inPlay = hasMatchRef.current || Boolean(resolutionMatchIdRef.current)
-      if (inPlay) {
+      if (matchBound || resolutionMatchIdRef.current) {
         setConnectionState('matched')
+        return
+      }
+      if (hasMatchRef.current && currentMatchIdRef.current) {
+        // Joining by ID also restores players who already submitted a score
+        // and are waiting for the other player to finish.
+        restoringMatchId = currentMatchIdRef.current
+        setConnectionState('restoring')
+        setWaitingLabel('Restoring your match…')
+        socket.emit('match:join', { matchId: restoringMatchId })
         return
       }
       setConnectionState('queued')
@@ -363,6 +400,7 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     }
 
     socket.on('competition:matched', (payload) => {
+      matchBound = true
       hasMatchRef.current = true
       currentMatchIdRef.current = payload.matchId
       resolutionMatchIdRef.current = null
@@ -414,6 +452,7 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
 
     socket.on('matched', (payload) => {
       if (intentionalDisconnectRef.current || socketRef.current !== socket) return
+      if (currentMatchIdRef.current && !resolutionMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
       // Server reconnects can restore an existing match of another game or
       // stake. Resolve those through MatchPage before loading any board.
       if (mode.kind === 'queue' && !hasMatchRef.current && !resolutionMatchIdRef.current &&
@@ -532,6 +571,8 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
 
     socket.on('matchResolved', (payload) => {
       if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
+      restoringMatchId = null
+      delete (socket.auth as Record<string, unknown>).resumeControllerId
       currentMatchIdRef.current = payload.matchId
       resolutionMatchIdRef.current = payload.matchId
       hasOfferedForCurrentMatchRef.current = false
@@ -628,9 +669,17 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     })
 
     socket.on('match:error', (payload) => {
-      if (hasMatchRef.current || resolutionMatchIdRef.current) return
-      setError(payload.message || 'Match not found.')
-      setConnectionState('closed')
+      if (resolutionMatchIdRef.current) return
+      if (restoringMatchId && payload.matchId === restoringMatchId) {
+        closeConnection('Your match could not be restored.')
+      } else if (!hasMatchRef.current && mode.kind === 'match' && payload.matchId === mode.matchId) {
+        closeConnection(payload.message || 'Match not found.')
+      }
+    })
+
+    socket.on('match:replaced', (payload) => {
+      if (resolutionMatchIdRef.current || payload.matchId !== currentMatchIdRef.current) return
+      closeConnection('Continue playing in the other tab or window.', 'replaced')
     })
 
     socket.on('connect_error', (err) => {
@@ -642,11 +691,17 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
         setQueueEnded({ type: 'queueError', message: 'Could not connect to matchmaking. Please try again.' })
         return
       }
-      setError(err.message || 'Could not connect to matchmaking.')
-      setConnectionState('closed')
+      if (socket.active) {
+        setConnectionState('reconnecting')
+        setWaitingLabel('Connection interrupted, reconnecting…')
+        return
+      }
+      closeConnection(err.message || 'Could not connect to matchmaking.')
     })
 
     socket.on('disconnect', (reason) => {
+      matchBound = false
+      restoringMatchId = null
       if (intentionalDisconnectRef.current || reason === 'io client disconnect') {
         setConnectionState('closed')
         return
@@ -658,14 +713,17 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
           return
         }
       }
+      if (reason === 'io server disconnect') {
+        closeConnection('The server closed the match connection.')
+        return
+      }
       setConnectionState('reconnecting')
       setWaitingLabel('Connection interrupted, reconnecting…')
     })
 
     socket.io.on('reconnect_failed', () => {
       if (intentionalDisconnectRef.current) return
-      setError('Could not reconnect to matchmaking.')
-      setConnectionState('closed')
+      closeConnection('Could not reconnect to matchmaking.')
     })
 
     // Reconnect can emit `matched` immediately during the server connection

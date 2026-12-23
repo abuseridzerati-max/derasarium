@@ -93,7 +93,7 @@ type Phase =
   | { kind: 'revealing'; match: MatchedPayload; resolution: MatchResolvedPayload }
   | { kind: 'awaiting-opponent'; match: MatchedPayload; yourScore: number }
   | { kind: 'resolved'; resolution: MatchResolvedPayload }
-  | { kind: 'connection-error'; message: string }
+  | { kind: 'connection-error'; message: string; replaced: boolean }
 
 const COUNTDOWN_START = 3
 const COUNTDOWN_STEP_MS = 800
@@ -256,19 +256,29 @@ function LegacyMatchLoader({
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
   }, [reportVisibilityHidden])
 
-  // queued -> countdown, once the server pairs us with an opponent.
-  // Also resolved -> countdown when both players accept a rematch.
+  // A restored attempt can already have an accepted score on the server.
   const lastNotifiedMatchIdRef = useRef<string | null>(null)
   useEffect(() => {
     if (!match) return
-    if (lastNotifiedMatchIdRef.current === match.matchId) return
-    lastNotifiedMatchIdRef.current = match.matchId
-    onMatched?.(match)
-    setPhase((prev) =>
-      prev.kind === 'queued' || prev.kind === 'resolved' || prev.kind === 'revealing'
-        ? { kind: 'countdown', match, count: COUNTDOWN_START }
-        : prev,
-    )
+    const newMatch = lastNotifiedMatchIdRef.current !== match.matchId
+    if (newMatch) {
+      lastNotifiedMatchIdRef.current = match.matchId
+      onMatched?.(match)
+    }
+    const submittedScore = match.submittedScore
+    if (!newMatch && submittedScore === undefined) return
+
+    setPhase((prev) => {
+      const canStart = newMatch && (prev.kind === 'queued' || prev.kind === 'resolved' || prev.kind === 'revealing')
+      const canRestore = (prev.kind === 'countdown' || prev.kind === 'playing' || prev.kind === 'awaiting-opponent') &&
+        prev.match.matchId === match.matchId
+      if (submittedScore !== undefined && (canStart || canRestore)) {
+        if (prev.kind === 'awaiting-opponent' && prev.yourScore === submittedScore) return prev
+        destroyModule()
+        return { kind: 'awaiting-opponent', match, yourScore: submittedScore }
+      }
+      return canStart ? { kind: 'countdown', match, count: COUNTDOWN_START } : prev
+    })
   }, [match, onMatched])
 
   useEffect(() => {
@@ -281,6 +291,7 @@ function LegacyMatchLoader({
   // never proposes.
   useEffect(() => {
     if (phase.kind !== 'countdown') return
+    if (match?.matchId === phase.match.matchId && match.submittedScore !== undefined) return
 
     if (phase.count <= 0) {
       const matchInfo = phase.match
@@ -319,7 +330,7 @@ function LegacyMatchLoader({
       setPhase((prev) => (prev.kind === 'countdown' ? { ...prev, count: prev.count - 1 } : prev))
     }, COUNTDOWN_STEP_MS)
     return () => clearTimeout(timeoutId)
-  }, [phase, createModule, submitScore, gameId])
+  }, [phase, match, createModule, submitScore, gameId])
 
   const { refreshUser } = useAuth()
 
@@ -360,16 +371,17 @@ function LegacyMatchLoader({
     return () => window.clearTimeout(timerId)
   }, [revealingResolution])
 
-  // Unexpected drop — a real error, or the socket closing before either
-  // terminal server event arrived (e.g. a server restart mid-match).
-  // Transient Socket.IO reconnects use connectionState 'reconnecting' and
-  // must not tear down a waiting invite or an in-progress match.
+  // Transport retries and match restoration leave the current game mounted.
   useEffect(() => {
-    if (!error && connectionState !== 'closed') return
+    if (!error && connectionState !== 'closed' && connectionState !== 'replaced') return
     setPhase((prev) => {
       if (isTerminal(prev) || prev.kind === 'revealing') return prev
       destroyModule()
-      return { kind: 'connection-error', message: error ?? 'Connection lost.' }
+      return {
+        kind: 'connection-error',
+        message: error ?? 'The match connection closed.',
+        replaced: connectionState === 'replaced',
+      }
     })
   }, [error, connectionState])
 
@@ -400,6 +412,25 @@ function LegacyMatchLoader({
   const restoringMatch = matchMode.kind === 'match' && phase.kind === 'queued'
   const activeMatch = phase.kind === 'playing' || phase.kind === 'countdown' || phase.kind === 'awaiting-opponent'
     ? phase.match : null
+  const matchConnection = activeMatch ? connectionState : null
+  const recoveringConnection = matchConnection === 'reconnecting' || matchConnection === 'restoring'
+  const wasRecoveringConnection = useRef(false)
+  const [showRecovered, setShowRecovered] = useState(false)
+
+  useEffect(() => {
+    const recovered = matchConnection === 'matched' && wasRecoveringConnection.current
+    wasRecoveringConnection.current = recoveringConnection
+    setShowRecovered(recovered)
+    if (!recovered) return
+    const timer = window.setTimeout(() => setShowRecovered(false), 3000)
+    return () => window.clearTimeout(timer)
+  }, [matchConnection, recoveringConnection])
+
+  const connectionNotice = matchConnection === 'reconnecting'
+    ? 'Connection interrupted. Reconnecting…'
+    : matchConnection === 'restoring'
+      ? 'Restoring your match…'
+      : matchConnection === 'matched' && showRecovered ? 'Match connection restored.' : null
   const fallbackStake = matchMode.kind === 'match' || matchMode.kind === 'queue' || matchMode.kind === 'createGuest'
     ? matchMode.stake
     : matchMode.kind === 'joinGuest' ? matchMode.expectedStake : 0
@@ -501,6 +532,22 @@ function LegacyMatchLoader({
             ? t('game.confirmExit', { defaultValue: 'Confirm Exit?' })
             : t('game.exit', { defaultValue: 'Exit' })}
         </button>
+      </div>
+
+      <div role="status" aria-atomic="true">
+        {connectionNotice && (
+          <p style={{
+            margin: 0,
+            padding: 'var(--space-2) max(var(--space-5), var(--safe-right)) var(--space-2) max(var(--space-5), var(--safe-left))',
+            borderBottom: '1px solid var(--color-border)',
+            background: 'var(--color-surface)',
+            color: recoveringConnection ? 'var(--color-warning)' : 'var(--color-primary)',
+            fontSize: 'var(--font-size-sm)',
+            textAlign: 'center',
+          }}>
+            {connectionNotice}
+          </p>
+        )}
       </div>
 
       <div className="ac-game-shell__stage">
@@ -965,14 +1012,18 @@ function LegacyMatchLoader({
                   <p className="ac-text-muted" style={{ margin: '0 0 var(--space-2)' }}>
                     Opponent found: {phase.match.opponentUsername}
                   </p>
-                  <p style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>
-                    Match starting in:
-                  </p>
                 </>
               )}
-              <div style={{ fontSize: 'var(--font-size-4xl)', fontWeight: 'var(--font-weight-bold)' }}>
-                {phase.count > 0 ? phase.count : 'GO!'}
-              </div>
+              {!recoveringConnection && (
+                <>
+                  {matchMode.kind !== 'competition' && (
+                    <p style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>Match starting in</p>
+                  )}
+                  <div style={{ fontSize: 'var(--font-size-4xl)', fontWeight: 'var(--font-weight-bold)' }}>
+                    {phase.count > 0 ? phase.count : 'GO!'}
+                  </div>
+                </>
+              )}
             </div>
           </Overlay>
         )}
@@ -1013,8 +1064,12 @@ function LegacyMatchLoader({
         {phase.kind === 'connection-error' && (
           <Overlay>
             <div className="ac-panel" style={{ textAlign: 'center', minWidth: 280 }}>
-              <h2 style={{ margin: '0 0 var(--space-2)' }}>Connection lost</h2>
-              <p className="ac-text-muted" style={{ margin: '0 0 var(--space-5)' }}>{phase.message}</p>
+              <div role="alert">
+                <h2 style={{ margin: '0 0 var(--space-2)' }}>
+                  {phase.replaced ? 'Match opened in another tab or window' : 'Connection lost'}
+                </h2>
+                <p className="ac-text-muted" style={{ margin: '0 0 var(--space-5)' }}>{phase.message}</p>
+              </div>
               <button type="button" className="ac-btn ac-btn--primary" onClick={handleLeave}>
                 Back to Home
               </button>

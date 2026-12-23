@@ -167,27 +167,27 @@ async function main() {
     // 1. Auth & validation rejections
     check(
       "Unauthenticated POST /api/competitions/private rejected (401)",
-      (await call("/api/competitions/private", "POST", undefined, { gameId: "space-blaster", participantCapacity: 4, entryFeeCoins: 50 })).status === 401,
+      (await call("/api/competitions/private", "POST", undefined, { gameId: "neon-snake", participantCapacity: 4, entryFeeCoins: 50 })).status === 401,
     );
     check(
       "Non-COINS currency rejected (400)",
-      (await call("/api/competitions/private", "POST", hostCookie, { gameId: "space-blaster", participantCapacity: 4, entryFeeCoins: 50, currency: "GEL" })).status === 400,
+      (await call("/api/competitions/private", "POST", hostCookie, { gameId: "neon-snake", participantCapacity: 4, entryFeeCoins: 50, currency: "GEL" })).status === 400,
     );
     check(
       "Negative entryFeeCoins rejected (400)",
-      (await call("/api/competitions/private", "POST", hostCookie, { gameId: "space-blaster", participantCapacity: 4, entryFeeCoins: -10 })).status === 400,
+      (await call("/api/competitions/private", "POST", hostCookie, { gameId: "neon-snake", participantCapacity: 4, entryFeeCoins: -10 })).status === 400,
     );
     check(
       "EntryFeeCoins > 10,000 rejected (400)",
-      (await call("/api/competitions/private", "POST", hostCookie, { gameId: "space-blaster", participantCapacity: 4, entryFeeCoins: 10001 })).status === 400,
+      (await call("/api/competitions/private", "POST", hostCookie, { gameId: "neon-snake", participantCapacity: 4, entryFeeCoins: 10001 })).status === 400,
     );
     check(
       "Fractional entryFeeCoins rejected (400)",
-      (await call("/api/competitions/private", "POST", hostCookie, { gameId: "space-blaster", participantCapacity: 4, entryFeeCoins: 25.5 })).status === 400,
+      (await call("/api/competitions/private", "POST", hostCookie, { gameId: "neon-snake", participantCapacity: 4, entryFeeCoins: 25.5 })).status === 400,
     );
 
     const poorRes = await call("/api/competitions/private", "POST", poorCookie, {
-      gameId: "space-blaster",
+      gameId: "neon-snake",
       participantCapacity: 2,
       entryFeeCoins: 50,
     });
@@ -200,7 +200,7 @@ async function main() {
 
     // 2. Create 4-player 50 COINS private tournament
     const createRes = await call("/api/competitions/private", "POST", hostCookie, {
-      gameId: "space-blaster",
+      gameId: "neon-snake",
       participantCapacity: 4,
       entryFeeCoins: 50,
       title: "<b>Squad</b> Night Cup",
@@ -321,7 +321,7 @@ async function main() {
       const hostBalBeforeFree = await getCoinBalance(hostId);
       const f1BalBeforeFree = await getCoinBalance(friend1Id);
       const freeCreateRes = await call("/api/competitions/private", "POST", hostCookie, {
-        gameId: "cyber-hopper",
+        gameId: "stack-tower",
         participantCapacity: 2,
         entryFeeCoins: 0,
         title: "Free Practice Bracket",
@@ -421,7 +421,7 @@ async function main() {
       const concurrentCreates = await Promise.all(
         concIds.map(async (uid, idx) => {
           const res = await call("/api/competitions/private", "POST", cookieFor(uid), {
-            gameId: "space-blaster",
+            gameId: "neon-snake",
             participantCapacity: 2,
             entryFeeCoins: 10,
             title: `Concurrent Cup ${idx}`,

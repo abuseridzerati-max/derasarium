@@ -100,12 +100,12 @@ async function main() {
   {
     clearQueueState();
     const u1 = fakeSocket("t1_user", "PlayerT1");
-    await runJoinQueue(u1, { gameId: "space-blaster", currency: "COINS", stake: 0 });
-    await runJoinQueue(u1, { gameId: "space-blaster", currency: "COINS", stake: 0 });
+    await runJoinQueue(u1, { gameId: "neon-snake", currency: "COINS", stake: 0 });
+    await runJoinQueue(u1, { gameId: "neon-snake", currency: "COINS", stake: 0 });
     const afterSameBucket = queue.getPublicQueueState().filter((e) => e.userId === "t1_user");
     check(
       "T1a: same user + same bucket keeps exactly 1 seek (dedup/replace preserved)",
-      afterSameBucket.length === 1 && afterSameBucket[0].gameId === "space-blaster" && afterSameBucket[0].stake === 0,
+      afterSameBucket.length === 1 && afterSameBucket[0].gameId === "neon-snake" && afterSameBucket[0].stake === 0,
       `seeks=${afterSameBucket.length}`,
     );
 
@@ -117,11 +117,11 @@ async function main() {
       "T1b: same user + different game rejects with queueError and preserves original seek",
       errorsAfterDiffGame === errorsBefore + 1 &&
         afterDiffGame.length === 1 &&
-        afterDiffGame[0].gameId === "space-blaster",
+        afterDiffGame[0].gameId === "neon-snake",
       `errors=${errorsAfterDiffGame - errorsBefore} seeks=${JSON.stringify(afterDiffGame.map((s) => `${s.gameId}:${s.stake}`))}`,
     );
 
-    await runJoinQueue(u1, { gameId: "space-blaster", currency: "COINS", stake: 25 });
+    await runJoinQueue(u1, { gameId: "neon-snake", currency: "COINS", stake: 25 });
     const afterDiffStake = queue.getPublicQueueState().filter((e) => e.userId === "t1_user");
     const errorsAfterDiffStake = u1.emitted.filter((e) => e.event === "queueError").length;
     check(
@@ -145,7 +145,7 @@ async function main() {
     const activeSock = fakeSocket("t2_active", "ActivePlayer");
     await runJoinQueue(
       activeSock,
-      { gameId: "space-blaster", currency: "COINS", stake: 0 },
+      { gameId: "neon-snake", currency: "COINS", stake: 0 },
       { isUserBusy: (uid) => activeUsers.has(uid) },
     );
     const activeInQueue = queue.getPublicQueueState().some((e) => e.userId === "t2_active");
@@ -175,12 +175,12 @@ async function main() {
       return { matchId: `m_${a.userId}_${b.userId}` };
     };
 
-    await runJoinQueue(p1, { gameId: "space-blaster", currency: "COINS", stake: 0 }, { isUserBusy: (u) => busy.has(u), launchMatch });
-    const p2Promise = runJoinQueue(p2, { gameId: "space-blaster", currency: "COINS", stake: 0 }, { isUserBusy: (u) => busy.has(u), launchMatch });
+    await runJoinQueue(p1, { gameId: "neon-snake", currency: "COINS", stake: 0 }, { isUserBusy: (u) => busy.has(u), launchMatch });
+    const p2Promise = runJoinQueue(p2, { gameId: "neon-snake", currency: "COINS", stake: 0 }, { isUserBusy: (u) => busy.has(u), launchMatch });
     await sleep(20);
     const midFlightJoin = runJoinQueue(
       p1SecondClick,
-      { gameId: "space-blaster", currency: "COINS", stake: 0 },
+      { gameId: "neon-snake", currency: "COINS", stake: 0 },
       { isUserBusy: (u) => busy.has(u), launchMatch },
     );
     await sleep(20);
@@ -223,16 +223,16 @@ async function main() {
 
     // P1 is waiting; P2 joins (triggers createMatch(P1, P2)), while concurrently
     // P1's second tab clicks Play again and P3 joins the same bucket.
-    await runJoinQueue(p1, { gameId: "space-blaster", currency: "COINS", stake: 0 }, deps);
+    await runJoinQueue(p1, { gameId: "neon-snake", currency: "COINS", stake: 0 }, deps);
     await Promise.all([
-      runJoinQueue(p2, { gameId: "space-blaster", currency: "COINS", stake: 0 }, deps),
+      runJoinQueue(p2, { gameId: "neon-snake", currency: "COINS", stake: 0 }, deps),
       (async () => {
         await sleep(5);
-        await runJoinQueue(p1SecondTab, { gameId: "space-blaster", currency: "COINS", stake: 0 }, deps);
+        await runJoinQueue(p1SecondTab, { gameId: "neon-snake", currency: "COINS", stake: 0 }, deps);
       })(),
       (async () => {
         await sleep(10);
-        await runJoinQueue(p3, { gameId: "space-blaster", currency: "COINS", stake: 0 }, deps);
+        await runJoinQueue(p3, { gameId: "neon-snake", currency: "COINS", stake: 0 }, deps);
       })(),
     ]);
 
@@ -298,7 +298,7 @@ async function main() {
       changeNotifications++;
     });
 
-    await runJoinQueue(u11, { gameId: "space-blaster", currency: "COINS", stake: 10 });
+    await runJoinQueue(u11, { gameId: "neon-snake", currency: "COINS", stake: 10 });
     const queuedBefore = queue.getPublicQueueState().some((e) => e.userId === "t11_user");
     const notificationsBeforeCancel = changeNotifications;
 
@@ -340,7 +340,7 @@ async function main() {
         (mod.configureQueueForTests as (o: { seekTtlMs?: number | null }) => void)({ seekTtlMs: 80 });
       }
       const u12 = fakeSocket("t12_user", "ExpiringUser");
-      await runJoinQueue(u12, { gameId: "space-blaster", currency: "COINS", stake: 0 });
+      await runJoinQueue(u12, { gameId: "neon-snake", currency: "COINS", stake: 0 });
       const presentInitially = queue.getPublicQueueState().some((e) => e.userId === "t12_user");
 
       await sleep(170);

@@ -105,7 +105,7 @@ await db.insert(users).values(fixtureUsers.map(([id], index) => ({ id, username:
 // Test 1: game id validation
 // ---------------------------------------------------------------------------
 console.log("\nTest 1: game id validation");
-check("known game id accepted", isValidGameId("space-blaster"));
+check("known game id accepted", isValidGameId("neon-snake"));
 check("unknown game id rejected", !isValidGameId("totally-made-up-game"));
 
 // ---------------------------------------------------------------------------
@@ -115,13 +115,13 @@ console.log("\nTest 2: queue pairing");
 {
   const a = fakeSocket("user-a", "Alice");
   const b = fakeSocket("user-b", "Bob");
-  enqueue("space-blaster", a);
-  check("single entry does not pair", tryPair("space-blaster") === null);
-  enqueue("space-blaster", a); // re-enqueue same user — dedup should replace, not duplicate
-  enqueue("space-blaster", b);
-  const pair = tryPair("space-blaster");
+  enqueue("neon-snake", a);
+  check("single entry does not pair", tryPair("neon-snake") === null);
+  enqueue("neon-snake", a); // re-enqueue same user — dedup should replace, not duplicate
+  enqueue("neon-snake", b);
+  const pair = tryPair("neon-snake");
   check("two different users pair", pair !== null);
-  check("no leftover entries after pairing (dedup meant only 2 ever existed)", tryPair("space-blaster") === null);
+  check("no leftover entries after pairing (dedup meant only 2 ever existed)", tryPair("neon-snake") === null);
 }
 
 // ---------------------------------------------------------------------------
@@ -132,12 +132,12 @@ console.log("\nTest 3: queue cancel/removal");
   const a = fakeSocket("user-c", "Cara");
   const b = fakeSocket("user-d", "Dan");
   const c = fakeSocket("user-e", "Eve");
-  enqueue("space-blaster", a);
-  enqueue("space-blaster", b);
+  enqueue("neon-snake", a);
+  enqueue("neon-snake", b);
   removeFromQueue(a); // simulates Cancel button or a mid-queue disconnect
-  check("pairing needs a 2nd real player after removal", tryPair("space-blaster") === null);
-  enqueue("space-blaster", c);
-  const pair = tryPair("space-blaster");
+  check("pairing needs a 2nd real player after removal", tryPair("neon-snake") === null);
+  enqueue("neon-snake", c);
+  const pair = tryPair("neon-snake");
   const pairedIds = pair ? [pair[0].userId, pair[1].userId].sort().join(",") : "";
   check("removed player excluded from pairing", pairedIds === ["user-d", "user-e"].sort().join(","), `got [${pairedIds}]`);
 }
@@ -157,7 +157,7 @@ const matchSeed = 424242;
     return s >= 0 && s < 0x100000000;
   })());
   await createMatch(
-    "space-blaster",
+    "neon-snake",
     { socket: alice, userId: "user-alice", username: "Alice", currency: "COINS", stake: 0 },
     { socket: bob, userId: "user-bob", username: "Bob", currency: "COINS", stake: 0 },
     matchSeed,
@@ -228,7 +228,7 @@ console.log("\nTest 7: forfeit timeout");
   const dana = fakeSocket("user-dana", "Dana");
   const seed = generateSeed();
   await createMatch(
-    "space-blaster",
+    "neon-snake",
     { socket: carl, userId: "user-carl", username: "Carl", currency: "COINS", stake: 0 },
     { socket: dana, userId: "user-dana", username: "Dana", currency: "COINS", stake: 0 },
     seed,
@@ -281,7 +281,7 @@ console.log("\nTest 8: disconnect mid-match");
   const fay = fakeSocket("user-fay", "Fay");
   const seed = generateSeed();
   await createMatch(
-    "space-blaster",
+    "neon-snake",
     { socket: eli, userId: "user-eli", username: "Eli", currency: "COINS", stake: 0 },
     { socket: fay, userId: "user-fay", username: "Fay", currency: "COINS", stake: 0 },
     seed,
@@ -319,7 +319,7 @@ console.log("\nTest 8: disconnect mid-match");
   const hana = fakeSocket("user-hana", "Hana");
   const seed = generateSeed();
   await createMatch(
-    "space-blaster",
+    "neon-snake",
     { socket: gus, userId: "user-gus", username: "Gus", currency: "COINS", stake: 0 },
     { socket: hana, userId: "user-hana", username: "Hana", currency: "COINS", stake: 0 },
     seed,
@@ -355,7 +355,7 @@ console.log("\nTest 8: disconnect mid-match");
   const ivy = fakeSocket("user-ivy", "Ivy");
   const jack = fakeSocket("user-jack", "Jack");
   await createMatch(
-    "space-blaster",
+    "neon-snake",
     { socket: ivy, userId: "user-ivy", username: "Ivy", currency: "COINS", stake: 0 },
     { socket: jack, userId: "user-jack", username: "Jack", currency: "COINS", stake: 0 },
     generateSeed(),
@@ -387,7 +387,7 @@ console.log("\nTest 9: guest instant play & zero-stake enforcement\n");
 
   const seed = generateSeed();
   await createMatch(
-    "space-blaster",
+    "neon-snake",
     { socket: hostSocket, userId: "user-host", username: "HostUser", currency: "COINS", stake: 0 },
     { socket: guestSocket, userId: "guest_abc123", username: "Guest_abc1", currency: "COINS", stake: 0 },
     seed,
@@ -405,7 +405,7 @@ console.log("\nTest 10: stake selection window & custom wagers\n");
 {
   const stakeAmount = 250;
   const currency = "COINS";
-  const queuePayload = { gameId: "space-blaster", currency, stake: stakeAmount };
+  const queuePayload = { gameId: "neon-snake", currency, stake: stakeAmount };
 
   check("queue payload carries chosen stake amount (250)", queuePayload.stake === 250);
   check("queue payload carries chosen currency (COINS)", queuePayload.currency === "COINS");
@@ -421,14 +421,14 @@ console.log("\nTest 11: strict queue stake & currency isolation\n");
   const p25 = fakeSocket("user_25", "Bettor25");
   const p100_b = fakeSocket("user_100b", "Bettor100B");
 
-  enqueue("space-blaster", p100_a, "COINS", 100);
-  enqueue("space-blaster", p25, "COINS", 25);
+  enqueue("neon-snake", p100_a, "COINS", 100);
+  enqueue("neon-snake", p25, "COINS", 25);
 
-  const pairMismatch = tryPair("space-blaster", "COINS", 100);
+  const pairMismatch = tryPair("neon-snake", "COINS", 100);
   check("100-coin bettor does NOT pair with 25-coin bettor", pairMismatch === null);
 
-  enqueue("space-blaster", p100_b, "COINS", 100);
-  const pairMatch = tryPair("space-blaster", "COINS", 100);
+  enqueue("neon-snake", p100_b, "COINS", 100);
+  const pairMatch = tryPair("neon-snake", "COINS", 100);
   check("100-coin bettor pairs immediately with second 100-coin bettor", Boolean(pairMatch && pairMatch[0].userId === "user_100a" && pairMatch[1].userId === "user_100b"));
 }
 
@@ -444,11 +444,11 @@ console.log("\nTest 12: live public queue state broadcast & 1-click lobby\n");
   });
 
   const lobbyPlayer = fakeSocket("user_lobby1", "LobbyPlayer");
-  enqueue("space-blaster", lobbyPlayer, "COINS", 100);
+  enqueue("neon-snake", lobbyPlayer, "COINS", 100);
 
   const publicState = getPublicQueueState();
   check("queueStateUpdate callback fired on enqueue", queueChangeCount > 0);
-  check("getPublicQueueState returns entry in public list", publicState.some((e) => e.userId === "user_lobby1" && e.gameId === "space-blaster" && e.stake === 100));
+  check("getPublicQueueState returns entry in public list", publicState.some((e) => e.userId === "user_lobby1" && e.gameId === "neon-snake" && e.stake === 100));
   
   const publicEntry = publicState.find((e) => e.userId === "user_lobby1");
   check("public entry contains username, currency, stake, queuedAt", Boolean(publicEntry && publicEntry.username === "LobbyPlayer" && publicEntry.currency === "COINS" && publicEntry.stake === 100 && publicEntry.queuedAt > 0));
@@ -471,20 +471,20 @@ console.log("\nTest 13: instant guest invite link lifecycle\n");
 
 {
   const host = fakeSocket("user_host_guest", "HostGamer");
-  handleCreateGuestLink(host, { gameId: "space-blaster" });
+  handleCreateGuestLink(host, { gameId: "neon-snake" });
 
   const guestLinkCreated = host.emitted.find((e) => e.event === "guestLinkCreated")?.payload as any;
   const inviteSent = host.emitted.find((e) => e.event === "inviteSent")?.payload as any;
   const code = guestLinkCreated?.code as string;
 
-  check("handleCreateGuestLink emits guestLinkCreated with code and gameId", Boolean(guestLinkCreated?.code && guestLinkCreated?.gameId === "space-blaster"));
+  check("handleCreateGuestLink emits guestLinkCreated with code and gameId", Boolean(guestLinkCreated?.code && guestLinkCreated?.gameId === "neon-snake"));
   check("handleCreateGuestLink emits inviteSent with code as inviteId", Boolean(inviteSent?.inviteId === guestLinkCreated?.code));
   check("guestLinkCreated includes expiresAt", typeof guestLinkCreated?.expiresAt === "number" && guestLinkCreated.expiresAt > Date.now());
   check("guest link code is at least 12 characters", typeof code === "string" && code.length >= 12);
 
   // Lookup metadata
   const validInfo = getGuestLinkInfo(code);
-  check("getGuestLinkInfo returns valid=true with gameId and hostUsername for active link", validInfo.valid === true && validInfo.gameId === "space-blaster" && validInfo.hostUsername === "HostGamer");
+  check("getGuestLinkInfo returns valid=true with gameId and hostUsername for active link", validInfo.valid === true && validInfo.gameId === "neon-snake" && validInfo.hostUsername === "HostGamer");
   check("getGuestLinkInfo reports hostOnline=true while host socket is connected", validInfo.hostOnline === true);
 
   const invalidInfo = getGuestLinkInfo("nonexistent_code");
@@ -520,7 +520,7 @@ console.log("\nTest 13: instant guest invite link lifecycle\n");
 
   // Disconnect cleanup check
   const host2 = fakeSocket("user_host_dc", "HostDC");
-  handleCreateGuestLink(host2, { gameId: "space-blaster" });
+  handleCreateGuestLink(host2, { gameId: "neon-snake" });
   const dcCode = (host2.emitted.find((e) => e.event === "guestLinkCreated")?.payload as any)?.code;
   check("second host created guest link", Boolean(dcCode));
 
@@ -529,7 +529,7 @@ console.log("\nTest 13: instant guest invite link lifecycle\n");
   check("host disconnect parks the guest link instead of destroying it immediately", infoAfterDC.valid === true && infoAfterDC.hostOnline === false);
 
   const host2b = fakeSocket("user_host_dc", "HostDC");
-  handleCreateGuestLink(host2b, { gameId: "space-blaster" });
+  handleCreateGuestLink(host2b, { gameId: "neon-snake" });
   const rebound = host2b.emitted.find((e) => e.event === "guestLinkCreated")?.payload as any;
   check("host reconnect reuses the same guest link code", rebound?.code === dcCode);
 
@@ -566,7 +566,7 @@ console.log("\nTest 14: rematch after resolved match\n");
   const p2 = fakeSocket("user_rm_b", "RematchB");
   const seed = generateSeed();
   await createMatch(
-    "space-blaster",
+    "neon-snake",
     { socket: p1, userId: "user_rm_a", username: "RematchA", currency: "COINS", stake: 0 },
     { socket: p2, userId: "user_rm_b", username: "RematchB", currency: "COINS", stake: 0 },
     seed,
@@ -604,13 +604,13 @@ console.log("\nTest 14: rematch after resolved match\n");
   const rematchPayload = [...p1.emitted].reverse().find((e) => e.event === "matched")?.payload as any;
   check("both rematch requests start a new match", matchedAfter === matchedBefore + 1);
   check("rematch issues a new matchId", Boolean(rematchPayload?.matchId) && rematchPayload.matchId !== firstMatchId);
-  check("rematch keeps the same gameId", rematchPayload?.gameId === "space-blaster");
+  check("rematch keeps the same gameId", rematchPayload?.gameId === "neon-snake");
 
   const p3 = fakeSocket("user_rm_c", "RematchC");
   const p4 = fakeSocket("user_rm_d", "RematchD");
   const seed2 = generateSeed();
   await createMatch(
-    "space-blaster",
+    "neon-snake",
     { socket: p3, userId: "user_rm_c", username: "RematchC", currency: "COINS", stake: 0 },
     { socket: p4, userId: "user_rm_d", username: "RematchD", currency: "COINS", stake: 0 },
     seed2,

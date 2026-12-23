@@ -52,6 +52,8 @@ export type MatchedPayload = {
   gameId: string;
   seed: number;
   opponentUsername: string;
+  /** Only the receiving player's accepted score, including zero. */
+  submittedScore?: number;
   currency?: "COINS";
   stake?: number;
   rules?: FriendMatchRules;
@@ -452,6 +454,7 @@ export interface ServerToClientEvents {
   'authority:snapshot': (payload: AuthoritySnapshot) => void;
   'authority:outcome': (payload: AuthorityOutcome) => void;
   'authority:error': (payload: { code: string }) => void;
+  "match:replaced": (payload: { matchId: string }) => void;
   matched: (payload: MatchedPayload) => void;
   matchResolved: (payload: MatchResolvedPayload) => void;
   "match:error"?: (payload: MatchJoinErrorPayload) => void;

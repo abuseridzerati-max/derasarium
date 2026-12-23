@@ -210,18 +210,18 @@ async function main() {
       const joinerSock = fakeSocket(joinerId, "FMJoinerTwo");
 
       handleCreateGuestLink(hostSock, {
-        gameId: "space-blaster",
+        gameId: "neon-snake",
         currency: "COINS",
         stake: 25,
         rules: { forfeitGraceSec: 120, allowRematch: true },
       });
 
       const created = await waitForEvent<GuestLinkCreatedPayload>(hostSock, "guestLinkCreated");
-      check("T2: space-blaster stake=25 link created", Boolean(created && created.stake === 25));
+      check("T2: neon-snake stake=25 link created", Boolean(created && created.stake === 25));
 
       handleJoinGuestLink(joinerSock, { code: created!.code, expectedStake: 25 });
       const hostMatched = await waitForEvent<MatchedPayload>(hostSock, "matched");
-      check("T2: space-blaster staked friend match started", Boolean(hostMatched && hostMatched.stake === 25));
+      check("T2: neon-snake staked friend match started", Boolean(hostMatched && hostMatched.stake === 25));
 
       const matchId = hostMatched!.matchId;
       // Both players submit identical score -> draw
@@ -303,7 +303,7 @@ async function main() {
       const joinerSock = fakeSocket(joinerId, "FMJoinerFour");
 
       handleCreateGuestLink(hostSock, {
-        gameId: "space-blaster",
+        gameId: "neon-snake",
         currency: "COINS",
         stake: 0,
         rules: { forfeitGraceSec: 60, allowRematch: false },

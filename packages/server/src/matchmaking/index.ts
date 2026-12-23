@@ -130,7 +130,23 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
     guardSocketSession(socket);
     registerPresence(socket);
     authority.register(socket);
-    handleReconnect(socket.data.userId, socket);
+    // Presence and tournament transports must never take over a casual game.
+    // This hint only suppresses automatic resume. Explicit joins still require
+    // the authenticated participant and the server's live match.
+    if (!socket.handshake.auth?.observeOnly && !socket.handshake.auth?.socketTicket) {
+      handleReconnect(socket.data.userId, socket);
+    }
+
+    // Game runtimes can identify a seat by user ID. Only its current
+    // transport may operate that seat, including sync and forfeit actions.
+    socket.use(([event, payload], next) => {
+      if (event === "match:ready" || /^(turn_match|lexiduel|peakguess|penalty|memory_heist):/.test(event)) {
+        if (typeof payload?.matchId !== "string") return;
+        if (!isSocketInMatch(socket, payload.matchId) &&
+            (event === "match:ready" || !authority.controlsBoard(socket, payload.matchId))) return;
+      }
+      next();
+    });
     emitLobbyCountsSnapshot(socket);
 
     socket.on("joinQueue", async (payload) => {

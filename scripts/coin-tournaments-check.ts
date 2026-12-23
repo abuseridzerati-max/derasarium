@@ -8,7 +8,7 @@ import { I18nextProvider } from 'react-i18next';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import { createServer } from 'node:http';
-import { TOURNAMENT_CAPACITIES } from '@derasarium/shared';
+import { getCertifiedGameIds, PRISM_DROP_AUTHORITY_VERSION, TOURNAMENT_CAPACITIES } from '@derasarium/shared';
 import { pool } from '../packages/server/src/db/client';
 import { TournamentService } from '../packages/server/src/competitions/tournamentService';
 import { AuthorityStore } from '../packages/server/src/competitions/authorityStore';
@@ -34,6 +34,8 @@ async function rejects(label: string, fn: () => Promise<unknown>) {
 
 const coinAccounting = new CoinTournamentAccountingAdapter(pool);
 const service = new TournamentService(undefined, coinAccounting);
+const primaryGame = 'prism-drop';
+const secondaryGame = 'stack-tower';
 let store: AuthorityStore;
 
 async function coinBalance(userId: string): Promise<number> {
@@ -80,19 +82,22 @@ async function main() {
       t.entryMinor === COIN_TOURNAMENT_ENTRY_COINS && t.prizeMinor === cap * COIN_TOURNAMENT_ENTRY_COINS && t.marginMinor === 0 && t.subsidyMinor === 0 && t.prizeRateBps === 10000);
   }
 
-  // 2. Catalog materialization & concurrency idempotency (strictly 8 Standard, 0 Promo/Gift/cycles)
+  // 2. Catalog materialization and concurrent idempotency
+  const certifiedGames = getCertifiedGameIds();
+  const expectedProducts = certifiedGames.length * TOURNAMENT_CAPACITIES.length;
   const [ids1, ids2] = await Promise.all([ensureCoinTournamentCatalog(), ensureCoinTournamentCatalog()]);
   const coinProducts = (await pool.query("SELECT * FROM competition_products WHERE provenance='COINS'")).rows;
   const cycles = (await pool.query('SELECT count(*)::int AS n FROM competition_special_cycles')).rows[0].n;
-  check('coin catalog creates exactly 8 STANDARD templates across 2 games and 4 capacities',
-    ids1.length === 8 && ids2.length === 8 && coinProducts.length === 8 &&
-    coinProducts.every(p => p.product === 'STANDARD' && p.cycle_id === null));
+  check('coin catalog creates one STANDARD template per certified game and supported capacity',
+    ids1.length === expectedProducts && ids2.length === expectedProducts && coinProducts.length === expectedProducts &&
+    coinProducts.every(p => p.product === 'STANDARD' && p.cycle_id === null) &&
+    certifiedGames.every(game => TOURNAMENT_CAPACITIES.every(capacity => coinProducts.some(p => p.game_id === game && p.terms.capacity === capacity))));
   check('coin catalog creates zero promotional special cycles', cycles === 0);
 
   // DB constraint rejects promotional COINS product
   await rejects('DB rejects PROMO product with COINS provenance', async () => {
-    await pool.query("INSERT INTO competition_templates(id,game_id,title,format,participant_capacity,currency,entry_fee_minor,rules_version,skill_assessment_version,jurisdiction,enabled) VALUES('tmpl_bad_coin_promo','space-blaster','PROMO','TOURNAMENT_BRACKET',4,'COINS',100,'space-blaster-rv001-v1','knockout-coins-v1','GLOBAL',true)");
-    await pool.query("INSERT INTO competition_products(template_id,game_id,product,terms,cycle_id,provenance) VALUES('tmpl_bad_coin_promo','space-blaster','PROMO','{}',NULL,'COINS')");
+    await pool.query("INSERT INTO competition_templates(id,game_id,title,format,participant_capacity,currency,entry_fee_minor,rules_version,skill_assessment_version,jurisdiction,enabled) VALUES('tmpl_bad_coin_promo',$1,'PROMO','TOURNAMENT_BRACKET',4,'COINS',$2,$3,'knockout-coins-v1','GLOBAL',true)", [primaryGame, COIN_TOURNAMENT_ENTRY_COINS, PRISM_DROP_AUTHORITY_VERSION]);
+    await pool.query("INSERT INTO competition_products(template_id,game_id,product,terms,cycle_id,provenance) VALUES('tmpl_bad_coin_promo',$1,'PROMO','{}',NULL,'COINS')", [primaryGame]);
   });
 
   // 3. Seed test users
@@ -101,15 +106,14 @@ async function main() {
     await pool.query("INSERT INTO users(id,username,password_hash,is_email_verified) VALUES($1,$1::text,'test-only',true)", [u]);
     if (u !== users[17]) await grantCoins(u, 1000, 'initial');
   }
-  const sbTemplate = (cap: number) => coinProducts.find(p => p.game_id === 'space-blaster' && p.terms.capacity === cap)!.template_id as string;
-  const chTemplate = (cap: number) => coinProducts.find(p => p.game_id === 'cyber-hopper' && p.terms.capacity === cap)!.template_id as string;
+  const templateFor = (game: string, capacity: number) => coinProducts.find(p => p.game_id === game && p.terms.capacity === capacity)!.template_id as string;
 
   // 4. Insufficient balance, retry, cancel & waiting timeout
-  await rejects('insufficient Coins balance rejected on join', () => service.join(sbTemplate(2), users[17]));
+  await rejects('insufficient Coins balance rejected on join', () => service.join(templateFor(primaryGame, 2), users[17]));
   check('rejected join leaves zero coin reservations', (await pool.query('SELECT count(*)::int AS n FROM coin_tournament_reservations WHERE user_id=$1', [users[17]])).rows[0].n === 0);
 
   await grantCoins(users[17], 500, 'topup');
-  const joinedWait = await service.join(sbTemplate(2), users[17]);
+  const joinedWait = await service.join(templateFor(primaryGame, 2), users[17]);
   check(`funded Coin join debits ${COIN_TOURNAMENT_ENTRY_COINS} Coin(s) immediately`, (await coinBalance(users[17])) === 500 - COIN_TOURNAMENT_ENTRY_COINS && joinedWait.currency === 'COINS');
   check('coin join writes zero rows to sandbox or commercial GEL tables',
     (await pool.query('SELECT count(*)::int AS n FROM sandbox_entry_reservations')).rows[0].n === 0 &&
@@ -122,26 +126,38 @@ async function main() {
     cancelledView?.status === 'CANCELLED' && cancelledView.currency === 'COINS' && cancelledView.participants[0].entryReturned === true);
 
   // Waiting timeout voids & refunds
-  const timeoutJoin = await service.join(chTemplate(4), users[17]);
+  const timeoutJoin = await service.join(templateFor(secondaryGame, 4), users[17]);
   await service.process(timeoutJoin.instanceId, Date.now() + 200000);
-  check('timed-out unfilled Coin room voids and returns Coins',
-    (await root(timeoutJoin.instanceId)).state === 'VOIDED' && (await coinBalance(users[17])) === 500);
+  await service.process(timeoutJoin.instanceId, Date.now() + 200000);
+  const expired = await root(timeoutJoin.instanceId);
+  const timeoutSettlement = (await pool.query('SELECT * FROM coin_tournament_settlements WHERE competition_instance_id=$1', [timeoutJoin.instanceId])).rows[0];
+  check('timed-out unfilled Coin room refunds without starting a bracket',
+    expired.state === 'VOIDED' && expired.void_reason === 'WAITING_TIMEOUT' && !expired.winner_user_id &&
+    (await brackets(timeoutJoin.instanceId)).length === 0 && (await coinBalance(users[17])) === 500 &&
+    timeoutSettlement?.outcome === 'REFUNDED' && timeoutSettlement.total_awarded_coins === 0);
 
   // 5. Full 2 / 4 / 8 / 16-player Coin knockout brackets + conservation of Coins
   for (const capacity of TOURNAMENT_CAPACITIES) {
     const entrants = users.slice(0, capacity);
-    const beforeSum = (await Promise.all(entrants.map(coinBalance))).reduce((a, b) => a + b, 0);
-    const tid = capacity === 4 ? chTemplate(capacity) : sbTemplate(capacity);
+    const beforeBalances = await Promise.all(entrants.map(coinBalance));
+    const beforeSum = beforeBalances.reduce((a, b) => a + b, 0);
+    const game = capacity === 4 ? secondaryGame : primaryGame;
+    const tid = templateFor(game, capacity);
 
-    const joins = await Promise.all(entrants.map(u => service.join(tid, u)));
+    const [first, duplicate, ...remaining] = await Promise.all([
+      service.join(tid, entrants[0]), service.join(tid, entrants[0]), ...entrants.slice(1).map(u => service.join(tid, u)),
+    ]);
+    const joins = [first, ...remaining];
     const instId = joins[0].instanceId;
     check(`${capacity}p Coin bracket fills one shared instance`,
       joins.every(j => j.instanceId === instId) && new Set(joins.map(j => j.seatIndex)).size === capacity && (await root(instId)).state === 'CAPTURING');
 
-    // Duplicate join cannot reserve twice
-    await Promise.all([service.join(tid, entrants[0]), service.join(tid, entrants[0])]);
-    check(`${capacity}p duplicate Coin join does not double-reserve`,
-      (await pool.query('SELECT count(*)::int AS n FROM coin_tournament_reservations WHERE competition_instance_id=$1', [instId])).rows[0].n === capacity);
+    const afterLockRetry = await service.join(tid, entrants[0]);
+    const reservations = (await pool.query('SELECT user_id,amount_coins FROM coin_tournament_reservations WHERE competition_instance_id=$1', [instId])).rows;
+    check(`${capacity}p concurrent and full-room retries retain one Coin seat and debit`,
+      [duplicate, afterLockRetry].every(r => r.instanceId === instId && r.seatIndex === first.seatIndex) &&
+      reservations.length === capacity && entrants.every(user => reservations.some(r => r.user_id === user && r.amount_coins === COIN_TOURNAMENT_ENTRY_COINS)) &&
+      (await coinBalance(entrants[0])) === beforeBalances[0] - COIN_TOURNAMENT_ENTRY_COINS);
 
     await Promise.all([service.process(instId), service.process(instId)]);
     const initial = await brackets(instId);
@@ -170,19 +186,22 @@ async function main() {
     // Repeated apply is idempotent
     await Promise.all(Array.from({ length: 3 }, () => store.apply(end.final_run_id)));
 
-    const afterSum = (await Promise.all(entrants.map(coinBalance))).reduce((a, b) => a + b, 0);
-    const settlementCount = (await pool.query('SELECT count(*)::int AS n FROM coin_tournament_settlements WHERE competition_instance_id=$1', [instId])).rows[0].n;
+    const afterBalances = await Promise.all(entrants.map(coinBalance));
+    const afterSum = afterBalances.reduce((a, b) => a + b, 0);
+    const settlements = (await pool.query('SELECT * FROM coin_tournament_settlements WHERE competition_instance_id=$1', [instId])).rows;
+    const prize = capacity * COIN_TOURNAMENT_ENTRY_COINS;
     check(`${capacity}p Coin tournament settles once with 0% rake (total Coins strictly conserved)`,
-      end.state === 'SETTLED' && settlementCount === 1 && afterSum === beforeSum);
-    check(`${capacity}p Coin tournament grants zero GEL qualification progress`,
-      (await qualificationView(end.winner_user_id, capacity === 4 ? 'cyber-hopper' : 'space-blaster')).promo.progress === 0 &&
-      (await qualificationView(end.winner_user_id, capacity === 4 ? 'cyber-hopper' : 'space-blaster')).gift.progress === 0);
+      end.state === 'SETTLED' && settlements.length === 1 && settlements[0].outcome === 'SETTLED' && afterSum === beforeSum &&
+      settlements[0].winner_user_id === end.winner_user_id && settlements[0].total_captured_coins === prize && settlements[0].total_awarded_coins === prize &&
+      entrants.every((user, i) => afterBalances[i] === beforeBalances[i] - COIN_TOURNAMENT_ENTRY_COINS + (user === end.winner_user_id ? prize : 0)));
+    const qualification = await qualificationView(end.winner_user_id, game);
+    check(`${capacity}p Coin tournament grants zero GEL qualification progress`, qualification.promo.progress === 0 && qualification.gift.progress === 0);
   }
 
   // 6. Active mid-bracket void refunds all captured Coins
   const voidEntrants = users.slice(0, 2);
   const voidBefore = await Promise.all(voidEntrants.map(coinBalance));
-  const voidJoins = await Promise.all(voidEntrants.map(u => service.join(sbTemplate(2), u)));
+  const voidJoins = await Promise.all(voidEntrants.map(u => service.join(templateFor(primaryGame, 2), u)));
   await service.process(voidJoins[0].instanceId);
   await service.requestVoid(voidJoins[0].instanceId, 'BOTH_DISCONNECTED');
   await service.process(voidJoins[0].instanceId);
@@ -196,7 +215,7 @@ async function main() {
     (await pool.query('SELECT count(*)::int AS n FROM commercial_postings')).rows[0].n === 0);
 
   // 8. HTTP API separation (COINS vs GEL) + feature flag
-  await ensureTournamentCatalog();
+  check('dormant GEL tournament catalog provisions no products', (await ensureTournamentCatalog()).length === 0);
   const app = express();
   app.use(cookieParser());
   app.use('/api/competitions', competitionsRouter);
@@ -206,13 +225,13 @@ async function main() {
   const baseUrl = `http://127.0.0.1:${port}/api/competitions`;
   try {
     const coinRes = await (await fetch(`${baseUrl}/templates?currency=COINS`)).json() as any;
-    check('GET /templates?currency=COINS returns 8 Coin STANDARD cards with promosEnabled=false',
-      coinRes.playerMode === 'coins' && coinRes.joiningAvailable === true && coinRes.templates.length === 8 &&
+    check('GET /templates?currency=COINS returns the certified Coin STANDARD catalog with promosEnabled=false',
+      coinRes.playerMode === 'coins' && coinRes.joiningAvailable === true && coinRes.templates.length === expectedProducts &&
       coinRes.templates.every((t: any) => t.currency === 'COINS' && t.tournament?.product === 'STANDARD' && t.tournament?.promosEnabled === false));
 
-    const coinFiltered = await (await fetch(`${baseUrl}/templates?currency=COINS&gameId=cyber-hopper`)).json() as any;
-    check('GET /templates?currency=COINS&gameId=cyber-hopper returns 4 Cyber Hopper Coin cards',
-      coinFiltered.templates.length === 4 && coinFiltered.templates.every((t: any) => t.gameId === 'cyber-hopper'));
+    const coinFiltered = await (await fetch(`${baseUrl}/templates?currency=COINS&gameId=${secondaryGame}`)).json() as any;
+    check('Coin catalog game filter returns every capacity for only the selected game',
+      coinFiltered.templates.length === TOURNAMENT_CAPACITIES.length && coinFiltered.templates.every((t: any) => t.gameId === secondaryGame));
 
     const gelRes = await (await fetch(`${baseUrl}/templates`)).json() as any;
     check('default GET /templates (GEL) never mixes Coin templates into GEL catalog',
@@ -222,12 +241,15 @@ async function main() {
     const disabledRes = await (await fetch(`${baseUrl}/templates?currency=COINS`)).json() as any;
     check('ENABLE_COIN_TOURNAMENTS=false cleanly closes Coin tournament catalog',
       disabledRes.playerMode === 'coins' && disabledRes.joiningAvailable === false && disabledRes.templates.length === 0);
-    await rejects('ENABLE_COIN_TOURNAMENTS=false blocks Coin joins', () => service.join(sbTemplate(2), users[0]));
+    await rejects('ENABLE_COIN_TOURNAMENTS=false blocks Coin joins', () => service.join(templateFor(primaryGame, 2), users[0]));
     delete process.env.ENABLE_COIN_TOURNAMENTS;
 
     // 9. UI formatting & zero promotional rendering for Coin cards (EN)
-    check('moneyLabel formats COINS as whole integer without GEL decimals',
-      moneyLabel(100, 'COINS') === '100 COINS' && moneyLabel(1600, 'COINS') === '1600 COINS' && moneyLabel(500, 'GEL') === '5.00 GEL');
+    const largeBracket = freezeCoinTournamentTerms(16);
+    const duel = freezeCoinTournamentTerms(2);
+    check('moneyLabel formats COINS as whole integers and GEL in tetri',
+      moneyLabel(largeBracket.entryMinor, 'COINS') === `${largeBracket.entryMinor} COINS` &&
+      moneyLabel(largeBracket.prizeMinor, 'COINS') === `${largeBracket.prizeMinor} COINS` && moneyLabel(500, 'GEL') === '5.00 GEL');
 
     const sampleCoinCard = coinRes.templates[0];
     const i18n = i18next.createInstance();
@@ -237,15 +259,17 @@ async function main() {
       const render = (el: React.ReactNode) => renderToStaticMarkup(React.createElement(I18nextProvider, { i18n }, el));
       const qual = render(React.createElement(CompetitionQualification, { template: sampleCoinCard }));
       check(`${lang} Coin card renders zero Promo/Gift qualification markup`, qual === '');
-      const termsHtml = render(React.createElement(CompetitionTerms, { entryMinor: 100, prizeMinor: 1600, currency: 'COINS' }));
-      check(`${lang} Coin terms show 100 COINS entry and 1600 COINS prize`, termsHtml.includes('100 COINS') && termsHtml.includes('1600 COINS'));
+      const termsHtml = render(React.createElement(CompetitionTerms, { entryMinor: largeBracket.entryMinor, prizeMinor: largeBracket.prizeMinor, currency: 'COINS' }));
+      check(`${lang} Coin terms show the current entry and frozen prize`,
+        termsHtml.includes('<dd>1 Coin</dd>') && termsHtml.includes(`<dd>${largeBracket.prizeMinor} Coins</dd>`));
       const rulesHtml = render(React.createElement(CompetitionRules, { template: sampleCoinCard }));
       check(`${lang} Coin rules link /coins instead of /sandbox-notice`, rulesHtml.includes('href="/coins"') && !rulesHtml.includes('href="/sandbox-notice"'));
       const resHtml = render(React.createElement(CompetitionResult, {
-        instance: { ...sampleCoinCard, id: 'c_inst', templateId: sampleCoinCard.id, status: 'SETTLED', currentParticipants: 2, winnerUserId: 'u1', participants: [{ userId: 'u1', score: 25, prizeWonMinor: 200, status: 'SUBMITTED' }, { userId: 'u2', score: 10, prizeWonMinor: 0, status: 'SUBMITTED' }] },
+        instance: { ...sampleCoinCard, id: 'c_inst', templateId: sampleCoinCard.id, status: 'SETTLED', currentParticipants: 2, winnerUserId: 'u1', participants: [{ userId: 'u1', score: 25, prizeWonMinor: duel.prizeMinor, status: 'SUBMITTED' }, { userId: 'u2', score: 10, prizeWonMinor: 0, status: 'SUBMITTED' }] },
         userId: 'u1',
       }));
-      check(`${lang} Coin result displays Coins label and 200 COINS prize`, resHtml.includes(i18n.t('competition.coinsLabel')) && resHtml.includes('200 COINS'));
+      check(`${lang} Coin result displays the currency and frozen prize`,
+        resHtml.includes(i18n.t('competition.coinsLabel')) && resHtml.includes(`<strong>${duel.prizeMinor} Coins</strong>`));
     }
   } finally {
     await new Promise<void>(r => server.close(() => r()));

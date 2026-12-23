@@ -253,8 +253,19 @@ export class AuthorityRuntime {
     if(latest)this.latestCompetitionSocketByUser.delete(userId);
     return getOnlineSocket(userId);
   }
+  controlsBoard(socket: MatchmakingSocket, matchId: string): boolean {
+    for (const run of this.runs.values()) {
+      if (run.matchId !== matchId || !run.pvpMode || run.stopped) continue;
+      return run.players.some(player => player.userId === socket.data.userId && player.socket === socket);
+    }
+    return false;
+  }
+
   private findRun(instanceId:string,userId:string,matchId?:string){
-    return [...this.runs.values()].find(r=>r.instanceId===instanceId&&(!matchId||r.matchId===matchId)&&r.players.some(p=>p.userId===userId));
+    // A stopped semifinal can still be delivering receipts when the scheduler
+    // starts the final. Instance-wide resume must select a live round.
+    return [...this.runs.values()].find(r=>r.instanceId===instanceId&&
+      (matchId===undefined?!r.stopped:r.matchId===matchId)&&r.players.some(p=>p.userId===userId));
   }
   /** Immediately launches READY bracket matches (optionally scoped to one instance) with per-match error isolation. */
   async startReadyBracketMatches(instanceId?:string){
@@ -379,7 +390,7 @@ export class AuthorityRuntime {
     });
   }
   authenticate(socket:MatchmakingSocket,p:AuthorityBinding) {
-    const r=this.findRun(p.instanceId,socket.data.userId);
+    const r=this.findRun(p.instanceId,socket.data.userId,p.matchId);
     const player=r?.players.find(a=>a.sessionId===p.sessionId);
     if(!r||r.stopped||!player||player.userId!==socket.data.userId||player.socket?.id!==socket.id) throw Error('SESSION_OWNERSHIP');
     const b=player.binding;
