@@ -7,6 +7,7 @@ import {
   type GameModule,
   type GameModuleFactory,
   type GameOverPayload,
+  type PracticeOutcome,
 } from "@derasarium/shared";
 import { clientPointToGoalNormalized } from "./constants";
 import { PenaltyClashEngine, type PenaltyClashLocalInput } from "./engine";
@@ -425,7 +426,14 @@ export class PenaltyClashModule extends EventTarget implements GameModule {
 
     const result = this.engine.update(FIXED_TIMESTEP_SEC, input);
     if (result === "collision") {
-      this.endRun("collision");
+      this.endRun("collision", {
+        game: "penalty-clash",
+        won: this.engine.winnerSeat === "p1",
+        cause: this.engine.endReason,
+        goals: this.engine.p1Goals,
+        opponentGoals: this.engine.p2Goals,
+        saves: this.engine.p1Saves,
+      });
     }
   }
 
@@ -448,7 +456,7 @@ export class PenaltyClashModule extends EventTarget implements GameModule {
     if (this.pauseOverlay) this.pauseOverlay.style.display = "flex";
   }
 
-  private endRun(reason: "collision" | "quit" | "backgrounded") {
+  private endRun(reason: "collision" | "quit" | "backgrounded", practiceOutcome?: PracticeOutcome) {
     this.state = "ended";
     this.fixedLoop?.stop();
     if (this.pauseOverlay) this.pauseOverlay.style.display = "none";
@@ -456,6 +464,7 @@ export class PenaltyClashModule extends EventTarget implements GameModule {
     const payload: GameOverPayload = {
       score: this.engine.score,
       reason,
+      ...(this.mode === "practice" && practiceOutcome ? { practiceOutcome } : {}),
       durationMs: Math.round(performance.now() - this.runStartTime),
       seed: this.seed,
     };

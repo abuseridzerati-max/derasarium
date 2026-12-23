@@ -1,3 +1,7 @@
+import { gameRegistryWarning } from "../packages/client/src/lib/localGameRegistry";
+import { readFileSync } from "node:fs";
+import { getHealthPayload } from "../packages/server/src/config/health";
+import { MemoryHeistPvpRuntime } from "../packages/server/src/matchmaking/memoryHeistPvp";
 import {
   AUTHORITY_CAP_TICKS,
   FIXED_TIMESTEP_SEC,
@@ -46,6 +50,51 @@ async function main() {
     "lexiduel",
     "peakguess",
   ];
+
+  const clientSource = (path: string) => readFileSync("packages/client/src/" + path, "utf8");
+  const publicCopy = [
+    "legal/policyData.ts", "legal/faqData.ts", "locales/en.json", "lib/seo.ts", "admin/CompetitionAdminViews.tsx",
+  ].map(clientSource).join("\n");
+  check("Public guidance and competition summaries exclude retired titles",
+    !/space[ -]blaster|cyber[ -]hopper|minesweeper[ -]sprint|pixel[ -]ninja[ -]dash|neon[ -]runner/i.test(publicCopy));
+  const hub = clientSource("pages/CompetitionsPage.tsx");
+  check("Free matchmaking is exposed inside supported game hubs only",
+    hub.includes("manifest?.modes.includes('casual')") && hub.includes("game-hub-find-match-cta") &&
+    hub.includes("onFindOpponent(gameId, gameTitle)") &&
+    !/onFindOpponent|game-hub-find-match-cta|LiveQueueList/.test(clientSource("pages/HomePage.tsx")));
+  const loadedIds = Object.keys(CLIENT_GAME_PLUGINS);
+  const staleIds = loadedIds.filter(id => id !== "memory-heist").concat("minesweeper-sprint");
+  const warning = gameRegistryWarning(loadedIds, staleIds);
+  check("Local registry check identifies missing and retired games and pre-check APIs",
+    !!warning?.includes("memory-heist") && warning.includes("minesweeper-sprint") &&
+    !!gameRegistryWarning(loadedIds, undefined) && gameRegistryWarning(loadedIds, [...loadedIds].reverse()) === null);
+  const dev = getHealthPayload({ APP_ENV: "development" });
+  check("Development health reflects the loaded game registry",
+    JSON.stringify(dev.gameIds) === JSON.stringify(Object.keys(SERVER_GAME_PLUGINS).sort()));
+  check("Hosted health omits development diagnostics", !("gameIds" in getHealthPayload({ APP_ENV: "staging" })));
+
+  for (const file of ["matchmaking/matches", "competitions/authorityRuntime"]) {
+    const source = readFileSync("packages/server/src/" + file + ".ts", "utf8");
+    const call = source.split("memoryHeistPvpRuntime.startSession({")[1]?.split("p1:")[0];
+    check(file + " keeps the public match seed out of the private question generator", Boolean(call && !/\bseed\b/.test(call)));
+  }
+  const runtime = new MemoryHeistPvpRuntime();
+  function observe(id: string) {
+    const scenes: string[] = [];
+    function player(userId: string) {
+      return { userId, username: userId, socket: {
+        connected: true, emit(event: string, payload: { scene?: unknown }) {
+          if (event === "memory_heist:state" && payload.scene) scenes.push(JSON.stringify(payload.scene));
+        },
+      } as unknown as NonNullable<Parameters<typeof runtime.startSession>[0]["p1"]["socket"]> };
+    }
+    runtime.startSession({ matchId: id, p1: player("a"), p2: player("b"), onComplete: () => {} });
+    runtime.cleanupSession(id);
+    return scenes;
+  }
+  const scenes = [observe("one"), observe("two"), observe("three")];
+  check("Players share a scene but fresh private sessions do not replay a constant layout",
+    scenes.every(pair => pair.length === 2 && pair[0] === pair[1]) && new Set(scenes.map(pair => pair[0])).size > 1);
 
   check(
     "GAME_MANIFESTS contains all 12 registered games",

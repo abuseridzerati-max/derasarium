@@ -7,6 +7,7 @@ import {
   type GameModule,
   type GameModuleFactory,
   type GameOverPayload,
+  type PracticeOutcome,
 } from "@derasarium/shared";
 import { NeonSnakeEngine, type NeonSnakeInput } from "./engine";
 
@@ -294,7 +295,11 @@ export class NeonSnakeModule extends EventTarget implements GameModule {
     this.input.moveRight = false;
 
     if (result === "collision") {
-      this.endRun("collision");
+      this.endRun("collision", this.engine.endCause ? {
+        game: "neon-snake",
+        cause: this.engine.endCause,
+        orbsEaten: this.engine.orbsEaten,
+      } : undefined);
     }
   }
 
@@ -317,7 +322,7 @@ export class NeonSnakeModule extends EventTarget implements GameModule {
     if (this.pauseOverlay) this.pauseOverlay.style.display = "flex";
   }
 
-  private endRun(reason: "collision" | "quit" | "backgrounded") {
+  private endRun(reason: "collision" | "quit" | "backgrounded", practiceOutcome?: PracticeOutcome) {
     this.state = "ended";
     this.fixedLoop?.stop();
     if (this.pauseOverlay) this.pauseOverlay.style.display = "none";
@@ -325,6 +330,7 @@ export class NeonSnakeModule extends EventTarget implements GameModule {
     const payload: GameOverPayload = {
       score: this.engine.score,
       reason,
+      ...(this.mode === "practice" && practiceOutcome ? { practiceOutcome } : {}),
       durationMs: Math.round(performance.now() - this.runStartTime),
       seed: this.seed,
     };

@@ -7,6 +7,7 @@ import {
   type GameModule,
   type GameModuleFactory,
   type GameOverPayload,
+  type PracticeOutcome,
 } from "@derasarium/shared";
 import { StackTowerEngine, type StackTowerInput } from "./engine";
 
@@ -212,7 +213,11 @@ export class StackTowerModule extends EventTarget implements GameModule {
     this.input.drop = false;
 
     if (result === "collision") {
-      this.endRun("collision");
+      this.endRun("collision", {
+        game: "stack-tower",
+        blocksPlaced: this.engine.blocksPlaced,
+        maxStreak: this.engine.maxStreak,
+      });
     }
   }
 
@@ -235,7 +240,7 @@ export class StackTowerModule extends EventTarget implements GameModule {
     if (this.pauseOverlay) this.pauseOverlay.style.display = "flex";
   }
 
-  private endRun(reason: "collision" | "quit" | "backgrounded") {
+  private endRun(reason: "collision" | "quit" | "backgrounded", practiceOutcome?: PracticeOutcome) {
     this.state = "ended";
     this.fixedLoop?.stop();
     if (this.pauseOverlay) this.pauseOverlay.style.display = "none";
@@ -243,6 +248,7 @@ export class StackTowerModule extends EventTarget implements GameModule {
     const payload: GameOverPayload = {
       score: this.engine.score,
       reason,
+      ...(this.mode === "practice" && practiceOutcome ? { practiceOutcome } : {}),
       durationMs: Math.round(performance.now() - this.runStartTime),
       seed: this.seed,
     };

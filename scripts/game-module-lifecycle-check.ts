@@ -1,6 +1,7 @@
 // Exercise real module initialization, ResizeObserver callbacks and teardown.
 // Engine-only tests cannot detect a host passing physical pixels into physics.
-import { VIRTUAL_VIEWPORT } from '@derasarium/shared';
+import { VIRTUAL_VIEWPORT, type GameOverPayload } from '@derasarium/shared';
+import { describePracticeResult, isPracticeAbandoned } from '../packages/client/src/game-loader/practiceResult';
 import { PrismDropModule } from '../games/prism-drop';
 import { PrismDropEngine } from '../games/prism-drop/engine';
 import { PenaltyClashModule } from '../games/penalty-clash';
@@ -11,6 +12,7 @@ import { Blitz2048Module } from '../games/2048-blitz';
 import { Blitz2048Engine } from '../games/2048-blitz/engine';
 import { NeonSnakeModule } from '../games/neon-snake';
 import { NeonSnakeEngine } from '../games/neon-snake/engine';
+import { GRID_COLS, MATCH_DURATION_TICKS as SNAKE_DURATION_TICKS } from '../games/neon-snake/constants';
 import { MemoryHeistModule } from '../games/memory-heist';
 import { MemoryHeistEngine } from '../games/memory-heist/engine';
 import { BrickBreakerModule } from '../games/brick-breaker';
@@ -131,6 +133,47 @@ try {
       module.start();
       if (name === "neon-snake") check("Neon Snake draws its arena during countdown", canvas.drawCount > 0);
       check(`${name}: start schedules one countdown`, timers.size === 1);
+      let detail: GameOverPayload | undefined;
+      module.addEventListener('gameOver', (event) => { detail = (event as CustomEvent<GameOverPayload>).detail; });
+      if (name === 'blitz-chess' || name === 'connect-4' || name === 'checkers') {
+        // Fast-forward the player's clock and exercise the actual terminal tick.
+        const practice = module as unknown as {
+          engine: { whiteClockTicks?: number; p1ClockTicks?: number };
+          tick(tick: number): void;
+        };
+        if (name === 'blitz-chess') practice.engine.whiteClockTicks = 1;
+        else practice.engine.p1ClockTicks = 1;
+        practice.tick(1);
+        check(`${name}: the result reports a player timeout and retains its legacy reason`,
+          !!detail && describePracticeResult(detail).headline === 'Your clock ran out' && detail.reason === 'collision');
+      }
+      if (name === '2048-blitz') {
+        const practice = module as unknown as { engine: Blitz2048Engine; tick(tick: number): void };
+        practice.engine.board = Array.from({ length: 16 }, (_, index) => (index + Math.floor(index / 4)) % 2 ? 2 : 4);
+        practice.engine.bestTile = 4;
+        practice.tick(1);
+        check('2048 Blitz: a blocked board reports no moves and the highest tile',
+          !!detail && describePracticeResult(detail).headline === 'No moves left' &&
+          describePracticeResult(detail).summary === 'Highest tile 4');
+      }
+      if (name === 'neon-snake') {
+        const practice = module as unknown as { engine: NeonSnakeEngine; tick(tick: number): void };
+        practice.engine.snake[0].x = GRID_COLS - 1;
+        practice.engine.stepIntervalTicks = 1;
+        practice.engine.tickCount = SNAKE_DURATION_TICKS - 1;
+        practice.tick(1);
+        check('Neon Snake: a wall collision on the final tick takes precedence over the timer',
+          !!detail && describePracticeResult(detail).headline === 'Hit the wall');
+      }
+      if (name === 'prism-drop') {
+        const practice = module as unknown as { engine: PrismDropEngine; tick(tick: number): void };
+        practice.engine.linesCleared = 18;
+        practice.engine.ticksRemaining = 1;
+        practice.tick(1);
+        check('Prism Drop: the timer result includes the actual number of lines cleared',
+          !!detail && describePracticeResult(detail).headline === 'Time up' &&
+          describePracticeResult(detail).summary === '18 lines cleared');
+      }
       if (name === "memory-heist") {
         let frame: FrameRequestCallback | undefined;
         replaceGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { frame = cb; return 1; });
@@ -155,6 +198,28 @@ try {
       module.destroy(); prototype.resize = originalResize;
     }
   }
+  const result = { reason: 'collision', score: 1230, durationMs: 1000, seed: 1 };
+  check('Blitz Chess: a player win reports White checkmate',
+    describePracticeResult({ ...result, practiceOutcome: { game: 'blitz-chess', outcome: 'player_win' } }).headline ===
+    'Checkmate · White wins');
+  check('Connect 4: a player win reports four in a row',
+    describePracticeResult({ ...result, practiceOutcome: { game: 'connect-4', outcome: 'player_win' } }).headline ===
+    'Four in a row · You win');
+  check('Checkers: a loss without a capture finish reports the blocked side',
+    describePracticeResult({ ...result, practiceOutcome: {
+      game: 'checkers', outcome: 'opponent_win', allPiecesCaptured: false,
+    } }).headline === 'Black wins · Red has no legal move');
+  check('Penalty Clash: a shootout result shows goals separately from points',
+    describePracticeResult({ ...result, practiceOutcome: {
+      game: 'penalty-clash', won: true, cause: 'early_clinch', goals: 4, opponentGoals: 2, saves: 1,
+    } }).headline === 'You won 4–2');
+  check('Memory Heist: the completed result includes correct answers out of the full run',
+    describePracticeResult({ ...result, reason: 'completed', practiceSummary: { correct: 2, total: 4, points: 1230 } }).summary ===
+    '2 of 4 correct');
+  check('Practice abandonment: quit and background events have distinct explanations and cannot count as finishes',
+    describePracticeResult({ ...result, reason: 'quit' }).headline === 'You left the run' &&
+    describePracticeResult({ ...result, reason: 'backgrounded' }).headline === 'Run ended when you left the tab' &&
+    isPracticeAbandoned('quit') && isPracticeAbandoned('backgrounded'));
 } finally {
   for (const [name, descriptor] of originals) {
     if (descriptor) Object.defineProperty(globalThis, name, descriptor);

@@ -1,5 +1,5 @@
 import { SnakeRenderer } from "./renderer";
-import { createSeededRandom, type RandomFn } from "@derasarium/shared";
+import { createSeededRandom, type NeonSnakeEndCause, type RandomFn } from "@derasarium/shared";
 import {
   BASE_STEP_TICKS,
   BONUS_ORB_INTERVAL,
@@ -52,6 +52,7 @@ export class NeonSnakeEngine {
   public bonusFood: GridPoint | null = null;
   public bonusFoodTicks = 0;
 
+  #endCause: NeonSnakeEndCause | null = null;
   private queuedDirection: SnakeDirection | null = null;
   private stepAccumulator = 0;
   private rng!: RandomFn;
@@ -65,6 +66,10 @@ export class NeonSnakeEngine {
     this.reset();
   }
 
+  public get endCause(): NeonSnakeEndCause | null {
+    return this.#endCause;
+  }
+
   public resize(width: number, height: number): void {
     this.width = width;
     this.height = height;
@@ -74,6 +79,7 @@ export class NeonSnakeEngine {
     this.score = 0;
     this.tickCount = 0;
     this.gameOver = false;
+    this.#endCause = null;
     this.ticksRemaining = MATCH_DURATION_TICKS;
     this.orbsEaten = 0;
     this.stepIntervalTicks = BASE_STEP_TICKS;
@@ -168,6 +174,7 @@ export class NeonSnakeEngine {
 
       // Wall collision
       if (nextHead.x < 0 || nextHead.x >= GRID_COLS || nextHead.y < 0 || nextHead.y >= GRID_ROWS) {
+        this.#endCause = "wall";
         this.gameOver = true;
         return "collision";
       }
@@ -180,6 +187,7 @@ export class NeonSnakeEngine {
       const checkLen = willEatFood ? this.snake.length : this.snake.length - 1;
       for (let i = 0; i < checkLen; i++) {
         if (this.snake[i].x === nextHead.x && this.snake[i].y === nextHead.y) {
+          this.#endCause = "body";
           this.gameOver = true;
           return "collision";
         }
@@ -201,7 +209,8 @@ export class NeonSnakeEngine {
 
         const nextFood = this.spawnEmptyCell(this.bonusFood);
         if (!nextFood) {
-          // Board completely filled!
+          // No space remains for a new standard orb.
+          this.#endCause = "no_space";
           this.gameOver = true;
           return "collision";
         }
@@ -225,6 +234,7 @@ export class NeonSnakeEngine {
     }
 
     if (this.ticksRemaining <= 0) {
+      this.#endCause = "time";
       this.gameOver = true;
       return "collision";
     }

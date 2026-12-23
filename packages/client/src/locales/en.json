@@ -806,6 +806,7 @@
     }
   },
   "lexiduel": {
+    "practiceLetterScoring": "Each matched letter counts once. A correct position earns 2 points and a misplaced match earns 1.",
     "youLabel": "You",
     "soloBadge": "Practice",
     "fiveLetters": "5 Letters · 6 Tries",
@@ -840,6 +841,8 @@
     "find1v1Btn": "Find 1v1 Opponent"
   },
   "peakguess": {
+    "practiceRoundTimedOut": "Time ran out · Answer {{answer}}",
+    "practiceScoring": "Closer guesses earn more points. A round with no answer earns zero.",
     "youLabel": "You",
     "soloBadge": "Practice",
     "ptsShort": "pts",

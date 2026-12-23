@@ -590,7 +590,6 @@ export class AuthorityRuntime {
       }else if(pvpKind==='memory-heist'){
         memoryHeistPvpRuntime.startSession({
           matchId:r.matchId,
-          seed:record.seed,
           startGraceMs:0,
           p1:{userId:p1.userId,username:p1.username,socket:p1.socket},
           p2:{userId:p2.userId,username:p2.username,socket:p2.socket},

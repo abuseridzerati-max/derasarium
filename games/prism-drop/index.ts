@@ -7,6 +7,7 @@ import {
   type GameModule,
   type GameModuleFactory,
   type GameOverPayload,
+  type PracticeOutcome,
 } from "@derasarium/shared";
 import { PrismDropEngine, type PrismDropInput } from "./engine";
 
@@ -382,7 +383,11 @@ export class PrismDropModule extends EventTarget implements GameModule {
 
     const result = this.engine.update(FIXED_TIMESTEP_SEC, frameInput);
     if (result === "collision") {
-      this.endRun("collision");
+      this.endRun("collision", {
+        game: "prism-drop",
+        cause: this.engine.ticksRemaining <= 0 ? "time" : "top_out",
+        linesCleared: this.engine.linesCleared,
+      });
     }
   }
 
@@ -405,7 +410,7 @@ export class PrismDropModule extends EventTarget implements GameModule {
     if (this.pauseOverlay) this.pauseOverlay.style.display = "flex";
   }
 
-  private endRun(reason: "collision" | "quit" | "backgrounded") {
+  private endRun(reason: "collision" | "quit" | "backgrounded", practiceOutcome?: PracticeOutcome) {
     this.state = "ended";
     this.fixedLoop?.stop();
     if (this.pauseOverlay) this.pauseOverlay.style.display = "none";
@@ -413,6 +418,7 @@ export class PrismDropModule extends EventTarget implements GameModule {
     const payload: GameOverPayload = {
       score: this.engine.score,
       reason,
+      ...(this.mode === "practice" && practiceOutcome ? { practiceOutcome } : {}),
       durationMs: Math.round(performance.now() - this.runStartTime),
       seed: this.seed,
     };

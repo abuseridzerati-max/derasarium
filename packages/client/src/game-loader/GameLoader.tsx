@@ -12,8 +12,7 @@ import { PeakGuessPractice } from './PeakGuessPractice'
 import { LinkIcon } from '../components/icons'
 import { trackActivity } from '../lib/activity'
 import { usePracticeActivity } from './usePracticeActivity'
-
-type PracticeResult = GameOverPayload & { practiceSummary?: { correct: number; total: number; points: number } }
+import { describePracticeResult, isPracticeAbandoned } from './practiceResult'
 
 type GameLoaderProps = {
   createModule: GameModuleFactory
@@ -33,10 +32,10 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
   const isCustomPractice = isLexiDuel || isPeakGuess
   const containerRef = useRef<HTMLDivElement | null>(null)
   const moduleRef = useRef<GameModule | null>(null)
-  const [result, setResult] = useState<PracticeResult | null>(null)
+  const [result, setResult] = useState<GameOverPayload | null>(null)
   const { start, end } = usePracticeActivity(isCustomPractice ? undefined : gameId)
 
-  const heist = gameId === 'memory-heist' ? result?.practiceSummary : undefined
+  const resultCopy = result ? describePracticeResult(result) : null
 
   const mount = useCallback(() => {
     if (isCustomPractice) return
@@ -47,8 +46,8 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
       moduleRef.current = mod
       mod.addEventListener('gameOver', (event) => {
         if (moduleRef.current !== mod) return
-        const outcome = (event as CustomEvent<PracticeResult>).detail
-        end(outcome.reason !== 'quit' && outcome.reason !== 'backgrounded')
+        const outcome = (event as CustomEvent<GameOverPayload>).detail
+        end(!isPracticeAbandoned(outcome.reason))
         setResult(outcome)
       })
       // Each practice mount picks a fresh starting seed for the engine.
@@ -127,7 +126,7 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
         {isPeakGuess && <PeakGuessPractice onExit={onExit} onPlayWithFriend={onPlayWithFriend} />}
       </div>
 
-      {result && (
+      {result && resultCopy && (
         <div
           className="practice-result"
           style={{
@@ -147,6 +146,8 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
               textAlign: 'center',
               width: '100%',
               maxWidth: 420,
+              maxHeight: '100%',
+              overflowY: 'auto',
               padding: 'var(--space-6)',
               boxShadow: 'var(--shadow-elevate-hover)',
               border: '1px solid var(--color-primary)',
@@ -169,11 +170,11 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
                 letterSpacing: '1px',
               }}
             >
-              🏁 {result.reason === 'quit' || result.reason === 'backgrounded' ? 'Run ended early' : 'Run Complete'}
+              {resultCopy.headline}
             </div>
             <h2 style={{ margin: '0 0 var(--space-1)', fontSize: 'var(--font-size-2xl)' }}>{gameTitle}</h2>
-            {heist && <p className="ac-text-muted" style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>
-              {heist.correct} of {heist.total} correct
+            {resultCopy.summary && <p className="ac-text-muted" style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>
+              {resultCopy.summary}
             </p>}
             <div
               style={{
@@ -185,7 +186,7 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
               }}
             >
               <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)', textTransform: 'uppercase', letterSpacing: '1px' }}>
-                Final Score
+                {isPracticeAbandoned(result.reason) ? 'Score when run ended' : 'Final Score'}
               </div>
               <div
                 style={{
@@ -197,8 +198,11 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
                   fontFamily: 'var(--font-mono)',
                 }}
               >
-                {heist ? heist.points.toLocaleString() : result.score}
+                {(result.practiceSummary?.points ?? result.score).toLocaleString()}
               </div>
+              {resultCopy.scoring && <p className="ac-text-muted" style={{ margin: 'var(--space-2) 0 0', fontSize: 'var(--font-size-xs)' }}>
+                {resultCopy.scoring}
+              </p>}
             </div>
 
             {gameId && (result.reason === 'collision' || result.reason === 'completed') && <ProgressReceipt gameId={gameId} />}

@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import {
   MEMORY_HEIST_DIFF_SPLIT_MS,
   MEMORY_HEIST_GAME_ID,
@@ -60,7 +61,6 @@ export type MemoryHeistMatchCompletion = {
 
 type MemoryHeistSession = {
   matchId: string;
-  seed: number;
   rounds: MemoryHeistRoundSecret[];
   totalRounds: number;
   observeDurationMs: number;
@@ -101,7 +101,8 @@ export class MemoryHeistPvpRuntime {
 
   public startSession(params: {
     matchId: string;
-    seed: number;
+    /** Deterministic fixtures only. Live matches must omit the public match seed. */
+    seed?: number;
     totalRounds?: number;
     observeDurationMs?: number;
     questionDurationMs?: number;
@@ -115,7 +116,9 @@ export class MemoryHeistPvpRuntime {
     this.cleanupSession(params.matchId);
 
     const totalRounds = params.totalRounds ?? MEMORY_HEIST_ROUNDS;
-    const rounds = generateMemoryHeistMatch(params.seed, totalRounds);
+    // Both seats and reconnects share these rounds. The client-visible match
+    // seed must not reveal upcoming questions, scenes or correct options.
+    const rounds = generateMemoryHeistMatch(params.seed ?? randomInt(0x100000000), totalRounds);
     if (rounds.length === 0) return false;
 
     const observeDurationMs = params.observeDurationMs ?? MEMORY_HEIST_OBSERVE_MS;
@@ -139,7 +142,6 @@ export class MemoryHeistPvpRuntime {
     const firstRound = rounds[0];
     const session: MemoryHeistSession = {
       matchId: params.matchId,
-      seed: params.seed,
       rounds,
       totalRounds: rounds.length,
       observeDurationMs,

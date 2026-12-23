@@ -250,6 +250,14 @@ export function LexiDuelPractice({ onExit, onPlayWithFriend }: LexiDuelPracticeP
                   })}
             </h2>
 
+            {state.status !== 'solved' && (
+              <p className="ac-text-muted" style={{ margin: '0 0 var(--space-2)', fontSize: 'var(--font-size-sm)' }}>
+                {t('lexiduel.practiceLetterScoring', {
+                  defaultValue: 'Each matched letter counts once. A correct position earns 2 points and a misplaced match earns 1.',
+                })}
+              </p>
+            )}
+
             {state.solutionWord && (
               <div>
                 <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)', marginTop: 'var(--space-2)' }}>

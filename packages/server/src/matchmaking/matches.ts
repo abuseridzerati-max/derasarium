@@ -934,7 +934,6 @@ async function createMatchInternal(
     } else if (isMemoryHeist) {
       memoryHeistPvpRuntime.startSession({
         matchId,
-        seed,
         ...(typeof match.customRules?.rounds === "number"
           ? { totalRounds: match.customRules.rounds }
           : {}),

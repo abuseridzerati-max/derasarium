@@ -1,7 +1,7 @@
 import { ProgressReceipt } from '../components/ProgressActivity'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PEAKGUESS_GAME_ID, PEAKGUESS_ROUND_MS, type PeakGuessPracticeState } from '@derasarium/shared'
+import { PEAKGUESS_GAME_ID, PEAKGUESS_MAX_ROUND_POINTS, PEAKGUESS_ROUND_MS, type PeakGuessPracticeState } from '@derasarium/shared'
 import { apiFetch, ApiError } from '../lib/api'
 import { trackActivity } from '../lib/activity'
 import { usePracticeActivity } from './usePracticeActivity'
@@ -246,16 +246,19 @@ export function PeakGuessPractice({ onExit, onPlayWithFriend }: PeakGuessPractic
             zIndex: 10,
           }}
         >
-          <div className="ac-panel ac-modal-panel" style={{ maxWidth: 460, width: '100%', textAlign: 'center', border: '1px solid rgba(56, 189, 248, 0.5)' }}>
+          <div className="ac-panel ac-modal-panel" style={{ maxWidth: 460, width: '100%', maxHeight: '100%', overflowY: 'auto', textAlign: 'center', border: '1px solid rgba(56, 189, 248, 0.5)' }}>
             <ProgressReceipt gameId="peakguess" />
             <div className="ac-badge ac-badge--sandbox" style={{ marginBottom: 'var(--space-2)' }}>
               {t('peakguess.climbComplete', { defaultValue: 'CLIMB COMPLETE' })}
             </div>
             <h2 style={{ margin: '0 0 var(--space-1)', fontSize: 'var(--font-size-2xl)' }}>
-              {state.totalScore.toLocaleString()} / 5,000 {t('peakguess.ptsShort', { defaultValue: 'pts' })}
+              {state.totalScore.toLocaleString()} / {(state.totalRounds * PEAKGUESS_MAX_ROUND_POINTS).toLocaleString()} {t('peakguess.ptsShort', { defaultValue: 'pts' })}
             </h2>
             <p className="ac-text-muted" style={{ margin: '0 0 var(--space-3)', fontSize: 'var(--font-size-sm)' }}>
               ▲ {state.altitudeMeters.toLocaleString()}m {t('peakguess.altitudeReached', { defaultValue: 'altitude' })} · {formatTotalSeconds(state.totalResponseMs)}
+            </p>
+            <p className="ac-text-muted" style={{ margin: '0 0 var(--space-3)', fontSize: 'var(--font-size-sm)' }}>
+              {t('peakguess.practiceScoring', { defaultValue: 'Closer guesses earn more points. A round with no answer earns zero.' })}
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 'var(--space-4)', textAlign: 'left' }}>
@@ -279,7 +282,12 @@ export function PeakGuessPractice({ onExit, onPlayWithFriend }: PeakGuessPractic
                       {r.prompt.entity}
                     </strong>
                     <span className="ac-text-muted">
-                      {formatPeakValue(r.guess, r.prompt.unit)} vs {formatPeakValue(r.trueAnswer, r.prompt.unit)}
+                      {r.guess === null
+                        ? t('peakguess.practiceRoundTimedOut', {
+                          answer: formatPeakValue(r.trueAnswer, r.prompt.unit),
+                          defaultValue: 'Time ran out · Answer {{answer}}',
+                        })
+                        : `${formatPeakValue(r.guess, r.prompt.unit)} vs ${formatPeakValue(r.trueAnswer, r.prompt.unit)}`}
                     </span>
                   </div>
                   <strong style={{ fontFamily: 'var(--font-mono)', color: '#34d399', whiteSpace: 'nowrap' }}>

@@ -7,9 +7,10 @@ import {
   type GameModule,
   type GameModuleFactory,
   type GameOverPayload,
+  type PracticeOutcome,
 } from "@derasarium/shared";
 import { clientPointToCheckersIndex, clientPointToVirtual } from "./constants";
-import { CheckersEngine, checkersSounds, ownerOfPiece, type CheckersInput } from "./engine";
+import { CheckersEngine, checkersSounds, countCheckersPieces, ownerOfPiece, type CheckersInput } from "./engine";
 
 const COUNTDOWN_STEPS = ["3", "2", "1", "GO!"];
 const COUNTDOWN_STEP_MS = 700;
@@ -318,7 +319,13 @@ export class CheckersModule extends EventTarget implements GameModule {
     this.pendingInput = {};
     const result = this.engine.update(FIXED_TIMESTEP_SEC, input);
     if (result === "collision") {
-      this.endRun("collision");
+      const pieces = countCheckersPieces(this.engine.board);
+      this.endRun("collision", {
+        game: "checkers",
+        outcome: this.engine.outcome,
+        resigned: input.resign,
+        allPiecesCaptured: pieces.p1 === 0 || pieces.p2 === 0,
+      });
     }
   }
 
@@ -341,7 +348,7 @@ export class CheckersModule extends EventTarget implements GameModule {
     if (this.pauseOverlay) this.pauseOverlay.style.display = "flex";
   }
 
-  private endRun(reason: "collision" | "quit" | "backgrounded") {
+  private endRun(reason: "collision" | "quit" | "backgrounded", practiceOutcome?: PracticeOutcome) {
     this.state = "ended";
     this.fixedLoop?.stop();
     if (this.pauseOverlay) this.pauseOverlay.style.display = "none";
@@ -349,6 +356,7 @@ export class CheckersModule extends EventTarget implements GameModule {
     const payload: GameOverPayload = {
       score: this.engine.score,
       reason,
+      ...(this.mode === "practice" && practiceOutcome ? { practiceOutcome } : {}),
       durationMs: Math.round(performance.now() - this.runStartTime),
       seed: this.seed,
     };

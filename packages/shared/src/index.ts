@@ -1,4 +1,5 @@
 export type { GameMode, GameOverPayload, GameModule, GameModuleFactory, GameRegistryItem } from "./gameModule";
+export type { NeonSnakeEndCause, PracticeOutcome } from "./gameModule";
 export { VIRTUAL_VIEWPORT, GAME_REGISTRY, getGameTitle } from "./gameModule";
 export type { PublicUser } from "./user";
 export type { PasswordPolicyResult, PasswordRequirementsStatus } from "./passwordPolicy";

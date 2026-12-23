@@ -101,18 +101,90 @@ async function run(): Promise<void> {
     `locales=${[...uniqueLocales].join(",")} diffs=${difficulties.join(",")}`,
   );
 
+  const fourRoundOrders = new Set<string>();
+  const fourthKindsByPrefix = new Map<string, Set<string>>();
+  const answerPositions = new Map<string, Set<number>>();
+  const invalidRounds: string[] = [];
+  let allCoverArchetypes = true;
+  let noAdjacentRepeats = true;
+  for (let seed = 0; seed < 1_024; seed++) {
+    const fourRounds = generateMemoryHeistMatch(seed, 4);
+    const fiveRounds = generateMemoryHeistMatch(seed, 5);
+    const rounds = generateMemoryHeistMatch(seed, 7);
+    const fourRoundOrder = fourRounds.map((round) => round.kind);
+    const opening = rounds.slice(0, 5).map((round) => round.kind);
+    const firstThree = opening.slice(0, 3);
+    const prefix = firstThree.join(",");
+    fourRoundOrders.add(fourRoundOrder.join(","));
+    allCoverArchetypes &&= new Set(fourRoundOrder).size === 4 &&
+      new Set(fiveRounds.map((round) => round.kind)).size === 4 &&
+      new Set(opening).size === 4;
+    noAdjacentRepeats &&= [fiveRounds, rounds].every((match) =>
+      match.every((round, i) => round.kind !== match[i - 1]?.kind),
+    );
+    const continuations = fourthKindsByPrefix.get(prefix) ?? new Set<string>();
+    continuations.add(opening[3]);
+    fourthKindsByPrefix.set(prefix, continuations);
+
+    for (const round of rounds) {
+      const { kind, options, correctOptionIndex, sceneBefore, difficulty } = round;
+      if (kind === "diamond_location") {
+        const expectedRadius = difficulty === 5 ? MEMORY_HEIST_DIAMOND_RADIUS_D5 : MEMORY_HEIST_DIAMOND_RADIUS_D4;
+        if (round.diamondTarget?.x !== sceneBefore.diamond.x ||
+            round.diamondTarget?.y !== sceneBefore.diamond.y ||
+            round.diamondTarget?.hitRadiusPx !== expectedRadius) {
+          invalidRounds.push(`${seed}/${difficulty}/${kind}`);
+        }
+        continue;
+      }
+
+      const expectedLabel = kind === "car_color"
+        ? sceneBefore.cars.find((car) => car.id === round.highlightCarId)?.label
+        : kind === "hat_count"
+          ? String(sceneBefore.people.filter((person) => person.hat !== "none").length)
+          : sceneBefore.props.find((prop) =>
+              !round.sceneAfter?.props.some((remaining) => remaining.id === prop.id),
+            )?.label;
+      if (options?.length !== 4 || new Set(options).size !== 4 || correctOptionIndex === undefined ||
+          options[correctOptionIndex] !== expectedLabel || round.correctAnswerLabel !== expectedLabel ||
+          (kind === "missing_object" && round.sceneAfter?.props.length !== sceneBefore.props.length - 1) ||
+          (kind === "hat_count" && options.some((option) => Number(option) > sceneBefore.people.length))) {
+        invalidRounds.push(`${seed}/${difficulty}/${kind}`);
+      }
+      if (correctOptionIndex !== undefined) {
+        const key = `${kind}/${difficulty}`;
+        const positions = answerPositions.get(key) ?? new Set<number>();
+        positions.add(correctOptionIndex);
+        answerPositions.set(key, positions);
+      }
+    }
+  }
+
   check(
-    "Rounds 1-4 cover car_color, hat_count, missing_object, diamond_location and Round 5 is Difficulty 5 Expert",
-    matchA.length === 5 &&
-      matchA[0].kind === "car_color" &&
-      matchA[1].kind === "hat_count" &&
-      matchA[2].kind === "missing_object" &&
-      matchA[3].kind === "diamond_location" &&
-      matchA[4].difficulty === 5,
-    `kinds=${matchA.map((r) => r.kind).join(",")}`,
+    "Across 1,024 seeds four-round matches cover all four kinds in all 24 orders and longer matches cover them by round five",
+    allCoverArchetypes && fourRoundOrders.size === 24,
+    `four-round orders=${fourRoundOrders.size}`,
+  );
+  // An opening with three distinct kinds can continue with any kind except the last one.
+  // An opening with a repeat must continue with one of the two unseen kinds to cover all four.
+  check(
+    "Every opening of three rounds has all of its possible fourth kinds in longer matches",
+    fourthKindsByPrefix.size === 36 && [...fourthKindsByPrefix.entries()].every(([prefix, choices]) =>
+      choices.size === new Set(prefix.split(",")).size,
+    ),
+  );
+  check("Across 1,024 five- and seven-round matches each, no adjacent question kinds repeat", noAdjacentRepeats);
+  check(
+    "All 7,168 generated rounds have valid scene-based answers and four choices where applicable",
+    invalidRounds.length === 0,
+    `first invalid rounds: ${invalidRounds.slice(0, 5).join(", ")}`,
+  );
+  check(
+    "Each multiple-choice kind can use all four answer positions at every difficulty",
+    answerPositions.size === 15 && [...answerPositions.values()].every((positions) => positions.size === 4),
   );
 
-  const hatRound = matchA[1];
+  const hatRound = matchA.find((round) => round.kind === "hat_count");
   const actualHatCount = hatRound
     ? hatRound.sceneBefore.people.filter((p) => p.hat !== "none").length
     : -1;
@@ -128,7 +200,7 @@ async function run(): Promise<void> {
     `actual=${actualHatCount} label=${hatCorrectLabel}`,
   );
 
-  const diffRound = matchA[2];
+  const diffRound = matchA.find((round) => round.kind === "missing_object");
   const beforeIds = new Set((diffRound?.sceneBefore.props ?? []).map((p) => p.id));
   const afterIds = new Set((diffRound?.sceneAfter?.props ?? []).map((p) => p.id));
   const removedProps = (diffRound?.sceneBefore.props ?? []).filter((p) => !afterIds.has(p.id));
@@ -164,9 +236,9 @@ async function run(): Promise<void> {
     allHaveSafeDiamond,
   );
 
-  const diamondRound = matchA[3];
+  const diamondRound = matchA.find((round) => round.kind === "diamond_location");
   check(
-    "Round 4 diamond_location sets Difficulty 4 hit radius (105px) and blueprint with landmarks only",
+    "diamond_location uses the standard hit radius (105px) before Difficulty 5 and supplies landmarks",
     Boolean(diamondRound?.diamondTarget) &&
       diamondRound?.diamondTarget?.hitRadiusPx === MEMORY_HEIST_DIAMOND_RADIUS_D4 &&
       diamondRound?.blueprint.landmarks.length >= 3,
@@ -177,7 +249,7 @@ async function run(): Promise<void> {
   // ---------------------------------------------------------------------------
   console.log("\n2. Accuracy-First, Speed-Breaks-Ties Scoring & Comparator");
 
-  const r1 = matchA[0];
+  const r1 = matchA.find((round) => round.kind === "car_color");
   const fastCorrect = r1
     ? scoreMemoryHeistRound(r1, { kind: "mcq", choiceIndex: r1.correctOptionIndex! }, 1_200, MEMORY_HEIST_QUESTION_MS)
     : { correct: false, points: 0, answerTimeMs: 0 };
@@ -250,9 +322,12 @@ async function run(): Promise<void> {
   const outsider = createFakeSocket("mh_intruder", "Intruder");
   let completion: MemoryHeistMatchCompletion | null = null;
 
+  // This fixture covers each question kind in the order exercised below.
+  const runtimeSeed = 29;
+  const expectedRounds = generateMemoryHeistMatch(runtimeSeed, 5);
   const started = runtime.startSession({
     matchId: "m_mh_1",
-    seed: 424242,
+    seed: runtimeSeed,
     totalRounds: 5,
     observeDurationMs: MEMORY_HEIST_OBSERVE_MS,
     questionDurationMs: MEMORY_HEIST_QUESTION_MS,
@@ -340,7 +415,6 @@ async function run(): Promise<void> {
   );
 
   // P1 answers Round 0 correctly; verify opponent sees opponentSubmitted=true but NOT P1's choice
-  const expectedRounds = generateMemoryHeistMatch(424242, 5);
   fakeNow += 1_500;
   runtime.handleAnswer(p1.socket, {
     matchId: "m_mh_1",
@@ -493,9 +567,15 @@ async function run(): Promise<void> {
   // Round 4 (Difficulty 5 Expert Finale) -> complete match
   fakeNow += MEMORY_HEIST_REVEAL_MS + 50;
   runtime.tickNow("m_mh_1");
-  fakeNow += MEMORY_HEIST_OBSERVE_MS + 50;
-  runtime.tickNow("m_mh_1");
   const r4Secret = expectedRounds[4];
+  if (r4Secret?.kind === "missing_object") {
+    fakeNow += MEMORY_HEIST_DIFF_SPLIT_MS;
+    runtime.tickNow("m_mh_1");
+    fakeNow += MEMORY_HEIST_OBSERVE_MS - MEMORY_HEIST_DIFF_SPLIT_MS + 50;
+  } else {
+    fakeNow += MEMORY_HEIST_OBSERVE_MS + 50;
+  }
+  runtime.tickNow("m_mh_1");
   const r4Answer =
     r4Secret?.kind === "diamond_location" && r4Secret.diamondTarget
       ? { kind: "diamond" as const, x: r4Secret.diamondTarget.x, y: r4Secret.diamondTarget.y }

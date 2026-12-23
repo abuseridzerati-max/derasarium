@@ -424,7 +424,7 @@ function buildNumericOptions(correct: number, maxVal: number, rng: RandomFn): {
   for (const d of offsets) {
     if (set.size >= 4) break;
     const candidate = correct + d;
-    if (candidate >= 0 && candidate <= Math.max(maxVal, correct + 2)) {
+    if (candidate >= 0 && candidate <= maxVal) {
       set.add(candidate);
     }
   }
@@ -432,7 +432,7 @@ function buildNumericOptions(correct: number, maxVal: number, rng: RandomFn): {
   while (set.size < 4) {
     set.add(extra++);
   }
-  const ordered = [...set].sort((a, b) => a - b);
+  const ordered = shuffleWithRng([...set], rng);
   return {
     options: ordered.map((n) => String(n)),
     correctIndex: ordered.indexOf(correct),
@@ -444,25 +444,35 @@ export function generateMemoryHeistMatch(
   totalRounds = MEMORY_HEIST_ROUNDS,
 ): MemoryHeistRoundSecret[] {
   const count = Math.max(1, Math.min(7, Math.floor(totalRounds)));
-  const rng: RandomFn = createSeededRandom((seed ^ 0x51a7c9e3) >>> 0).stream("memory-heist");
+  const random = createSeededRandom((seed ^ 0x51a7c9e3) >>> 0);
+  const rng = random.stream("memory-heist");
+  const questionRng = random.stream("question-order");
   const localesOrder = shuffleWithRng(HEIST_LOCALES, rng);
-  const expertArchetypes: readonly MemoryHeistQuestionKind[] = [
+  const archetypes: readonly MemoryHeistQuestionKind[] = [
     "car_color",
     "hat_count",
     "missing_object",
     "diamond_location",
   ];
+  const questionOrder = shuffleWithRng(archetypes, questionRng);
+  if (count >= 5) {
+    // Allow the repeat anywhere it fits so a fourth kind cannot be deduced from three distinct kinds.
+    const repeatedKind = pickOne(archetypes, questionRng);
+    const insertionPoints = [0, 1, 2, 3, 4].filter(
+      (i) => questionOrder[i - 1] !== repeatedKind && questionOrder[i] !== repeatedKind,
+    );
+    questionOrder.splice(pickOne(insertionPoints, questionRng), 0, repeatedKind);
+  }
+  while (questionOrder.length < count) {
+    const previous = questionOrder[questionOrder.length - 1];
+    questionOrder.push(pickOne(archetypes.filter((kind) => kind !== previous), questionRng));
+  }
 
   const rounds: MemoryHeistRoundSecret[] = [];
   for (let i = 0; i < count; i++) {
     const locale = localesOrder[i % localesOrder.length];
     const difficulty = Math.min(5, i + 1);
-    let kind: MemoryHeistQuestionKind;
-    if (i === 0) kind = "car_color";
-    else if (i === 1) kind = "hat_count";
-    else if (i === 2) kind = "missing_object";
-    else if (i === 3) kind = "diamond_location";
-    else kind = pickOne(expertArchetypes, rng);
+    const kind = questionOrder[i];
 
     // Strictly escalating visual density by difficulty 1..5
     const peopleCount =
@@ -555,11 +565,13 @@ export function generateMemoryHeistMatch(
       const missingIdx = Math.floor(rng() * props.length);
       const missingProp = props[missingIdx];
       const remainingProps = props.filter((p) => p.id !== missingProp.id);
-      const distractorProps = shuffleWithRng(remainingProps, rng).slice(0, 3);
-      const options = shuffleWithRng(
-        [missingProp.label, ...distractorProps.map((p) => p.label)],
-        rng,
-      );
+      const distractors = shuffleWithRng(remainingProps, rng).slice(0, 3).map((prop) => prop.label);
+      if (distractors.length < 3) {
+        // The three-prop scene needs one more choice while keeping its difficulty.
+        const absentProps = PROP_CATALOG.filter((entry) => !props.some((prop) => prop.kind === entry.kind));
+        distractors.push(pickOne(absentProps, rng).label);
+      }
+      const options = shuffleWithRng([missingProp.label, ...distractors], rng);
       const correctOptionIndex = options.indexOf(missingProp.label);
       const sceneAfter: MemoryHeistScenePublic = {
         ...sceneBefore,
