@@ -65,24 +65,24 @@ async function runPhase4UIChecks(): Promise<void> {
     // Test 1: Eligible game displays Sandbox Competitions
     // ----------------------------------------------------
     console.log("--- Section 1: Game Eligibility & Launch Controls ---");
-    const eligibleGames = ["space-blaster", "cyber-hopper"];
+    const eligibleGames = ["prism-drop", "stack-tower"];
     const blockedGames = ["neon-runner", "pixel-ninja-dash"];
     const allEligible = eligibleGames.every((g) => isTestGelCompetitionCertified(g) &&
       GAME_COMPETITION_CERTIFICATIONS[g].testGelCompetition === "LEVEL_3_CERTIFIED");
     const blockedRemainBlocked = blockedGames.every((g) => !isTestGelCompetitionCertified(g) &&
-      GAME_COMPETITION_CERTIFICATIONS[g].testGelCompetition === "NOT_CERTIFIED");
-    check("1. Only Space Blaster and Cyber Hopper are Level 3 certified; Neon and Pixel remain blocked", allEligible && blockedRemainBlocked);
+      !Object.hasOwn(GAME_COMPETITION_CERTIFICATIONS, g));
+    check("1. Prism Drop and Stack Tower are Level 3 certified and retired games remain blocked", allEligible && blockedRemainBlocked);
 
     // ----------------------------------------------------
     // Test 2: Coin-only game does not expose Sandbox Competitions
     // ----------------------------------------------------
     const coinOnlyGames = ["speed-trivia", "tf-sprint"];
-    const allCoinOnly = coinOnlyGames.every((g) => GAME_COMPETITION_CERTIFICATIONS[g].testGelCompetition === "OUT_OF_SCOPE" && !isTestGelCompetitionCertified(g));
+    const allCoinOnly = coinOnlyGames.every((g) => !Object.hasOwn(GAME_COMPETITION_CERTIFICATIONS, g) && !isTestGelCompetitionCertified(g));
     const launchModalEnforcesRegistry =
-      launchModalSrc.includes("GAME_COMPETITION_CERTIFICATIONS[gameId]?.testGelCompetition === 'LEVEL_3_CERTIFIED'") &&
+      launchModalSrc.includes("manifest?.certified && manifest.modes.includes('tournament')") &&
       launchModalSrc.includes("isEligibleForSandboxCompetitions");
     check(
-      "2. Coin-only games (Speed Trivia, TF Sprint) strictly blocked from Sandbox Competitions",
+      "2. Retired games (Speed Trivia, TF Sprint) strictly blocked from Sandbox Competitions",
       allCoinOnly && launchModalEnforcesRegistry,
     );
 
@@ -115,10 +115,10 @@ async function runPhase4UIChecks(): Promise<void> {
       await templateService.enableTemplate(defaultFreeroll.id);
     }
     const allEnabledTemplates = await templateService.listEnabledTemplates();
-    const spaceBlasterTemplates = allEnabledTemplates.filter((t) => t.gameId === "space-blaster");
+    const prismTemplates = allEnabledTemplates.filter((t) => t.gameId === "prism-drop");
     check(
       "3. Competition templates load authoritatively from server",
-      spaceBlasterTemplates.length >= 3 && spaceBlasterTemplates.some((t) => t.title.includes("Standard Duel")),
+      prismTemplates.length >= 3 && prismTemplates.some((t) => t.title.includes("Standard Duel")),
     );
 
     // ----------------------------------------------------
@@ -126,7 +126,7 @@ async function runPhase4UIChecks(): Promise<void> {
     // ----------------------------------------------------
     const disabledTemplate = await templateService.createTemplate({
       title: "Hidden Disabled Duel",
-      gameId: "space-blaster",
+      gameId: "prism-drop",
       entryFeeMinor: 1000,
       currency: "GEL",
       participantCapacity: 2,
@@ -143,7 +143,7 @@ async function runPhase4UIChecks(): Promise<void> {
     // ----------------------------------------------------
     // Test 5: Entry amount rendered from server
     // ----------------------------------------------------
-    const standardTemplate = spaceBlasterTemplates.find((t) => t.title.includes("Standard Duel"));
+    const standardTemplate = prismTemplates.find((t) => t.title.includes("Standard Duel"));
     const entryRendered = standardTemplate !== undefined && catalogPresentation(standardTemplate).entryMinor === 500 && moneyLabel(500) === '5.00 GEL';
     check(
       "5. Entry amount rendered from server-authoritative minor units",
@@ -162,7 +162,7 @@ async function runPhase4UIChecks(): Promise<void> {
     // ----------------------------------------------------
     // Test 7: Promotional prize does not get recalculated from entry
     // ----------------------------------------------------
-    const promoTemplate = spaceBlasterTemplates.find((t) => t.title.includes("Promo Duel"));
+    const promoTemplate = prismTemplates.find((t) => t.title.includes("Promo Duel"));
     const promoEntry = promoTemplate?.entryFeeMinor ?? 0;
     const promoPrize = promoTemplate?.prizes[0]?.amountMinor ?? 0;
     const promoNotFormula = promoEntry === 500 && promoPrize === 2000;
@@ -177,7 +177,7 @@ async function runPhase4UIChecks(): Promise<void> {
     // ----------------------------------------------------
     // Test 8: Freeroll renders correctly (FREE entry, real prize)
     // ----------------------------------------------------
-    const freerollTemplate = spaceBlasterTemplates.find((t) => t.title.includes("Freeroll"));
+    const freerollTemplate = prismTemplates.find((t) => t.title.includes("Freeroll"));
     const freerollValid =
       freerollTemplate?.entryFeeMinor === 0 && (freerollTemplate?.prizes[0]?.amountMinor ?? 0) === 1000;
     const freerollUIRendersFree = freerollTemplate !== undefined && catalogPresentation(freerollTemplate).isFree && en.competition.free === 'Free';
@@ -187,7 +187,7 @@ async function runPhase4UIChecks(): Promise<void> {
       "8a. Catalog request has a 6-second deadline and a retry path",
       catalogSrc.includes("CATALOG_REQUEST_TIMEOUT_MS = 6_000") &&
         catalogSrc.includes("catalogTimeout") &&
-        catalogSrc.includes("onClick={()=>loadTemplates()}") &&
+        catalogSrc.includes("onClick={() => loadTemplates()}") &&
         catalogSrc.includes("competition.retry"),
     );
     check(
@@ -234,7 +234,7 @@ async function runPhase4UIChecks(): Promise<void> {
     // Test 12: Game Launch modal only exposes casual Coins and competitions
     // ----------------------------------------------------
     const launchModalHasCleanModes =
-      launchModalSrc.includes("onLaunchCoinsMatch") &&
+      launchModalSrc.includes("onLaunchInviteLink({ stake: selectedCoinStake, rules })") &&
       !launchModalSrc.includes("stub-buy");
     check("12. Game Launch modal exposes only supported play modes", launchModalHasCleanModes);
 
@@ -243,7 +243,7 @@ async function runPhase4UIChecks(): Promise<void> {
     // ----------------------------------------------------
     const coinsPreserved =
       navbarSrc.includes("user.balances.coins") &&
-      launchModalSrc.includes("CASUAL") &&
+      launchModalSrc.includes("currentCoinBalance") &&
       walletPageSrc.includes("COINS") &&
       profilePageSrc.includes("user.balances.coins");
     check("13. Casual Coins balances and matchmaking remain visible across app", coinsPreserved);
@@ -317,8 +317,8 @@ async function runPhase4UIChecks(): Promise<void> {
     const balanceAfter = await sandboxAdapter.getUserBalance(testUserId);
     check("19b. Sandbox faucet reliably provisions test funds via balanced ledger", balanceAfter.availableMinor === balanceBefore.availableMinor + 10000);
 
-    const directJoinWithFeedback = catalogSrc.includes('onClick={()=>join(displayed,room)}') && !catalogSrc.includes('CompetitionConfirmationModal') && catalogSrc.includes('competition.errors.${joinError.reason}') && catalogSrc.includes('if(activeTemplateRef.current||authLoading)return') && competitionsPageSrc.includes('/api/competitions/sandbox-faucet') && competitionsPageSrc.includes('competition.addTestFunds') && joinBlockReason({signedIn:true,balanceMinor:0,entryMinor:500,status:'PENDING_ENTRANTS',joined:1,capacity:2}) === 'insufficient';
-    check("19c. One-click join prevents duplicate clicks and explains insufficient funds inline beside catalog test funds", directJoinWithFeedback);
+    const directJoinWithFeedback = catalogSrc.includes('onClick={() => join(displayed, room)}') && catalogSrc.includes('if (template.entryFeeMinor > 0)') && catalogSrc.includes('setPendingJoin({ template, room })') && catalogSrc.includes('proceedJoin(target.template, target.room)') && catalogSrc.includes('competition.errors.${joinError.reason}') && catalogSrc.includes('if (activeTemplateRef.current || authLoading) return') && competitionsPageSrc.includes('/api/competitions/sandbox-faucet') && competitionsPageSrc.includes('competition.addTestFunds') && joinBlockReason({signedIn:true,balanceMinor:0,entryMinor:500,status:'PENDING_ENTRANTS',joined:1,capacity:2}) === 'insufficient';
+    check("19c. Join confirms paid entries, prevents duplicate clicks and explains insufficient funds inline beside catalog test funds", directJoinWithFeedback);
 
     // ----------------------------------------------------
     // Test 20: Dedicated Waiting Room (1/2 with [ CANCEL ENTRY ])
@@ -414,9 +414,9 @@ async function runPhase4UIChecks(): Promise<void> {
     // Test 31: Casual Coin matchmaking remains fully operational
     // ----------------------------------------------------
     const casualCoinMatchmakingPreserved =
-      launchModalSrc.includes("onLaunchCoinsMatch") &&
+      launchModalSrc.includes("onLaunchInviteLink({ stake: selectedCoinStake, rules })") &&
       launchModalSrc.includes("COIN_STAKE_OPTIONS") &&
-      launchModalSrc.includes("PLAY CASUAL");
+      launchModalSrc.includes("friend-match-create-link-btn") && launchModalSrc.includes("disabled={!canSubmit}");
     check("31. Casual Coin matchmaking remains available without monetary crossover", casualCoinMatchmakingPreserved);
 
     // ----------------------------------------------------

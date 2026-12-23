@@ -1,3 +1,5 @@
+import { playPrismResult } from '@derasarium/games/prism-drop/audio'
+import type { PrismDropModule } from '@derasarium/games/prism-drop'
 import { completedMatch } from '../lib/playerProgress'
 import { useProgressReceipt } from '../components/ProgressActivity'
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
@@ -163,6 +165,7 @@ function LegacyMatchLoader({
     memoryHeistEnded,
     memoryHeistError,
     cancelCompetition,
+    prismFrame, sendPrism,
     submitScore,
     sendTurnMove,
     resignTurnMatch,
@@ -287,6 +290,18 @@ function LegacyMatchLoader({
     onQueueEnded(queueEnded)
   }, [queueEnded, onQueueEnded])
 
+  useEffect(() => {
+    if(gameId !== 'prism-drop' || !prismFrame) return
+    if(phase.kind === 'countdown' && phase.match.matchId === prismFrame.sessionId) {
+      const count = prismFrame.startAt === null ? 3 : Math.max(0, Math.ceil((prismFrame.startAt-prismFrame.serverTime)/1000))
+      if(count !== phase.count) setPhase({...phase,count})
+    }
+    if(phase.kind === 'playing' && phase.match.matchId === prismFrame.sessionId) {
+      const mod = moduleRef.current as PrismDropModule | null
+      mod?.receiveDuel(prismFrame,prismFrame.state==='ACTIVE')
+    }
+  }, [gameId,phase,prismFrame])
+
   // countdown -> playing. Mounts the GameModule with the server-issued seed
   // once the count reaches zero — server generates, server sends, client
   // never proposes.
@@ -311,6 +326,14 @@ function LegacyMatchLoader({
       try {
         const mod = createModule()
         moduleRef.current = mod
+        if (gameId === 'prism-drop') {
+          const prism = mod as PrismDropModule
+          prism.init(container,'match',null,matchInfo.seed)
+          prism.connectDuel(sendPrism)
+          prism.start()
+          setPhase({kind:'playing',match:matchInfo})
+          return
+        }
         mod.addEventListener('gameOver', ((e: Event) => {
           const payload = (e as CustomEvent<GameOverPayload>).detail
           submitScore({
@@ -332,16 +355,22 @@ function LegacyMatchLoader({
       return
     }
 
+    if (gameId === 'prism-drop') return
     const timeoutId = setTimeout(() => {
       setPhase((prev) => (prev.kind === 'countdown' ? { ...prev, count: prev.count - 1 } : prev))
     }, COUNTDOWN_STEP_MS)
     return () => clearTimeout(timeoutId)
-  }, [phase, match, createModule, submitScore, gameId])
+  }, [phase, match, createModule, submitScore, gameId, sendPrism])
 
   const { refreshUser } = useAuth()
 
+  useEffect(() => {
+    if (gameId === 'prism-drop' && resolution && resolution.outcome !== 'void') {
+      return playPrismResult(resolution.outcome)
+    }
+  }, [gameId, resolution])
   const progressReceipt = useProgressReceipt(gameId,
-    matchMode.kind !== 'competition' && resolution && completedMatch(resolution) ? resolution.matchId : undefined)
+    matchMode.kind !== 'competition' && resolution && completedMatch(resolution) ? resolution.matchId : undefined, gameId === 'prism-drop' && resolution?.outcome === 'win')
 
   // Can arrive from any non-terminal phase — see the Phase type's comment.
   useEffect(() => {
@@ -466,7 +495,7 @@ function LegacyMatchLoader({
 
   const modeLabel =
     matchMode.kind === 'queue'
-      ? 'Find Opponent'
+      ? (gameId === 'prism-drop' && phase.kind !== 'queued' ? 'Free duel' : 'Find Opponent')
       : matchMode.kind === 'match'
       ? 'Live Match'
       : matchMode.kind === 'resume'
@@ -558,6 +587,9 @@ function LegacyMatchLoader({
 
       <div className="ac-game-shell__stage">
         <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} />
+        {gameId==='prism-drop' && phase.kind==='playing' && prismFrame?.gameOver && (
+          <div role="status" className="pd-wait">Your stack reached the top · Watching {phase.match.opponentUsername} finish</div>
+        )}
 
         {(phase.kind === 'playing' || phase.kind === 'revealing') && TURN_BASED_PVP_GAMES.has(gameId) && (
           <TurnBasedPvpMatch
@@ -1023,7 +1055,7 @@ function LegacyMatchLoader({
               {!recoveringConnection && (
                 <>
                   {matchMode.kind !== 'competition' && (
-                    <p style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>Match starting in</p>
+                    <p style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>{gameId==='prism-drop' ? prismFrame?.startAt ? 'Same sequence · Two minutes' : 'Waiting for both players' : 'Match starting in'}</p>
                   )}
                   <div style={{ fontSize: 'var(--font-size-4xl)', fontWeight: 'var(--font-weight-bold)' }}>
                     {phase.count > 0 ? phase.count : 'GO!'}

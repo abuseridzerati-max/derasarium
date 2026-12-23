@@ -64,7 +64,7 @@ export type SubmitScorePayload = {
   reason: string;
 };
 
-// Casual scores are client-reported and have no prize or wallet authority.
+// Only legacy arcade games accept client-reported casual scores. Prism duels use server frames.
 
 // Explicit result-state union, not a `forfeited: boolean` + sentinel score —
 // a casual score report has no prize authority, but a missing submission
@@ -73,7 +73,7 @@ export type SubmitScorePayload = {
 // distinct state from "scored zero" or "forfeited by timeout," not something
 // encoded into a free-form `reason` string alongside a fake `score: 0`. Three
 // states:
-//  - "completed": a casual client score was submitted; it is not independently verified.
+//  - "completed": a result exists, simulated by the server for Prism Drop.
 //  - "forfeited": never submitted anything, by choice or timeout (idle,
 //    tabbed away, deliberately withholding, or the FORFEIT_GRACE_MS window
 //    expired). See PROGRESS.md's forfeit-timeout section for why this is a
@@ -394,6 +394,7 @@ export type MatchJoinErrorPayload = {
 
 export interface ClientToServerEvents {
   'authority:ready': (payload: AuthorityBinding) => void;
+  'prism:input': (payload: AuthorityControls) => void;
   'authority:controls': (payload: AuthorityControls) => void;
   'authority:resume': (payload: { instanceId: string }) => void;
   'authority:forfeit': (payload: AuthorityBinding) => void;
@@ -451,6 +452,7 @@ export interface ClientToServerEvents {
 export interface ServerToClientEvents {
   'authority:probe': (ack: () => void) => void;
   'authority:session': (payload: AuthorityBinding) => void;
+  'prism:frame': (payload: AuthoritySnapshot) => void;
   'authority:snapshot': (payload: AuthoritySnapshot) => void;
   'authority:outcome': (payload: AuthorityOutcome) => void;
   'authority:error': (payload: { code: string }) => void;

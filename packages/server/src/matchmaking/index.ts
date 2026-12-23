@@ -32,6 +32,7 @@ import {
   isUserInActiveOrInFlightMatch,
   markMatchPlayerPresent,
   recoverOrphanMatches,
+  prismInput,
   submitScore,
 } from "./matches";
 import { getOnlineSocket, registerPresence, unregisterPresence } from "./presence";
@@ -391,6 +392,10 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
     socket.on("declineRematch", (payload) => {
       if (!checkSocketRateLimit(socket.id, "declineRematch", 10, 10_000)) return;
       handleDeclineRematch(socket, payload);
+    });
+
+    socket.on("prism:input", (payload) => {
+      if (checkSocketRateLimit(socket.id, "prism:input", 350, 5_000)) prismInput(socket, payload);
     });
 
     socket.on("submitScore", (payload) => {

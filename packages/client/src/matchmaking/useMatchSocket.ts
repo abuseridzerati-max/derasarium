@@ -1,3 +1,5 @@
+import { PRISM_DUEL_VERSION, type AuthoritySnapshot } from '@derasarium/shared'
+import type { PrismDropInput } from '@derasarium/games/prism-drop/engine'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type {
@@ -77,6 +79,8 @@ export type RematchStartedInfo = Pick<
 >
 
 export type UseMatchSocketResult = {
+  prismFrame: AuthoritySnapshot | null
+  sendPrism: (input: PrismDropInput) => void
   connectionState: MatchmakingConnectionState
   match: MatchedPayload | null
   resolution: MatchResolvedPayload | null
@@ -146,6 +150,9 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
   const { t } = useTranslation()
   const tRef = useRef(t)
   tRef.current = t
+  const [prismFrame,setPrismFrame] = useState<AuthoritySnapshot|null>(null)
+  const prismLatest = useRef<AuthoritySnapshot|null>(null)
+  const prismSeq = useRef(0)
   const socketRef = useRef<Socket<ServerToClientEvents, ClientToServerEvents> | null>(null)
   const intentionalDisconnectRef = useRef(false)
   const currentMatchIdRef = useRef<string | null>(mode.kind === 'match' ? mode.matchId : null)
@@ -462,6 +469,18 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     socket.on('inviteRejected', onInviteRejected)
     socket.on('inviteError', onInviteError)
 
+    socket.on('prism:frame',frame => {
+      const prev = prismLatest.current
+      if(prev && prev.sessionId === frame.sessionId && prev.seq >= frame.seq)return
+      prismLatest.current = frame
+      setPrismFrame(frame)
+      if (frame.state === 'READY' && frame.startAt === null) {
+        socket.volatile.emit('prism:input',{
+          sessionId:frame.sessionId,instanceId:frame.sessionId,matchId:frame.sessionId,gameId:'prism-drop',
+          version:PRISM_DUEL_VERSION,nonce:'',epoch:frame.epoch,seq:++prismSeq.current,snapshot:frame.seq,
+        })
+      }
+    })
     socket.on('matched', (payload) => {
       if (intentionalDisconnectRef.current || socketRef.current !== socket) return
       if (currentMatchIdRef.current && !resolutionMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
@@ -774,6 +793,14 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const sendPrism = useCallback((input: PrismDropInput) => {
+    const socket=socketRef.current, frame=prismLatest.current
+    if(!socket?.connected || frame?.state!=='ACTIVE') return
+    socket.emit('prism:input',{
+      ...input,sessionId:frame.sessionId,instanceId:frame.sessionId,matchId:frame.sessionId,
+      gameId:'prism-drop',version:PRISM_DUEL_VERSION,nonce:'',epoch:frame.epoch,seq:++prismSeq.current,snapshot:frame.seq,
+    })
+  },[])
   const submitScore = useCallback((payload: SubmitScorePayload) => {
     socketRef.current?.emit('submitScore', payload)
   }, [])
@@ -970,6 +997,7 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     memoryHeistEnded,
     memoryHeistError,
     cancelCompetition,
+    prismFrame, sendPrism,
     submitScore,
     sendTurnMove,
     resignTurnMatch,

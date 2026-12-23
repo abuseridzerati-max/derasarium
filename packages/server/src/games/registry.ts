@@ -66,14 +66,7 @@ interface PrismDropServerState {
   engine: PrismDropEngine;
   guard: ControlGuard;
   softDropHeld: boolean;
-  pulses: {
-    moveLeft: boolean;
-    moveRight: boolean;
-    hardDrop: boolean;
-    rotateCw: boolean;
-    rotateCcw: boolean;
-    holdPiece: boolean;
-  };
+  pending: { at: number; input: import("@derasarium/games/prism-drop/engine").PrismDropInput }[];
 }
 
 interface StackTowerServerState {
@@ -169,6 +162,7 @@ const prismDropServerPlugin: ServerGamePlugin<PrismDropServerState> = {
     "moveLeft",
     "moveRight",
     "softDrop",
+    "softDropTap",
     "hardDrop",
     "rotateCw",
     "rotateCcw",
@@ -178,66 +172,37 @@ const prismDropServerPlugin: ServerGamePlugin<PrismDropServerState> = {
 
   createState(seed: number): PrismDropServerState {
     const engine = new PrismDropEngine(seed);
+    engine.twistBonus = false;
     engine.resize(VIRTUAL_VIEWPORT.width, VIRTUAL_VIEWPORT.height);
     return {
       engine,
       guard: new ControlGuard(),
       softDropHeld: false,
-      pulses: {
-        moveLeft: false,
-        moveRight: false,
-        hardDrop: false,
-        rotateCw: false,
-        rotateCcw: false,
-        holdPiece: false,
-      },
+      pending: [],
     };
   },
 
   applyInput(state, controls, now, snapshotTimes) {
     state.guard.validateAndConsume(controls, now, snapshotTimes);
-    for (const key of ["moveLeft", "moveRight", "softDrop", "hardDrop", "rotateCw", "rotateCcw", "holdPiece"] as const) {
+    for (const key of ["moveLeft", "moveRight", "softDrop", "softDropTap", "hardDrop", "rotateCw", "rotateCcw", "holdPiece"] as const) {
       if (controls[key] !== undefined && typeof controls[key] !== "boolean") {
         throw Error("INPUT_SHAPE");
       }
     }
     state.guard.commit(controls.seq, now);
     state.softDropHeld = Boolean(controls.softDrop);
-    state.pulses = {
-      moveLeft: state.pulses.moveLeft || Boolean(controls.moveLeft),
-      moveRight: state.pulses.moveRight || Boolean(controls.moveRight),
-      hardDrop: state.pulses.hardDrop || Boolean(controls.hardDrop),
-      rotateCw: state.pulses.rotateCw || Boolean(controls.rotateCw),
-      rotateCcw: state.pulses.rotateCcw || Boolean(controls.rotateCcw),
-      holdPiece: state.pulses.holdPiece || Boolean(controls.holdPiece),
-    };
+    const { moveLeft, moveRight, softDropTap, hardDrop, rotateCw, rotateCcw, holdPiece } = controls;
+    if (moveLeft || moveRight || softDropTap || hardDrop || rotateCw || rotateCcw || holdPiece) {
+      if (state.pending.length < 12) {
+        state.pending.push({ at: now, input: { moveLeft, moveRight, softDropTap, hardDrop, rotateCw, rotateCcw, holdPiece } });
+      }
+    }
   },
 
   tick(state, dtSec, now) {
-    if (now - state.guard.lastInput > 250) {
-      state.softDropHeld = false;
-      state.pulses = {
-        moveLeft: false,
-        moveRight: false,
-        hardDrop: false,
-        rotateCw: false,
-        rotateCcw: false,
-        holdPiece: false,
-      };
-    }
-    const input = {
-      ...state.pulses,
-      softDrop: state.softDropHeld,
-    };
-    state.pulses = {
-      moveLeft: false,
-      moveRight: false,
-      hardDrop: false,
-      rotateCw: false,
-      rotateCcw: false,
-      holdPiece: false,
-    };
-    return Boolean(state.engine.update(dtSec, input));
+    if (now - state.guard.lastInput > 250) state.softDropHeld = false;
+    while (state.pending.length && now - state.pending[0].at > 250) state.pending.shift();
+    return Boolean(state.engine.update(dtSec, { ...state.pending.shift()?.input, softDrop: state.softDropHeld }));
   },
 
   getScore(state) {
@@ -259,6 +224,8 @@ const prismDropServerPlugin: ServerGamePlugin<PrismDropServerState> = {
       score: state.engine.score,
       gameOver: state.engine.gameOver,
       ticksRemaining: state.engine.ticksRemaining,
+      pdPieces: state.engine.piecesPlaced,
+      pdLockProgress: state.engine.lockProgress,
       pdBoard: [...state.engine.board],
       pdActive: state.engine.activePiece ? { ...state.engine.activePiece } : null,
       pdHold: state.engine.holdPiece,
@@ -277,14 +244,7 @@ const prismDropServerPlugin: ServerGamePlugin<PrismDropServerState> = {
 
   resetControls(state, resetSession = false) {
     state.softDropHeld = false;
-    state.pulses = {
-      moveLeft: false,
-      moveRight: false,
-      hardDrop: false,
-      rotateCw: false,
-      rotateCcw: false,
-      holdPiece: false,
-    };
+    state.pending.length = 0;
     if (resetSession) state.guard = new ControlGuard();
   },
 

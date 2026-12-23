@@ -197,7 +197,7 @@ export function getFriendMatchRuleConfig(gameId: string): FriendMatchRuleConfig 
         gameId,
         category: "arcade",
         fields: [
-          { key: "forfeitGraceSec", label: "Finish Time Limit", options: ARCADE_FORFEIT_OPTIONS },
+          { key: "forfeitGraceSec", label: gameId === "prism-drop" ? "Finish limit after first top-out (2 min total max)" : "Finish Time Limit", options: ARCADE_FORFEIT_OPTIONS },
         ],
         defaults: { forfeitGraceSec: 120, allowRematch: true },
       };
@@ -325,6 +325,7 @@ export function formatFriendMatchRulesSummary(gameId: string, rules: FriendMatch
   } else {
     const grace = merged.forfeitGraceSec ?? config.defaults.forfeitGraceSec ?? 120;
     badges.push(`${grace}s Finish Limit`);
+    if (gameId === "prism-drop") badges.push("After top-out · 2 min total max");
   }
 
   badges.push(merged.allowRematch ? "Rematch On" : "Single Match");

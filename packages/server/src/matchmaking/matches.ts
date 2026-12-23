@@ -1,3 +1,5 @@
+import { PrismDuel } from "./prismDuel";
+import type { AuthorityControls } from "@derasarium/shared";
 import { logger } from '../utils/safeLogger';
 import { randomUUID } from "node:crypto";
 import type { FriendMatchRules, MatchAbortCode, MatchLookupResponse, PlayerResult, SubmitScorePayload, TurnMatchEndReason, TurnMatchSeat } from "@derasarium/shared";
@@ -156,6 +158,8 @@ export type LiveActiveMatchRecord = {
 };
 
 type MatchState = {
+  prism?: PrismDuel;
+  prismTimer?: ReturnType<typeof setInterval>;
   id: string;
   gameId: string;
   mode: LiveMatchMode;
@@ -320,6 +324,7 @@ function endMatch(matchId: string): MatchState | undefined {
     }
   }
 
+  clearInterval(match.prismTimer);
   matches.delete(matchId);
   for (const player of match.players) socketToMatch.delete(player.socket);
   turnBasedPvpRuntime.cleanupSession(matchId);
@@ -332,6 +337,7 @@ function endMatch(matchId: string): MatchState | undefined {
 
 export function clearAllActiveMatchTimers(): void {
   for (const match of matches.values()) {
+    clearInterval(match.prismTimer);
     if (match.noShowTimer) {
       clearTimeout(match.noShowTimer);
       match.noShowTimer = null;
@@ -453,6 +459,7 @@ async function emitResolved(
   abortInfo?: AbortResolutionInfo,
 ): Promise<void> {
   if (match.resolutionInFlight) return;
+  clearInterval(match.prismTimer);
   match.resolutionInFlight = true;
   match.resolutionAttempts++;
   const [p1, p2] = match.players;
@@ -873,7 +880,33 @@ async function createMatchInternal(
     const isPeakGuess = peakguessPvpRuntime.isSupported(gameId);
     const isPenaltyClash = penaltyClashPvpRuntime.isSupported(gameId);
     const isMemoryHeist = memoryHeistPvpRuntime.isSupported(gameId);
-    if (isTurnBased) {
+    if (gameId === "prism-drop") {
+      const duel = new PrismDuel(matchId, seed, [a.username, b.username], performance.now(), match.customRules?.forfeitGraceSec);
+      match.prism = duel;
+      match.prismTimer = setInterval(() => {
+        const update = duel.advance();
+        if (!update) return;
+        if (update.timeout) {
+          void emitResolved(match,undefined,{
+            abortCode:"no_show", reason:"Both players need the latest Prism Drop. Refresh and try again.",
+            statusReason:"Aborted: Prism Drop ready timeout",
+          });
+          return;
+        }
+        update.frames.forEach((frame,i) => {
+          const player = match.players[i];
+          if (frame.gameOver && !player.result) {
+            player.result = { score:frame.score, reason:frame.ticksRemaining ? "top_out" : "time" };
+            const key = match.id + ":" + player.userId;
+            clearTimeout(disconnectTimers.get(key));
+            disconnectTimers.delete(key);
+          }
+          if (player.socket.connected) player.socket.volatile.emit("prism:frame",frame);
+        });
+        if (update.done) void emitResolved(match);
+      }, 1000/60);
+      unrefTimer(match.prismTimer);
+    } else if (isTurnBased) {
       turnBasedPvpRuntime.startSession({
         matchId,
         gameId,
@@ -955,7 +988,7 @@ async function createMatchInternal(
       unrefTimer(match.noShowTimer);
     }
 
-    if (!isTurnBased && !isLexiDuel && !isPeakGuess && !isPenaltyClash && !isMemoryHeist) {
+    if (!match.prism && !isTurnBased && !isLexiDuel && !isPeakGuess && !isPenaltyClash && !isMemoryHeist) {
       const watchdogMs = effectiveArcadeWatchdogMs();
       match.watchdogTimer = setTimeout(() => {
         match.watchdogTimer = null;
@@ -1129,6 +1162,15 @@ export async function resolveMemoryHeistMatch(
   await emitResolved(match);
 }
 
+export function prismInput(socket: MatchmakingSocket, payload: AuthorityControls) {
+  const id = socketToMatch.get(socket);
+  if (!id || !payload || payload.matchId !== id) return;
+  const match = matches.get(id);
+  if (!match?.prism || match.resolutionInFlight) return;
+  const player = playerFor(match, socket);
+  if (player) match.prism.accept(match.players.indexOf(player), payload);
+}
+
 export async function submitScore(socket: MatchmakingSocket, payload: SubmitScorePayload): Promise<void> {
   const matchId = socketToMatch.get(socket);
   if (!matchId || matchId !== payload.matchId) return; // stale/bogus matchId — ignore
@@ -1136,6 +1178,7 @@ export async function submitScore(socket: MatchmakingSocket, payload: SubmitScor
   const match = matches.get(matchId);
   if (!match) return;
 
+  if (match.prism) return;
   // LexiDuel, PeakGuess, Penalty Clash, and Memory Heist are 100% server-authoritative — never accept client-reported scores.
   if (
     lexiduelPvpRuntime.isSupported(match.gameId) ||
@@ -1238,6 +1281,8 @@ function bindController(matchId: string, player: MatchPlayer, socket: Matchmakin
   if (previous === socket) return;
   player.controllerId = socket.handshake?.auth?.resumeControllerId ?? socket.id;
   socketToMatch.delete(previous);
+  const match = matches.get(matchId);
+  if (match?.prism) match.prism.rebind(match.players.indexOf(player));
   player.socket = socket;
   socketToMatch.set(socket, matchId);
   if (previous.connected) previous.emit("match:replaced", { matchId });
@@ -1248,7 +1293,7 @@ export function handleReconnect(userId: string, newSocket: MatchmakingSocket): b
   rematchManager.rebindSocket(userId, newSocket);
   for (const [matchId, match] of matches) {
     const player = playerForUserId(match, userId);
-    if (player && !player.result) {
+    if (player && (!player.result || (match.prism && !match.resolutionInFlight))) {
       // Bind before Socket.IO flushes buffered inputs for a legitimate retry.
       if (staleRetry(player, newSocket)) return false;
       const timerKey = `${matchId}:${userId}`;
@@ -1349,7 +1394,7 @@ export function handleMatchJoin(socket: MatchmakingSocket, payload: { matchId?: 
       gameId: match.gameId,
       seed: match.seed,
       opponentUsername: opponent.username,
-      ...(player.result ? { submittedScore: player.result.score } : {}),
+      ...(player.result && !match.prism ? { submittedScore: player.result.score } : {}),
     });
   }
   turnBasedPvpRuntime.rebindSocket(matchId, player.userId, socket);

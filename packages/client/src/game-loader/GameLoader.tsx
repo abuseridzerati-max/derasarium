@@ -1,3 +1,5 @@
+import { PrismAcademy, PrismReport, type PrismMode } from './PrismAcademy'
+import { prismValue, savePrismRun } from '../lib/playerProgress'
 import { ProgressReceipt } from '../components/ProgressActivity'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
@@ -15,6 +17,7 @@ import { usePracticeActivity } from './usePracticeActivity'
 import { describePracticeResult, isPracticeAbandoned } from './practiceResult'
 
 type GameLoaderProps = {
+  identity?: string|null
   createModule: GameModuleFactory
   gameTitle: string
   gameId?: string
@@ -26,7 +29,12 @@ type GameLoaderProps = {
 // listens for gameOver, and renders the actual results screen (with
 // navigation) itself — "back to lobby" is a host concern the module has no
 // way to perform through its fixed init/start/pause/destroy interface.
-export default function GameLoader({ createModule, gameTitle, gameId, onExit, onPlayWithFriend }: GameLoaderProps) {
+export default function GameLoader({ identity=null, createModule, gameTitle, gameId, onExit, onPlayWithFriend }: GameLoaderProps) {
+  const prism = gameId === 'prism-drop'
+  const [mode,setMode] = useState<PrismMode|null>(null)
+  const [best,setBest] = useState(0)
+  const owner=useRef(identity)
+  useEffect(()=>{ owner.current=identity },[identity])
   const isLexiDuel = gameId === LEXIDUEL_GAME_ID
   const isPeakGuess = gameId === PEAKGUESS_GAME_ID
   const isCustomPractice = isLexiDuel || isPeakGuess
@@ -37,21 +45,31 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
 
   const resultCopy = result ? describePracticeResult(result) : null
 
-  const mount = useCallback(() => {
-    if (isCustomPractice) return
+  const mount = useCallback((sameSeed?:number) => {
+    if (isCustomPractice || (prism && !mode)) return
     const container = containerRef.current
     if (!container) return
     try {
+      const player=owner.current
+      if(prism && mode){
+        const previous=prismValue(player,mode)
+        setBest(previous)
+        container.dataset.prismBest=String(previous)
+        container.dataset.prismMode=mode
+      }
       const mod = createModule()
       moduleRef.current = mod
       mod.addEventListener('gameOver', (event) => {
         if (moduleRef.current !== mod) return
         const outcome = (event as CustomEvent<GameOverPayload>).detail
         end(!isPracticeAbandoned(outcome.reason))
+        if(prism && mode && player && player===owner.current && !isPracticeAbandoned(outcome.reason)){
+          savePrismRun(player,mode,outcome)
+        }
         setResult(outcome)
       })
       // Each practice mount picks a fresh starting seed for the engine.
-      const seed = Math.floor(Math.random() * 0x100000000)
+      const seed = sameSeed ?? Math.floor(Math.random() * 0x100000000)
       mod.init(container, 'practice', null, seed)
       mod.start()
       start()
@@ -59,7 +77,7 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
       if (gameId) trackActivity('load_failure', gameId)
       throw error
     }
-  }, [createModule, end, gameId, isCustomPractice, start])
+  }, [createModule, end, gameId, isCustomPractice, start, mode, prism])
 
   const destroyModule = useCallback(() => {
     const mod = moduleRef.current
@@ -92,6 +110,7 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
     if (!result) return
 
     function handleKeyDown(e: KeyboardEvent) {
+      if (prism && (e.repeat || (e.target instanceof HTMLButtonElement && e.code!=='Escape'))) return
       if (e.code === 'Space' || e.code === 'KeyR' || e.code === 'Enter') {
         e.preventDefault()
         handlePlayAgain()
@@ -103,7 +122,7 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [handlePlayAgain, onExit, result])
+  }, [handlePlayAgain, onExit, result, prism])
 
   return (
     <div className="ac-game-shell" data-practice={gameId}>
@@ -122,11 +141,16 @@ export default function GameLoader({ createModule, gameTitle, gameId, onExit, on
       </div>
 
       <div ref={containerRef} className="ac-game-shell__stage">
+        {prism && !mode && identity && <PrismAcademy play={setMode} best={prismValue(identity,'blitz')}/>}
         {isLexiDuel && <LexiDuelPractice onExit={onExit} onPlayWithFriend={onPlayWithFriend} />}
         {isPeakGuess && <PeakGuessPractice onExit={onExit} onPlayWithFriend={onPlayWithFriend} />}
       </div>
 
-      {result && resultCopy && (
+      {prism && mode && result?.practiceOutcome?.game==='prism-drop' ? (
+        <PrismReport mode={mode} best={best} result={result} again={handlePlayAgain} exit={onExit} invite={onPlayWithFriend}
+          menu={()=>{destroyModule();setResult(null);setMode(null)}}
+          retry={()=>{destroyModule();setResult(null);mount(result.seed)}}/>
+      ) : result && resultCopy && (
         <div
           className="practice-result"
           style={{

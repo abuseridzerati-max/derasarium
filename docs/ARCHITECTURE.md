@@ -11,7 +11,7 @@ For competition-certified games, gameplay is **not** validated by trusting brows
 - **Client role:** Renders authoritative server snapshots on a letterboxed canonical `1280×720` canvas (`VIRTUAL_VIEWPORT` in `@derasarium/shared`) and emits permitted control intents.
 - **Server role (`packages/server/src/competitions/authorityRuntime.ts`):** Owns the 60 FPS fixed-timestep simulation, deterministic seed, collision detection, scoring, controller reconnect ownership, admission RTT/jitter checks, and terminal settlement handoff.
 - **Failure safety:** If infrastructure or lease uncertainty prevents a safe authoritative outcome, the runtime voids the match and releases/refunds entries rather than inventing a winner.
-- **Casual play:** Practice and casual 1v1 Coins matches run locally with client-reported scores and have zero authority over `TEST GEL` or monetary prizes.
+- **Casual play** runs separately from TEST GEL and prize competitions. Prism Drop practice runs locally. Casual and friend Prism Drop duels run on the server with a shared seed, readiness deadline, synchronized 120-second clock and server-computed scores. They ignore client score submissions. Only the locked rival board, display name, score, line count and finish status cross seats. Casual v2 and practice reward three-corner T twist clears. Certified v1 templates retain their existing points table. Other legacy arcade modules may submit casual scores.
 
 ---
 

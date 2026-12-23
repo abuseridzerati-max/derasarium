@@ -1,0 +1,223 @@
+.prism-drop-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-bg);
+}
+
+.prism-drop__viewport {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.prism-drop__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  background: var(--color-bg);
+}
+
+.prism-drop__canvas:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -3px;
+}
+
+.prism-drop__countdown,
+.prism-drop__pause {
+  position: absolute;
+  inset: 0;
+  place-items: center;
+  justify-content: center;
+  background: var(--color-surface-glass);
+}
+
+.prism-drop__countdown {
+  color: var(--color-primary-hover);
+  font: 700 clamp(2.25rem, 11vw, 5rem) var(--font-display);
+  pointer-events: none;
+}
+
+.prism-drop__pause {
+  flex-direction: column;
+  gap: var(--space-4);
+  z-index: 1;
+}
+
+.prism-drop__pause h2 {
+  margin: 0;
+}
+
+.prism-controls {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+  row-gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-1) max(var(--space-2), var(--safe-right)) max(var(--space-1), var(--safe-bottom)) max(var(--space-2), var(--safe-left));
+  background: var(--color-bg-subtle);
+  border-top: 1px solid var(--color-border);
+  z-index: 2;
+}
+
+.prism-controls__buttons,
+.prism-controls__cluster,
+.prism-controls__tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+.prism-controls__buttons {
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.prism-controls--left-handed .prism-controls__buttons {
+  flex-direction: row-reverse;
+}
+
+.prism-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-2);
+  min-width: 42px;
+  min-height: 44px;
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: 700 var(--font-size-sm) var(--font-sans);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.prism-control:hover,
+.prism-control.is-pressed {
+  background: var(--color-surface-hover);
+  border-color: var(--color-primary);
+}
+
+.prism-control:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.prism-control:focus-visible,
+.prism-settings input:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.prism-control--drop {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-accent);
+}
+
+.prism-control--drop:hover,
+.prism-control--drop.is-pressed {
+  background: var(--color-primary-hover);
+}
+
+.prism-controls__keyboard {
+  margin-inline-end: var(--space-2);
+  font: 500 var(--font-size-xs) var(--font-sans);
+  color: var(--color-text-muted);
+}
+
+.prism-settings__panel {
+  position: absolute;
+  bottom: calc(100% + var(--space-2));
+  inset-inline-end: max(var(--space-2), var(--safe-right));
+  width: min(15rem, calc(100vw - var(--space-4)));
+  max-height: min(50dvh, 23rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-elevate);
+}
+
+.prism-settings__panel label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.prism-settings__panel input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--color-primary);
+}
+
+.prism-settings__panel p {
+  margin: var(--space-1) var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.prism-competition-dock[hidden] {
+  display: none;
+}
+
+@media (pointer: coarse), (max-width: 48rem) {
+  .prism-controls__keyboard {
+    display: none;
+  }
+}
+
+@media (max-width: 25rem) {
+  .prism-control {
+    padding-inline: var(--space-1);
+  }
+}
+
+@media (pointer:fine) and (min-width: 920px) {
+  .prism-controls__buttons { display:none }
+  .prism-controls__keyboard { font-size:14px }
+}
+@media (max-width: 680px), (max-height: 500px) {
+  .ac-game-shell[data-practice="prism-drop"] .ac-game-shell__header {
+    padding-block: max(4px,var(--safe-top)) 4px;
+  }
+  .prism-controls__buttons {width:100%;justify-content:space-around}
+  .prism-controls__cluster {gap:clamp(3px,1vw,7px)}
+  .prism-control {font-size:14px;min-width:clamp(40px,11.5vw,52px);min-height:46px}
+  .prism-control--drop {min-width:clamp(48px,14vw,70px)}
+  .prism-controls__tools {gap:10px}
+  .prism-controls__tools .prism-control {padding-inline:18px}
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .prism-controls {flex-wrap:nowrap;column-gap:6px}
+  .prism-controls__buttons {width:auto}
+  .prism-controls__keyboard {display:none}
+  .prism-controls__tools .prism-control {padding-inline:6px}
+  .prism-control {min-width:42px}
+}
+@media (max-width:349px) {
+  .prism-controls__buttons {gap:3px}
+  .prism-controls__cluster {gap:2px}
+  .prism-control {min-width:38px;padding-inline:3px}
+}

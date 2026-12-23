@@ -14,7 +14,8 @@ import { Pool } from "pg";
 import { randomUUID } from "node:crypto";
 import {
   AUTHORITY_VERSION,
-  CYBER_HOPPER_AUTHORITY_VERSION,
+  STACK_TOWER_AUTHORITY_VERSION,
+  GAME_MANIFESTS,
   GAME_COMPETITION_ELIGIBILITY_REGISTRY,
   hasPermission,
   type CompetitionTemplate,
@@ -181,7 +182,7 @@ async function runPhase5AdminChecks(): Promise<void> {
     // Req 4: Template create works
     const t1Title = `P5 Standard Duel ${ts}`;
     const template1 = await templateService.createTemplate({
-      gameId: "space-blaster",
+      gameId: "prism-drop",
       title: t1Title,
       format: "HEAD_TO_HEAD",
       participantCapacity: 2,
@@ -241,7 +242,7 @@ async function runPhase5AdminChecks(): Promise<void> {
     let negativeEntryRejected = false;
     try {
       await templateService.createTemplate({
-        gameId: "space-blaster",
+        gameId: "prism-drop",
         title: "Negative Entry Template",
         format: "HEAD_TO_HEAD",
         participantCapacity: 2,
@@ -262,7 +263,7 @@ async function runPhase5AdminChecks(): Promise<void> {
     let duplicatePrizeRejected = false;
     try {
       await templateService.createTemplate({
-        gameId: "space-blaster",
+        gameId: "prism-drop",
         title: "Duplicate Placement Template",
         format: "HEAD_TO_HEAD",
         participantCapacity: 2,
@@ -284,7 +285,7 @@ async function runPhase5AdminChecks(): Promise<void> {
 
     // Req 9: Promotional overlay template accepted (2 x ₾5 entry, ₾20 prize)
     const promoTemplate = await templateService.createTemplate({
-      gameId: "space-blaster",
+      gameId: "prism-drop",
       title: `P5 Promotional Overlay ${ts}`,
       format: "HEAD_TO_HEAD",
       participantCapacity: 2,
@@ -306,14 +307,14 @@ async function runPhase5AdminChecks(): Promise<void> {
 
     // Req 10: Freeroll template accepted (₾0 entry, ₾1,000 prize)
     const freerollTemplate = await templateService.createTemplate({
-      gameId: "cyber-hopper",
+      gameId: "stack-tower",
       title: `P5 Freeroll Championship ${ts}`,
       format: "HEAD_TO_HEAD",
       participantCapacity: 2,
       currency: "GEL",
       entryFeeMinor: 0, // FREE
       prizes: [{ placement: 1, amountMinor: 100000, currency: "GEL" }], // TEST ₾1,000.00
-      rulesVersion: CYBER_HOPPER_AUTHORITY_VERSION,
+      rulesVersion: STACK_TOWER_AUTHORITY_VERSION,
       skillAssessmentVersion: "1.0.0",
       jurisdiction: "GE",
       enabled: true,
@@ -324,7 +325,7 @@ async function runPhase5AdminChecks(): Promise<void> {
     let multiPrizeTemplate: CompetitionTemplate | null = null;
     try {
       multiPrizeTemplate = await templateService.createTemplate({
-        gameId: "space-blaster",
+        gameId: "prism-drop",
         title: `P5 Multi Placement Cup ${ts}`,
         format: "HEAD_TO_HEAD",
         participantCapacity: 2,
@@ -344,7 +345,7 @@ async function runPhase5AdminChecks(): Promise<void> {
     }
     check("11. Unsupported multi-placement head-to-head template is rejected", !multiPrizeTemplate);
     const opsTemplate = await templateService.createTemplate({
-      gameId: "space-blaster",
+      gameId: "prism-drop",
       title: `P5 Safe Operations ${ts}`,
       format: "HEAD_TO_HEAD",
       participantCapacity: 2,
@@ -524,7 +525,7 @@ async function runPhase5AdminChecks(): Promise<void> {
 
     // Req 24: Legacy client-side completion is blocked; void is the safe recovery path.
     const settleTemplate = await templateService.createTemplate({
-      gameId: "space-blaster",
+      gameId: "prism-drop",
       title: `P5 Settle Test ${ts}`,
       format: "HEAD_TO_HEAD",
       participantCapacity: 2,
@@ -675,7 +676,8 @@ async function runPhase5AdminChecks(): Promise<void> {
     const coinOnlyGames = registryEntries.filter(([_, status]) => status === "COIN_COMPETITIVE");
     check(
       "34. Game eligibility registry lists candidate and coin-only games accurately",
-      candidateGames.length === 2 && coinOnlyGames.length === 2 && registryEntries.filter(([_, status]) => status === "FREE_PLAY_ONLY").length === 2,
+      candidateGames.length === 12 && coinOnlyGames.length === 0 && registryEntries.length === GAME_MANIFESTS.length &&
+      GAME_MANIFESTS.every(game => game.certified && GAME_COMPETITION_ELIGIBILITY_REGISTRY[game.id] === "PAID_COMPETITIVE_CANDIDATE"),
     );
 
     // Req 35: Zero games paid-approved

@@ -8,439 +8,304 @@ import {
   type GameModuleFactory,
   type GameOverPayload,
   type PracticeOutcome,
-} from "@derasarium/shared";
-import { PrismDropEngine, type PrismDropInput } from "./engine";
+} from '@derasarium/shared'
+import { PrismDropEngine, type PrismDropInput, type PrismDropSnapshotLike } from './engine'
+import { PrismDropAudio } from './audio'
+import { PrismDropControls } from './input'
+import { mountPrismControls, resizePrismCanvas } from './controls-ui'
 
-const COUNTDOWN_STEPS = ["3", "2", "1", "GO!"];
-const COUNTDOWN_STEP_MS = 700;
-const DAS_DELAY_TICKS = 9;
-const ARR_INTERVAL_TICKS = 3;
+const COUNTDOWN_STEPS = ['3', '2', '1', 'GO']
+const COUNTDOWN_STEP_MS = 700
 
-type ModuleState = "idle" | "countdown" | "running" | "paused" | "ended";
+type ModuleState = 'idle' | 'countdown' | 'waiting' | 'running' | 'paused' | 'ended'
 
 export class PrismDropModule extends EventTarget implements GameModule {
-  private root: HTMLDivElement | null = null;
-  private canvas: HTMLCanvasElement | null = null;
-  private ctx: CanvasRenderingContext2D | null = null;
-  private countdownEl: HTMLDivElement | null = null;
-  private pauseOverlay: HTMLDivElement | null = null;
+  private root: HTMLDivElement | null = null
+  private canvas: HTMLCanvasElement | null = null
+  private ctx: CanvasRenderingContext2D | null = null
+  private countdownEl: HTMLDivElement | null = null
+  private pauseOverlay: HTMLDivElement | null = null
+  private resumeButton: HTMLButtonElement | null = null
+  private ui: ReturnType<typeof mountPrismControls> | null = null
 
-  private engine!: PrismDropEngine;
-  private resizeObserver: ResizeObserver | null = null;
+  private engine!: PrismDropEngine
+  private readonly audio = new PrismDropAudio()
+  private readonly controls = new PrismDropControls()
+  private resizeObserver: ResizeObserver | null = null
 
-  private state: ModuleState = "idle";
-  private fixedLoop: FixedTimestepLoop | null = null;
-  private runStartTime = 0;
-  private countdownTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private state: ModuleState = 'idle'
+  private fixedLoop: FixedTimestepLoop | null = null
+  private countdownTimeoutId: ReturnType<typeof setTimeout> | null = null
+  private countdownIndex = 0
+  private pausedCountdown = false
+  private inputTick = 0
+  private sendDuelInput: ((input: PrismDropInput) => void) | null = null
+  private lastDuelSoftDrop = false
 
-  private seed = 0;
-  private mode: GameMode = "practice";
+  private seed = 0
+  private mode: GameMode = 'practice'
 
-  // Held directional state for crisp DAS/ARR horizontal movement & soft drop
-  private heldLeft = false;
-  private heldRight = false;
-  private heldSoftDrop = false;
-  private leftHoldTicks = 0;
-  private rightHoldTicks = 0;
-
-  // Discrete one-shot pulses consumed on the next fixed tick
-  private pulses: PrismDropInput = {
-    moveLeft: false,
-    moveRight: false,
-    softDrop: false,
-    hardDrop: false,
-    rotateCw: false,
-    rotateCcw: false,
-    holdPiece: false,
-  };
-
-  private clearInputs = () => {
-    this.heldLeft = false;
-    this.heldRight = false;
-    this.heldSoftDrop = false;
-    this.leftHoldTicks = 0;
-    this.rightHoldTicks = 0;
-    this.pulses = {
-      moveLeft: false,
-      moveRight: false,
-      softDrop: false,
-      hardDrop: false,
-      rotateCw: false,
-      rotateCcw: false,
-      holdPiece: false,
-    };
-  };
-
-  private syncCanvasResolution() {
-    if (!this.canvas) return;
-    const dpr = Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, 2);
-    const targetW = Math.round(VIRTUAL_VIEWPORT.width * dpr);
-    const targetH = Math.round(VIRTUAL_VIEWPORT.height * dpr);
-    if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
-      this.canvas.width = targetW;
-      this.canvas.height = targetH;
-    }
-    this.engine.resize(VIRTUAL_VIEWPORT.width, VIRTUAL_VIEWPORT.height);
+  connectDuel(send: (input: PrismDropInput) => void): void {
+    this.sendDuelInput = send
   }
 
-  private handleKeyDown = (e: KeyboardEvent) => {
-    if (this.state !== "running") return;
-    if (e.code === "ArrowLeft" || e.code === "KeyA") {
-      e.preventDefault();
-      if (!this.heldLeft) {
-        this.heldLeft = true;
-        this.leftHoldTicks = 0;
-        this.pulses.moveLeft = true;
-      }
-    } else if (e.code === "ArrowRight" || e.code === "KeyD") {
-      e.preventDefault();
-      if (!this.heldRight) {
-        this.heldRight = true;
-        this.rightHoldTicks = 0;
-        this.pulses.moveRight = true;
-      }
-    } else if (e.code === "ArrowDown" || e.code === "KeyS") {
-      e.preventDefault();
-      this.heldSoftDrop = true;
-    } else if (!e.repeat && (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "KeyX")) {
-      e.preventDefault();
-      this.pulses.rotateCw = true;
-    } else if (!e.repeat && e.code === "KeyZ") {
-      e.preventDefault();
-      this.pulses.rotateCcw = true;
-    } else if (!e.repeat && e.code === "Space") {
-      e.preventDefault();
-      this.pulses.hardDrop = true;
-    } else if (!e.repeat && (e.code === "KeyC" || e.code === "ShiftLeft" || e.code === "ShiftRight")) {
-      e.preventDefault();
-      this.pulses.holdPiece = true;
+  receiveDuel(snapshot: PrismDropSnapshotLike, active = !snapshot.gameOver): void {
+    if (!this.sendDuelInput || !this.engine) return
+    this.engine.hydrateFromSnapshot(snapshot)
+    if (active && this.state === 'waiting') {
+      this.state = 'running'
+      this.ui?.setEnabled(true)
+      if (document.activeElement === document.body) this.ui?.focusCanvas()
+      this.audio.start()
+      this.startLoop()
+    } else if (!active && this.state === 'running') {
+      this.state = 'waiting'
+      this.ui?.setEnabled(false)
+      this.fixedLoop?.stop()
+      this.audio.pause()
     }
-  };
+    if (active || snapshot.gameOver) this.audio.observe(this.engine)
+    this.render()
+  }
 
-  private handleKeyUp = (e: KeyboardEvent) => {
-    if (e.code === "ArrowLeft" || e.code === "KeyA") {
-      this.heldLeft = false;
-      this.leftHoldTicks = 0;
-    } else if (e.code === "ArrowRight" || e.code === "KeyD") {
-      this.heldRight = false;
-      this.rightHoldTicks = 0;
-    } else if (e.code === "ArrowDown" || e.code === "KeyS") {
-      this.heldSoftDrop = false;
-    }
-  };
+  private syncCanvasResolution = () => {
+    if (!this.canvas) return
+    resizePrismCanvas(this.canvas)
+    this.engine.resize(VIRTUAL_VIEWPORT.width, VIRTUAL_VIEWPORT.height)
+    this.render()
+  }
 
   private handleVisibilityChange = () => {
-    if (document.hidden) {
-      this.clearInputs();
-      if (this.state === "running") {
-        if (this.mode === "match") {
-          this.endRun("backgrounded");
-          this.dispatchEvent(new CustomEvent("visibilityHidden", { detail: { matchForfeited: true } }));
-        } else {
-          this.pause();
-        }
+    if (this.sendDuelInput) {
+      if (document.hidden) {
+        this.clearInputs()
+        this.audio.pause()
+      } else if (this.state === 'running') {
+        this.audio.start()
       }
+      return
     }
-  };
-
-  private createTouchButton(
-    label: string,
-    ariaLabel: string,
-    onPress: () => void,
-    onRelease?: () => void,
-    extraClass = "",
-  ): HTMLButtonElement {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `ac-touch-btn ${extraClass}`.trim();
-    btn.textContent = label;
-    btn.style.cssText = "min-width:52px;min-height:48px;border-radius:10px;font-size:15px;font-weight:700;";
-    if (typeof btn.setAttribute === "function") {
-      btn.setAttribute("aria-label", ariaLabel);
+    if (!document.hidden) return
+    this.clearInputs()
+    if (this.state !== 'running' && this.state !== 'countdown') return
+    if (this.mode === 'match') {
+      this.endRun('backgrounded')
+      this.dispatchEvent(new CustomEvent('visibilityHidden', { detail: { matchForfeited: true } }))
+    } else {
+      this.pause()
     }
-
-    const release = () => {
-      btn.classList?.remove("is-pressed");
-      onRelease?.();
-    };
-
-    btn.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      try {
-        btn.setPointerCapture?.(e.pointerId);
-      } catch {
-        // Ignore if pointer capture is unavailable
-      }
-      btn.classList?.add("is-pressed");
-      if (this.state === "running") {
-        onPress();
-      }
-    });
-    btn.addEventListener("pointerup", release);
-    btn.addEventListener("pointercancel", release);
-    btn.addEventListener("lostpointercapture", release);
-
-    return btn;
   }
 
   init(container: HTMLElement, mode: GameMode, _opponentSocket: WebSocket | null, seed: number): void {
-    this.seed = seed;
-    this.mode = mode;
-    this.engine = new PrismDropEngine(this.seed);
+    this.seed = seed
+    this.mode = mode
+    this.engine = new PrismDropEngine(seed)
+    this.engine.unlimited = mode === 'practice' && container.dataset?.prismMode === 'unlimited'
 
-    this.root = document.createElement("div");
-    this.root.className = "prism-drop-root ac-game-surface";
-    this.root.style.cssText =
-      "position:relative;width:100%;height:100%;background:#070a10;overflow:hidden;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;";
+    this.root = document.createElement('div')
+    this.root.className = 'prism-drop-root ac-game-surface'
+    const viewport = document.createElement('div')
+    viewport.className = 'prism-drop__viewport'
 
-    this.canvas = document.createElement("canvas");
-    this.canvas.style.cssText =
-      "display:block;flex:1;min-height:0;width:100%;height:100%;object-fit:contain;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;";
-    this.ctx = this.canvas.getContext("2d");
+    this.canvas = document.createElement('canvas')
+    this.canvas.className = 'prism-drop__canvas'
+    this.canvas.style.cssText = 'object-fit:contain'
+    this.canvas.setAttribute?.('aria-label', 'Prism Drop board')
+    this.ctx = this.canvas.getContext('2d')
 
-    this.countdownEl = document.createElement("div");
-    this.countdownEl.style.cssText =
-      "position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:sans-serif;font-size:72px;font-weight:bold;color:#10b981;display:none;pointer-events:none;";
+    this.countdownEl = document.createElement('div')
+    this.countdownEl.className = 'prism-drop__countdown'
+    this.countdownEl.style.display = 'none'
+    this.countdownEl.setAttribute?.('role', 'status')
 
-    this.pauseOverlay = document.createElement("div");
-    this.pauseOverlay.style.cssText =
-      "position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(7,10,16,0.85);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;z-index:10;";
-    this.pauseOverlay.innerHTML = `<h2 style="font-size:36px;margin:0;">GAME PAUSED</h2>`;
-    const resumeBtn = document.createElement("button");
-    resumeBtn.textContent = "RESUME";
-    resumeBtn.style.cssText =
-      "padding:12px 24px;min-height:44px;font-size:18px;font-weight:bold;background:#10b981;color:#070a10;border:none;border-radius:6px;cursor:pointer;";
-    resumeBtn.onclick = () => this.resume();
-    this.pauseOverlay.appendChild(resumeBtn);
+    this.pauseOverlay = document.createElement('div')
+    this.pauseOverlay.className = 'prism-drop__pause'
+    this.pauseOverlay.style.display = 'none'
+    const pauseTitle = document.createElement('h2')
+    pauseTitle.textContent = 'Paused'
+    this.pauseOverlay.appendChild(pauseTitle)
+    this.resumeButton = document.createElement('button')
+    this.resumeButton.type = 'button'
+    this.resumeButton.textContent = 'Resume'
+    this.resumeButton.className = 'ac-btn ac-btn--primary'
+    this.resumeButton.addEventListener('click', () => this.resume())
+    this.pauseOverlay.appendChild(this.resumeButton)
 
-    const touchDock = document.createElement("div");
-    touchDock.className = "ac-touch-dock ac-touch-dock--hopper";
-    touchDock.style.cssText = "display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:8px;";
-    if (typeof touchDock.setAttribute === "function") {
-      touchDock.setAttribute("aria-label", "Touch controls");
-    }
-    touchDock.appendChild(
-      this.createTouchButton(
-        "◀",
-        "Move Left",
-        () => {
-          this.heldLeft = true;
-          this.leftHoldTicks = 0;
-          this.pulses.moveLeft = true;
-        },
-        () => {
-          this.heldLeft = false;
-          this.leftHoldTicks = 0;
-        },
-      ),
-    );
-    touchDock.appendChild(
-      this.createTouchButton(
-        "▶",
-        "Move Right",
-        () => {
-          this.heldRight = true;
-          this.rightHoldTicks = 0;
-          this.pulses.moveRight = true;
-        },
-        () => {
-          this.heldRight = false;
-          this.rightHoldTicks = 0;
-        },
-      ),
-    );
-    touchDock.appendChild(
-      this.createTouchButton(
-        "▼",
-        "Soft Drop",
-        () => {
-          this.heldSoftDrop = true;
-        },
-        () => {
-          this.heldSoftDrop = false;
-        },
-      ),
-    );
-    touchDock.appendChild(
-      this.createTouchButton("↻", "Rotate", () => {
-        this.pulses.rotateCw = true;
-      }),
-    );
-    touchDock.appendChild(
-      this.createTouchButton("HOLD", "Hold Piece", () => {
-        this.pulses.holdPiece = true;
-      }),
-    );
-    touchDock.appendChild(
-      this.createTouchButton(
-        "DROP",
-        "Hard Drop",
-        () => {
-          this.pulses.hardDrop = true;
-        },
-        undefined,
-        "ac-touch-btn--fire",
-      ),
-    );
+    viewport.appendChild(this.canvas)
+    viewport.appendChild(this.countdownEl)
+    viewport.appendChild(this.pauseOverlay)
+    this.root.appendChild(viewport)
+    this.ui = mountPrismControls({
+      host: this.root,
+      canvas: this.canvas,
+      controls: this.controls,
+      onSettings: settings => {
+        this.audio.configure(settings)
+        this.engine.setPresentation({
+          reducedMotion: settings.reducedMotion || Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
+          bestScore: this.mode === 'practice' ? Number(container.dataset?.prismBest) || 0 : undefined,
+        })
+        this.render()
+      },
+      onGesture: () => this.audio.unlock(),
+      onPause: mode === 'practice' ? () => this.state === 'paused' ? this.resume() : this.pause() : undefined,
+    })
+    container.appendChild(this.root)
 
-    this.root.appendChild(this.canvas);
-    this.root.appendChild(this.countdownEl);
-    this.root.appendChild(touchDock);
-    this.root.appendChild(this.pauseOverlay);
-    container.appendChild(this.root);
-
-    this.syncCanvasResolution();
-    this.resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const { width, height } = entry.contentRect;
-        if (width > 0 && height > 0) {
-          this.syncCanvasResolution();
-        }
+    this.syncCanvasResolution()
+    this.resizeObserver = new ResizeObserver(entries => {
+      if (entries.some(({ contentRect }) => contentRect.width > 0 && contentRect.height > 0)) {
+        this.syncCanvasResolution()
       }
-    });
-    this.resizeObserver.observe(container);
-
-    window.addEventListener("keydown", this.handleKeyDown);
-    window.addEventListener("keyup", this.handleKeyUp);
-    window.addEventListener("blur", this.clearInputs);
-    document.addEventListener("visibilitychange", this.handleVisibilityChange);
+    })
+    this.resizeObserver.observe(this.canvas)
+    window.addEventListener('resize', this.syncCanvasResolution)
+    document.addEventListener('visibilitychange', this.handleVisibilityChange)
   }
 
   start(): void {
-    if (this.state !== "idle") return;
-    this.state = "countdown";
-    this.runStartTime = performance.now();
-    this.runCountdown(0);
+    if (this.state !== 'idle') return
+    if (this.sendDuelInput) {
+      this.state = 'waiting'
+      return
+    }
+    this.state = 'countdown'
+    this.ui?.focusCanvas()
+    this.runCountdown(0)
   }
 
-  private runCountdown(stepIndex: number) {
-    if (!this.countdownEl) return;
-    if (stepIndex >= COUNTDOWN_STEPS.length) {
-      this.countdownEl.style.display = "none";
-      this.beginRun();
-      return;
+  private runCountdown(index: number) {
+    this.countdownTimeoutId = null
+    if (!this.countdownEl) return
+    this.countdownIndex = index
+    if (index >= COUNTDOWN_STEPS.length) {
+      this.countdownEl.style.display = 'none'
+      this.beginRun()
+      return
     }
-    this.countdownEl.style.display = "block";
-    this.countdownEl.textContent = COUNTDOWN_STEPS[stepIndex];
-    this.countdownTimeoutId = setTimeout(() => this.runCountdown(stepIndex + 1), COUNTDOWN_STEP_MS);
+    this.countdownEl.style.display = 'grid'
+    this.countdownEl.textContent = COUNTDOWN_STEPS[index]
+    this.countdownTimeoutId = setTimeout(() => this.runCountdown(index + 1), COUNTDOWN_STEP_MS)
+  }
+
+  private clearCountdown() {
+    if (this.countdownTimeoutId !== null) clearTimeout(this.countdownTimeoutId)
+    this.countdownTimeoutId = null
+  }
+
+  private clearInputs() {
+    this.ui?.clear()
+    this.controls.clear()
   }
 
   private beginRun() {
-    this.state = "running";
-    this.runStartTime = performance.now();
-    this.engine.reset();
-    this.fixedLoop = createFixedTimestepLoop({
-      update: (tick) => this.tick(tick),
-      render: () => this.render(),
-    });
-    this.fixedLoop.start();
+    this.state = 'running'
+    this.engine.reset()
+    this.ui?.setEnabled(true)
+    this.audio.start()
+    this.startLoop()
   }
 
-  private tick(_tick: number) {
-    let moveLeft = Boolean(this.pulses.moveLeft);
-    let moveRight = Boolean(this.pulses.moveRight);
+  private startLoop() {
+    this.fixedLoop ??= createFixedTimestepLoop({
+      update: tick => this.tick(tick),
+      render: () => { if (!this.sendDuelInput) this.render() },
+    })
+    this.fixedLoop.start()
+  }
 
-    if (this.heldLeft && !this.heldRight) {
-      this.leftHoldTicks++;
-      if (
-        this.leftHoldTicks >= DAS_DELAY_TICKS &&
-        (this.leftHoldTicks - DAS_DELAY_TICKS) % ARR_INTERVAL_TICKS === 0
-      ) {
-        moveLeft = true;
+  private tick(tick: number) {
+    this.controls.advance(++this.inputTick)
+    if (this.sendDuelInput) {
+      if (document.hidden) return
+      const command = this.controls.take()
+      const frame = this.controls.frame(command)
+      const softDrop = frame.softDrop === true
+      if (command || softDrop !== this.lastDuelSoftDrop || tick % 3 === 0) {
+        this.lastDuelSoftDrop = softDrop
+        this.sendDuelInput(frame)
       }
-    } else {
-      this.leftHoldTicks = 0;
+      return
     }
-
-    if (this.heldRight && !this.heldLeft) {
-      this.rightHoldTicks++;
-      if (
-        this.rightHoldTicks >= DAS_DELAY_TICKS &&
-        (this.rightHoldTicks - DAS_DELAY_TICKS) % ARR_INTERVAL_TICKS === 0
-      ) {
-        moveRight = true;
-      }
-    } else {
-      this.rightHoldTicks = 0;
-    }
-
-    const frameInput: PrismDropInput = {
-      moveLeft,
-      moveRight,
-      softDrop: this.heldSoftDrop,
-      hardDrop: Boolean(this.pulses.hardDrop),
-      rotateCw: Boolean(this.pulses.rotateCw),
-      rotateCcw: Boolean(this.pulses.rotateCcw),
-      holdPiece: Boolean(this.pulses.holdPiece),
-    };
-
-    this.pulses.moveLeft = false;
-    this.pulses.moveRight = false;
-    this.pulses.hardDrop = false;
-    this.pulses.rotateCw = false;
-    this.pulses.rotateCcw = false;
-    this.pulses.holdPiece = false;
-
-    const result = this.engine.update(FIXED_TIMESTEP_SEC, frameInput);
-    if (result === "collision") {
-      this.endRun("collision", {
-        game: "prism-drop",
-        cause: this.engine.ticksRemaining <= 0 ? "time" : "top_out",
+    const frame = this.controls.frame()
+    const result = this.engine.update(FIXED_TIMESTEP_SEC, frame)
+    this.audio.observe(this.engine, frame)
+    if (result === 'collision') {
+      this.endRun('collision', {
+        game: 'prism-drop',
+        cause: !this.engine.unlimited && this.engine.ticksRemaining <= 0 ? 'time' : 'top_out',
         linesCleared: this.engine.linesCleared,
-      });
+        ...this.engine.statistics(),
+      })
     }
   }
 
   private render() {
-    if (this.ctx) this.engine.render(this.ctx);
+    if (this.ctx) this.engine.render(this.ctx)
   }
 
   private resume() {
-    if (this.state !== "paused") return;
-    this.state = "running";
-    if (this.pauseOverlay) this.pauseOverlay.style.display = "none";
-    this.fixedLoop?.start();
+    if (this.state !== 'paused') return
+    if (this.pauseOverlay) this.pauseOverlay.style.display = 'none'
+    this.ui?.focusCanvas()
+    if (this.pausedCountdown) {
+      this.state = 'countdown'
+      this.runCountdown(this.countdownIndex)
+      return
+    }
+    this.state = 'running'
+    this.ui?.setEnabled(true)
+    this.audio.start()
+    this.fixedLoop?.start()
   }
 
   pause(): void {
-    if (this.mode === "match") return;
-    if (this.state !== "running") return;
-    this.state = "paused";
-    this.fixedLoop?.stop();
-    if (this.pauseOverlay) this.pauseOverlay.style.display = "flex";
+    if (this.mode !== 'practice' || (this.state !== 'running' && this.state !== 'countdown')) return
+    this.pausedCountdown = this.state === 'countdown'
+    this.state = 'paused'
+    this.clearCountdown()
+    this.clearInputs()
+    this.ui?.setEnabled(false)
+    this.fixedLoop?.stop()
+    this.audio.pause()
+    if (this.countdownEl) this.countdownEl.style.display = 'none'
+    if (this.pauseOverlay) this.pauseOverlay.style.display = 'flex'
+    this.resumeButton?.focus?.({ preventScroll: true })
   }
 
-  private endRun(reason: "collision" | "quit" | "backgrounded", practiceOutcome?: PracticeOutcome) {
-    this.state = "ended";
-    this.fixedLoop?.stop();
-    if (this.pauseOverlay) this.pauseOverlay.style.display = "none";
+  private endRun(reason: 'collision' | 'quit' | 'backgrounded', practiceOutcome?: PracticeOutcome) {
+    this.state = 'ended'
+    this.clearCountdown()
+    this.ui?.setEnabled(false)
+    this.fixedLoop?.stop()
+    if (practiceOutcome?.game==='prism-drop') this.audio.finish(practiceOutcome.cause==='time' ? 'win' : 'loss')
+    else this.audio.pause()
+    if (this.pauseOverlay) this.pauseOverlay.style.display = 'none'
+    if (this.countdownEl) this.countdownEl.style.display = 'none'
 
     const payload: GameOverPayload = {
       score: this.engine.score,
       reason,
-      ...(this.mode === "practice" && practiceOutcome ? { practiceOutcome } : {}),
-      durationMs: Math.round(performance.now() - this.runStartTime),
+      ...(this.mode === 'practice' && practiceOutcome ? { practiceOutcome } : {}),
+      durationMs: Math.round(this.engine.tickCount * FIXED_TIMESTEP_SEC * 1000),
       seed: this.seed,
-    };
-    this.dispatchEvent(new CustomEvent("gameOver", { detail: payload }));
+    }
+    this.dispatchEvent(new CustomEvent('gameOver', { detail: payload }))
   }
 
   destroy(): void {
-    this.fixedLoop?.stop();
-    this.fixedLoop = null;
-    if (this.countdownTimeoutId !== null) {
-      clearTimeout(this.countdownTimeoutId);
-      this.countdownTimeoutId = null;
-    }
-    this.clearInputs();
-    this.resizeObserver?.disconnect();
-    window.removeEventListener("keydown", this.handleKeyDown);
-    window.removeEventListener("keyup", this.handleKeyUp);
-    window.removeEventListener("blur", this.clearInputs);
-    document.removeEventListener("visibilitychange", this.handleVisibilityChange);
-    this.root?.remove();
+    this.fixedLoop?.stop()
+    this.fixedLoop = null
+    this.clearCountdown()
+    this.ui?.destroy()
+    this.ui = null
+    this.audio.dispose()
+    this.resizeObserver?.disconnect()
+    window.removeEventListener('resize', this.syncCanvasResolution)
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange)
+    this.root?.remove()
   }
 }
 
-const createPrismDropModule: GameModuleFactory = () => new PrismDropModule();
-export default createPrismDropModule;
+const createPrismDropModule: GameModuleFactory = () => new PrismDropModule()
+export default createPrismDropModule

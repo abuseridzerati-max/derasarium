@@ -1,3 +1,4 @@
+import { PRISM_DROP_AUTHORITY_VERSION } from '@derasarium/shared';
 import './require-disposable-test-database';
 import { createServer } from 'node:http';
 import { performance } from 'node:perf_hooks';
@@ -17,7 +18,7 @@ async function until(fn:()=>boolean,ms=15000){const end=performance.now()+ms;whi
 // admission sampling, game engines and timers; no production configuration override.
 class DelayedStore {
  delayMs=800; epochs=new Map<string,number>(); results=0; decisions:string[]=[]; pendingRenewals=0;
- async create(id:string){return {id,instanceId:id,matchId:`match_${id}`,seed:127,sessions:[0,1].map(i=>({sessionId:`${id}_session_${i}`,userId:`${id}_user_${i}`}))}}
+ async create(id:string){return {id,gameId:"prism-drop",version:PRISM_DROP_AUTHORITY_VERSION,instanceId:id,matchId:`match_${id}`,seed:127,sessions:[0,1].map(i=>({sessionId:`${id}_session_${i}`,userId:`${id}_user_${i}`}))}}
  async bind(_id:string,sessionId:string){const epoch=(this.epochs.get(sessionId)??0)+1;this.epochs.set(sessionId,epoch);return epoch}
  async renew(ids:string[]){this.pendingRenewals++;try{await sleep(this.delayMs);return new Set(ids)}finally{this.pendingRenewals--}}
  async ready(){}
@@ -44,7 +45,7 @@ async function stress(count:number){
    let binding:any,seq=0;
    s.on('authority:session',b=>{binding=b;s.emit('authority:ready',b)});
    observations.set(userId,{active:0,lastTick:0});
-   s.on('authority:snapshot',p=>{if(p.state==='ACTIVE'&&p.tickCount>0){const o=observations.get(userId)!;o.active++;o.lastTick=p.tickCount;if(binding)s.emit('authority:controls',{...binding,seq:++seq,snapshot:p.seq,left:false,right:true,up:false,down:false,fire:true})}});
+   s.on('authority:snapshot',p=>{if(p.state==='ACTIVE'&&p.tickCount>0){const o=observations.get(userId)!;o.active++;o.lastTick=p.tickCount;if(binding)s.emit('authority:controls',{...binding,seq:++seq,snapshot:p.seq,moveRight:true,rotateCw:true})}});
    await new Promise<void>(r=>s.once('connect',r));
   }
   for(let i=0;i<count;i++){

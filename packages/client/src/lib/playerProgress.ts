@@ -1,3 +1,4 @@
+import type { GameOverPayload } from '@derasarium/shared'
 import { GAME_MANIFESTS, type GameManifest, type MatchResolvedPayload } from '@derasarium/shared'
 
 export type PlayerProgressView = {
@@ -59,6 +60,33 @@ function readDays(key: string) {
   }
 }
 
+const prismMemory = new Map<string,number>()
+export function prismValue(identity:string|null, stat:string) {
+  if(!identity) return 0
+  const key = progressPrefix(identity)+'prism:'+stat
+  if(prismMemory.has(key))return prismMemory.get(key)!
+  try {
+    const value=Number(localStorage.getItem(key))
+    return Number.isSafeInteger(value)&&value>0 ? value : 0
+  } catch { return 0 }
+}
+export function savePrism(identity:string, stat:string, value:number) {
+  if(value<=prismValue(identity,stat))return
+  const key = progressPrefix(identity)+'prism:'+stat
+  try { localStorage.setItem(key,String(value)); prismMemory.delete(key) }
+  catch { prismMemory.set(key,value) }
+}
+export function savePrismRun(identity:string, mode:string, result:GameOverPayload) {
+  const s=result.practiceOutcome
+  if(s?.game!=='prism-drop')return
+  savePrism(identity,mode,result.score)
+  savePrism(identity,'lines',s.linesCleared)
+  savePrism(identity,'perfect',s.perfectClears??0)
+  savePrism(identity,'chain',s.bestCombo??0)
+  savePrism(identity,'quads',prismValue(identity,'quads')+(s.quads??0))
+  if(s.cause==='time')savePrism(identity,'finish',1)
+}
+
 export function readProgress(identity: string, today = localDay()): PlayerProgressView {
   const active = new Set<number>()
   const challenges = new Set<number>()
@@ -95,6 +123,12 @@ export function readProgress(identity: string, today = localDay()): PlayerProgre
       { id: 'daily', title: 'Five dailies', description: 'Complete five daily challenges.', value: challenges.size, target: 5 },
       { id: 'week', title: 'Perfect week', description: 'Play seven days in a row.', value: bestStreak, target: 7 },
       { id: 'regular', title: 'Regular', description: 'Play on 30 different days.', value: active.size, target: 30 },
+      { id:'light',title:'First light',description:'Clear a line in Prism Drop practice.',value:prismValue(identity,'lines'),target:1 },
+      { id:'refraction',title:'Perfect refraction',description:'Empty the Prism Drop board in practice.',value:prismValue(identity,'perfect'),target:1 },
+      { id:'quad',title:'Quad master',description:'Clear ten Quads in practice.',value:prismValue(identity,'quads'),target:10 },
+      { id:'chain',title:'Chain reaction',description:'Chain five clears in practice.',value:prismValue(identity,'chain'),target:5 },
+      { id:'clock',title:'Against the clock',description:'Survive a full Prism Drop Blitz.',value:prismValue(identity,'finish'),target:1 },
+      { id:'champion',title:'Crystal champion',description:'Win a casual Prism Drop duel.',value:prismValue(identity,'win'),target:1 },
     ].map(item => ({ ...item, value: Math.min(item.value, item.target) })),
   }
 }

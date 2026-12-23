@@ -623,6 +623,7 @@ function AppShell() {
       )}
       {activeGame?.mode === 'practice' ? (
         <GameLoader
+          identity={currentShelf}
           key={activeGame.id}
           createModule={activeGame.factory}
           gameTitle={activeGame.title}

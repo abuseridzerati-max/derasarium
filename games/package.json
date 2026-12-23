@@ -6,6 +6,9 @@
   "main": "./registry.ts",
   "exports": {
     "./prism-drop/engine": "./prism-drop/engine.ts",
+    "./prism-drop/input": "./prism-drop/input.ts",
+    "./prism-drop/controls-ui": "./prism-drop/controls-ui.ts",
+    "./prism-drop/audio": "./prism-drop/audio.ts",
     "./penalty-clash/engine": "./penalty-clash/engine.ts",
     "./penalty-clash/constants": "./penalty-clash/constants.ts",
     "./stack-tower/engine": "./stack-tower/engine.ts",

@@ -21,7 +21,7 @@ async function main(){
  let server: ReturnType<ReturnType<typeof express>['listen']> | undefined;
  try {
  await pool.query("INSERT INTO users(id,username,password_hash,role,status,is_email_verified) VALUES($1::text,$1::text,'test-only','OWNER','active',true),($2::text,$2::text,'test-only','user','active',true)",[owner,player]);
- await templateService.createTemplate({id,gameId:'space-blaster',title:'HTTP contract fixture',format:'HEAD_TO_HEAD',participantCapacity:2,currency:'GEL',entryFeeMinor:500,prizes:[{placement:1,amountMinor:900}],rulesVersion:'space-blaster-rv001-v1',skillAssessmentVersion:'v1',enabled:true,isSandbox:true});
+ await templateService.createTemplate({id,gameId:'prism-drop',title:'HTTP contract fixture',format:'HEAD_TO_HEAD',participantCapacity:2,currency:'GEL',entryFeeMinor:500,prizes:[{placement:1,amountMinor:900}],rulesVersion:'prism-drop-rv001-v1',skillAssessmentVersion:'v1',enabled:true,isSandbox:true});
  const app=express();app.use(express.json(),cookieParser());app.use('/api/admin',adminRouter);app.use('/api/competitions',competitionsRouter);
  server=app.listen(0,'127.0.0.1');await new Promise<void>(r=>server!.once('listening',r));
  const publicBase=`http://127.0.0.1:${(server.address() as any).port}/api/competitions/templates`;

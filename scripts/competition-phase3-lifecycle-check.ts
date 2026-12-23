@@ -10,7 +10,7 @@ import { tournamentTestDatabase } from "./tournament-test-database";
 import { randomUUID } from "node:crypto";
 import {
   AUTHORITY_VERSION,
-  CYBER_HOPPER_AUTHORITY_VERSION,
+  STACK_TOWER_AUTHORITY_VERSION,
   createMoney,
   GAME_COMPETITION_ELIGIBILITY_REGISTRY,
   type ISO4217Currency,
@@ -106,8 +106,8 @@ async function runPhase3LifecycleChecks(): Promise<void> {
     // 1. Enabled template can be read
     const template1 = await templateService.createTemplate({
       id: `tmpl_sb_5gel_${ts}`,
-      gameId: "space-blaster",
-      title: "Space Blaster — ₾5 Entry — ₾9 Prize",
+      gameId: "prism-drop",
+      title: "Prism Drop — ₾5 Entry — ₾9 Prize",
       format: "HEAD_TO_HEAD",
       participantCapacity: 2,
       currency: "GEL",
@@ -124,7 +124,7 @@ async function runPhase3LifecycleChecks(): Promise<void> {
     // 2. Disabled template cannot accept registration
     const disabledTmpl = await templateService.createTemplate({
       id: `tmpl_disabled_${ts}`,
-      gameId: "space-blaster",
+      gameId: "prism-drop",
       title: "Disabled Template",
       entryFeeMinor: 500,
       prizes: [{ placement: 1, amountMinor: 900 }],
@@ -169,7 +169,7 @@ async function runPhase3LifecycleChecks(): Promise<void> {
         skillAssessmentVersion: "v1",
       });
     } catch (err: any) {
-      coinCompetitiveRejected = err instanceof GameEligibilityError && err.message.includes("not certified");
+      coinCompetitiveRejected = err instanceof GameEligibilityError && err.gameId === "speed-trivia" && err.message.includes("Unknown or unregistered");
     }
     check("4. COIN_COMPETITIVE game rejected for paid sandbox template", coinCompetitiveRejected);
 
@@ -224,8 +224,8 @@ async function runPhase3LifecycleChecks(): Promise<void> {
     // 10. First participant creates/joins 1/2 instance
     const queueTmpl = await templateService.createTemplate({
       id: `tmpl_queue_test_${ts}`,
-      gameId: "space-blaster",
-      title: "Space Blaster 1v1",
+      gameId: "prism-drop",
+      title: "Prism Drop 1v1",
       entryFeeMinor: 300,
       prizes: [{ placement: 1, amountMinor: 550 }],
       rulesVersion: AUTHORITY_VERSION,
@@ -301,11 +301,11 @@ async function runPhase3LifecycleChecks(): Promise<void> {
 
     // 15. Failed accounting reservation leaves no seat
     const brokeTmpl = await templateService.createTemplate({
-      gameId: "cyber-hopper",
-      title: "Cyber Hopper ₾10",
+      gameId: "stack-tower",
+      title: "Stack Tower ₾10",
       entryFeeMinor: 1000,
       prizes: [{ placement: 1, amountMinor: 1800 }],
-      rulesVersion: CYBER_HOPPER_AUTHORITY_VERSION,
+      rulesVersion: STACK_TOWER_AUTHORITY_VERSION,
       skillAssessmentVersion: "v1",
       isSandbox: true,
     });
@@ -396,7 +396,7 @@ async function runPhase3LifecycleChecks(): Promise<void> {
     };
     await handleInviteFriend(fakeSocket, {
       friendUserId: testUsers[1].id,
-      gameId: "space-blaster",
+      gameId: "prism-drop",
       templateId: queueTmpl.id, // malicious payload attempting paid invite
     } as any);
     check("24. Paid friend challenge rejected", friendChallengeRejected);
@@ -405,8 +405,8 @@ async function runPhase3LifecycleChecks(): Promise<void> {
 
     // Setup fresh 2-player competition for match scoring and settlement
     const settleTmpl = await templateService.createTemplate({
-      gameId: "space-blaster",
-      title: "Space Blaster Settle Test",
+      gameId: "prism-drop",
+      title: "Prism Drop Settle Test",
       entryFeeMinor: 500,
       prizes: [{ placement: 1, amountMinor: 950 }],
       rulesVersion: AUTHORITY_VERSION,
@@ -456,7 +456,7 @@ async function runPhase3LifecycleChecks(): Promise<void> {
 
     // 29. Exact tie produces full refund
     const tieTmpl = await templateService.createTemplate({
-      gameId: "space-blaster",
+      gameId: "prism-drop",
       title: "Tie Refund Test",
       entryFeeMinor: 400,
       prizes: [{ placement: 1, amountMinor: 750 }],
@@ -483,7 +483,7 @@ async function runPhase3LifecycleChecks(): Promise<void> {
 
     // 30. Player forfeit resolves correctly
     const ffTmpl = await templateService.createTemplate({
-      gameId: "space-blaster",
+      gameId: "prism-drop",
       title: "Forfeit Test",
       entryFeeMinor: 300,
       prizes: [{ placement: 1, amountMinor: 550 }],
@@ -510,7 +510,7 @@ async function runPhase3LifecycleChecks(): Promise<void> {
 
     // 31. System void refunds correctly
     const voidTmpl = await templateService.createTemplate({
-      gameId: "space-blaster",
+      gameId: "prism-drop",
       title: "System Void Test",
       entryFeeMinor: 250,
       prizes: [{ placement: 1, amountMinor: 450 }],
@@ -535,7 +535,7 @@ async function runPhase3LifecycleChecks(): Promise<void> {
 
     // 32. Waiting timeout releases reservation
     const timeoutTmpl = await templateService.createTemplate({
-      gameId: "space-blaster",
+      gameId: "prism-drop",
       title: "Timeout Test",
       entryFeeMinor: 150,
       prizes: [{ placement: 1, amountMinor: 270 }],
@@ -597,7 +597,7 @@ async function runPhase3LifecycleChecks(): Promise<void> {
 
     // 39. Crash recovery releases/refunds stranded funds
     const crashTmpl = await templateService.createTemplate({
-      gameId: "space-blaster",
+      gameId: "prism-drop",
       title: "Crash Recovery Test",
       entryFeeMinor: 200,
       prizes: [{ placement: 1, amountMinor: 360 }],
@@ -636,9 +636,9 @@ async function runPhase3LifecycleChecks(): Promise<void> {
     // 41. Existing COINS matchmaking still works
     const fakeSocketA: any = { id: `sock_a_${ts}`, data: { userId: testUsers[0].id, username: testUsers[0].username } };
     const fakeSocketB: any = { id: `sock_b_${ts}`, data: { userId: testUsers[1].id, username: testUsers[1].username } };
-    enqueue("space-blaster", fakeSocketA, "COINS", 0);
-    enqueue("space-blaster", fakeSocketB, "COINS", 0);
-    const paired = tryPair("space-blaster", "COINS", 0);
+    enqueue("prism-drop", fakeSocketA, "COINS", 0);
+    enqueue("prism-drop", fakeSocketB, "COINS", 0);
+    const paired = tryPair("prism-drop", "COINS", 0);
     check("41. Existing COINS matchmaking still works", Boolean(paired && paired.length === 2));
 
     // 42. Casual matches_history rows remain intact

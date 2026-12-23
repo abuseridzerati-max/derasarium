@@ -10,6 +10,9 @@ import express from "express";
 import {
   CURRENT_POLICY_VERSIONS,
   GAME_MANIFESTS,
+  PRISM_DUEL_VERSION,
+  type AuthoritySnapshot,
+  type MatchResolvedPayload,
   type AdminAnalyticsResponse,
 } from "@derasarium/shared";
 import { pool } from "../packages/server/src/db/client";
@@ -28,6 +31,9 @@ import {
   createMatchForQueue,
   createMatchForRematch,
   submitScore,
+  prismInput,
+  handleDisconnect,
+  handleReconnect,
   triggerNoShowAbort,
 } from "../packages/server/src/matchmaking/matches";
 import type { MatchmakingSocket } from "../packages/server/src/matchmaking/socketAuth";
@@ -65,12 +71,54 @@ function createMockSocket(userId: string, username: string, isGuest = false): Mo
       isGuest,
       readyAck: true,
     },
+    get volatile() { return this; },
     emit(event: string, payload?: unknown) {
       events.push({ event, payload });
       return true;
     },
   } as unknown as MatchmakingSocket;
   return { socket, events };
+}
+
+// Drive the real two-seat clock through readiness and top-out. Fake scores
+// must not resolve a Prism duel or generate analytics before it ends.
+async function completePrism(id: string, players: MockSocketRecord[]) {
+  for(const {socket} of players) await submitScore(socket,{matchId:id,score:999999,reason:"finished"});
+  const end = Date.now()+15000;
+  const seen = [0,0];
+  let spectatorScore: number | undefined;
+  while(Date.now()<end) {
+    const result = players[0].events.find(e=>e.event==="matchResolved" && (e.payload as MatchResolvedPayload).matchId===id);
+    if(result) {
+      const payload = result.payload as MatchResolvedPayload;
+      check("Prism duel resolves only simulated scores",payload.you.status==="completed" && payload.opponent.status==="completed" &&
+        Number(payload.you.score)>0 && Number(payload.you.score)<999999 && payload.you.score===spectatorScore &&
+        Number(payload.opponent.score)>0 && Number(payload.opponent.score)<999999 &&
+        players.every((record,i)=>record.events.some(event=>{
+          const frame=event.payload as AuthoritySnapshot;
+          return event.event==='prism:frame' && frame.sessionId===id && frame.gameOver && frame.score===(i===0?payload.you.score:payload.opponent.score);
+        })));
+      return;
+    }
+    const last = [...players[0].events].reverse().find(e=>e.event==='prism:frame')?.payload as AuthoritySnapshot | undefined;
+    if (spectatorScore===undefined && last?.sessionId===id && last.gameOver) {
+      spectatorScore = last.score;
+      const viewer=players[0].socket;
+      await handleDisconnect(viewer,0);
+      const rebound=createMockSocket(viewer.data.userId,viewer.data.username);
+      Object.assign(players[0],rebound);
+      check("Finished seat can rejoin as a spectator without forfeiting",handleReconnect(viewer.data.userId,rebound.socket));
+    }
+    players.forEach(({socket,events},i)=>{
+      const latest = [...events].reverse().find(e=>e.event==="prism:frame")?.payload as AuthoritySnapshot | undefined;
+      if(!latest || latest.sessionId!==id || latest.seq<=seen[i])return;
+      seen[i]=latest.seq;
+      prismInput(socket,{gameId:"prism-drop",matchId:id,instanceId:id,sessionId:id,version:PRISM_DUEL_VERSION,
+        epoch:latest.epoch,seq:latest.seq,nonce:"",snapshot:latest.seq,hardDrop:latest.state==="ACTIVE" && (i===0 || spectatorScore!==undefined)});
+    });
+    await new Promise(resolve=>setTimeout(resolve,20));
+  }
+  throw Error("Prism duel did not complete");
 }
 
 async function seedUser(
@@ -245,8 +293,7 @@ async function main() {
       "PvP",
     );
     check("Created Match 1 for analytics instrumentation", Boolean(match1Id));
-    await submitScore(p1Sock.socket, { matchId: match1Id!, score: 500, reason: "finished" });
-    await submitScore(p2Sock.socket, { matchId: match1Id!, score: 300, reason: "finished" });
+    await completePrism(match1Id!,[p1Sock,p2Sock]);
 
     // Match 2: rematch of Match 1
     const rematchOutcome = await createMatchForRematch({
@@ -260,8 +307,7 @@ async function main() {
       previousMatchId: match1Id!,
     });
     check("Created Rematch 2 with previousMatchId", Boolean(rematchOutcome.matchId));
-    await submitScore(p2Sock.socket, { matchId: rematchOutcome.matchId!, score: 620, reason: "finished" });
-    await submitScore(p1Sock.socket, { matchId: rematchOutcome.matchId!, score: 410, reason: "finished" });
+    await completePrism(rematchOutcome.matchId!,[p2Sock,p1Sock]);
 
     // Replay duplicate completion call — must be a no-op via dedupe_key
     await recordCompletedMatchAnalytics({

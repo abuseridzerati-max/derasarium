@@ -44,11 +44,11 @@ async function ensureMigration() {
 }
 async function seedInstance(id:string,fee:number,prize:number) {
   const template=`tmpl_${id}`;
-  const version=GAME_COMPETITION_CERTIFICATIONS['space-blaster'].authorityVersion!;
+  const version=GAME_COMPETITION_CERTIFICATIONS['prism-drop'].authorityVersion!;
   await pool.query(`INSERT INTO competition_templates(id,game_id,title,format,participant_capacity,currency,entry_fee_minor,rules_version,skill_assessment_version,jurisdiction)
-    VALUES($1,'space-blaster','Commercial disposable fixture','HEAD_TO_HEAD',2,'GEL',$2,$3,'test','GE')`,[template,fee,version]);
+    VALUES($1,'prism-drop','Commercial disposable fixture','HEAD_TO_HEAD',2,'GEL',$2,$3,'test','GE')`,[template,fee,version]);
   await pool.query(`INSERT INTO competition_instances(id,template_id,game_id,format,participant_capacity,currency,entry_fee_minor,rules_version,skill_assessment_version,jurisdiction,status)
-    VALUES($1,$2,'space-blaster','HEAD_TO_HEAD',2,'GEL',$3,$4,'test','GE','ACTIVE')`,[id,template,fee,version]);
+    VALUES($1,$2,'prism-drop','HEAD_TO_HEAD',2,'GEL',$3,$4,'test','GE','ACTIVE')`,[id,template,fee,version]);
   createdInstances.push(id);
   await pool.query('INSERT INTO competition_instance_prizes(id,instance_id,placement,amount_minor,currency) VALUES($1,$2,1,$3,\'GEL\')',[`prize_${id}`,id,prize]);
   for(let i=0;i<2;i++) await pool.query('INSERT INTO competition_participants(id,instance_id,user_id,seat_index,entry_fee_minor) VALUES($1,$2,$3,$4,$5)',
@@ -56,11 +56,11 @@ async function seedInstance(id:string,fee:number,prize:number) {
 }
 async function seedAuthorityDecision(instanceId:string,winnerUserId:string) {
   const matchId=`match_${instanceId}`,runId=`run_${instanceId}`;
-  const version=GAME_COMPETITION_CERTIFICATIONS['space-blaster'].authorityVersion!;
+  const version=GAME_COMPETITION_CERTIFICATIONS['prism-drop'].authorityVersion!;
   await pool.query(`INSERT INTO matches_history(id,game_id,player1_id,player2_id,currency,seed,competition_instance_id)
-    VALUES($1,'space-blaster',$2,$3,'GEL',42,$4)`,[matchId,users[0],users[1],instanceId]);
+    VALUES($1,'prism-drop',$2,$3,'GEL',42,$4)`,[matchId,users[0],users[1],instanceId]);
   await pool.query(`INSERT INTO competition_authority_runs(id,instance_id,match_id,game_id,version,seed,owner_id,lease_until,status)
-    VALUES($1,$2,$3,'space-blaster',$4,42,'disposable-test',now()+interval '1 hour','COMPLETED')`,
+    VALUES($1,$2,$3,'prism-drop',$4,42,'disposable-test',now()+interval '1 hour','COMPLETED')`,
     [runId,instanceId,matchId,version]);
   await pool.query(`INSERT INTO competition_authority_decisions(run_id,kind,winner_user_id,reason,result_ids)
     VALUES($1,'WIN',$2,'SERVER_RESULTS','[]')`,[runId,winnerUserId]);

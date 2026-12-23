@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { io, type Socket } from 'socket.io-client'
 import { PrismDropEngine } from '@derasarium/games/prism-drop/engine'
+import { PrismDropAudio } from '@derasarium/games/prism-drop/audio'
+import { mountPrismControls, resizePrismCanvas } from '@derasarium/games/prism-drop/controls-ui'
+import { PrismDropControls } from '@derasarium/games/prism-drop/input'
 import { StackTowerEngine } from '@derasarium/games/stack-tower/engine'
 import { Blitz2048Engine } from '@derasarium/games/2048-blitz/engine'
 import { NeonSnakeEngine } from '@derasarium/games/neon-snake/engine'
@@ -75,7 +78,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
   const keyControls = useRef({ left:false,right:false,up:false,down:false,fire:false })
   const activePointers = useRef(new Map<number, 'left'|'right'|'up'|'down'|'fire'>())
   const movePulses = useRef({ moveUp:false,moveDown:false,moveLeft:false,moveRight:false })
-  const prismPulses = useRef({ moveLeft:false,moveRight:false,softDrop:false,hardDrop:false,rotateCw:false,rotateCcw:false,holdPiece:false })
+  const prismDock = useRef<HTMLDivElement>(null)
   const pendingChessMove = useRef<{ moveFrom?: string; moveTo?: string; resign?: boolean }>({})
   const chessRendererRef = useRef<BlitzChessEngine | null>(null)
   const pendingC4Move = useRef<{ dropCol?: number; resign?: boolean }>({})
@@ -165,9 +168,39 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
     c4RendererRef.current = renderer instanceof Connect4Engine ? renderer : null
     chkRendererRef.current = renderer instanceof CheckersEngine ? renderer : null
     renderer.resize(1280, 720)
+    const prismRenderer = gameId === 'prism-drop' && renderer instanceof PrismDropEngine ? renderer : null
+    const prismControls = new PrismDropControls()
+    const prismAudio = prismRenderer ? new PrismDropAudio() : null
+    const prismUi = prismRenderer && prismDock.current && canvas.current ? mountPrismControls({
+      host: prismDock.current,
+      canvas: canvas.current,
+      controls: prismControls,
+      onSettings: settings => {
+        prismAudio?.configure(settings)
+        prismRenderer.setPresentation({
+          reducedMotion: settings.reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        })
+      },
+      onGesture: () => prismAudio?.unlock(),
+    }) : null
+    let prismPlaying = false
+    let lastPrismSend = -Infinity
+    let lastPrismSoftDrop = false
+    let lastPrismDiagnosticStep = -1
+    const setPrismPlaying = (playing: boolean) => {
+      if (!prismUi || prismPlaying === playing) return
+      prismPlaying = playing
+      prismUi.setEnabled(playing)
+      if (playing && !document.hidden) prismAudio?.start()
+      else prismAudio?.pause()
+    }
     const syncCanvasBacking = () => {
       const el = canvas.current
       if (!el) return
+      if (prismRenderer) {
+        resizePrismCanvas(el)
+        return
+      }
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       const targetW = Math.round(1280 * dpr)
       const targetH = Math.round(720 * dpr)
@@ -177,6 +210,11 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       }
     }
     syncCanvasBacking()
+    const prismCanvasObserver = prismRenderer && canvas.current && typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(entries => {
+        if (entries.some(({ contentRect }) => contentRect.width > 0 && contentRect.height > 0)) syncCanvasBacking()
+      }) : null
+    if (canvas.current) prismCanvasObserver?.observe(canvas.current)
     window.addEventListener('resize', syncCanvasBacking)
     const storageKey=`authority:${templateId}`
     let instanceId:string|null=sessionStorage.getItem(storageKey), seq=0, snapshot:AuthoritySnapshot|null=null, complete=false, pendingRecovery=false
@@ -390,6 +428,11 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       presentation.applied(performance.now())
       const playing=p.state==='ACTIVE'&&p.startAt!==null&&p.serverTime>=p.startAt
       setActive(playing)
+      setPrismPlaying(playing)
+      if(prismRenderer && prismAudio && (playing || p.gameOver)){
+        prismRenderer.hydrateFromSnapshot(p)
+        if (!document.hidden) prismAudio.observe(prismRenderer)
+      }
       if(playing){
         controlEvidence.samples++
         if(p.shipX!==undefined){controlEvidence.minX=Math.min(controlEvidence.minX,p.shipX);controlEvidence.maxX=Math.max(controlEvidence.maxX,p.shipX)}
@@ -405,6 +448,9 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       const expectedMatchId=binding.current?.matchId??pvpMatchIdRef.current
       if(p.matchId&&expectedMatchId&&p.matchId!==expectedMatchId)return
       const skipHold=['CANCELLED','VOIDED','ABANDONED'].includes(p.status??'')
+      if (prismAudio && !skipHold && !document.hidden) {
+        prismAudio.finish(!p.winnerUserId ? 'draw' : p.winnerUserId===userId.current ? 'win' : 'loss')
+      }
       if(p.status==='ROUND_COMPLETE'){
         if(pvpActiveRef.current&&!skipHold){
           if(pendingRevealRef.current)return
@@ -428,10 +474,12 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       commitReveal('terminal')
       if(p.yourScore!==undefined){renderer.score=p.yourScore;const ctx=canvas.current?.getContext('2d');if(ctx)renderer.render(ctx)}
     })
-    socket.on('disconnect',()=>{neutral();setActive(false);if(!complete)say('reconnecting')})
+    socket.on('disconnect',()=>{neutral();setPrismPlaying(false);setActive(false);if(!complete)say('reconnecting')})
     socket.on('connect_error',error=>say(authFailure??(error.message==='unauthorized'?`errors.${resolveCompetitionErrorReason('signIn',currencyRef.current)}`:'connectionError')))
     const sendControls = () => {
+      if(prismRenderer) prismControls.advance(Math.floor(performance.now() * 0.06))
       if(complete||!socket.connected||!binding.current||!snapshot||snapshot.state!=='ACTIVE')return
+      if(prismRenderer && (!prismPlaying || document.hidden || performance.now()-presentation.receivedAt>400)) return
       if(diagnosticEnabled&&diagnosticRequested.current&&snapshot.startAt!==null&&snapshot.serverTime>=snapshot.startAt){
         if(!diagnosticStarted)diagnosticStarted=performance.now()
         const elapsed=performance.now()-diagnosticStarted
@@ -451,14 +499,16 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
               dropPulse.current=true
               controlEvidence.directions.push('drop')
             }
-          }else{
-            const step=Math.floor(elapsed/800)%4
-            if(step===0)prismPulses.current.moveLeft=true
-            else if(step===1)prismPulses.current.rotateCw=true
-            else if(step===2)prismPulses.current.moveRight=true
-            else prismPulses.current.hardDrop=true
-            const dir=step===0?'left':step===1?'rotate':step===2?'right':'drop'
-            if(controlEvidence.directions.at(-1)!==dir)controlEvidence.directions.push(dir)
+          }else if(prismRenderer){
+            const step=Math.floor(elapsed/800)
+            if (step !== lastPrismDiagnosticStep) {
+              lastPrismDiagnosticStep = step
+              const command = (['moveLeft', 'rotateCw', 'moveRight', 'hardDrop'] as const)[step % 4]
+              if (command) {
+                prismControls.tap(command)
+                controlEvidence.directions.push(command)
+              }
+            }
           }
         }else{diagnosticRequested.current=false;neutral()}
       }
@@ -516,35 +566,38 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
           drop:dropPulse.current,
         })
         dropPulse.current=false
-      }else{
-        socket.volatile.emit('authority:controls',{
+      }else if(prismRenderer){
+        const now = performance.now()
+        if (now - lastPrismSend < 18) return
+        const command = prismControls.take()
+        const frame = prismControls.frame(command)
+        const softDrop = frame.softDrop === true
+        const softDropChanged = softDrop !== lastPrismSoftDrop
+        if (!command && !softDropChanged && now - lastPrismSend < 49) return
+        lastPrismSend = now
+        lastPrismSoftDrop = softDrop
+        const transport = command || softDropChanged ? socket : socket.volatile
+        transport.emit('authority:controls',{
           ...binding.current,
           seq:++seq,
           snapshot:snapshot.seq,
-          moveLeft:prismPulses.current.moveLeft,
-          moveRight:prismPulses.current.moveRight,
-          softDrop:prismPulses.current.softDrop,
-          hardDrop:prismPulses.current.hardDrop,
-          rotateCw:prismPulses.current.rotateCw,
-          rotateCcw:prismPulses.current.rotateCcw,
-          holdPiece:prismPulses.current.holdPiece,
+          ...frame,
         })
-        prismPulses.current={
-          moveLeft:false,
-          moveRight:false,
-          softDrop:prismPulses.current.softDrop,
-          hardDrop:false,
-          rotateCw:false,
-          rotateCcw:false,
-          holdPiece:false,
-        }
       }
     }
     triggerSend.current = sendControls
-    const send=setInterval(sendControls,50)
+    const send=setInterval(sendControls,prismRenderer?20:50)
     const retry=setInterval(()=>{if(pendingRecovery&&!binding.current&&!pvpActiveRef.current&&!complete&&socket.connected&&instanceId)socket.emit('authority:resume',{instanceId})},1500)
-    const neutral=()=>{controls.current={left:false,right:false,up:false,down:false,fire:false};keyControls.current={left:false,right:false,up:false,down:false,fire:false};activePointers.current.clear();swipeState.current={pointerId:null,x:0,y:0,consumed:false};movePulses.current={moveUp:false,moveDown:false,moveLeft:false,moveRight:false};prismPulses.current={moveLeft:false,moveRight:false,softDrop:false,hardDrop:false,rotateCw:false,rotateCcw:false,holdPiece:false};pendingChessMove.current={};pendingC4Move.current={};pendingChkMove.current={};dropPulse.current=false;firePulse.current=false}
-    const visibility=()=>{if(document.hidden){neutral();diagnosticRequested.current=false}}
+    const neutral=()=>{controls.current={left:false,right:false,up:false,down:false,fire:false};keyControls.current={left:false,right:false,up:false,down:false,fire:false};activePointers.current.clear();swipeState.current={pointerId:null,x:0,y:0,consumed:false};movePulses.current={moveUp:false,moveDown:false,moveLeft:false,moveRight:false};prismUi?.clear();pendingChessMove.current={};pendingC4Move.current={};pendingChkMove.current={};dropPulse.current=false;firePulse.current=false}
+    const visibility=()=>{
+      if(document.hidden){
+        neutral()
+        diagnosticRequested.current=false
+        prismAudio?.pause()
+      } else if (prismPlaying) {
+        prismAudio?.start()
+      }
+    }
     const key=(event:KeyboardEvent,down:boolean)=>{
       // Keep page actions operable with Enter/Space; game shortcuts only control the play surface.
       if(complete||!snapshot||snapshot.state!=='ACTIVE'||(event.target instanceof HTMLElement&&event.target.closest('button,a,input,summary,select,textarea')))return
@@ -577,24 +630,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
         }
         return
       }
-      if(gameId==='prism-drop'){
-        if(event.key==='ArrowDown'||event.key==='s'||event.key==='S'){
-          event.preventDefault()
-          prismPulses.current.softDrop=down
-          if(down)sendControls()
-          return
-        }
-        if(!down)return
-        let handled=false
-        if(event.key==='ArrowLeft'||event.key==='a'||event.key==='A'){prismPulses.current.moveLeft=true;handled=true}
-        else if(event.key==='ArrowRight'||event.key==='d'||event.key==='D'){prismPulses.current.moveRight=true;handled=true}
-        else if(!event.repeat&&(event.key==='ArrowUp'||event.key==='w'||event.key==='W'||event.key==='x'||event.key==='X')){prismPulses.current.rotateCw=true;handled=true}
-        else if(!event.repeat&&(event.key==='z'||event.key==='Z')){prismPulses.current.rotateCcw=true;handled=true}
-        else if(!event.repeat&&event.key===' '){prismPulses.current.hardDrop=true;handled=true}
-        else if(!event.repeat&&(event.key==='c'||event.key==='C'||event.key==='Shift')){prismPulses.current.holdPiece=true;handled=true}
-        if(handled){event.preventDefault();sendControls()}
-        return
-      }
+      if(prismRenderer)return
       const map:Record<string,'left'|'right'|'up'|'down'|'fire'>={ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',' ':'fire'}
       const control=map[event.key];if(!control)return;event.preventDefault()
       keyControls.current[control]=down
@@ -673,10 +709,10 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
             lastPulseWidth:state.lastPulseWidth??0,
             lastPulseLevel:state.lastPulseLevel??0,
           })
-        }else if(renderer instanceof PrismDropEngine){
+        }else if(renderer instanceof PrismDropEngine && renderer.tickCount !== state.tickCount){
           renderer.hydrateFromSnapshot(state)
         }
-        renderer.render(ctx)
+        renderer.render(ctx) // Prism snapshots also hydrate on receipt, including rival-only changes.
         presentation.frameAt(performance.now())
       }
       if(!complete&&socket.connected&&state?.state==='ACTIVE'&&performance.now()-presentation.receivedAt>250)say('connectionDelayed')
@@ -689,7 +725,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
     const poll=setInterval(()=>{if(!document.hidden)void readInstance()},5000)
     if(instanceId)void readInstance()
     socket.connect()
-    return()=>{disposed=true;clearRevealHold();flushRevealRef.current=null;pvpActiveRef.current=false;pvpMatchIdRef.current=null;reading?.abort();ticketRequest?.abort();refreshInstance.current=null;triggerSend.current=null;clearInterval(poll);clearInterval(send);clearInterval(retry);clearInterval(diagnosticTimer);observer?.disconnect();cancelAnimationFrame(animation);neutral();socket.disconnect();binding.current=null;window.removeEventListener('resize',syncCanvasBacking);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',neutral);document.removeEventListener('visibilitychange',visibility)}
+    return()=>{disposed=true;clearRevealHold();flushRevealRef.current=null;pvpActiveRef.current=false;pvpMatchIdRef.current=null;reading?.abort();ticketRequest?.abort();refreshInstance.current=null;triggerSend.current=null;clearInterval(poll);clearInterval(send);clearInterval(retry);clearInterval(diagnosticTimer);observer?.disconnect();prismCanvasObserver?.disconnect();cancelAnimationFrame(animation);neutral();prismUi?.destroy();prismAudio?.dispose();socket.disconnect();binding.current=null;window.removeEventListener('resize',syncCanvasBacking);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',neutral);document.removeEventListener('visibilitychange',visibility)}
   },[templateId,gameId])
   const sendTurnMove = useCallback((matchId: string, move: Record<string, unknown>) => {
     connection.current?.emit('turn_match:move', { matchId, move })
@@ -754,9 +790,15 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
     return registerCompetitionFullscreenOverlay()
   }, [isFullscreenActive])
   const inLobby=Boolean(renderLobby&&!enteredPlay&&!terminal)
-  const isInterRoundWaiting=Boolean(isFullscreenActive&&!terminal&&!isLivePvp&&!active&&!isStartingOrCountdown)
-  const showArcadeCanvas=Boolean(hasSession&&active&&!terminal&&!isStartingOrCountdown&&!isLivePvp)
-  const showArcadeControls=showArcadeCanvas
+  const watchingPrism = gameId==='prism-drop' && hasSession && status==='runComplete' && !terminal
+  const isInterRoundWaiting=Boolean(!watchingPrism && isFullscreenActive&&!terminal&&!isLivePvp&&!active&&!isStartingOrCountdown)
+  const showArcadeCanvas=Boolean(hasSession&&(active||watchingPrism)&&!terminal&&!isStartingOrCountdown&&!isLivePvp)
+  const showArcadeControls=showArcadeCanvas && gameId !== 'prism-drop'
+  useEffect(() => {
+    if (gameId === 'prism-drop' && showArcadeCanvas && document.activeElement === document.body) {
+      canvas.current?.focus({ preventScroll: true })
+    }
+  }, [gameId, showArcadeCanvas])
   const cancel=()=>{if(waitingInstance.current)connection.current?.emit('competition:cancel',{instanceId:waitingInstance.current})}
   const roundLabel=instance?.tournament?.currentMatch?.roundName
     ? t(`competition.knockout.rounds.${instance.tournament.currentMatch.roundName}`, { defaultValue: instance.tournament.currentMatch.roundName })
@@ -1054,7 +1096,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
         ref={canvas}
         width={1280}
         height={720}
-        className={isFullscreenActive?'competition-play__arcade-canvas ac-game-surface':'ac-game-surface'}
+        className={gameId==='prism-drop'?'prism-drop__canvas ac-game-surface':isFullscreenActive?'competition-play__arcade-canvas ac-game-surface':'ac-game-surface'}
         aria-label={t('competition.liveCanvas',{game:gameTitle})}
         style={{background:(gameId==='prism-drop'||gameId==='stack-tower'||gameId==='2048-blitz'||gameId==='neon-snake'||gameId==='brick-breaker'||gameId==='blitz-chess'||gameId==='connect-4'||gameId==='checkers')?'#070a10':'#080d19',display:showArcadeCanvas?'block':'none'}}
       onPointerDown={gameId==='checkers' ? e => {
@@ -1138,6 +1180,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       onLostPointerCapture={(gameId==='2048-blitz' || gameId==='neon-snake') ? e => { if (swipeState.current.pointerId === e.pointerId) swipeState.current.pointerId = null } : undefined}
     />
     </div>
+    {gameId==='prism-drop'&&<div className="prism-competition-dock" ref={prismDock} hidden={!showArcadeCanvas || watchingPrism}/>}
     {showArcadeControls&&<div className="competition-play-controls ac-game-surface">
       {gameId==='checkers' ? (
         <button
@@ -1206,31 +1249,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
           onClick={e=>{if(e.detail===0){dropPulse.current=true;triggerSend.current?.()}}}
           onPointerDown={e=>{e.preventDefault();try{e.currentTarget.setPointerCapture(e.pointerId)}catch{/* ignore */};dropPulse.current=true;triggerSend.current?.()}}
         >{t('competition.controls.drop')}</button>
-      ) : (
-        <>
-          <button type="button" className="ac-btn ac-btn--ghost" disabled={!active} style={{minWidth:58,minHeight:48,touchAction:'none',fontWeight:'bold'}}
-            onClick={e=>{if(e.detail===0){prismPulses.current.moveLeft=true;triggerSend.current?.()}}}
-            onPointerDown={e=>{e.preventDefault();prismPulses.current.moveLeft=true;triggerSend.current?.()}}>◀</button>
-          <button type="button" className="ac-btn ac-btn--ghost" disabled={!active} style={{minWidth:58,minHeight:48,touchAction:'none',fontWeight:'bold'}}
-            onClick={e=>{if(e.detail===0){prismPulses.current.moveRight=true;triggerSend.current?.()}}}
-            onPointerDown={e=>{e.preventDefault();prismPulses.current.moveRight=true;triggerSend.current?.()}}>▶</button>
-          <button type="button" className="ac-btn ac-btn--ghost" disabled={!active} style={{minWidth:58,minHeight:48,touchAction:'none',fontWeight:'bold'}}
-            onPointerDown={e=>{e.preventDefault();try{e.currentTarget.setPointerCapture(e.pointerId)}catch{/* ignore */};prismPulses.current.softDrop=true;triggerSend.current?.()}}
-            onPointerUp={()=>{if(prismPulses.current.softDrop){prismPulses.current.softDrop=false;triggerSend.current?.()}}}
-            onPointerCancel={()=>{if(prismPulses.current.softDrop){prismPulses.current.softDrop=false;triggerSend.current?.()}}}
-            onLostPointerCapture={()=>{if(prismPulses.current.softDrop){prismPulses.current.softDrop=false;triggerSend.current?.()}}}
-            onBlur={()=>{if(prismPulses.current.softDrop){prismPulses.current.softDrop=false;triggerSend.current?.()}}}>▼</button>
-          <button type="button" className="ac-btn ac-btn--ghost" disabled={!active} style={{minWidth:64,minHeight:48,touchAction:'none',fontWeight:'bold'}}
-            onClick={e=>{if(e.detail===0){prismPulses.current.rotateCw=true;triggerSend.current?.()}}}
-            onPointerDown={e=>{e.preventDefault();prismPulses.current.rotateCw=true;triggerSend.current?.()}}>↻ {t('competition.controls.rotate')}</button>
-          <button type="button" className="ac-btn ac-btn--ghost" disabled={!active} style={{minWidth:64,minHeight:48,touchAction:'none',fontWeight:'bold'}}
-            onClick={e=>{if(e.detail===0){prismPulses.current.holdPiece=true;triggerSend.current?.()}}}
-            onPointerDown={e=>{e.preventDefault();prismPulses.current.holdPiece=true;triggerSend.current?.()}}>{t('competition.controls.hold')}</button>
-          <button type="button" className="ac-btn ac-btn--primary" disabled={!active} style={{minWidth:84,minHeight:48,touchAction:'none',fontWeight:'bold'}}
-            onClick={e=>{if(e.detail===0){prismPulses.current.hardDrop=true;triggerSend.current?.()}}}
-            onPointerDown={e=>{e.preventDefault();prismPulses.current.hardDrop=true;triggerSend.current?.()}}>{t('competition.controls.drop')}</button>
-        </>
-      )}
+      ) : null}
     </div>}
     {!isFullscreenActive&&active&&!isLivePvp&&<button type="button" className="ac-btn ac-btn--secondary" onClick={()=>{if(binding.current)connection.current?.emit('authority:forfeit',binding.current)}}>{t('competition.forfeit')}</button>}
     {!isFullscreenActive&&<button type="button" className={`ac-btn ${confirmExit ? 'competition-play__forfeit-confirm' : 'ac-btn--ghost'}`} onClick={handleLeaveClick}>{t(confirmExit?'competition.confirmExit':active?'competition.leaveActive':'competition.backToCompetitions')}</button>}

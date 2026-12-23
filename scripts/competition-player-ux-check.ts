@@ -23,7 +23,9 @@ import en from '../packages/client/src/locales/en.json'
 
 let passes=0, failures=0
 function check(label:string,ok:unknown){console.log(`${ok?'PASS':'FAIL'} ${label}`);ok?passes++:failures++}
-const template:CompetitionTemplate={id:'display',gameId:'space-blaster',title:'Standard Duel',format:'HEAD_TO_HEAD',participantCapacity:2,currency:'GEL',entryFeeMinor:500,rulesVersion:AUTHORITY_VERSION,skillAssessmentVersion:'v1',jurisdiction:'GE',enabled:true,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),prizes:[{id:'prize',templateId:'display',placement:1,amountMinor:900,currency:'GEL'}]}
+// The standalone tsx runner compiles imported icon JSX in classic mode.
+;(globalThis as unknown as { React: typeof React }).React = React
+const template:CompetitionTemplate={id:'display',gameId:'prism-drop',title:'Standard Duel',format:'HEAD_TO_HEAD',participantCapacity:2,currency:'GEL',entryFeeMinor:500,rulesVersion:AUTHORITY_VERSION,skillAssessmentVersion:'v1',jurisdiction:'GE',enabled:true,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),prizes:[{id:'prize',templateId:'display',placement:1,amountMinor:900,currency:'GEL'}]}
 const instance:PlayerCompetition={...template,id:'room',templateId:template.id,status:'SETTLED',currentParticipants:2,winnerUserId:'alice',resultKind:'WIN',participants:[{userId:'alice',score:150,prizeWonMinor:900,status:'SUBMITTED'},{userId:'bob',score:31,prizeWonMinor:0,status:'SUBMITTED'}]}
 const baseJoin={signedIn:true,balanceMinor:500,entryMinor:500,status:'PENDING_ENTRANTS',joined:1,capacity:2}
 async function main(){
@@ -70,15 +72,15 @@ async function main(){
     const terms=render(React.createElement(CompetitionTerms,{entryMinor:0,prizeMinor:2000}))
     check(`${lang} free and fixed prize render`,terms.includes(i18n.t('competition.free'))&&terms.includes('20.00 GEL'))
     const slots=render(React.createElement(CompetitionPlayerSlots,{joined:3,capacity:4}))
-    check(`${lang} slots have meaningful count`,slots.includes('aria-label=')&&slots.includes('3 / 4')&&(slots.match(/is-filled/g)||[]).length===3)
+    check(`${lang} slots have meaningful count`,slots.includes('aria-label=')&&slots.includes('3/4')&&slots.includes('role="progressbar"')&&slots.includes('aria-valuenow="3"')&&slots.includes('aria-valuemax="4"'))
     const rules=render(React.createElement(CompetitionRules,{template}))
     check(`${lang} details preserve policy routes`,['/rules','/entry-fees-prizes','/fair-play','/terms','/sandbox-notice'].every(link=>rules.includes(`href="${link}"`))&&!rules.includes(AUTHORITY_VERSION)&&!rules.includes('HEAD_TO_HEAD'))
     const result=render(React.createElement(CompetitionResult,{instance,userId:'alice'}))
     check(`${lang} winner headline scores prize`,result.includes(i18n.t('competition.results.win'))&&result.includes('150')&&result.includes('31')&&result.includes('9.00 GEL'))
     const pending=render(React.createElement(CompetitionResult,{instance:null,userId:'alice',onRetry:()=>{}}))
     check(`${lang} missing result offers retry`,pending.includes(i18n.t('competition.retry'))&&!pending.includes('9.00 GEL'))
-    const sixteen=render(React.createElement(CompetitionPlayerSlots,{joined:7,capacity:16}))
-    check(`${lang} all sixteen slots remain visible`,(sixteen.match(/<svg /g)||[]).length===16&&(sixteen.match(/is-filled/g)||[]).length===7)
+    const sixteen=render(React.createElement(CompetitionPlayerSlots,{joined:7,capacity:16,asDots:true}))
+    check(`${lang} all sixteen slots remain visible`,(sixteen.match(/<i[ >]/g)||[]).length===16&&(sixteen.match(/is-occupied/g)||[]).length===7)
     const bracket=render(React.createElement(CompetitionBracket,{instance:knockout,userId:'bob'}))
     check(`${lang} optional bracket names rounds and player path`,bracket.includes('<details')&&bracket.includes(i18n.t('competition.knockout.rounds.SEMIFINAL'))&&bracket.includes(i18n.t('competition.knockout.rounds.FINAL'))&&bracket.includes(i18n.t('competition.knockout.you'))&&bracket.includes('Alice'))
     const progress=render(React.createElement(CompetitionQualification,{template:special}))

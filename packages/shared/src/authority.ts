@@ -1,6 +1,7 @@
 import type { TurnBasedOutcome } from './games/turnBased';
 
 /** RV-001 v1: current controls and current state only; no input history. */
+export const PRISM_DUEL_VERSION = 'prism-duel-v2';
 export const PRISM_DROP_AUTHORITY_VERSION = 'prism-drop-rv001-v1';
 export const AUTHORITY_VERSION = PRISM_DROP_AUTHORITY_VERSION;
 export const CYBER_HOPPER_AUTHORITY_VERSION = 'cyber-hopper-rv001-v1';
@@ -28,7 +29,7 @@ export interface AuthorityControls extends AuthorityBinding {
   hopUp?: boolean; hopDown?: boolean; hopLeft?: boolean; hopRight?: boolean;
   drop?: boolean;
   moveUp?: boolean; moveDown?: boolean; moveLeft?: boolean; moveRight?: boolean;
-  softDrop?: boolean; hardDrop?: boolean; rotateCw?: boolean; rotateCcw?: boolean; holdPiece?: boolean;
+  softDrop?: boolean; softDropTap?: boolean; hardDrop?: boolean; rotateCw?: boolean; rotateCcw?: boolean; holdPiece?: boolean;
   cellAction?: 'reveal' | 'flag'; cellCol?: number; cellRow?: number;
   moveFrom?: string; moveTo?: string; resign?: boolean;
   dropCol?: number;
@@ -120,6 +121,9 @@ export interface AuthoritySnapshot {
   chkQuietHalfMoves?: number;
   chkLastMoveFrom?: number | null;
   chkLastMoveTo?: number | null;
+  pdPieces?: number;
+  pdLockProgress?: number;
+  pdRival?: {name:string; score:number; lines:number; finished:boolean; board:number[]};
   pdBoard?: number[];
   pdActive?: { type: number; rot: number; x: number; y: number; ghostY: number } | null;
   pdHold?: number;

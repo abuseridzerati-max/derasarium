@@ -143,7 +143,7 @@ async function main() {
   // ---------------------------------------------------------------------------
   console.log("\nTest 5: Immediate Account Readiness & Source Guard Audit");
 
-  const authSource = fs.readFileSync(path.resolve("packages/server/src/routes/auth.ts"), "utf8");
+  const authSource = fs.readFileSync(path.resolve("packages/server/src/routes/auth.ts"), "utf8").replaceAll("\r\n", "\n");
   const safeLoggerSource = fs.readFileSync(path.resolve("packages/server/src/utils/safeLogger.ts"), "utf8");
   const friendsSource = fs.readFileSync(path.resolve("packages/server/src/routes/friends.ts"), "utf8");
   const matchmakingSource = fs.readFileSync(path.resolve("packages/server/src/matchmaking/index.ts"), "utf8");

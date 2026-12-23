@@ -1,3 +1,4 @@
+import { prismRival } from "../matchmaking/prismDuel";
 import { logger } from '../utils/safeLogger';
 import { randomBytes } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
@@ -608,6 +609,10 @@ export class AuthorityRuntime {
     const seq=++p.snapshotSeq, createdAt=Date.now();
     const base:AuthoritySnapshot={sessionId:p.sessionId,epoch:p.binding?.epoch??0,createdAt,emittedAt:0,seq,serverTime:createdAt,startAt:r.startAt,deadline:r.deadline,state:p.state,tickCount:r.plugin.getTickCount(p.gameState),score:r.plugin.getScore(p.gameState),gameOver:false};
     const value=r.plugin.serializeSnapshot(p.gameState,base);
+    if (r.gameId === 'prism-drop') {
+      const other = r.players.find(seat => seat !== p);
+      if (other) value.pdRival = prismRival(other.socket?.data.username || 'Rival', other.gameState);
+    }
     p.snapshots.set(seq,performance.now());
     for(const [key,time] of p.snapshots) if(performance.now()-time>500) p.snapshots.delete(key);
     value.emittedAt=Date.now();

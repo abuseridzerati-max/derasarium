@@ -623,7 +623,7 @@
     "howToPlayLabel": "Controls:",
     "signUpRequired": "Sign up",
     "controls": {
-      "prism-drop": "Arrows / WASD to move & rotate · Space to hard drop · C to hold · 120s blitz",
+      "prism-drop": "Move with arrows or A / D · Z / X rotate · Space drops · C holds · Touch controls available",
       "penalty-clash": "Aim + Hold Power + Tap Timing to shoot · A/D to position & click goal zone to dive · 5 kicks + sudden death",
       "stack-tower": "Space / Enter / Down Arrow or Tap to drop · Align perfectly for combo bonus",
       "2048-blitz": "Arrows / WASD or Swipe to merge tiles · 120s blitz · Highest score wins",
@@ -736,7 +736,7 @@
       "title": "Prism Drop",
       "description": "Stack falling prism blocks, trigger combo clears, and outscore your rival in two minutes.",
       "controls": "Use Left / Right arrows (A / D) to move, Up / W / X or Z to rotate, Down / S to soft drop, Space to hard drop, and C / Shift to hold.",
-      "rules": "Both players receive the exact same seeded 7-bag sequence of prism blocks for 120 seconds. Clear lines for points (Singles, Doubles, Triples, Prism Quads), chain back-to-back Quads and combos for multipliers, and avoid topping out."
+      "rules": "Both players receive the exact same seeded 7-bag sequence of prism blocks for 120 seconds. Clear lines for points (Singles, Doubles, Triples, Prism Quads), chain consecutive clears for bonuses and avoid topping out. A three-corner T twist adds 200 points per line per level in practice and casual duels. Certified tournaments keep classic scoring."
     },
     "penaltyClash": {
       "title": "Penalty Clash",

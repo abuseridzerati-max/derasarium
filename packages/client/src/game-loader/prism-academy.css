@@ -1,0 +1,160 @@
+.pd-academy {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: grid;
+  overflow: auto;
+  background: radial-gradient(ellipse at 26% 12%, #0c2935, transparent 57%), #060b14;
+  padding: max(16px, var(--safe-top)) 16px max(16px, var(--safe-bottom));
+  touch-action: pan-y;
+}
+.pd-guide,
+.pd-report {
+  margin: auto;
+  border-radius: 22px;
+  border: 1px solid #294255;
+  overflow: hidden;
+  background: #0c1523;
+  box-shadow: 0 24px 100px #0006;
+}
+.pd-guide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: min(100%, 840px);
+}
+.pd-cover {
+  display: flex;
+  align-items: end;
+  background:
+    linear-gradient(transparent 54%, #030c19ed),
+    url('/covers/prism-drop.webp') center/cover;
+  padding: 26px;
+}
+.pd-cover span {
+  font:
+    700 clamp(28px, 4vw, 48px)/1.1 'Space Grotesk',
+    sans-serif;
+  color: white;
+  letter-spacing: -0.05em;
+}
+.pd-lesson,
+.pd-report {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: clamp(18px, 3vw, 36px);
+}
+.pd-lesson h2,
+.pd-report h2 {
+  margin: 0;
+  font:
+    700 28px/1.15 'Space Grotesk',
+    sans-serif;
+  letter-spacing: -0.035em;
+}
+.pd-kicker {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  color: #67e8f9;
+  font-weight: 700;
+}
+.pd-lesson p,
+.pd-report p {
+  color: #b7c8da;
+  line-height: 1.55;
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.pd-lesson summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 8px 0;
+}
+.pd-lesson button,
+.pd-report button {
+  min-height: 44px;
+  justify-content: center;
+}
+.pd-report {
+  text-align: center;
+  width: min(100%, 440px);
+  overflow: visible;
+}
+.pd-report h2 {
+  font-size: 42px;
+  color: #82f2dd;
+}
+.pd-report dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.pd-report dl div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #ffffff08;
+  border-radius: 8px;
+  padding: 8px;
+  gap: 4px;
+}
+.pd-report dt {
+  font-size: 12px;
+  color: #b7c8da;
+  text-align: left;
+}
+.pd-report dd {
+  font-size: 14px;
+  font-weight: bold;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.pd-drill {
+  width: min(100%, 240px);
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 2px;
+  margin: auto;
+}
+.pd-drill i {
+  aspect-ratio: 1;
+  background: #162236;
+  border-radius: 3px;
+}
+.pd-drill .on,
+.pd-drill .stack {
+  background: linear-gradient(135deg, #b4fffa, #0eb5d6 50%, #167d94 51%, #7eebfc);
+  border: 1px solid #afebff;
+}
+.pd-drill .stack {
+  filter: hue-rotate(62deg);
+}
+.pd-drill .ghost {
+  outline: 1px dashed #a2f4ff;
+  outline-offset: -2px;
+}
+.pd-wait {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 96%;
+  padding: 10px;
+  background: #0e1d30;
+  border-radius: 10px;
+  color: #d7ebff;
+  z-index: 5;
+}
+@media (max-width: 680px) {
+  .pd-guide {
+    grid-template-columns: 1fr;
+  }
+  .pd-cover {
+    min-height: 110px;
+    padding: 18px;
+  }
+}
