@@ -83,9 +83,9 @@ export const GAME_MANIFESTS: readonly GameManifest[] = [
   },
   {
     id: "2048-blitz",
-    title: "Seeded 2048 Blitz",
-    tagline: "120-second seeded 4x4 tile-merging blitz",
-    genre: "reflex-timing",
+    title: "2048 Blitz",
+    tagline: "Merge tiles and beat the two-minute clock",
+    genre: "puzzle",
     certified: true,
     modes: ["practice", "casual", "tournament"],
     i18nKeyPrefix: "games.blitz2048",
@@ -287,6 +287,7 @@ export function isTurnBasedPvpGame(gameId: string): boolean {
 const GENRE_DISPLAY_ORDER: readonly GameGenre[] = [
   "runner",
   "arena-shooter",
+  "puzzle",
   "reflex-timing",
   "quiz",
   "racer",

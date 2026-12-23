@@ -164,7 +164,7 @@ async function run() {
   check("getGameTitle resolves 'prism-drop'", getGameTitle("prism-drop") === "Prism Drop");
   check("getGameTitle resolves 'penalty-clash'", getGameTitle("penalty-clash") === "Penalty Clash");
   check("getGameTitle resolves 'stack-tower'", getGameTitle("stack-tower") === "Stack Tower");
-  check("getGameTitle resolves '2048-blitz'", getGameTitle("2048-blitz") === "Seeded 2048 Blitz");
+  check("getGameTitle resolves '2048-blitz'", getGameTitle("2048-blitz") === "2048 Blitz");
   check("getGameTitle resolves 'neon-snake'", getGameTitle("neon-snake") === "Neon Snake");
   check("getGameTitle resolves 'memory-heist'", getGameTitle("memory-heist") === "Memory Heist");
   check("getGameTitle resolves 'brick-breaker'", getGameTitle("brick-breaker") === "Brick Breaker");
@@ -208,7 +208,7 @@ async function run() {
   check("Wallet history sorts newest first", userAHistory[0].id === "e2" && userAHistory[1].id === "e1");
 
   // 11. Catalog Active Categories & Search Filtering
-  check("Catalog navFilters has exactly 7 active categories (no empty racer, physics-table, hot, or quiz)", navFilters.length === 7 && !navFilters.some((f) => (f.engine as string) === "racer" || (f.engine as string) === "physics-table" || (f.engine as string) === "hot" || (f.engine as string) === "quiz"));
+  check("Catalog navFilters has All and 7 active categories including Puzzle (no empty racer, physics-table, hot, or quiz)", navFilters.length === 8 && navFilters.some(f=>f.engine==="puzzle") && activeGames.some(g=>g.id==="2048-blitz"&&g.engine==="puzzle") && !navFilters.some((f) => (f.engine as string) === "racer" || (f.engine as string) === "physics-table" || (f.engine as string) === "hot" || (f.engine as string) === "quiz"));
   check("Active games contains 12 canonical playable games", activeGames.length === 12);
 
   function searchGames(query: string) {

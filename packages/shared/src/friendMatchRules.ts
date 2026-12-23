@@ -193,6 +193,13 @@ export function getFriendMatchRuleConfig(gameId: string): FriendMatchRuleConfig 
       };
     case "arcade":
     default:
+      if (gameId === "2048-blitz") {
+        return {
+          gameId, category: "arcade",
+          fields: [{ key: "durationSec", label: "Duel length", options: ARCADE_FORFEIT_OPTIONS }],
+          defaults: { durationSec: 120, allowRematch: true },
+        };
+      }
       if(gameId==="stack-tower")return {gameId,category:"arcade",fields:[{key:"durationSec",label:"Duel length",options:[60,90,120].map(value=>({value,label:value+"s"}))}],defaults:{durationSec:90,allowRematch:true}};
       return {
         gameId,
@@ -323,6 +330,8 @@ export function formatFriendMatchRulesSummary(gameId: string, rules: FriendMatch
     const answerSec = merged.roundDurationSec ?? config.defaults.roundDurationSec ?? 12;
     badges.push(`${rounds} Rounds`);
     badges.push(`${answerSec}s / Answer`);
+  } else if (gameId === "2048-blitz") {
+    badges.push(`${merged.durationSec ?? 120}s duel`);
   } else if(gameId==="stack-tower"){
     badges.push((merged.durationSec??90)+"s duel");
   } else {

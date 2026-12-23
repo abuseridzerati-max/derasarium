@@ -1,6 +1,7 @@
 import { PrismDropEngine } from "@derasarium/games/prism-drop/engine";
 import { StackTowerEngine } from "@derasarium/games/stack-tower/engine";
 import { Blitz2048Engine } from "@derasarium/games/2048-blitz/engine";
+import { BlitzRun } from "@derasarium/games/2048-blitz/rules";
 import { NeonSnakeEngine } from "@derasarium/games/neon-snake/engine";
 import { BrickBreakerEngine } from "@derasarium/games/brick-breaker/engine";
 import { BlitzChessEngine } from "@derasarium/games/blitz-chess/engine";
@@ -23,6 +24,7 @@ import {
   VIRTUAL_VIEWPORT,
   type AuthorityControls,
   type AuthoritySnapshot,
+  type BlitzDir,
 } from "@derasarium/shared";
 import type { ServerGamePlugin, ServerTieCandidate } from "./contract";
 export type { ServerGamePlugin, ServerTieCandidate } from "./contract";
@@ -78,15 +80,22 @@ interface StackTowerServerState {
   ack?:number;
 }
 
+const BLITZ_MOVES = {
+  moveUp: "up",
+  moveDown: "down",
+  moveLeft: "left",
+  moveRight: "right",
+} as const;
+type BlitzMoveKey = keyof typeof BLITZ_MOVES;
+const BLITZ_CONTROL_KEYS = Object.keys(BLITZ_MOVES) as BlitzMoveKey[];
+const BLITZ_QUEUE_LIMIT = 12;
+
 interface Blitz2048ServerState {
   engine: Blitz2048Engine;
+  run: BlitzRun;
   guard: ControlGuard;
-  movePulses: {
-    moveUp: boolean;
-    moveDown: boolean;
-    moveLeft: boolean;
-    moveRight: boolean;
-  };
+  pending: { key: BlitzMoveKey; dir: BlitzDir; seq: number }[];
+  ack?: number;
 }
 
 interface NeonSnakeServerState {
@@ -377,7 +386,7 @@ const stackTowerServerPlugin: ServerGamePlugin<StackTowerServerState> = {
 const blitz2048ServerPlugin: ServerGamePlugin<Blitz2048ServerState> = {
   gameId: "2048-blitz",
   authorityVersion: BLITZ_2048_AUTHORITY_VERSION,
-  allowedControlKeys: [...BASE_CONTROL_KEYS, "moveUp", "moveDown", "moveLeft", "moveRight"],
+  allowedControlKeys: [...BASE_CONTROL_KEYS, ...BLITZ_CONTROL_KEYS],
   defaultReferenceEntryMinor: 400,
 
   createState(seed: number): Blitz2048ServerState {
@@ -386,33 +395,35 @@ const blitz2048ServerPlugin: ServerGamePlugin<Blitz2048ServerState> = {
     return {
       engine,
       guard: new ControlGuard(),
-      movePulses: { moveUp: false, moveDown: false, moveLeft: false, moveRight: false },
+      run: new BlitzRun(seed),
+      pending: [],
     };
   },
 
   applyInput(state, controls, now, snapshotTimes) {
     state.guard.validateAndConsume(controls, now, snapshotTimes);
-    for (const key of ["moveUp", "moveDown", "moveLeft", "moveRight"] as const) {
-      if (controls[key] !== undefined && typeof controls[key] !== "boolean") {
-        throw Error("INPUT_SHAPE");
-      }
+    let direction: BlitzMoveKey | undefined;
+    for (const key of BLITZ_CONTROL_KEYS) {
+      if (controls[key] === undefined || controls[key] === false) continue;
+      if (controls[key] !== true || direction !== undefined) throw Error("INPUT_SHAPE");
+      direction = key;
     }
+    if (direction && state.pending.length >= BLITZ_QUEUE_LIMIT) throw Error("INPUT_RATE");
     state.guard.commit(controls.seq, now);
-    state.movePulses = {
-      moveUp: state.movePulses.moveUp || Boolean(controls.moveUp),
-      moveDown: state.movePulses.moveDown || Boolean(controls.moveDown),
-      moveLeft: state.movePulses.moveLeft || Boolean(controls.moveLeft),
-      moveRight: state.movePulses.moveRight || Boolean(controls.moveRight),
-    };
+    if (direction) state.pending.push({ key: direction, dir: BLITZ_MOVES[direction], seq: controls.seq });
   },
 
-  tick(state, dtSec, now) {
-    if (now - state.guard.lastInput > 250) {
-      state.movePulses = { moveUp: false, moveDown: false, moveLeft: false, moveRight: false };
+  tick(state, dtSec) {
+    if (state.engine.gameOver) return true;
+    const command = state.pending.shift();
+    if (command) {
+      // The certified engine permits the last tick's command before ending.
+      state.run.move(command.dir, state.engine.tickCount * 1000 / 60);
+      state.ack = command.seq;
     }
-    const input = { ...state.movePulses };
-    state.movePulses = { moveUp: false, moveDown: false, moveLeft: false, moveRight: false };
-    return Boolean(state.engine.update(dtSec, input));
+    const finished = Boolean(state.engine.update(dtSec, command ? { [command.key]: true } : {}));
+    state.run.advance(state.engine.tickCount * 1000 / 60);
+    return finished;
   },
 
   getScore(state) {
@@ -439,12 +450,18 @@ const blitz2048ServerPlugin: ServerGamePlugin<Blitz2048ServerState> = {
       moves: state.engine.moves,
       bestTile: state.engine.bestTile,
       ticksRemaining: state.engine.ticksRemaining,
+      blitz: state.run.snapshot(),
+      blitzAck: state.ack,
+      blitzDurationMs: 120_000,
     };
   },
 
   resetControls(state, resetSession = false) {
-    state.movePulses = { moveUp: false, moveDown: false, moveLeft: false, moveRight: false };
-    if (resetSession) state.guard = new ControlGuard();
+    state.pending.length = 0;
+    if (resetSession) {
+      state.guard = new ControlGuard();
+      state.ack = undefined;
+    }
   },
 
   getLastInputAt(state) {

@@ -1,3 +1,4 @@
+import { BlitzDuel } from "./blitzDuel";
 import {TowerDuel} from "./towerDuel";
 import { PrismDuel } from "./prismDuel";
 import type { AuthorityControls } from "@derasarium/shared";
@@ -159,7 +160,7 @@ export type LiveActiveMatchRecord = {
 };
 
 type MatchState = {
-  prism?: PrismDuel | TowerDuel;
+  prism?: PrismDuel | TowerDuel | BlitzDuel;
   prismTimer?: ReturnType<typeof setInterval>;
   id: string;
   gameId: string;
@@ -403,7 +404,7 @@ export async function triggerNoShowAbort(matchId: string): Promise<void> {
 
 export async function triggerWatchdogAbort(matchId: string): Promise<void> {
   const match = matches.get(matchId);
-  if (!match || match.resolutionInFlight) return;
+  if (!match || match.resolutionInFlight || match.prism instanceof BlitzDuel) return;
   if (
     turnBasedPvpRuntime.isSupported(match.gameId) ||
     lexiduelPvpRuntime.isSupported(match.gameId) ||
@@ -881,11 +882,19 @@ async function createMatchInternal(
     const isPeakGuess = peakguessPvpRuntime.isSupported(gameId);
     const isPenaltyClash = penaltyClashPvpRuntime.isSupported(gameId);
     const isMemoryHeist = memoryHeistPvpRuntime.isSupported(gameId);
-    if (gameId === "prism-drop" || gameId==="stack-tower") {
-      const duel = gameId==="stack-tower" ? new TowerDuel(matchId,seed,[a.username,b.username],performance.now(),match.customRules?.forfeitGraceSec,match.customRules?.durationSec) : new PrismDuel(matchId, seed, [a.username, b.username], performance.now(), match.customRules?.forfeitGraceSec);
+    if (gameId === "prism-drop" || gameId === "stack-tower" || gameId === "2048-blitz") {
+      const names: [string, string] = [a.username, b.username];
+      const now = performance.now();
+      const { durationSec, forfeitGraceSec } = match.customRules ?? {};
+      const duel = gameId === "2048-blitz"
+        ? new BlitzDuel(matchId, seed, names, now, durationSec)
+        : gameId === "stack-tower"
+          ? new TowerDuel(matchId, seed, names, now, forfeitGraceSec, durationSec)
+          : new PrismDuel(matchId, seed, names, now, forfeitGraceSec);
       match.prism = duel;
-      // Tower emits the terminal frame only once. An unfinished disconnected
-      // seat must rebind before its inactivity can count as a submission.
+      const waitsForReconnect = duel instanceof TowerDuel || duel instanceof BlitzDuel;
+      // Keep the terminal result during an unresolved disconnect. The player
+      // can reclaim that result by rejoining before their forfeit timer fires.
       let heldFinal: ReturnType<typeof duel.advance>;
       match.prismTimer = setInterval(() => {
         const update = heldFinal ?? duel.advance();
@@ -898,19 +907,25 @@ async function createMatchInternal(
           return;
         }
         const pending = (player:MatchPlayer) =>
-          gameId==="stack-tower" && !player.result && disconnectTimers.has(match.id+":"+player.userId);
+          waitsForReconnect && !player.result && disconnectTimers.has(match.id+":"+player.userId);
         const waiting = update.done && match.players.some(pending);
         if (waiting && heldFinal) return;
         if (waiting) heldFinal = update;
         update.frames.forEach((frame,i) => {
           const player = match.players[i];
           if (frame.gameOver && !player.result && !pending(player)) {
-            player.result = { score:frame.score, reason:frame.ticksRemaining ? frame.stack ? frame.stack.last?.grade==="miss" ? "collision":"inactive" : "top_out" : "time" };
+            const reason = frame.blitz?.cause ?? (frame.ticksRemaining
+              ? frame.stack ? frame.stack.last?.grade === "miss" ? "collision" : "inactive" : "top_out"
+              : "time");
+            player.result = { score: frame.score, reason };
             const key = match.id + ":" + player.userId;
             clearTimeout(disconnectTimers.get(key));
             disconnectTimers.delete(key);
           }
-          if (!waiting && player.socket.connected) (frame.stack&&update.done?player.socket:player.socket.volatile).emit("prism:frame",frame);
+          if (!waiting && player.socket.connected) {
+            const transport = update.done && waitsForReconnect ? player.socket : player.socket.volatile;
+            transport.emit("prism:frame", frame);
+          }
         });
         if (update.done && !waiting) void emitResolved(match);
       }, 1000/60);
@@ -1177,7 +1192,11 @@ export function prismInput(socket: MatchmakingSocket, payload: AuthorityControls
   const match = matches.get(id);
   if (!match?.prism || match.resolutionInFlight) return;
   const player = playerFor(match, socket);
-  if (player) match.prism.accept(match.players.indexOf(player), payload);
+  if (!player) return;
+  const accepted = match.prism.accept(match.players.indexOf(player), payload);
+  if (accepted && match.prism instanceof BlitzDuel && payload.blitzDir === undefined) {
+    markMatchPlayerPresent(id, player.userId);
+  }
 }
 
 export async function submitScore(socket: MatchmakingSocket, payload: SubmitScorePayload): Promise<void> {

@@ -1,3 +1,7 @@
+import type {Blitz2048Module} from '@derasarium/games/2048-blitz'
+import {lazy,Suspense} from 'react'
+import './blitz-arena.css'
+import './blitz.css'
 import type {StackTowerModule} from '@derasarium/games/stack-tower'
 import {TowerDuelReport} from './TowerReport'
 import {LiveReport} from './PenaltyReport'
@@ -101,6 +105,7 @@ type Phase =
   | { kind: 'resolved'; resolution: MatchResolvedPayload }
   | { kind: 'connection-error'; message: string; replaced: boolean }
 
+const BlitzDuelReport=lazy(()=>import('./BlitzReplay').then(m=>({default:m.BlitzDuelReport})))
 const COUNTDOWN_START = 3
 const COUNTDOWN_STEP_MS = 800
 
@@ -168,7 +173,7 @@ function LegacyMatchLoader({
     memoryHeistEnded,
     memoryHeistError,
     cancelCompetition,
-    prismFrame, sendPrism,sendTower,
+    prismFrame, sendPrism,sendTower,sendBlitz,
     submitScore,
     sendTurnMove,
     resignTurnMatch,
@@ -294,13 +299,16 @@ function LegacyMatchLoader({
   }, [queueEnded, onQueueEnded])
 
   useEffect(() => {
-    if((gameId !== 'prism-drop'&&gameId!=='stack-tower') || !prismFrame) return
+    if((gameId !== 'prism-drop'&&gameId!=='stack-tower'&&gameId!=='2048-blitz') || !prismFrame) return
     if(phase.kind === 'countdown' && phase.match.matchId === prismFrame.sessionId) {
       const count = prismFrame.startAt === null ? 3 : Math.max(0, Math.ceil((prismFrame.startAt-prismFrame.serverTime)/1000))
       if(count !== phase.count) setPhase({...phase,count})
     }
     if(phase.kind === 'playing' && phase.match.matchId === prismFrame.sessionId) {
-      if(gameId==='stack-tower'){
+      if(gameId==='2048-blitz'){
+        const blitz=moduleRef.current as Blitz2048Module|null
+        blitz?.receiveDuel(prismFrame)
+      }else if(gameId==='stack-tower'){
         const tower=moduleRef.current as StackTowerModule|null
         tower?.receiveDuel(prismFrame)
       }else{
@@ -334,6 +342,14 @@ function LegacyMatchLoader({
       try {
         const mod = createModule()
         moduleRef.current = mod
+        if(gameId==='2048-blitz'){
+          const blitz=mod as Blitz2048Module
+          blitz.init(container,'match',null,matchInfo.seed)
+          blitz.connectDuel(sendBlitz)
+          blitz.start()
+          setPhase({kind:'playing',match:matchInfo})
+          return
+        }
         if(gameId==='stack-tower'){
           const tower=mod as StackTowerModule
           tower.init(container,'match',null,matchInfo.seed)
@@ -371,12 +387,12 @@ function LegacyMatchLoader({
       return
     }
 
-    if (gameId === 'prism-drop'||gameId==='stack-tower') return
+    if (gameId === 'prism-drop'||gameId==='stack-tower'||gameId==='2048-blitz') return
     const timeoutId = setTimeout(() => {
       setPhase((prev) => (prev.kind === 'countdown' ? { ...prev, count: prev.count - 1 } : prev))
     }, COUNTDOWN_STEP_MS)
     return () => clearTimeout(timeoutId)
-  }, [phase, match, createModule, submitScore, gameId, sendPrism,sendTower])
+  }, [phase, match, createModule, submitScore, gameId, sendPrism,sendTower,sendBlitz])
 
   const { refreshUser } = useAuth()
 
@@ -385,19 +401,30 @@ function LegacyMatchLoader({
       return playPrismResult(resolution.outcome)
     }
   }, [gameId, resolution])
+  const finalBlitz=gameId==='2048-blitz'&&resolution&&resolution.outcome!=='void'&&resolution.you.status==='completed'&&resolution.opponent.status==='completed'&&prismFrame?.sessionId===resolution.matchId&&prismFrame.blitz?.over&&prismFrame.blitzRival?.finished?prismFrame:null
   const progressReceipt = useProgressReceipt(gameId,
     matchMode.kind !== 'competition' && resolution && completedMatch(resolution) ? resolution.matchId : undefined, gameId === 'prism-drop' && resolution?.outcome === 'win',
     penaltyEnded&&penaltyState&&penaltyEnded.matchId===resolution?.matchId&&penaltyState.matchId===resolution.matchId?{history:penaltyEnded.history,seat:penaltyState.yourSeat,won:resolution.outcome==='win',full:penaltyState.regulationKicks===5&&!['forfeit','disconnect'].includes(penaltyEnded.reason),id:resolution.matchId}:undefined,
-    resolution&&gameId==='stack-tower'&&prismFrame?.sessionId===resolution.matchId&&prismFrame.stack?{id:resolution.matchId,mode:'Duel',stats:prismFrame.stack,won:resolution.outcome==='win'}:undefined)
+    resolution&&gameId==='stack-tower'&&prismFrame?.sessionId===resolution.matchId&&prismFrame.stack?{id:resolution.matchId,mode:'Duel',stats:prismFrame.stack,won:resolution.outcome==='win'}:undefined,
+    finalBlitz?.blitz&&resolution&&finalBlitz.blitzHistory&&finalBlitz.blitzSeed!==undefined?{id:resolution.matchId,state:finalBlitz.blitz,mode:'Duel',won:resolution.outcome==='win',tape:{seed:finalBlitz.blitzSeed,events:finalBlitz.blitzHistory,elapsed:finalBlitz.blitz.elapsed,duration:finalBlitz.blitzDurationMs??120000}}:undefined)
 
   // Can arrive from any non-terminal phase — see the Phase type's comment.
   useEffect(() => {
     if (!resolution) return
     onMatchResolved?.()
     void refreshUser()
+    if(gameId==='2048-blitz'&&(resolution.outcome==='win'||resolution.outcome==='loss')){
+      const blitz=moduleRef.current as Blitz2048Module|null
+      blitz?.result(resolution.outcome==='win')
+    }
     setPhase((prev) => {
       if (isTerminal(prev) || prev.kind === 'revealing') return prev
-      destroyModule()
+      if(gameId==='2048-blitz'&&moduleRef.current){
+        const board=moduleRef.current
+        moduleRef.current=null
+        // Keep the outcome cue alive while the results panel replaces the board.
+        window.setTimeout(()=>board.destroy(),650)
+      }else destroyModule()
       if (
         prev.kind === 'playing' &&
         shouldHoldFinalReveal({
@@ -464,6 +491,7 @@ function LegacyMatchLoader({
   // omit the stake, including while the socket is restoring the board.
   const restoringMatch = matchMode.kind === 'match' && phase.kind === 'queued'
   useEffect(()=>{
+    if(gameId==='2048-blitz'&&phase.kind==='countdown')void import('@derasarium/games/2048-blitz').then(m=>m.preloadBlitz()).catch(()=>{})
     if(gameId==='stack-tower'&&phase.kind==='countdown')void import('@derasarium/games/stack-tower').then(m=>m.preloadTower()).catch(()=>{})
   },[gameId,phase.kind])
   const activeMatch = phase.kind === 'playing' || phase.kind === 'countdown' || phase.kind === 'awaiting-opponent'
@@ -535,7 +563,7 @@ function LegacyMatchLoader({
     function handleKeyDown(e: KeyboardEvent) {
       if (e.repeat) return
       if (e.code === 'Space' || e.code === 'KeyR' || e.code === 'Enter') {
-        if (e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea, select')) {
+        if (e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea, select, summary')) {
           return
         }
         e.preventDefault()
@@ -1076,7 +1104,7 @@ function LegacyMatchLoader({
               {!recoveringConnection && (
                 <>
                   {matchMode.kind !== 'competition' && (
-                    <p style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>{gameId==='stack-tower' ? prismFrame?.startAt ? 'Same sequence · Drop within 20s' : 'Waiting for both players' : gameId==='prism-drop' ? prismFrame?.startAt ? 'Same sequence · Two minutes' : 'Waiting for both players' : 'Match starting in'}</p>
+                    <p style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>{gameId==='2048-blitz'?prismFrame?.startAt?'Same start · '+(prismFrame.blitzDurationMs??120000)/1000+'s · Highest score wins':'Waiting for both players':gameId==='stack-tower' ? prismFrame?.startAt ? 'Same sequence · Drop within 20s' : 'Waiting for both players' : gameId==='prism-drop' ? prismFrame?.startAt ? 'Same sequence · Two minutes' : 'Waiting for both players' : 'Match starting in'}</p>
                   )}
                   <div style={{ fontSize: 'var(--font-size-4xl)', fontWeight: 'var(--font-weight-bold)' }}>
                     {phase.count > 0 ? phase.count : 'GO!'}
@@ -1102,7 +1130,7 @@ function LegacyMatchLoader({
           <ResolvedPanel
             resolution={phase.resolution}
             progressReceipt={progressReceipt}
-            gameReport={gameId==='stack-tower'&&phase.resolution.outcome!=='void'&&
+            gameReport={finalBlitz?.sessionId===phase.resolution.matchId?<Suspense fallback={<span>Loading results…</span>}><BlitzDuelReport frame={finalBlitz}/></Suspense>:gameId==='stack-tower'&&phase.resolution.outcome!=='void'&&
               phase.resolution.you.status==='completed'&&phase.resolution.opponent.status==='completed'&&
               prismFrame?.sessionId===phase.resolution.matchId&&prismFrame.gameOver&&prismFrame.stackRival?.finished?<TowerDuelReport frame={prismFrame}/>:penaltyEnded&&penaltyState&&penaltyEnded.matchId===phase.resolution.matchId?<LiveReport ended={penaltyEnded} seat={penaltyState.yourSeat}/>:null}
             rematchState={rematchState}

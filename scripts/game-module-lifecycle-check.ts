@@ -8,7 +8,7 @@ import { PenaltyClashModule } from '../games/penalty-clash';
 import { PenaltyClashEngine } from '../games/penalty-clash/engine';
 import { StackTowerModule } from '../games/stack-tower';
 import { StackTowerEngine } from '../games/stack-tower/engine';
-import { Blitz2048Module } from '../games/2048-blitz';
+import { Blitz2048Module, BlitzRun } from '../games/2048-blitz';
 import { Blitz2048Engine } from '../games/2048-blitz/engine';
 import { NeonSnakeModule } from '../games/neon-snake';
 import { NeonSnakeEngine } from '../games/neon-snake/engine';
@@ -148,10 +148,12 @@ try {
           !!detail && describePracticeResult(detail).headline === 'Your clock ran out' && detail.reason === 'collision');
       }
       if (name === '2048-blitz') {
-        const practice = module as unknown as { engine: Blitz2048Engine; tick(tick: number): void };
-        practice.engine.board = Array.from({ length: 16 }, (_, index) => (index + Math.floor(index / 4)) % 2 ? 2 : 4);
-        practice.engine.bestTile = 4;
-        practice.tick(1);
+        const practice = module as unknown as { run: BlitzRun; tick(): void };
+        const board=Array.from({ length: 16 }, (_, index) => (index + Math.floor(index / 4)) % 2 ? 2 : 4);
+        practice.run=new BlitzRun(424242,120000,board);
+        practice.tick();
+        // Flush the final-board hold.
+        (timers.values().next().value as () => void)();
         check('2048 Blitz: a blocked board reports no moves and the highest tile',
           !!detail && describePracticeResult(detail).headline === 'No moves left' &&
           describePracticeResult(detail).summary === 'Highest tile 4');

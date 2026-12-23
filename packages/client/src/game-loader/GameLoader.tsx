@@ -1,3 +1,4 @@
+import {lazy,Suspense} from 'react'
 import {TowerMenu,TowerReport} from './TowerReport'
 import {saveTower,towerBook} from '../lib/towerProgress'
 import {PenaltyMenu,PenaltyReport} from './PenaltyReport'
@@ -35,7 +36,12 @@ type GameLoaderProps = {
 // listens for gameOver, and renders the actual results screen (with
 // navigation) itself — "back to lobby" is a host concern the module has no
 // way to perform through its fixed init/start/pause/destroy interface.
-export default function GameLoader({ identity=null, createModule, gameTitle, gameId, onExit, onPlayWithFriend }: GameLoaderProps) {
+const BlitzPractice=lazy(()=>import('./BlitzPractice'))
+export default function GameLoader(props:GameLoaderProps){
+ if(props.gameId==='2048-blitz')return <Suspense fallback={<p>Loading board…</p>}>{props.identity?<BlitzPractice key={props.identity} identity={props.identity} exit={props.onExit} invite={props.onPlayWithFriend}/>:<button onClick={props.onExit}>Exit</button>}</Suspense>
+ return <OtherPractice {...props}/>
+}
+function OtherPractice({ identity=null, createModule, gameTitle, gameId, onExit, onPlayWithFriend }: GameLoaderProps) {
   const tower=gameId==='stack-tower'
   const [towerMode,selectTower]=useState('')
   const penalty=gameId==='penalty-clash'

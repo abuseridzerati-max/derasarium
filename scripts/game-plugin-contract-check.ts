@@ -115,7 +115,8 @@ async function main() {
 
   check(
     "getAvailableGenres derives non-empty unique genre list from manifests",
-    getAvailableGenres().length === 6 &&
+    getAvailableGenres().length === 7 &&
+      getAvailableGenres().includes("puzzle") &&
       getAvailableGenres().includes("arena-shooter") &&
       getAvailableGenres().includes("falling-block") &&
       getAvailableGenres().includes("reflex-timing") &&

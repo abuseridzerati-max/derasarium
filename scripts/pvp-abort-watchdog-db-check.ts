@@ -287,10 +287,10 @@ async function main() {
       const debug = getMatchDebugState ? getMatchDebugState(matchId) : null;
       const err1Before = c1.queueErrors.length;
       const err2Before = c2.queueErrors.length;
-      // This fixture exercises the client-submit path. Stack Tower now owns its duel timer and score.
-      c1.socket.emit("joinQueue", { gameId: "2048-blitz", currency: "COINS", stake: 10 });
+      // This fixture exercises the generic arcade client-submit path.
+      c1.socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 10 });
       const c1Requeued = await waitUntil(() => queueMod.getPublicQueueState().some((e) => e.userId === u1.userId), 1_000);
-      c2.socket.emit("joinQueue", { gameId: "2048-blitz", currency: "COINS", stake: 10 });
+      c2.socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 10 });
       const pairedAgain = await waitUntil(() => c1.matched.length === 2 && c2.matched.length === 2, 1_500);
       // Mark both present & clean up the second match
       if (pairedAgain) {
@@ -628,7 +628,7 @@ async function main() {
       const c1 = await connectUser(u1);
       const c2 = await connectUser(u2);
 
-      const m1 = await pairViaQueue(c1, c2, "2048-blitz", 20);
+      const m1 = await pairViaQueue(c1, c2, "neon-snake", 20);
       const watchdogFired = await waitUntil(() => c1.resolved.length === 1 && c2.resolved.length === 1, 1_500);
       const row1 = await db.query.matchesHistory.findFirst({ where: eq(matchesHistory.id, m1) });
       const settlements1 = await db.select().from(matchSettlements).where(eq(matchSettlements.matchId, m1));

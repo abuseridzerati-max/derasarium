@@ -12,6 +12,7 @@ export const LIBRARY_CATEGORIES = [
 type LibraryCategory = (typeof LIBRARY_CATEGORIES)[number]['id']
 
 const categoryByGenre: Record<GameGenre, LibraryCategory> = {
+  puzzle: 'puzzle',
   runner: 'arcade',
   racer: 'arcade',
   'arena-shooter': 'arcade',

@@ -5,6 +5,7 @@ export type GameGenre =
   | "falling-block"
   | "physics-table"
   | "turn-based-board"
+  | "puzzle"
   | "reflex-timing"
   | "word-trivia"
   | "quiz";

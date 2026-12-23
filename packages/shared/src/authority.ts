@@ -8,6 +8,7 @@ export const CYBER_HOPPER_AUTHORITY_VERSION = 'cyber-hopper-rv001-v1';
 export const PENALTY_CLASH_AUTHORITY_VERSION = 'penalty-clash-rv001-v1';
 export const STACK_DUEL_VERSION = 'stack-duel-v2';
 export const STACK_TOWER_AUTHORITY_VERSION = 'stack-tower-rv001-v1';
+export const BLITZ_DUEL_VERSION = 'blitz-duel-v1';
 export const BLITZ_2048_AUTHORITY_VERSION = '2048-blitz-rv001-v1';
 export const NEON_SNAKE_AUTHORITY_VERSION = 'neon-snake-rv001-v1';
 export const MINESWEEPER_SPRINT_AUTHORITY_VERSION = 'minesweeper-sprint-rv001-v1';
@@ -30,6 +31,7 @@ export interface AuthorityControls extends AuthorityBinding {
   hopUp?: boolean; hopDown?: boolean; hopLeft?: boolean; hopRight?: boolean;
   drop?: boolean;
   stackLevel?: number; stackTick?: number;
+  blitzDir?: BlitzDir;
   moveUp?: boolean; moveDown?: boolean; moveLeft?: boolean; moveRight?: boolean;
   softDrop?: boolean; softDropTap?: boolean; hardDrop?: boolean; rotateCw?: boolean; rotateCcw?: boolean; holdPiece?: boolean;
   cellAction?: 'reveal' | 'flag'; cellCol?: number; cellRow?: number;
@@ -62,6 +64,15 @@ export interface TowerSnapshot {
   score: number; perfects: number; streak: number; best: number; recoveries: number;
   accuracy: number; meanError: number; over: boolean; last?: TowerPlacement;
 }
+export type BlitzDir = 'up' | 'down' | 'left' | 'right';
+export interface BlitzSlide { from: number; to: number; value: number; merged: boolean }
+export interface BlitzEvent { dir: BlitzDir; ms: number }
+export interface BlitzState {
+  board: number[]; score: number; bestTile: number; moves: number; invalid: number;
+  merges: number; streak: number; bestStreak: number; bestMove: number; maxMerges: number;
+  escaped: boolean; slides: BlitzSlide[]; spawn: number; points: number; over: boolean;
+  elapsed: number; cause?: 'time' | 'no_moves';
+}
 export interface AuthoritySnapshot {
   sessionId: string; epoch: number; createdAt: number; emittedAt: number;
   seq: number; serverTime: number; startAt: number | null; deadline: number | null;
@@ -75,6 +86,12 @@ export interface AuthoritySnapshot {
   stack?: TowerSnapshot;
   stackRival?: { name: string; score: number; height: number; finished: boolean; blocks: TowerBlock[]; perfects: number; best: number; accuracy: number };
   stackAck?: number;
+  blitz?: BlitzState;
+  blitzAck?: number;
+  blitzRival?: { name: string; score: number; bestTile: number; board: number[]; finished: boolean };
+  blitzHistory?: BlitzEvent[];
+  blitzSeed?: number;
+  blitzDurationMs?: number;
   activeBlock?: StackTowerActiveBlockSnapshot;
   fallingPieces?: StackTowerFallingPieceSnapshot[];
   cameraY?: number;

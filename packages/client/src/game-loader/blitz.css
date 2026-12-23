@@ -1,0 +1,225 @@
+.bz-lobby,
+.bz-pause {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: clamp(10px, 3vw, 32px);
+  color: #ebf7ff;
+  background:
+    radial-gradient(ellipse at 10% 15%, #16597970, transparent 55%),
+    radial-gradient(ellipse at 90% 85%, #91622338, transparent 40%), #061426;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  touch-action: pan-y;
+}
+.bz-pause {
+  position: absolute;
+  inset: 0;
+  background: #021023c9;
+  z-index: 20;
+}
+.bz-card,
+.bz-pause > div {
+  width: min(100%, 840px);
+  margin: auto;
+  padding: clamp(16px, 3vw, 32px);
+  border: 1px solid #bcecff33;
+  background: linear-gradient(155deg, #142e48, #071729);
+  box-shadow:
+    inset 0 1px #ffffff25,
+    0 24px 60px #01071477;
+  border-radius: 24px;
+}
+.bz-card h2,
+.bz-pause h2 {
+  font-size: clamp(25px, 4vw, 40px);
+  letter-spacing: -0.035em;
+  margin: 5px 0;
+  line-height: 1.15;
+  color: #ffedc4;
+}
+.bz-card p,
+.bz-pause p,
+.bz-duel p {
+  color: #c8dcec;
+  margin: 10px 0 16px;
+}
+.bz-kicker {
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 800;
+  color: #8be6ee;
+}
+.bz-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.bz-modes button,
+.bz-lobby button,
+.bz-pause button,
+.bz-replay button,
+.bz-replay select {
+  background: linear-gradient(#244662, #14334c);
+  color: #f2fbff;
+  border: 1px solid #bdeaff40;
+  border-radius: 13px;
+  min-height: 44px;
+  padding: 9px 14px;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px #ffffff20,
+    0 3px #04162a;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+}
+.bz-modes button {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 16px;
+  line-height: 1.35;
+  font-weight: 500;
+}
+.bz-modes strong {
+  font-size: clamp(18px, 2vw, 24px);
+  line-height: 1.15;
+  margin-bottom: 4px;
+}
+.bz-modes small,
+.bz-modes em {
+  font-size: 13px;
+  color: #a4ecff;
+  font-style: normal;
+  font-weight: 750;
+}
+.bz-modes em {
+  margin-top: auto;
+  padding-top: 10px;
+}
+.bz-modes button:first-child,
+.bz-pause button:first-of-type,
+.bz-actions button:first-child:not(:disabled) {
+  background: linear-gradient(145deg, #fff0bc, #ffc26a);
+  color: #252115;
+  border-color: #ffefc9;
+  box-shadow:
+    inset 0 2px #fff7d1,
+    0 3px #a96122;
+}
+.bz-modes button:first-child :is(em, small) {
+  color: #713d08;
+}
+.bz-lobby button:hover,
+.bz-replay button:hover,
+.bz-pause button:hover {
+  filter: brightness(1.12);
+}
+.bz-lobby :focus-visible,
+.bz-replay :focus-visible,
+.bz-pause :focus-visible {
+  outline: 3px solid #66ecff;
+  outline-offset: 3px;
+}
+.bz-card summary,
+.bz-duel summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 12px 0;
+  border-top: 1px solid #ffffff20;
+  font-weight: 700;
+}
+.bz-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.bz-pause > div {
+  max-width: 380px;
+}
+.bz-pause button {
+  width: 100%;
+  margin-top: 9px;
+}
+.bz-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  margin-top: 22px;
+}
+.bz-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.bz-stats div {
+  background: #05132285;
+  border-radius: 12px;
+  padding: 10px;
+}
+.bz-stats dt {
+  font-size: 13px;
+  color: #b8d1df;
+}
+.bz-stats dd {
+  font-size: 19px;
+  font-weight: bold;
+  margin: 0;
+  color: white;
+}
+.bz-review-board {
+  width: min(100%, 370px);
+  aspect-ratio: 1;
+  position: relative;
+  margin: auto;
+}
+.bz-replay {
+  text-align: center;
+  min-width: 0;
+}
+.bz-replay input {
+  width: 100%;
+  accent-color: #ffca70;
+}
+.bz-replay .bz-actions {
+  justify-content: center;
+}
+.bz-replay select {
+  background: #142942;
+}
+.bz-replay button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.bz-duel {
+  overflow-wrap: anywhere;
+}
+.bz-competition {
+  position: relative;
+  min-height: 275px;
+  height: min(74dvh, 800px);
+  width: 100%;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+@media (max-width: 650px) {
+  .bz-modes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .bz-modes button {
+    padding: 11px;
+    font-size: 13px;
+  }
+  .bz-summary {
+    grid-template-columns: 1fr;
+  }
+}
