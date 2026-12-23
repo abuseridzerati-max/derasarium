@@ -14,6 +14,9 @@ import type {
   PeakGuessEndedPayload,
   PeakGuessErrorPayload,
   PeakGuessStatePayload,
+  PenaltyClashEndedPayload,
+  PenaltyClashErrorPayload,
+  PenaltyClashStatePayload,
   QueueStateEntry,
   QueueStateUpdatePayload,
   RematchMeta,
@@ -91,6 +94,9 @@ export type UseMatchSocketResult = {
   peakguessState: PeakGuessStatePayload | null
   peakguessEnded: PeakGuessEndedPayload | null
   peakguessError: PeakGuessErrorPayload | null
+  penaltyState: PenaltyClashStatePayload | null
+  penaltyEnded: PenaltyClashEndedPayload | null
+  penaltyError: PenaltyClashErrorPayload | null
   cancelCompetition: () => void
   submitScore: (payload: SubmitScorePayload) => void
   sendTurnMove: (matchId: string, move: Record<string, unknown>) => void
@@ -102,6 +108,12 @@ export type UseMatchSocketResult = {
   sendPeakGuess: (matchId: string, roundIndex: number, guess: number) => void
   forfeitPeakGuess: (matchId: string) => void
   syncPeakGuess: (matchId: string) => void
+  sendPenaltyStance: (matchId: string, kickIndex: number, keeperX: number) => void
+  sendPenaltyShoot: (matchId: string, kickIndex: number, aimX: number, aimY: number, power: number, timingOffset: number) => void
+  sendPenaltyDive: (matchId: string, kickIndex: number, diveX: number, diveY: number) => void
+  skipPenaltyReplay: (matchId: string, kickIndex: number) => void
+  forfeitPenaltyClash: (matchId: string) => void
+  syncPenaltyClash: (matchId: string) => void
   // Evidence-only, fire-and-forget — see PROGRESS.md's freeze-frame Known
   // Gaps entry. No-ops if there's no active match yet (nothing to report
   // against).
@@ -160,6 +172,9 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
   const [peakguessState, setPeakguessState] = useState<PeakGuessStatePayload | null>(null)
   const [peakguessEnded, setPeakguessEnded] = useState<PeakGuessEndedPayload | null>(null)
   const [peakguessError, setPeakguessError] = useState<PeakGuessErrorPayload | null>(null)
+  const [penaltyState, setPenaltyState] = useState<PenaltyClashStatePayload | null>(null)
+  const [penaltyEnded, setPenaltyEnded] = useState<PenaltyClashEndedPayload | null>(null)
+  const [penaltyError, setPenaltyError] = useState<PenaltyClashErrorPayload | null>(null)
 
   const dispatchRematch = useCallback((event: RematchReducerEvent) => {
     setRematchState((prev) => {
@@ -253,6 +268,9 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
       setPeakguessState(null)
       setPeakguessEnded(null)
       setPeakguessError(null)
+      setPenaltyState(null)
+      setPenaltyEnded(null)
+      setPenaltyError(null)
       setMatch(payload)
     }
 
@@ -453,6 +471,22 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
       setPeakguessError(payload)
     })
 
+    socket.on('penalty:state', (payload) => {
+      if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
+      setPenaltyError(null)
+      setPenaltyState(payload)
+    })
+
+    socket.on('penalty:ended', (payload) => {
+      if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
+      setPenaltyEnded(payload)
+    })
+
+    socket.on('penalty:error', (payload) => {
+      if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
+      setPenaltyError(payload)
+    })
+
     socket.on('matchResolved', (payload) => {
       if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
       currentMatchIdRef.current = payload.matchId
@@ -648,6 +682,30 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     socketRef.current?.emit('peakguess:sync', { matchId })
   }, [])
 
+  const sendPenaltyStance = useCallback((matchId: string, kickIndex: number, keeperX: number) => {
+    socketRef.current?.emit('penalty:stance', { matchId, kickIndex, keeperX })
+  }, [])
+
+  const sendPenaltyShoot = useCallback((matchId: string, kickIndex: number, aimX: number, aimY: number, power: number, timingOffset: number) => {
+    socketRef.current?.emit('penalty:shoot', { matchId, kickIndex, aimX, aimY, power, timingOffset })
+  }, [])
+
+  const sendPenaltyDive = useCallback((matchId: string, kickIndex: number, diveX: number, diveY: number) => {
+    socketRef.current?.emit('penalty:dive', { matchId, kickIndex, diveX, diveY })
+  }, [])
+
+  const skipPenaltyReplay = useCallback((matchId: string, kickIndex: number) => {
+    socketRef.current?.emit('penalty:skip_replay', { matchId, kickIndex })
+  }, [])
+
+  const forfeitPenaltyClash = useCallback((matchId: string) => {
+    socketRef.current?.emit('penalty:forfeit', { matchId })
+  }, [])
+
+  const syncPenaltyClash = useCallback((matchId: string) => {
+    socketRef.current?.emit('penalty:sync', { matchId })
+  }, [])
+
   const reportVisibilityHidden = useCallback((matchId: string) => {
     socketRef.current?.emit('visibilityHidden', { matchId })
   }, [])
@@ -758,6 +816,9 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     peakguessState,
     peakguessEnded,
     peakguessError,
+    penaltyState,
+    penaltyEnded,
+    penaltyError,
     cancelCompetition,
     submitScore,
     sendTurnMove,
@@ -769,6 +830,12 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     sendPeakGuess,
     forfeitPeakGuess,
     syncPeakGuess,
+    sendPenaltyStance,
+    sendPenaltyShoot,
+    sendPenaltyDive,
+    skipPenaltyReplay,
+    forfeitPenaltyClash,
+    syncPenaltyClash,
     reportVisibilityHidden,
     offerRematch,
     acceptRematch,

@@ -325,6 +325,7 @@
     "reconnecting": "Connection interrupted. Reconnecting…",
     "connectionError": "Unable to connect. Retrying…",
     "connectionDelayed": "Connection delayed. Waiting for an update…",
+    "penaltyClashControls": "Aim in the goal, hold Space/Click for power, and tap in the green sweet spot to shoot. Position with A/D and click/tap or press Q/W/E/A/D to dive.",
     "hopperControls": "Use arrow keys, WASD, or touch buttons to hop. Avoid the hovercars.",
     "prismDropControls": "Use Left / Right arrows or A / D to move, Up / W / Z to rotate, Down / S to soft drop, Space to hard drop, and C / Shift to hold.",
     "blasterControls": "Use arrow keys or WASD to move. Hold Space or Fire to shoot.",
@@ -595,7 +596,7 @@
         "title": "Game Catalog & Tournament Certified Games",
         "shortTitle": "Game Catalog",
         "subtitle": "How the arcade is organized, featured certified titles, and how new games join the arena.",
-        "summary": "How games are categorized, detailed guides to Prism Drop and Cyber Hopper, and how new titles earn certification (Q11–Q14).",
+        "summary": "How games are categorized, detailed guides to Prism Drop and Penalty Clash, and how new titles earn certification (Q11–Q14).",
         "intro": "To keep the arcade easy to navigate as the library grows, the Home page organizes titles into two clear tiers—Tournament Certified and Practice & Casual—paired with instant genre filters (Runner, Arena Shooter, Reflex Timing, Quiz) and a live search bar.",
         "tableTitle": "Featured Tournament Certified Games",
         "tableHeaders": [
@@ -612,10 +613,10 @@
             "Clean board stacking, combo chains, back-to-back Prism Quads, and fast hard-drop efficiency."
           ],
           [
-            "Cyber Hopper",
+            "Penalty Clash",
             "Reflex Timing",
-            "A high-speed synthwave road-crossing reflex challenge. Time every lane jump accurately across moving traffic and dynamic obstacles.",
-            "Split-second rhythm, reading lane speeds ahead of time, and maintaining calm streaks without mistimed jumps."
+            "An alternating 1v1 penalty shootout with 5 kicks each plus sudden death. Combine goal aim, power control, timed finishing, and goalkeeper positioning and diving saves.",
+            "Hitting timed top-corner strikes, reading the keeper's stance, and pulling off reactive diving saves."
           ]
         ]
       },
@@ -862,7 +863,7 @@
         "id": "q21",
         "section": "s05",
         "q": "Q21. How do I join a Coins Knockout Tournament?",
-        "a": "Visit the Competitions page, optionally filter by your preferred Tournament Certified game (such as Prism Drop or Cyber Hopper), select a bracket size that fits your Coin balance, and click Join. Your Coin entry fee is reserved immediately and your seat is confirmed on the bracket progress bar."
+        "a": "Visit the Competitions page, optionally filter by your preferred Tournament Certified game (such as Prism Drop or Penalty Clash), select a bracket size that fits your Coin balance, and click Join. Your Coin entry fee is reserved immediately and your seat is confirmed on the bracket progress bar."
       },
       {
         "id": "q22",
@@ -1124,7 +1125,7 @@
     "signUpRequired": "Sign up",
     "controls": {
       "prism-drop": "Arrows / WASD to move & rotate · Space to hard drop · C to hold · 120s blitz",
-      "cyber-hopper": "WASD / Arrows to hop lanes · Dodge hovercars · Reach the top zone to score",
+      "penalty-clash": "Aim + Hold Power + Tap Timing to shoot · A/D to position & click goal zone to dive · 5 kicks + sudden death",
       "stack-tower": "Space / Enter / Down Arrow or Tap to drop · Align perfectly for combo bonus",
       "2048-blitz": "Arrows / WASD or Swipe to merge tiles · 120s blitz · Highest score wins",
       "neon-snake": "Arrows / WASD or Swipe to steer · Eat orbs to grow & grab timed bonus orbs",
@@ -1238,9 +1239,11 @@
       "controls": "Use Left / Right arrows (A / D) to move, Up / W / X or Z to rotate, Down / S to soft drop, Space to hard drop, and C / Shift to hold.",
       "rules": "Both players receive the exact same seeded 7-bag sequence of prism blocks for 120 seconds. Clear lines for points (Singles, Doubles, Triples, Prism Quads), chain back-to-back Quads and combos for multipliers, and avoid topping out."
     },
-    "cyberHopper": {
-      "title": "Cyber Hopper",
-      "description": "Time each jump to slip through traffic and reach the other side."
+    "penaltyClash": {
+      "title": "Penalty Clash",
+      "description": "Alternate shooting and goalkeeping across five penalties plus sudden death.",
+      "controls": "Aim with mouse/touch or WASD/Arrows, hold Space/Click for power, then tap in the green sweet spot to shoot. As goalkeeper, slide with A/D and click/tap the goal (or press Q/W/E/A/D/Z/C) during flight to dive.",
+      "rules": "Players alternate shooting and goalkeeping for 5 kicks each (with early clinch if a lead is insurmountable), followed by pair-by-pair Sudden Death if tied. Dramatic top-bins goals and fingertip saves trigger instant 0.42x slow-motion replays."
     },
     "stackTower": {
       "title": "Stack Tower",
@@ -1368,6 +1371,22 @@
     "playAgainBtn": "Climb Again",
     "find1v1Btn": "Find 1v1 Opponent"
   },
+  "penaltyClash": {
+    "syncingMatch": "Syncing penalty shootout with server…",
+    "yourKick": "YOUR KICK — Aim, charge power & nail the timing bar",
+    "yourKeep": "YOUR SAVE — Position with A/D & dive into the shot",
+    "replayBadge": "SLOW-MO REPLAY · 0.42x",
+    "skipReplay": "Skip Replay [Space]",
+    "replayLast": "Replay Last Kick",
+    "shootAction": "HOLD POWER / TAP TIMING",
+    "topLeft": "Top Left",
+    "lowLeft": "Low Left",
+    "center": "Center",
+    "lowRight": "Low Right",
+    "topRight": "Top Right",
+    "forfeitBtn": "Forfeit",
+    "confirmForfeit": "Confirm Forfeit?"
+  },
   "turnPvp": {
     "yourTurn": "Your Turn",
     "opponentTurn": "Opponent's Turn",
@@ -1491,6 +1510,8 @@
     "sideBlack": "Black",
     "sideRed": "Red",
     "sideGold": "Gold",
+    "sideKickFirst": "Kick First",
+    "sideKeepFirst": "Keep First",
     "wagerChip": "{{stake}} Coins",
     "freePlayChip": "Free Play",
     "secondsLeft": "{{seconds}}s"

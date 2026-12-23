@@ -110,7 +110,7 @@ async function main() {
     );
 
     const errorsBefore = u1.emitted.filter((e) => e.event === "queueError").length;
-    await runJoinQueue(u1, { gameId: "cyber-hopper", currency: "COINS", stake: 0 });
+    await runJoinQueue(u1, { gameId: "penalty-clash", currency: "COINS", stake: 0 });
     const afterDiffGame = queue.getPublicQueueState().filter((e) => e.userId === "t1_user");
     const errorsAfterDiffGame = u1.emitted.filter((e) => e.event === "queueError").length;
     check(

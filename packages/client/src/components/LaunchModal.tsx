@@ -33,7 +33,7 @@ const COIN_STAKE_OPTIONS = [...COIN_STAKE_PRESETS]
 
 const DEFAULT_CONTROLS_HINT: Record<string, string> = {
   'prism-drop': 'Arrows / WASD to move & rotate · Space to hard drop · C to hold · 120s blitz',
-  'cyber-hopper': 'WASD / Arrows to hop lanes · Dodge hovercars · Reach the top zone to score',
+  'penalty-clash': 'Aim + Hold Power + Tap Timing to shoot · A/D to position & click goal zone to dive · 5 kicks + sudden death',
   'stack-tower': 'Space / Enter / Down Arrow or Tap to drop · Align perfectly for combo bonus',
   '2048-blitz': 'Arrows / WASD or Swipe to merge tiles · 120s seeded blitz · Highest score wins',
   'neon-snake': 'Arrows / WASD or Swipe to steer · Eat orbs to grow & grab timed bonus orbs',

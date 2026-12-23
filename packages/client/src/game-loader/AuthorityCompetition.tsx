@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { io, type Socket } from 'socket.io-client'
 import { PrismDropEngine } from '@derasarium/games/prism-drop/engine'
-import { CyberHopperEngine } from '@derasarium/games/cyber-hopper/engine'
 import { StackTowerEngine } from '@derasarium/games/stack-tower/engine'
 import { Blitz2048Engine } from '@derasarium/games/2048-blitz/engine'
 import { NeonSnakeEngine } from '@derasarium/games/neon-snake/engine'
@@ -26,6 +25,9 @@ import type {
   PeakGuessEndedPayload,
   PeakGuessErrorPayload,
   PeakGuessStatePayload,
+  PenaltyClashEndedPayload,
+  PenaltyClashErrorPayload,
+  PenaltyClashStatePayload,
   ServerToClientEvents,
   TurnMatchEndedPayload,
   TurnMatchErrorPayload,
@@ -49,6 +51,7 @@ import { AuthorityPresentation } from './authorityPresentation'
 import { FINAL_REVEAL_HOLD_MS, FinalRevealBanner } from './FinalRevealBanner'
 import { LexiDuelMatch } from './LexiDuelMatch'
 import { PeakGuessMatch } from './PeakGuessMatch'
+import { PenaltyClashMatch } from './PenaltyClashMatch'
 import { TurnBasedPvpMatch } from './TurnBasedPvpMatch'
 
 export const DISMISSED_COMPETITION_KEY = 'derasarium_dismissed_competition'
@@ -68,7 +71,6 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
   const controls = useRef({ left:false,right:false,up:false,down:false,fire:false })
   const keyControls = useRef({ left:false,right:false,up:false,down:false,fire:false })
   const activePointers = useRef(new Map<number, 'left'|'right'|'up'|'down'|'fire'>())
-  const hopPulses = useRef({ hopUp:false,hopDown:false,hopLeft:false,hopRight:false })
   const movePulses = useRef({ moveUp:false,moveDown:false,moveLeft:false,moveRight:false })
   const prismPulses = useRef({ moveLeft:false,moveRight:false,softDrop:false,hardDrop:false,rotateCw:false,rotateCcw:false,holdPiece:false })
   const pendingCell = useRef<{ action?: 'reveal' | 'flag'; col?: number; row?: number }>({})
@@ -101,6 +103,9 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
   const [peakState, setPeakState] = useState<PeakGuessStatePayload | null>(null)
   const [peakEnded, setPeakEnded] = useState<PeakGuessEndedPayload | null>(null)
   const [peakError, setPeakError] = useState<PeakGuessErrorPayload | null>(null)
+  const [penaltyState, setPenaltyState] = useState<PenaltyClashStatePayload | null>(null)
+  const [penaltyEnded, setPenaltyEnded] = useState<PenaltyClashEndedPayload | null>(null)
+  const [penaltyError, setPenaltyError] = useState<PenaltyClashErrorPayload | null>(null)
   const pvpActiveRef = useRef(false)
   const pvpMatchIdRef = useRef<string | null>(null)
   const [pendingReveal, setPendingReveal] = useState<'round-complete' | 'terminal' | null>(null)
@@ -120,7 +125,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
   const currencyRef=useRef<CompetitionTemplate['currency'] | undefined>(template?.currency)
   currencyRef.current=instance?.currency??template?.currency
   const triggerSend = useRef<(()=>void)|null>(null)
-  const gameTitle = gameId === 'cyber-hopper' ? 'Cyber Hopper' : gameId === 'stack-tower' ? 'Stack Tower' : gameId === '2048-blitz' ? 'Seeded 2048 Blitz' : gameId === 'neon-snake' ? 'Neon Snake' : gameId === 'minesweeper-sprint' ? 'Minesweeper Sprint' : gameId === 'brick-breaker' ? 'Brick Breaker' : gameId === 'blitz-chess' ? 'Blitz Chess' : gameId === 'connect-4' ? 'Connect 4' : gameId === 'checkers' ? 'Checkers' : gameId === 'lexiduel' ? 'LexiDuel' : gameId === 'peakguess' ? 'PeakGuess' : 'Prism Drop'
+  const gameTitle = gameId === 'penalty-clash' ? 'Penalty Clash' : gameId === 'stack-tower' ? 'Stack Tower' : gameId === '2048-blitz' ? 'Seeded 2048 Blitz' : gameId === 'neon-snake' ? 'Neon Snake' : gameId === 'minesweeper-sprint' ? 'Minesweeper Sprint' : gameId === 'brick-breaker' ? 'Brick Breaker' : gameId === 'blitz-chess' ? 'Blitz Chess' : gameId === 'connect-4' ? 'Connect 4' : gameId === 'checkers' ? 'Checkers' : gameId === 'lexiduel' ? 'LexiDuel' : gameId === 'peakguess' ? 'PeakGuess' : 'Prism Drop'
   const syncBlasterControls = () => {
     let pLeft = false, pRight = false, pUp = false, pDown = false, pFire = false
     for (const c of activePointers.current.values()) {
@@ -137,9 +142,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
     controls.current.fire = keyControls.current.fire || pFire
   }
   useEffect(()=>{
-    const renderer = gameId === 'cyber-hopper'
-      ? new CyberHopperEngine(1)
-      : gameId === 'stack-tower'
+    const renderer = gameId === 'stack-tower'
         ? new StackTowerEngine(1)
         : gameId === '2048-blitz'
           ? new Blitz2048Engine(1)
@@ -247,7 +250,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
     const commitReveal=(kind:'round-complete'|'terminal')=>{
       clearRevealHold()
       if(kind==='round-complete'){
-        binding.current=null;pvpActiveRef.current=false;pvpMatchIdRef.current=null;setPvpMatch(null);setPvpState(null);setPvpEnded(null);setPvpError(null);setLexiState(null);setLexiEnded(null);setLexiError(null);setPeakState(null);setPeakEnded(null);setPeakError(null);snapshot=null;presentation=new AuthorityPresentation();setHasSession(false);setActive(false);neutral();pendingRecovery=true;say('knockout.nextRound');void readInstance();return
+        binding.current=null;pvpActiveRef.current=false;pvpMatchIdRef.current=null;setPvpMatch(null);setPvpState(null);setPvpEnded(null);setPvpError(null);setLexiState(null);setLexiEnded(null);setLexiError(null);setPeakState(null);setPeakEnded(null);setPeakError(null);setPenaltyState(null);setPenaltyEnded(null);setPenaltyError(null);snapshot=null;presentation=new AuthorityPresentation();setHasSession(false);setActive(false);neutral();pendingRecovery=true;say('knockout.nextRound');void readInstance();return
       }
       complete=true;pvpActiveRef.current=false;pvpMatchIdRef.current=null;setPvpMatch(null);sessionStorage.removeItem(storageKey);setTerminal(true);setActive(false);setCanCancel(false);neutral()
       reportComplete()
@@ -278,7 +281,10 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       setPeakState(null)
       setPeakEnded(null)
       setPeakError(null)
-      say(p.gameId==='connect-4'?'connect4Controls':p.gameId==='checkers'?'checkersControls':p.gameId==='lexiduel'?'lexiduelControls':p.gameId==='peakguess'?'peakguessControls':'blitzChessControls')
+      setPenaltyState(null)
+      setPenaltyEnded(null)
+      setPenaltyError(null)
+      say(p.gameId==='connect-4'?'connect4Controls':p.gameId==='checkers'?'checkersControls':p.gameId==='lexiduel'?'lexiduelControls':p.gameId==='peakguess'?'peakguessControls':p.gameId==='penalty-clash'?'penaltyClashControls':'blitzChessControls')
       void readInstance()
     })
     socket.on('turn_match:state',p=>{
@@ -330,6 +336,21 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       if(pvpMatchIdRef.current&&p.matchId!==pvpMatchIdRef.current)return
       setPeakError(p)
     })
+    socket.on('penalty:state',p=>{
+      if(complete)return
+      if(pvpMatchIdRef.current&&p.matchId!==pvpMatchIdRef.current)return
+      setPenaltyError(null)
+      setPenaltyState(p)
+    })
+    socket.on('penalty:ended',p=>{
+      if(pvpMatchIdRef.current&&p.matchId!==pvpMatchIdRef.current)return
+      setPenaltyEnded(p)
+      setActive(false)
+    })
+    socket.on('penalty:error',p=>{
+      if(pvpMatchIdRef.current&&p.matchId!==pvpMatchIdRef.current)return
+      setPenaltyError(p)
+    })
     socket.on('competition:cancelled',()=>{clearRevealHold();complete=true;sessionStorage.removeItem(storageKey);setTerminal(true);setCanCancel(false);reportComplete();void readInstance();void refresh.current();cancelled.current?.()})
     socket.on('competition:error',p=>say(`errors.${resolveCompetitionErrorReason(competitionErrorKey(p.code),currencyRef.current)}`))
     socket.on('authority:error',p=>{
@@ -358,7 +379,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       }
       else if(['COMPLETED','VOIDED','FORFEITED'].includes(p.state)){controlEvidence.terminalState=p.state;neutral()}
       setCountdown(p.startAt?Math.max(0,Math.ceil((p.startAt-p.serverTime)/1000)):0)
-      say(p.state==='COMPLETED'?'runComplete':playing?(gameId==='cyber-hopper'?'hopperControls':gameId==='stack-tower'?'stackTowerControls':gameId==='2048-blitz'?'blitz2048Controls':gameId==='neon-snake'?'neonSnakeControls':gameId==='minesweeper-sprint'?'minesweeperControls':gameId==='brick-breaker'?'brickBreakerControls':gameId==='blitz-chess'?'blitzChessControls':gameId==='connect-4'?'connect4Controls':gameId==='checkers'?'checkersControls':'prismDropControls'):p.state==='VOIDED'?'recovering':p.startAt?'countdown':'starting')
+      say(p.state==='COMPLETED'?'runComplete':playing?(gameId==='stack-tower'?'stackTowerControls':gameId==='2048-blitz'?'blitz2048Controls':gameId==='neon-snake'?'neonSnakeControls':gameId==='minesweeper-sprint'?'minesweeperControls':gameId==='brick-breaker'?'brickBreakerControls':gameId==='blitz-chess'?'blitzChessControls':gameId==='connect-4'?'connect4Controls':gameId==='checkers'?'checkersControls':'prismDropControls'):p.state==='VOIDED'?'recovering':p.startAt?'countdown':'starting')
     })
     socket.on('authority:outcome',p=>{
       const expectedMatchId=binding.current?.matchId??pvpMatchIdRef.current
@@ -412,11 +433,6 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
               dropPulse.current=true
               controlEvidence.directions.push('drop')
             }
-          }else if(gameId==='cyber-hopper'){
-            const step=Math.floor(elapsed/800)%4
-            const dir=step===0?'hopUp':step===1?'hopRight':step===2?'hopUp':'hopLeft'
-            hopPulses.current[dir]=true
-            if(controlEvidence.directions.at(-1)!==dir)controlEvidence.directions.push(dir)
           }else{
             const step=Math.floor(elapsed/800)%4
             if(step===0)prismPulses.current.moveLeft=true
@@ -491,17 +507,6 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
           drop:dropPulse.current,
         })
         dropPulse.current=false
-      }else if(gameId==='cyber-hopper'){
-        socket.volatile.emit('authority:controls',{
-          ...binding.current,
-          seq:++seq,
-          snapshot:snapshot.seq,
-          hopUp:hopPulses.current.hopUp,
-          hopDown:hopPulses.current.hopDown,
-          hopLeft:hopPulses.current.hopLeft,
-          hopRight:hopPulses.current.hopRight,
-        })
-        hopPulses.current={hopUp:false,hopDown:false,hopLeft:false,hopRight:false}
       }else{
         socket.volatile.emit('authority:controls',{
           ...binding.current,
@@ -529,7 +534,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
     triggerSend.current = sendControls
     const send=setInterval(sendControls,50)
     const retry=setInterval(()=>{if(pendingRecovery&&!binding.current&&!pvpActiveRef.current&&!complete&&socket.connected&&instanceId)socket.emit('authority:resume',{instanceId})},1500)
-    const neutral=()=>{controls.current={left:false,right:false,up:false,down:false,fire:false};keyControls.current={left:false,right:false,up:false,down:false,fire:false};activePointers.current.clear();swipeState.current={pointerId:null,x:0,y:0,consumed:false};hopPulses.current={hopUp:false,hopDown:false,hopLeft:false,hopRight:false};movePulses.current={moveUp:false,moveDown:false,moveLeft:false,moveRight:false};prismPulses.current={moveLeft:false,moveRight:false,softDrop:false,hardDrop:false,rotateCw:false,rotateCcw:false,holdPiece:false};pendingCell.current={};pendingChessMove.current={};pendingC4Move.current={};pendingChkMove.current={};dropPulse.current=false;firePulse.current=false}
+    const neutral=()=>{controls.current={left:false,right:false,up:false,down:false,fire:false};keyControls.current={left:false,right:false,up:false,down:false,fire:false};activePointers.current.clear();swipeState.current={pointerId:null,x:0,y:0,consumed:false};movePulses.current={moveUp:false,moveDown:false,moveLeft:false,moveRight:false};prismPulses.current={moveLeft:false,moveRight:false,softDrop:false,hardDrop:false,rotateCw:false,rotateCcw:false,holdPiece:false};pendingCell.current={};pendingChessMove.current={};pendingC4Move.current={};pendingChkMove.current={};dropPulse.current=false;firePulse.current=false}
     const visibility=()=>{if(document.hidden){neutral();diagnosticRequested.current=false}}
     const key=(event:KeyboardEvent,down:boolean)=>{
       // Keep page actions operable with Enter/Space; game shortcuts only control the play surface.
@@ -566,16 +571,6 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
           dropPulse.current=true
           sendControls()
         }
-        return
-      }
-      if(gameId==='cyber-hopper'){
-        if(!down||event.repeat)return
-        let handled=false
-        if(event.key==='ArrowUp'||event.key==='w'||event.key==='W'||event.key===' '){hopPulses.current.hopUp=true;handled=true}
-        else if(event.key==='ArrowDown'||event.key==='s'||event.key==='S'){hopPulses.current.hopDown=true;handled=true}
-        else if(event.key==='ArrowLeft'||event.key==='a'||event.key==='A'){hopPulses.current.hopLeft=true;handled=true}
-        else if(event.key==='ArrowRight'||event.key==='d'||event.key==='D'){hopPulses.current.hopRight=true;handled=true}
-        if(handled){event.preventDefault();sendControls()}
         return
       }
       if(gameId==='prism-drop'){
@@ -686,16 +681,6 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
             lastPulseWidth:state.lastPulseWidth??0,
             lastPulseLevel:state.lastPulseLevel??0,
           })
-        }else if(gameId==='cyber-hopper'){
-          Object.assign(renderer,{
-            tickCount:state.tickCount,
-            score:state.score,
-            gameOver:state.gameOver,
-            gridX:state.gridX??10,
-            gridY:state.gridY??0,
-            roundsCompleted:state.roundsCompleted??0,
-            obstacles:state.obstacles??[],
-          })
         }else if(renderer instanceof PrismDropEngine){
           renderer.hydrateFromSnapshot(state)
         }
@@ -706,7 +691,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       animation=requestAnimationFrame(draw)
     }
     animation=requestAnimationFrame(draw)
-    const diagnosticTimer=diagnosticEnabled?setInterval(()=>setDiagnostics(JSON.stringify({transport:socket.io.engine?.transport.name,visibility:document.visibilityState,controls:controls.current,hopPulses:hopPulses.current,controlEvidence,...presentation.report()},null,2)),500):undefined
+    const diagnosticTimer=diagnosticEnabled?setInterval(()=>setDiagnostics(JSON.stringify({transport:socket.io.engine?.transport.name,visibility:document.visibilityState,controls:controls.current,controlEvidence,...presentation.report()},null,2)),500):undefined
     const observer=diagnosticEnabled&&typeof PerformanceObserver!=='undefined'?new PerformanceObserver(entries=>{for(const entry of entries.getEntries())presentation.longTask(entry.duration)}):undefined
     if(observer&&PerformanceObserver.supportedEntryTypes?.includes('longtask'))observer.observe({entryTypes:['longtask']})
     const poll=setInterval(()=>{if(!document.hidden)void readInstance()},5000)
@@ -740,6 +725,24 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
   }, [])
   const syncPeakGuess = useCallback((matchId: string) => {
     connection.current?.emit('peakguess:sync', { matchId })
+  }, [])
+  const sendPenaltyStance = useCallback((matchId: string, kickIndex: number, keeperX: number) => {
+    connection.current?.emit('penalty:stance', { matchId, kickIndex, keeperX })
+  }, [])
+  const sendPenaltyShoot = useCallback((matchId: string, kickIndex: number, aimX: number, aimY: number, power: number, timingOffset: number) => {
+    connection.current?.emit('penalty:shoot', { matchId, kickIndex, aimX, aimY, power, timingOffset })
+  }, [])
+  const sendPenaltyDive = useCallback((matchId: string, kickIndex: number, diveX: number, diveY: number) => {
+    connection.current?.emit('penalty:dive', { matchId, kickIndex, diveX, diveY })
+  }, [])
+  const skipPenaltyReplay = useCallback((matchId: string, kickIndex: number) => {
+    connection.current?.emit('penalty:skip_replay', { matchId, kickIndex })
+  }, [])
+  const forfeitPenaltyClash = useCallback((matchId: string) => {
+    connection.current?.emit('penalty:forfeit', { matchId })
+  }, [])
+  const syncPenaltyClash = useCallback((matchId: string) => {
+    connection.current?.emit('penalty:sync', { matchId })
   }, [])
   const terms=instance??template
   const isLivePvp=Boolean(pvpMatch&&!terminal)
@@ -925,6 +928,20 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
             onForfeit={forfeitPeakGuess}
             onSync={syncPeakGuess}
           />
+        ) : pvpMatch.gameId === 'penalty-clash' ? (
+          <PenaltyClashMatch
+            match={pvpMatch}
+            state={penaltyState}
+            ended={penaltyEnded}
+            error={penaltyError}
+            locked={Boolean(pendingReveal)}
+            onStance={sendPenaltyStance}
+            onShoot={sendPenaltyShoot}
+            onDive={sendPenaltyDive}
+            onSkipReplay={skipPenaltyReplay}
+            onForfeit={forfeitPenaltyClash}
+            onSync={syncPenaltyClash}
+          />
         ) : (
           <TurnBasedPvpMatch
             match={pvpMatch}
@@ -1027,7 +1044,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
         height={720}
         className={isFullscreenActive?'competition-play__arcade-canvas ac-game-surface':'ac-game-surface'}
         aria-label={t('competition.liveCanvas',{game:gameTitle})}
-        style={{background:(gameId==='prism-drop'||gameId==='stack-tower'||gameId==='2048-blitz'||gameId==='neon-snake'||gameId==='minesweeper-sprint'||gameId==='brick-breaker'||gameId==='blitz-chess'||gameId==='connect-4'||gameId==='checkers')?'#070a10':gameId==='cyber-hopper'?'#060913':'#080d19',display:showArcadeCanvas?'block':'none'}}
+        style={{background:(gameId==='prism-drop'||gameId==='stack-tower'||gameId==='2048-blitz'||gameId==='neon-snake'||gameId==='minesweeper-sprint'||gameId==='brick-breaker'||gameId==='blitz-chess'||gameId==='connect-4'||gameId==='checkers')?'#070a10':'#080d19',display:showArcadeCanvas?'block':'none'}}
       onContextMenu={gameId==='minesweeper-sprint' ? e => e.preventDefault() : undefined}
       onPointerDown={gameId==='checkers' ? e => {
         if (!active || (e.pointerType === 'mouse' && e.button !== 0)) return
@@ -1091,7 +1108,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
         e.preventDefault()
         dropPulse.current = true
         triggerSend.current?.()
-      } : (gameId==='cyber-hopper' || gameId==='2048-blitz' || gameId==='neon-snake') ? e => {
+      } : (gameId==='2048-blitz' || gameId==='neon-snake') ? e => {
         if (!active || (e.pointerType === 'mouse' && e.button !== 0)) return
         e.preventDefault()
         if (swipeState.current.pointerId !== null) return
@@ -1103,24 +1120,19 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
         if (!active || !engine) return
         const col = clientPointToColumn(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY)
         if (col !== null) engine.hoverCol = col
-      } : (gameId==='cyber-hopper' || gameId==='2048-blitz' || gameId==='neon-snake') ? e => {
+      } : (gameId==='2048-blitz' || gameId==='neon-snake') ? e => {
         const s = swipeState.current
         if (!active || s.pointerId !== e.pointerId || s.consumed) return
         const dx = e.clientX - s.x, dy = e.clientY - s.y
         if (Math.abs(dx) < 24 && Math.abs(dy) < 24) return
         s.consumed = true
-        if (gameId === '2048-blitz' || gameId === 'neon-snake') {
-          if (Math.abs(dx) > Math.abs(dy)) movePulses.current[dx > 0 ? 'moveRight' : 'moveLeft'] = true
-          else movePulses.current[dy > 0 ? 'moveDown' : 'moveUp'] = true
-        } else {
-          if (Math.abs(dx) > Math.abs(dy)) hopPulses.current[dx > 0 ? 'hopRight' : 'hopLeft'] = true
-          else hopPulses.current[dy > 0 ? 'hopDown' : 'hopUp'] = true
-        }
+        if (Math.abs(dx) > Math.abs(dy)) movePulses.current[dx > 0 ? 'moveRight' : 'moveLeft'] = true
+        else movePulses.current[dy > 0 ? 'moveDown' : 'moveUp'] = true
         triggerSend.current?.()
       } : undefined}
-      onPointerUp={(gameId==='cyber-hopper' || gameId==='2048-blitz' || gameId==='neon-snake') ? e => { if (swipeState.current.pointerId === e.pointerId) swipeState.current.pointerId = null } : undefined}
-      onPointerCancel={(gameId==='cyber-hopper' || gameId==='2048-blitz' || gameId==='neon-snake') ? e => { if (swipeState.current.pointerId === e.pointerId) swipeState.current.pointerId = null } : undefined}
-      onLostPointerCapture={(gameId==='cyber-hopper' || gameId==='2048-blitz' || gameId==='neon-snake') ? e => { if (swipeState.current.pointerId === e.pointerId) swipeState.current.pointerId = null } : undefined}
+      onPointerUp={(gameId==='2048-blitz' || gameId==='neon-snake') ? e => { if (swipeState.current.pointerId === e.pointerId) swipeState.current.pointerId = null } : undefined}
+      onPointerCancel={(gameId==='2048-blitz' || gameId==='neon-snake') ? e => { if (swipeState.current.pointerId === e.pointerId) swipeState.current.pointerId = null } : undefined}
+      onLostPointerCapture={(gameId==='2048-blitz' || gameId==='neon-snake') ? e => { if (swipeState.current.pointerId === e.pointerId) swipeState.current.pointerId = null } : undefined}
     />
     </div>
     {showArcadeControls&&<div className="competition-play-controls ac-game-surface">
@@ -1199,18 +1211,6 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
           onClick={e=>{if(e.detail===0){dropPulse.current=true;triggerSend.current?.()}}}
           onPointerDown={e=>{e.preventDefault();try{e.currentTarget.setPointerCapture(e.pointerId)}catch{/* ignore */};dropPulse.current=true;triggerSend.current?.()}}
         >{t('competition.controls.drop')}</button>
-      ) : gameId==='cyber-hopper' ? (
-        ([
-          { key:'hopUp', label:`▲ ${t('competition.controls.up')} (W)` },
-          { key:'hopDown', label:`▼ ${t('competition.controls.down')} (S)` },
-          { key:'hopLeft', label:`◀ ${t('competition.controls.left')} (A)` },
-          { key:'hopRight', label:`▶ ${t('competition.controls.right')} (D)` },
-        ] as const).map(btn=><button key={btn.key} type="button" className="ac-btn ac-btn--ghost" disabled={!active} style={{minWidth:76,minHeight:48,touchAction:'none',fontWeight:'bold'}}
-          onClick={e=>{if(e.detail===0){hopPulses.current[btn.key]=true;triggerSend.current?.()}}}
-          onPointerDown={e=>{e.preventDefault();try{e.currentTarget.setPointerCapture(e.pointerId)}catch{/* ignore */};hopPulses.current[btn.key]=true;triggerSend.current?.()}}
-          onPointerUp={()=>{}}
-          onLostPointerCapture={()=>{}}
-          onPointerCancel={()=>{}}>{btn.label}</button>)
       ) : (
         <>
           <button type="button" className="ac-btn ac-btn--ghost" disabled={!active} style={{minWidth:58,minHeight:48,touchAction:'none',fontWeight:'bold'}}

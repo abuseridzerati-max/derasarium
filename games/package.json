@@ -6,7 +6,8 @@
   "main": "./registry.ts",
   "exports": {
     "./prism-drop/engine": "./prism-drop/engine.ts",
-    "./cyber-hopper/engine": "./cyber-hopper/engine.ts",
+    "./penalty-clash/engine": "./penalty-clash/engine.ts",
+    "./penalty-clash/constants": "./penalty-clash/constants.ts",
     "./stack-tower/engine": "./stack-tower/engine.ts",
     "./2048-blitz/engine": "./2048-blitz/engine.ts",
     "./neon-snake/engine": "./neon-snake/engine.ts",
@@ -27,9 +28,9 @@
       "import": "./prism-drop/index.ts",
       "default": "./prism-drop/index.ts"
     },
-    "./cyber-hopper": {
-      "import": "./cyber-hopper/index.ts",
-      "default": "./cyber-hopper/index.ts"
+    "./penalty-clash": {
+      "import": "./penalty-clash/index.ts",
+      "default": "./penalty-clash/index.ts"
     },
     "./stack-tower": {
       "import": "./stack-tower/index.ts",

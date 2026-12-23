@@ -1,5 +1,4 @@
 import { PrismDropEngine } from "@derasarium/games/prism-drop/engine";
-import { CyberHopperEngine, type Obstacle as CyberHopperObstacle } from "@derasarium/games/cyber-hopper/engine";
 import { StackTowerEngine } from "@derasarium/games/stack-tower/engine";
 import { Blitz2048Engine } from "@derasarium/games/2048-blitz/engine";
 import { NeonSnakeEngine } from "@derasarium/games/neon-snake/engine";
@@ -14,12 +13,12 @@ import {
   BRICK_BREAKER_AUTHORITY_VERSION,
   CHECKERS_AUTHORITY_VERSION,
   CONNECT_4_AUTHORITY_VERSION,
-  CYBER_HOPPER_AUTHORITY_VERSION,
   GAME_MANIFESTS,
   LEXIDUEL_AUTHORITY_VERSION,
   MINESWEEPER_SPRINT_AUTHORITY_VERSION,
   NEON_SNAKE_AUTHORITY_VERSION,
   PEAKGUESS_AUTHORITY_VERSION,
+  PENALTY_CLASH_AUTHORITY_VERSION,
   PRISM_DROP_AUTHORITY_VERSION,
   STACK_TOWER_AUTHORITY_VERSION,
   VIRTUAL_VIEWPORT,
@@ -75,17 +74,6 @@ interface PrismDropServerState {
     rotateCw: boolean;
     rotateCcw: boolean;
     holdPiece: boolean;
-  };
-}
-
-interface CyberHopperServerState {
-  engine: CyberHopperEngine;
-  guard: ControlGuard;
-  hopPulses: {
-    hopUp: boolean;
-    hopDown: boolean;
-    hopLeft: boolean;
-    hopRight: boolean;
   };
 }
 
@@ -308,93 +296,6 @@ const prismDropServerPlugin: ServerGamePlugin<PrismDropServerState> = {
       rotateCcw: false,
       holdPiece: false,
     };
-    if (resetSession) state.guard = new ControlGuard();
-  },
-
-  getLastInputAt(state) {
-    return state.guard.lastInput;
-  },
-
-  resolveTie: defaultDrawTieResolver,
-};
-
-const cyberHopperServerPlugin: ServerGamePlugin<CyberHopperServerState> = {
-  gameId: "cyber-hopper",
-  authorityVersion: CYBER_HOPPER_AUTHORITY_VERSION,
-  allowedControlKeys: [...BASE_CONTROL_KEYS, "hopUp", "hopDown", "hopLeft", "hopRight"],
-  defaultReferenceEntryMinor: 400,
-
-  createState(seed: number): CyberHopperServerState {
-    const engine = new CyberHopperEngine(seed);
-    engine.resize(VIRTUAL_VIEWPORT.width, VIRTUAL_VIEWPORT.height);
-    return {
-      engine,
-      guard: new ControlGuard(),
-      hopPulses: { hopUp: false, hopDown: false, hopLeft: false, hopRight: false },
-    };
-  },
-
-  applyInput(state, controls, now, snapshotTimes) {
-    state.guard.validateAndConsume(controls, now, snapshotTimes);
-    for (const key of ["hopUp", "hopDown", "hopLeft", "hopRight"] as const) {
-      if (controls[key] !== undefined && typeof controls[key] !== "boolean") throw Error("INPUT_SHAPE");
-    }
-    state.guard.commit(controls.seq, now);
-    state.hopPulses = {
-      hopUp: state.hopPulses.hopUp || Boolean(controls.hopUp),
-      hopDown: state.hopPulses.hopDown || Boolean(controls.hopDown),
-      hopLeft: state.hopPulses.hopLeft || Boolean(controls.hopLeft),
-      hopRight: state.hopPulses.hopRight || Boolean(controls.hopRight),
-    };
-  },
-
-  tick(state, dtSec, now) {
-    if (now - state.guard.lastInput > 250) {
-      state.hopPulses = { hopUp: false, hopDown: false, hopLeft: false, hopRight: false };
-    }
-    const input = { ...state.hopPulses };
-    state.hopPulses = { hopUp: false, hopDown: false, hopLeft: false, hopRight: false };
-    return Boolean(state.engine.update(dtSec, input));
-  },
-
-  getScore(state) {
-    return state.engine.score;
-  },
-
-  getTickCount(state) {
-    return state.engine.tickCount;
-  },
-
-  isFinished(state, capTicks) {
-    return state.engine.gameOver || state.engine.tickCount >= capTicks;
-  },
-
-  serializeSnapshot(state, base): AuthoritySnapshot {
-    return {
-      ...base,
-      tickCount: state.engine.tickCount,
-      score: state.engine.score,
-      gameOver: state.engine.gameOver,
-      gridX: state.engine.gridX,
-      gridY: state.engine.gridY,
-      roundsCompleted: state.engine.roundsCompleted,
-      obstacles: state.engine.obstacles
-        .filter((o: CyberHopperObstacle) => o.active && o.x >= -o.width && o.x <= VIRTUAL_VIEWPORT.width + o.width)
-        .map((o: CyberHopperObstacle) => ({
-          id: o.id,
-          x: Math.round(o.x),
-          y: Math.round(o.y),
-          width: o.width,
-          height: Math.round(o.height),
-          direction: o.direction,
-          color: o.color,
-          active: true,
-        })),
-    };
-  },
-
-  resetControls(state, resetSession = false) {
-    state.hopPulses = { hopUp: false, hopDown: false, hopLeft: false, hopRight: false };
     if (resetSession) state.guard = new ControlGuard();
   },
 
@@ -1196,6 +1097,7 @@ function createDirectPvpServerPlugin(
 
 const lexiduelServerPlugin = createDirectPvpServerPlugin("lexiduel", LEXIDUEL_AUTHORITY_VERSION, 180 * 60);
 const peakguessServerPlugin = createDirectPvpServerPlugin("peakguess", PEAKGUESS_AUTHORITY_VERSION, 90 * 60);
+const penaltyClashServerPlugin = createDirectPvpServerPlugin("penalty-clash", PENALTY_CLASH_AUTHORITY_VERSION, 180 * 60);
 
 /**
  * Single server-side registry of certified authoritative game plugins.
@@ -1203,7 +1105,7 @@ const peakguessServerPlugin = createDirectPvpServerPlugin("peakguess", PEAKGUESS
  */
 export const SERVER_GAME_PLUGINS: Readonly<Record<string, ServerGamePlugin<any>>> = {
   "prism-drop": prismDropServerPlugin,
-  "cyber-hopper": cyberHopperServerPlugin,
+  "penalty-clash": penaltyClashServerPlugin,
   "stack-tower": stackTowerServerPlugin,
   "2048-blitz": blitz2048ServerPlugin,
   "neon-snake": neonSnakeServerPlugin,

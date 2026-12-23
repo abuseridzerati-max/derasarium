@@ -27,8 +27,8 @@ export const CLIENT_GAME_PLUGINS: Readonly<Record<string, ClientGamePlugin>> = {
   "prism-drop": defineModulePlugin("prism-drop", () => import("@derasarium/games/prism-drop"), {
     competitionControlsKey: "competition.prismDropControls",
   }),
-  "cyber-hopper": defineModulePlugin("cyber-hopper", () => import("@derasarium/games/cyber-hopper"), {
-    competitionControlsKey: "competition.hopperControls",
+  "penalty-clash": defineModulePlugin("penalty-clash", () => import("@derasarium/games/penalty-clash"), {
+    competitionControlsKey: "competition.penaltyClashControls",
   }),
   "stack-tower": defineModulePlugin("stack-tower", () => import("@derasarium/games/stack-tower"), {
     competitionControlsKey: "competition.stackTowerControls",

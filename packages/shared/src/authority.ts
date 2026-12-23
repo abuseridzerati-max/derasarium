@@ -4,6 +4,7 @@ import type { TurnBasedOutcome } from './games/turnBased';
 export const PRISM_DROP_AUTHORITY_VERSION = 'prism-drop-rv001-v1';
 export const AUTHORITY_VERSION = PRISM_DROP_AUTHORITY_VERSION;
 export const CYBER_HOPPER_AUTHORITY_VERSION = 'cyber-hopper-rv001-v1';
+export const PENALTY_CLASH_AUTHORITY_VERSION = 'penalty-clash-rv001-v1';
 export const STACK_TOWER_AUTHORITY_VERSION = 'stack-tower-rv001-v1';
 export const BLITZ_2048_AUTHORITY_VERSION = '2048-blitz-rv001-v1';
 export const NEON_SNAKE_AUTHORITY_VERSION = 'neon-snake-rv001-v1';

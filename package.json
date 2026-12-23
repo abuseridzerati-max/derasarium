@@ -20,7 +20,7 @@
     "test:atomic-wager": "tsx scripts/atomic-wager-lifecycle-check.ts",
     "test": "node scripts/run-regression.mjs",
     "test:competition-authority": "tsx scripts/competition-authority-check.ts",
-    "test:cyber-hopper-authority": "tsx scripts/cyber-hopper-authority-check.ts",
+    "test:penalty-clash": "tsx scripts/penalty-clash-check.ts",
     "test:authority-latency": "tsx scripts/competition-authority-latency-check.ts",
     "test:competition-admin-http": "tsx scripts/competition-admin-http-check.ts",
     "test:authority-presentation": "tsx scripts/authority-presentation-check.ts",

@@ -14,7 +14,7 @@ import type {
 } from "@derasarium/shared";
 import {
   AUTHORITY_VERSION,
-  CYBER_HOPPER_AUTHORITY_VERSION,
+  PENALTY_CLASH_AUTHORITY_VERSION,
   GAME_COMPETITION_CERTIFICATIONS,
   isTestGelCompetitionCertified,
 } from "@derasarium/shared";
@@ -476,12 +476,12 @@ export class CompetitionTemplateService {
         skillAssessmentVersion: "v1",
       },
       {
-        id: "tmpl_default_cyber_hopper_standard",
-        gameId: "cyber-hopper",
-        title: "Cyber Hopper — Standard Duel",
+        id: "tmpl_default_penalty_clash_standard",
+        gameId: "penalty-clash",
+        title: "Penalty Clash — Standard Duel",
         entryFeeMinor: 400,
         prizes: [{ placement: 1, amountMinor: 720 }],
-        rulesVersion: CYBER_HOPPER_AUTHORITY_VERSION,
+        rulesVersion: PENALTY_CLASH_AUTHORITY_VERSION,
         skillAssessmentVersion: "v1",
       },
     ];

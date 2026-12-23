@@ -33,6 +33,7 @@ export type FriendMatchRuleCategory =
   | "connect-4"
   | "lexiduel"
   | "peakguess"
+  | "penalty-clash"
   | "arcade";
 
 export type FriendMatchRuleConfig = {
@@ -86,6 +87,18 @@ const PEAKGUESS_ROUND_TIME_OPTIONS = [
   { value: 25, label: "25s / Round" },
 ];
 
+const PENALTY_CLASH_ROUNDS_OPTIONS = [
+  { value: 3, label: "3 Kicks" },
+  { value: 5, label: "5 Kicks" },
+  { value: 7, label: "7 Kicks" },
+];
+
+const PENALTY_CLASH_PREP_OPTIONS = [
+  { value: 8, label: "8s / Kick" },
+  { value: 10, label: "10s / Kick" },
+  { value: 15, label: "15s / Kick" },
+];
+
 const ARCADE_FORFEIT_OPTIONS = [
   { value: 60, label: "60s" },
   { value: 120, label: "120s" },
@@ -97,6 +110,7 @@ function resolveCategory(gameId: string): FriendMatchRuleCategory {
   if (gameId === "connect-4") return "connect-4";
   if (gameId === "lexiduel") return "lexiduel";
   if (gameId === "peakguess") return "peakguess";
+  if (gameId === "penalty-clash") return "penalty-clash";
   return "arcade";
 }
 
@@ -142,6 +156,16 @@ export function getFriendMatchRuleConfig(gameId: string): FriendMatchRuleConfig 
           { key: "roundDurationSec", label: "Round Timer", options: PEAKGUESS_ROUND_TIME_OPTIONS },
         ],
         defaults: { rounds: 5, roundDurationSec: 15, allowRematch: true },
+      };
+    case "penalty-clash":
+      return {
+        gameId,
+        category,
+        fields: [
+          { key: "rounds", label: "Kicks Each", options: PENALTY_CLASH_ROUNDS_OPTIONS },
+          { key: "roundDurationSec", label: "Kick Timer", options: PENALTY_CLASH_PREP_OPTIONS },
+        ],
+        defaults: { rounds: 5, roundDurationSec: 10, allowRematch: true },
       };
     case "arcade":
     default:
@@ -264,6 +288,11 @@ export function formatFriendMatchRulesSummary(gameId: string, rules: FriendMatch
     const roundSec = merged.roundDurationSec ?? config.defaults.roundDurationSec ?? 15;
     badges.push(`${rounds} Rounds`);
     badges.push(`${roundSec}s / Round`);
+  } else if (config.category === "penalty-clash") {
+    const kicks = merged.rounds ?? config.defaults.rounds ?? 5;
+    const prepSec = merged.roundDurationSec ?? config.defaults.roundDurationSec ?? 10;
+    badges.push(`${kicks} Kicks`);
+    badges.push(`${prepSec}s / Kick`);
   } else {
     const grace = merged.forfeitGraceSec ?? config.defaults.forfeitGraceSec ?? 120;
     badges.push(`${grace}s Finish Limit`);

@@ -19,6 +19,17 @@ import type {
   PeakGuessStatePayload,
   PeakGuessSyncPayload,
 } from './games/peakguess';
+import type {
+  PenaltyClashDivePayload,
+  PenaltyClashEndedPayload,
+  PenaltyClashErrorPayload,
+  PenaltyClashForfeitPayload,
+  PenaltyClashShootPayload,
+  PenaltyClashSkipReplayPayload,
+  PenaltyClashStancePayload,
+  PenaltyClashStatePayload,
+  PenaltyClashSyncPayload,
+} from './games/penaltyClash';
 // Wire protocol for casual matchmaking. TEST GEL prize competitions use the
 // separate durable competition and authority protocol.
 export type JoinQueuePayload = {
@@ -414,6 +425,12 @@ export interface ClientToServerEvents {
   "peakguess:guess": (payload: PeakGuessGuessPayload) => void;
   "peakguess:sync": (payload: PeakGuessSyncPayload) => void;
   "peakguess:forfeit": (payload: PeakGuessForfeitPayload) => void;
+  "penalty:stance": (payload: PenaltyClashStancePayload) => void;
+  "penalty:shoot": (payload: PenaltyClashShootPayload) => void;
+  "penalty:dive": (payload: PenaltyClashDivePayload) => void;
+  "penalty:skip_replay": (payload: PenaltyClashSkipReplayPayload) => void;
+  "penalty:forfeit": (payload: PenaltyClashForfeitPayload) => void;
+  "penalty:sync": (payload: PenaltyClashSyncPayload) => void;
   "support:typing": (payload: SupportTypingPayload) => void;
 }
 
@@ -463,6 +480,9 @@ export interface ServerToClientEvents {
   "peakguess:round_result": (payload: PeakGuessRoundResultPayload) => void;
   "peakguess:ended": (payload: PeakGuessEndedPayload) => void;
   "peakguess:error": (payload: PeakGuessErrorPayload) => void;
+  "penalty:state": (payload: PenaltyClashStatePayload) => void;
+  "penalty:ended": (payload: PenaltyClashEndedPayload) => void;
+  "penalty:error": (payload: PenaltyClashErrorPayload) => void;
   "support:update": (payload: SupportUpdatePayload) => void;
   "support:typing": (payload: SupportTypingPayload) => void;
 }

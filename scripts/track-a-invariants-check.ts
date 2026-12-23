@@ -156,11 +156,13 @@ async function main() {
   const turnMatchCall = authoritySrc.match(/<TurnBasedPvpMatch[\s\S]*?\/>/);
   const lexiMatchCall = authoritySrc.match(/<LexiDuelMatch[\s\S]*?\/>/);
   const peakMatchCall = authoritySrc.match(/<PeakGuessMatch[\s\S]*?\/>/);
+  const penaltyMatchCall = authoritySrc.match(/<PenaltyClashMatch[\s\S]*?\/>/);
   check(
-    "Static [F2]: AuthorityCompetition passes locked={Boolean(pendingReveal)} to TurnBasedPvpMatch, LexiDuelMatch, and PeakGuessMatch",
+    "Static [F2]: AuthorityCompetition passes locked={Boolean(pendingReveal)} to TurnBasedPvpMatch, LexiDuelMatch, PeakGuessMatch, and PenaltyClashMatch",
     Boolean(turnMatchCall && turnMatchCall[0].includes("locked={Boolean(pendingReveal)}")) &&
       Boolean(lexiMatchCall && lexiMatchCall[0].includes("locked={Boolean(pendingReveal)}")) &&
       Boolean(peakMatchCall && peakMatchCall[0].includes("locked={Boolean(pendingReveal)}")) &&
+      Boolean(penaltyMatchCall && penaltyMatchCall[0].includes("locked={Boolean(pendingReveal)}")) &&
       authoritySrc.includes("FINAL_REVEAL_HOLD_MS") &&
       /FINAL_REVEAL_HOLD_MS\s*=\s*3_?000/.test(revealBannerSrc) &&
       turnPvpSrc.includes("locked"),

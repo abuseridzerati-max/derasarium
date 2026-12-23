@@ -309,7 +309,7 @@ async function main(){
         isTurnBasedPvpGame('connect-4') &&
         isTurnBasedPvpGame('checkers') &&
         !isTurnBasedPvpGame('space-blaster') &&
-        !isTurnBasedPvpGame('cyber-hopper'),
+        !isTurnBasedPvpGame('penalty-clash'),
     )
 
     const c4InstanceId = 'inst_c4_pvp_tourney_1'

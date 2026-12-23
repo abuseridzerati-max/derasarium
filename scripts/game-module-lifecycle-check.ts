@@ -3,8 +3,8 @@
 import { VIRTUAL_VIEWPORT } from '@derasarium/shared';
 import { PrismDropModule } from '../games/prism-drop';
 import { PrismDropEngine } from '../games/prism-drop/engine';
-import { CyberHopperModule } from '../games/cyber-hopper';
-import { CyberHopperEngine } from '../games/cyber-hopper/engine';
+import { PenaltyClashModule } from '../games/penalty-clash';
+import { PenaltyClashEngine } from '../games/penalty-clash/engine';
 import { StackTowerModule } from '../games/stack-tower';
 import { StackTowerEngine } from '../games/stack-tower/engine';
 import { Blitz2048Module } from '../games/2048-blitz';
@@ -79,7 +79,7 @@ replaceGlobal('clearTimeout', (id: number) => { timers.delete(id); });
 try {
   for (const [name, Module, Engine] of [
     ['prism-drop', PrismDropModule, PrismDropEngine],
-    ['cyber-hopper', CyberHopperModule, CyberHopperEngine],
+    ['penalty-clash', PenaltyClashModule, PenaltyClashEngine],
     ['stack-tower', StackTowerModule, StackTowerEngine],
     ['2048-blitz', Blitz2048Module, Blitz2048Engine],
     ['neon-snake', NeonSnakeModule, NeonSnakeEngine],

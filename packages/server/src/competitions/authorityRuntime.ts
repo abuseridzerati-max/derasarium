@@ -7,6 +7,7 @@ import type { MatchmakingSocket } from '../matchmaking/socketAuth';
 import { getOnlineSocket } from '../matchmaking/presence';
 import { lexiduelPvpRuntime } from '../matchmaking/lexiduelPvp';
 import { peakguessPvpRuntime } from '../matchmaking/peakguessPvp';
+import { penaltyClashPvpRuntime } from '../matchmaking/penaltyClashPvp';
 import { turnBasedPvpRuntime } from '../matchmaking/turnBasedPvp';
 import { AuthorityStore } from './authorityStore';
 import { measureAdmission } from './authorityAdmission';
@@ -94,16 +95,6 @@ export class LiveControls {
         rotateCcw: this.prismPulses.rotateCcw || Boolean(p.rotateCcw),
         holdPiece: this.prismPulses.holdPiece || Boolean(p.holdPiece),
       };
-    } else if (gameId === 'cyber-hopper') {
-      const hopKeys = ['hopUp','hopDown','hopLeft','hopRight'] as const;
-      for (const k of hopKeys) if (p[k] !== undefined && typeof p[k] !== 'boolean') throw Error('INPUT_SHAPE');
-      this.tokens--; this.seq=p.seq; this.lastInput=now;
-      this.hopPulses = {
-        hopUp: this.hopPulses.hopUp || Boolean(p.hopUp),
-        hopDown: this.hopPulses.hopDown || Boolean(p.hopDown),
-        hopLeft: this.hopPulses.hopLeft || Boolean(p.hopLeft),
-        hopRight: this.hopPulses.hopRight || Boolean(p.hopRight),
-      };
     } else {
       for (const k of ['left','right','up','down','fire'] as const) if (typeof p[k] !== 'boolean') throw Error('INPUT_SHAPE');
       this.tokens--; this.seq=p.seq; this.lastInput=now;
@@ -150,11 +141,6 @@ export class LiveControls {
       this.prismPulses = { moveLeft: false, moveRight: false, softDrop: this.prismPulses.softDrop, hardDrop: false, rotateCw: false, rotateCcw: false, holdPiece: false };
       return p;
     }
-    if (gameId === 'cyber-hopper') {
-      const hops = { ...this.hopPulses };
-      this.hopPulses = { hopUp: false, hopDown: false, hopLeft: false, hopRight: false };
-      return hops;
-    }
     const input={...this.held}; this.held.shootPressed=false; return input;
   }
   neutral() {
@@ -174,11 +160,12 @@ interface Player {
   state:AuthorityState; gameState:unknown; pvpScore?:number;
   disconnectedAt:number|null; snapshots:Map<number,number>; snapshotSeq:number; pending:Promise<void>; readyPendingEpoch?:number;
 }
-type DirectPvpKind = 'none' | 'turn-based' | 'lexiduel' | 'peakguess';
+type DirectPvpKind = 'none' | 'turn-based' | 'lexiduel' | 'peakguess' | 'penalty-clash';
 function resolveDirectPvpKind(gameId: string): DirectPvpKind {
   if (turnBasedPvpRuntime.isSupported(gameId)) return 'turn-based';
   if (lexiduelPvpRuntime.isSupported(gameId)) return 'lexiduel';
   if (peakguessPvpRuntime.isSupported(gameId)) return 'peakguess';
+  if (penaltyClashPvpRuntime.isSupported(gameId)) return 'penalty-clash';
   return 'none';
 }
 interface Run {
@@ -445,11 +432,13 @@ export class AuthorityRuntime {
     if(r.pvpKind==='turn-based') turnBasedPvpRuntime.cleanupSession(r.matchId);
     else if(r.pvpKind==='lexiduel') lexiduelPvpRuntime.cleanupSession(r.matchId);
     else if(r.pvpKind==='peakguess') peakguessPvpRuntime.cleanupSession(r.matchId);
+    else if(r.pvpKind==='penalty-clash') penaltyClashPvpRuntime.cleanupSession(r.matchId);
   }
   private forfeitDirectPvpByDisconnect(r:Run,userId:string) {
     if(r.pvpKind==='turn-based') turnBasedPvpRuntime.forfeitByDisconnect(r.matchId,userId);
     else if(r.pvpKind==='lexiduel') lexiduelPvpRuntime.forfeitByDisconnect(r.matchId,userId);
     else if(r.pvpKind==='peakguess') peakguessPvpRuntime.forfeitByDisconnect(r.matchId,userId);
+    else if(r.pvpKind==='penalty-clash') penaltyClashPvpRuntime.forfeitByDisconnect(r.matchId,userId);
   }
   private bindPvp(r:Run,p:Player,socket:MatchmakingSocket) {
     if(r.stopped)return;
@@ -470,6 +459,7 @@ export class AuthorityRuntime {
     if(r.pvpKind==='turn-based') turnBasedPvpRuntime.rebindSocket(r.matchId,p.userId,socket);
     else if(r.pvpKind==='lexiduel') lexiduelPvpRuntime.rebindSocket(r.matchId,p.userId,socket);
     else if(r.pvpKind==='peakguess') peakguessPvpRuntime.rebindSocket(r.matchId,p.userId,socket);
+    else if(r.pvpKind==='penalty-clash') penaltyClashPvpRuntime.rebindSocket(r.matchId,p.userId,socket);
   }
   private async finishTurnBasedPvp(r:Run,winnerSeat:TurnMatchSeat|null,reason:TurnMatchEndReason) {
     if(r.stopped)return;
@@ -532,7 +522,9 @@ export class AuthorityRuntime {
           ? turnBasedPvpRuntime.getInitialClockMs(record.gameId)*2+60_000
           : pvpKind==='lexiduel'
             ? LEXIDUEL_DURATION_MS+60_000
-            : (PEAKGUESS_ROUND_MS+PEAKGUESS_REVEAL_MS)*PEAKGUESS_ROUNDS+60_000;
+            : pvpKind==='penalty-clash'
+              ? 360_000
+              : (PEAKGUESS_ROUND_MS+PEAKGUESS_REVEAL_MS)*PEAKGUESS_ROUNDS+60_000;
         const timing=typeof (this.store as any).activateDirectRun==='function'
           ? await (this.store as any).activateDirectRun(r.id,durationMs)
           : await this.store.start(r.id,0,this.options.capTicks??AUTHORITY_CAP_TICKS);
@@ -573,6 +565,15 @@ export class AuthorityRuntime {
         });
       }else if(pvpKind==='peakguess'){
         peakguessPvpRuntime.startSession({
+          matchId:r.matchId,
+          seed:record.seed,
+          startGraceMs:0,
+          p1:{userId:p1.userId,username:p1.username,socket:p1.socket},
+          p2:{userId:p2.userId,username:p2.username,socket:p2.socket},
+          onComplete:(completion)=>this.finishDirectPvpScore(r,completion.winnerSeat,completion.scoreP1,completion.scoreP2,completion.reason),
+        });
+      }else if(pvpKind==='penalty-clash'){
+        penaltyClashPvpRuntime.startSession({
           matchId:r.matchId,
           seed:record.seed,
           startGraceMs:0,

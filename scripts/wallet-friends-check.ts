@@ -162,7 +162,7 @@ async function run() {
 
   // 8. Game Title Registry Resolution
   check("getGameTitle resolves 'prism-drop'", getGameTitle("prism-drop") === "Prism Drop");
-  check("getGameTitle resolves 'cyber-hopper'", getGameTitle("cyber-hopper") === "Cyber Hopper");
+  check("getGameTitle resolves 'penalty-clash'", getGameTitle("penalty-clash") === "Penalty Clash");
   check("getGameTitle resolves 'stack-tower'", getGameTitle("stack-tower") === "Stack Tower");
   check("getGameTitle resolves '2048-blitz'", getGameTitle("2048-blitz") === "Seeded 2048 Blitz");
   check("getGameTitle resolves 'neon-snake'", getGameTitle("neon-snake") === "Neon Snake");

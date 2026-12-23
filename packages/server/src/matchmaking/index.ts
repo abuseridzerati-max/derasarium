@@ -47,6 +47,7 @@ import { emitLobbyCountsSnapshot } from "./lobbyCounts";
 import { socketAuthMiddleware, guardSocketSession, type MatchmakingSocket, type MatchmakingSocketData } from "./socketAuth";
 import { lexiduelPvpRuntime } from "./lexiduelPvp";
 import { peakguessPvpRuntime } from "./peakguessPvp";
+import { penaltyClashPvpRuntime } from "./penaltyClashPvp";
 import { turnBasedPvpRuntime } from "./turnBasedPvp";
 import { rematchManager } from "./rematch";
 import { getUserGameRatingForQueue } from "../ratings/ratingService";
@@ -91,6 +92,7 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
     turnBasedPvpRuntime.close();
     lexiduelPvpRuntime.close();
     peakguessPvpRuntime.close();
+    penaltyClashPvpRuntime.close();
     clearAllSeeks();
     clearAllActiveMatchTimers();
     return closeSockets(...args);
@@ -100,6 +102,7 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
     turnBasedPvpRuntime.close();
     lexiduelPvpRuntime.close();
     peakguessPvpRuntime.close();
+    penaltyClashPvpRuntime.close();
     clearAllActiveMatchTimers();
   });
   httpServer.once('close', () => {
@@ -107,6 +110,7 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
     turnBasedPvpRuntime.close();
     lexiduelPvpRuntime.close();
     peakguessPvpRuntime.close();
+    penaltyClashPvpRuntime.close();
     clearAllActiveMatchTimers();
   });
   io.use(socketAuthMiddleware);
@@ -427,6 +431,45 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
     socket.on("peakguess:sync", (payload) => {
       if (!checkSocketRateLimit(socket.id, "peakguess:sync", 10, 10_000)) return;
       peakguessPvpRuntime.handleSync(socket, payload);
+    });
+
+    socket.on("penalty:stance", (payload) => {
+      if (!checkSocketRateLimit(socket.id, "penalty:stance", 30, 2_000)) return;
+      if (payload && typeof payload.matchId === "string") {
+        markMatchPlayerPresent(payload.matchId, socket.data.userId);
+      }
+      penaltyClashPvpRuntime.handleStance(socket, payload);
+    });
+
+    socket.on("penalty:shoot", (payload) => {
+      if (!checkSocketRateLimit(socket.id, "penalty:shoot", 10, 5_000)) return;
+      if (payload && typeof payload.matchId === "string") {
+        markMatchPlayerPresent(payload.matchId, socket.data.userId);
+      }
+      penaltyClashPvpRuntime.handleShoot(socket, payload);
+    });
+
+    socket.on("penalty:dive", (payload) => {
+      if (!checkSocketRateLimit(socket.id, "penalty:dive", 10, 5_000)) return;
+      if (payload && typeof payload.matchId === "string") {
+        markMatchPlayerPresent(payload.matchId, socket.data.userId);
+      }
+      penaltyClashPvpRuntime.handleDive(socket, payload);
+    });
+
+    socket.on("penalty:skip_replay", (payload) => {
+      if (!checkSocketRateLimit(socket.id, "penalty:skip_replay", 10, 5_000)) return;
+      penaltyClashPvpRuntime.handleSkipReplay(socket, payload);
+    });
+
+    socket.on("penalty:forfeit", (payload) => {
+      if (!checkSocketRateLimit(socket.id, "penalty:forfeit", 4, 10_000)) return;
+      penaltyClashPvpRuntime.handleForfeit(socket, payload);
+    });
+
+    socket.on("penalty:sync", (payload) => {
+      if (!checkSocketRateLimit(socket.id, "penalty:sync", 10, 10_000)) return;
+      penaltyClashPvpRuntime.handleSync(socket, payload);
     });
 
     // Evidence only — no match state or outcome impact. See PROGRESS.md's

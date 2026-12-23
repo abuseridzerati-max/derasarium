@@ -85,6 +85,8 @@ async function run(): Promise<void> {
   const lexiBad = validateFriendMatchRules("lexiduel", { maxGuesses: 99 });
   const peakCustom = validateFriendMatchRules("peakguess", { rounds: 7, roundDurationSec: 25, allowRematch: false });
   const peakBad = validateFriendMatchRules("peakguess", { rounds: 2 });
+  const penaltyCustom = validateFriendMatchRules("penalty-clash", { rounds: 7, roundDurationSec: 15, allowRematch: true });
+  const penaltyBad = validateFriendMatchRules("penalty-clash", { rounds: 9 });
   const arcadeCustom = validateFriendMatchRules("prism-drop", { forfeitGraceSec: 60, allowRematch: false });
   const arcadeBad = validateFriendMatchRules("prism-drop", { forfeitGraceSec: 15 });
 
@@ -106,6 +108,10 @@ async function run(): Promise<void> {
       peakCustom.rules.rounds === 7 &&
       peakCustom.rules.roundDurationSec === 25 &&
       !peakBad.ok &&
+      penaltyCustom.ok &&
+      penaltyCustom.rules.rounds === 7 &&
+      penaltyCustom.rules.roundDurationSec === 15 &&
+      !penaltyBad.ok &&
       arcadeCustom.ok &&
       arcadeCustom.rules.forfeitGraceSec === 60 &&
       arcadeCustom.rules.allowRematch === false &&
@@ -127,6 +133,11 @@ async function run(): Promise<void> {
     maxGuesses: 8,
     allowRematch: true,
   });
+  const summaryPenalty = formatFriendMatchRulesSummary("penalty-clash", {
+    rounds: 5,
+    roundDurationSec: 10,
+    allowRematch: true,
+  });
   const summaryArcade = formatFriendMatchRulesSummary("prism-drop", {
     forfeitGraceSec: 60,
     allowRematch: false,
@@ -140,9 +151,11 @@ async function run(): Promise<void> {
       summaryPeak.includes("25s / Round") &&
       summaryLexi.includes("3 min") &&
       summaryLexi.includes("8 Guesses") &&
+      summaryPenalty.includes("5 Kicks") &&
+      summaryPenalty.includes("10s / Kick") &&
       summaryArcade.includes("60s Finish Limit") &&
       summaryArcade.includes("Single Match"),
-    `checkers=${JSON.stringify(summaryCheckers)} peak=${JSON.stringify(summaryPeak)} lexi=${JSON.stringify(summaryLexi)} arcade=${JSON.stringify(summaryArcade)}`,
+    `checkers=${JSON.stringify(summaryCheckers)} peak=${JSON.stringify(summaryPeak)} lexi=${JSON.stringify(summaryLexi)} penalty=${JSON.stringify(summaryPenalty)} arcade=${JSON.stringify(summaryArcade)}`,
   );
 
   const guestFree = validateFriendMatchStake(0, { isGuest: true });

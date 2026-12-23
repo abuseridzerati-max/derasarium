@@ -3,7 +3,7 @@ import { COIN_STAKE_PRESETS, DEFAULT_COIN_ENTRY, MIN_COIN_WAGER, TOURNAMENT_CAPA
 let passes=0,failures=0;
 function check(label:string,ok:unknown){console.log(`${ok?'PASS':'FAIL'} ${label}`);ok?passes++:failures++;}
 function rejects(label:string,fn:()=>unknown){try{fn();check(label,false)}catch{check(label,true)}}
-for(const game of ['prism-drop','cyber-hopper'])for(const capacity of TOURNAMENT_CAPACITIES){
+for(const game of ['prism-drop','penalty-clash'])for(const capacity of TOURNAMENT_CAPACITIES){
   const config=defaultTournamentConfig(game),total=config.referenceEntryMinor*capacity;
   for(const product of ['STANDARD','PROMO','GIFT'] as const){const frozen=freezeTournamentTerms(product,capacity,config);
     check(`${game}/${capacity}/${product} frozen prize`,frozen.prizeMinor===(product==='STANDARD'?total*0.9:total*1.5));

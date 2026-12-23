@@ -1,6 +1,6 @@
 // Input boundary checks for usernames and server-owned competition eligibility.
 // Run: npx tsx scripts/input-validation-check.ts
-import { AUTHORITY_VERSION, CYBER_HOPPER_AUTHORITY_VERSION } from "@derasarium/shared";
+import { AUTHORITY_VERSION, PENALTY_CLASH_AUTHORITY_VERSION } from "@derasarium/shared";
 import { assertGameEligibleForCompetition, GameEligibilityError } from "../packages/server/src/competitions/templateService.ts";
 
 let failures = 0;
@@ -28,12 +28,12 @@ for (const value of ["abc", "player_01", "A".repeat(20)]) {
 
 console.log("\nTEST GEL certification input boundaries");
 check("Prism Drop accepts its certified authority rules in sandbox", !rejects(() => assertGameEligibleForCompetition("prism-drop", { isSandbox: true, rulesVersion: AUTHORITY_VERSION, enabled: true })));
-check("Cyber Hopper accepts its certified authority rules in sandbox", !rejects(() => assertGameEligibleForCompetition("cyber-hopper", { isSandbox: true, rulesVersion: CYBER_HOPPER_AUTHORITY_VERSION, enabled: true })));
+check("Penalty Clash accepts its certified authority rules in sandbox", !rejects(() => assertGameEligibleForCompetition("penalty-clash", { isSandbox: true, rulesVersion: PENALTY_CLASH_AUTHORITY_VERSION, enabled: true })));
 for (const gameId of ["unknown-game", "unregistered-game"]) {
   check(`${gameId} cannot create a TEST GEL competition`, rejects(() => assertGameEligibleForCompetition(gameId, { isSandbox: true, enabled: true })));
 }
 check("Prism Drop cannot enable a template with a mismatched rules version", rejects(() => assertGameEligibleForCompetition("prism-drop", { isSandbox: true, rulesVersion: "ch-1.0", enabled: true })));
-check("Cyber Hopper cannot enable a template with Prism Drop rules", rejects(() => assertGameEligibleForCompetition("cyber-hopper", { isSandbox: true, rulesVersion: AUTHORITY_VERSION, enabled: true })));
+check("Penalty Clash cannot enable a template with Prism Drop rules", rejects(() => assertGameEligibleForCompetition("penalty-clash", { isSandbox: true, rulesVersion: AUTHORITY_VERSION, enabled: true })));
 check("Certified games remain sandbox-only", rejects(() => assertGameEligibleForCompetition("prism-drop", { isSandbox: false, rulesVersion: AUTHORITY_VERSION, enabled: true })));
 
 console.log(`\nInput validation: ${passed} PASS, ${failures} FAIL`);

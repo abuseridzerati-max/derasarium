@@ -353,10 +353,10 @@ async function run(): Promise<void> {
     `first=${summaryItems[0]?.gameId}:${summaryItems[0]?.waitingCount}`,
   );
 
-  const alts = selectPopulatedAlternatives({ "blitz-chess": 4, "stack-tower": 2, "cyber-hopper": 1, checkers: 0 }, "blitz-chess");
+  const alts = selectPopulatedAlternatives({ "blitz-chess": 4, "stack-tower": 2, "penalty-clash": 1, checkers: 0 }, "blitz-chess");
   check(
     "selectPopulatedAlternatives excludes current game and zero-count lobbies, sorted descending",
-    alts.length === 2 && alts[0].gameId === "stack-tower" && alts[1].gameId === "cyber-hopper",
+    alts.length === 2 && alts[0].gameId === "stack-tower" && alts[1].gameId === "penalty-clash",
     `alts=${alts.map((a) => `${a.gameId}:${a.waitingCount}`).join(",")}`,
   );
 

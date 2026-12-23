@@ -6,6 +6,7 @@ import {
   isCertifiedGame,
   LEXIDUEL_GAME_ID,
   PEAKGUESS_GAME_ID,
+  PENALTY_CLASH_GAME_ID,
   TURN_BASED_PVP_GAME_IDS,
   type GameModule,
   type GameModuleFactory,
@@ -47,6 +48,7 @@ import { FINAL_REVEAL_HOLD_MS, FinalRevealBanner } from './FinalRevealBanner'
 import { LexiDuelMatch } from './LexiDuelMatch'
 import { formatTotalSeconds } from './peakguessFormat'
 import { PeakGuessMatch } from './PeakGuessMatch'
+import { PenaltyClashMatch } from './PenaltyClashMatch'
 import { TurnBasedPvpMatch } from './TurnBasedPvpMatch'
 import { RatingBadge, RatingDeltaBadge } from '../components/RatingBadge'
 
@@ -150,6 +152,9 @@ function LegacyMatchLoader({
     peakguessState,
     peakguessEnded,
     peakguessError,
+    penaltyState,
+    penaltyEnded,
+    penaltyError,
     cancelCompetition,
     submitScore,
     sendTurnMove,
@@ -161,6 +166,12 @@ function LegacyMatchLoader({
     sendPeakGuess,
     forfeitPeakGuess,
     syncPeakGuess,
+    sendPenaltyStance,
+    sendPenaltyShoot,
+    sendPenaltyDive,
+    skipPenaltyReplay,
+    forfeitPenaltyClash,
+    syncPenaltyClash,
     reportVisibilityHidden,
     offerRematch,
     acceptRematch,
@@ -264,7 +275,12 @@ function LegacyMatchLoader({
 
     if (phase.count <= 0) {
       const matchInfo = phase.match
-      if (TURN_BASED_PVP_GAMES.has(gameId) || gameId === LEXIDUEL_GAME_ID || gameId === PEAKGUESS_GAME_ID) {
+      if (
+        TURN_BASED_PVP_GAMES.has(gameId) ||
+        gameId === LEXIDUEL_GAME_ID ||
+        gameId === PEAKGUESS_GAME_ID ||
+        gameId === PENALTY_CLASH_GAME_ID
+      ) {
         setPhase({ kind: 'playing', match: matchInfo })
         return
       }
@@ -517,6 +533,22 @@ function LegacyMatchLoader({
             onSubmitGuess={sendPeakGuess}
             onForfeit={forfeitPeakGuess}
             onSync={syncPeakGuess}
+          />
+        )}
+
+        {(phase.kind === 'playing' || phase.kind === 'revealing') && gameId === PENALTY_CLASH_GAME_ID && (
+          <PenaltyClashMatch
+            match={phase.match}
+            state={penaltyState}
+            ended={penaltyEnded}
+            error={penaltyError}
+            locked={phase.kind === 'revealing'}
+            onStance={sendPenaltyStance}
+            onShoot={sendPenaltyShoot}
+            onDive={sendPenaltyDive}
+            onSkipReplay={skipPenaltyReplay}
+            onForfeit={forfeitPenaltyClash}
+            onSync={syncPenaltyClash}
           />
         )}
 

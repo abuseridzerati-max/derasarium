@@ -283,8 +283,8 @@ async function run(): Promise<void> {
     { userId: "u_cross", eventName: "otp_verified", gameId: "prism-drop", createdAt: anchorOld - 55_000 },
     { userId: "u_cross", eventName: "first_match_completed", gameId: "prism-drop", createdAt: anchorOld },
     { userId: "u_cross", eventName: "match_completed", gameId: "prism-drop", createdAt: anchorOld },
-    { userId: "u_cross", eventName: "match_completed", gameId: "cyber-hopper", createdAt: anchorD1Only },
-    { userId: "u_cross", eventName: "match_completed", gameId: "cyber-hopper", createdAt: anchorD1Only + 30 * HOUR },
+    { userId: "u_cross", eventName: "match_completed", gameId: "penalty-clash", createdAt: anchorD1Only },
+    { userId: "u_cross", eventName: "match_completed", gameId: "penalty-clash", createdAt: anchorD1Only + 30 * HOUR },
     // u_whale & u_whale_2: play 20 rematches in blitz-chess; u_no_rematch & u_no_rematch_2 play 1 match each without rematch
     ...["u_whale", "u_whale_2", "u_no_rematch", "u_no_rematch_2"].flatMap((uid) => [
       { userId: uid, eventName: "signup" as const, gameId: "blitz-chess", createdAt: anchorD1Only - 60_000 },
@@ -302,8 +302,8 @@ async function run(): Promise<void> {
 
   const dualReport = computeFunnelAnalyticsFromEvents(dualEvents, { range: "30d", now });
   const sbFirstDual = dualReport.firstGameCohort.find((g) => g.gameId === "prism-drop");
-  const chFirstDual = dualReport.firstGameCohort.find((g) => g.gameId === "cyber-hopper");
-  const chActiveDual = dualReport.perGameActiveCohort.find((g) => g.gameId === "cyber-hopper");
+  const chFirstDual = dualReport.firstGameCohort.find((g) => g.gameId === "penalty-clash");
+  const chActiveDual = dualReport.perGameActiveCohort.find((g) => g.gameId === "penalty-clash");
   const bcActiveDual = dualReport.perGameActiveCohort.find((g) => g.gameId === "blitz-chess");
 
   check(

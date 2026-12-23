@@ -5,7 +5,7 @@
 
 import { VIRTUAL_VIEWPORT } from "@derasarium/shared";
 import { PrismDropEngine } from "../games/prism-drop/engine";
-import { CyberHopperEngine } from "../games/cyber-hopper/engine";
+import { PenaltyClashEngine } from "../games/penalty-clash/engine";
 import { StackTowerEngine } from "../games/stack-tower/engine";
 import { Blitz2048Engine } from "../games/2048-blitz/engine";
 import { NeonSnakeEngine } from "../games/neon-snake/engine";
@@ -200,13 +200,13 @@ console.log("\nTest 3.6: Prism Drop 300-Frame Headless Canvas draw() Suite\n");
 }
 
 // ---------------------------------------------------------------------------
-// Test 3.7: Cyber Hopper 300-Frame Headless Canvas draw() Suite
+// Test 3.7: Penalty Clash 300-Frame Headless Canvas draw() Suite
 // ---------------------------------------------------------------------------
-console.log("\nTest 3.7: Cyber Hopper 300-Frame Headless Canvas draw() Suite\n");
+console.log("\nTest 3.7: Penalty Clash 300-Frame Headless Canvas draw() Suite\n");
 
 {
   const mockCtx = createMockCanvasContext();
-  const engine = new CyberHopperEngine(12345678);
+  const engine = new PenaltyClashEngine(12345678);
   engine.resize(VIRTUAL_VIEWPORT.width, VIRTUAL_VIEWPORT.height);
   engine.reset();
 
@@ -214,9 +214,18 @@ console.log("\nTest 3.7: Cyber Hopper 300-Frame Headless Canvas draw() Suite\n")
   let thrownError: Error | null = null;
 
   try {
-    const emptyInput = { hopUp: false, hopDown: false, hopLeft: false, hopRight: false };
     for (let frame = 0; frame < 300; frame++) {
-      engine.update(1 / 60, emptyInput);
+      const phase = frame % 120;
+      engine.update(1 / 60, {
+        aimRight: phase < 20,
+        aimUp: phase < 15,
+        chargeHeld: phase >= 20 && phase < 50,
+        timingTap: phase === 64,
+        diveX: 0.65,
+        diveY: 0.72,
+        diveTrigger: phase === 75,
+        skipReplay: phase === 110,
+      });
       engine.render(mockCtx);
     }
   } catch (err) {
@@ -224,8 +233,8 @@ console.log("\nTest 3.7: Cyber Hopper 300-Frame Headless Canvas draw() Suite\n")
   }
 
   const callsInRun = totalVerifiedDrawCalls - initialCallCount;
-  check("Cyber Hopper 300 frames execute with 0 thrown exceptions", thrownError === null, thrownError?.message);
-  check("Cyber Hopper verified draw calls > 1,000 without NaN/Infinity", callsInRun > 1000, `Recorded ${callsInRun} calls`);
+  check("Penalty Clash 300 frames execute with 0 thrown exceptions", thrownError === null, thrownError?.message);
+  check("Penalty Clash verified draw calls > 1,000 without NaN/Infinity", callsInRun > 1000, `Recorded ${callsInRun} calls`);
 }
 
 // ---------------------------------------------------------------------------

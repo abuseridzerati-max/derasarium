@@ -539,7 +539,7 @@ console.log("\nTest 13: instant guest invite link lifecycle\n");
 
   // Host blip while a guest is waiting: joiner is held, then matched on rebind.
   const host3 = fakeSocket("user_host_pending", "HostPending");
-  handleCreateGuestLink(host3, { gameId: "cyber-hopper" });
+  handleCreateGuestLink(host3, { gameId: "penalty-clash" });
   const pendingCode = (host3.emitted.find((e) => e.event === "guestLinkCreated")?.payload as any)?.code;
   host3.connected = false;
   cancelInvitesForSocket(host3);
@@ -549,7 +549,7 @@ console.log("\nTest 13: instant guest invite link lifecycle\n");
   check("guest joining during host reconnect grace is held as pending", pendingEvt?.message?.includes("reconnect"));
 
   const host3b = fakeSocket("user_host_pending", "HostPending");
-  handleCreateGuestLink(host3b, { gameId: "cyber-hopper" });
+  handleCreateGuestLink(host3b, { gameId: "penalty-clash" });
   await waitForEvent(waitingGuest, "matched");
   await waitForEvent(host3b, "matched");
   check("pending guest is matched when the host reconnects with the same code", waitingGuest.emitted.some((e) => e.event === "matched"));

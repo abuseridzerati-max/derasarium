@@ -31,19 +31,21 @@ const ARTWORK_BY_KEY: Readonly<Record<string, () => ReactNode>> = {
     </svg>
   ),
 
-  'cyber-hopper': () => (
+  'penalty-clash': () => (
     <svg viewBox="0 0 320 180" fill="none" className="ac-game-art" aria-hidden="true">
-      <rect width="320" height="180" fill="#091219" />
-      <rect x="0" y="34" width="320" height="42" fill="#0f1b29" />
-      <rect x="0" y="102" width="320" height="42" fill="#0f1b29" />
-      <path d="M14 55h34m36 0h34m36 0h34m36 0h34m36 0h26M0 123h34m36 0h34m36 0h34m36 0h34m36 0h34" stroke="#243752" strokeWidth="2" strokeDasharray="10 10" />
-      <rect x="36" y="42" width="54" height="26" rx="7" fill="#38bdf8" fillOpacity="0.22" stroke="#38bdf8" strokeWidth="1.75" />
-      <rect x="218" y="42" width="44" height="26" rx="7" fill="#1e293b" stroke="#475569" strokeWidth="1.5" />
-      <rect x="210" y="110" width="60" height="26" rx="7" fill="#f59e0b" fillOpacity="0.2" stroke="#f59e0b" strokeWidth="1.75" />
-      <rect x="52" y="110" width="46" height="26" rx="7" fill="#1e293b" stroke="#475569" strokeWidth="1.5" />
-      <path d="M160 54l24 28-5 27-19 16-19-16-5-27 24-28Z" fill="#10b981" />
-      <path d="M150 72l10-10 10 10-4 24h-12l-4-24Z" fill="#06221a" />
-      <path d="M152 124v16m16-16v16" stroke="#34d399" strokeWidth="4" strokeLinecap="round" />
+      <rect width="320" height="180" fill="#070a10" />
+      <rect x="0" y="108" width="320" height="72" fill="#072c1e" />
+      <path d="M0 120h320M52 120 20 164h280l-32-44" stroke="#e2f5ec" strokeOpacity="0.65" strokeWidth="1.75" />
+      <rect x="58" y="36" width="204" height="84" fill="#040a14" fillOpacity="0.6" stroke="#f8fafc" strokeWidth="4" />
+      <g stroke="#e2f5ec" strokeOpacity="0.22" strokeWidth="1">
+        <path d="M84 36v84M110 36v84M136 36v84M160 36v84M184 36v84M210 36v84M236 36v84M58 64h204M58 92h204" />
+      </g>
+      <path d="M160 162 Q196 98 238 56" stroke="#10b981" strokeWidth="4" strokeLinecap="round" opacity="0.85" />
+      <path d="M132 104 L196 74 L204 88 L142 114 Z" fill="#0284c7" stroke="#38bdf8" strokeWidth="1.5" />
+      <circle cx="212" cy="74" r="8" fill="#f59e0b" stroke="#fef08a" strokeWidth="1.5" />
+      <circle cx="238" cy="56" r="11" fill="#f8fafc" stroke="#10b981" strokeWidth="2.2" />
+      <circle cx="238" cy="56" r="4" fill="#0f172a" />
+      <ellipse cx="160" cy="162" rx="7" ry="2.5" fill="#e2f5ec" />
     </svg>
   ),
 

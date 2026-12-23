@@ -34,7 +34,7 @@ async function main() {
 
   const expectedIds = [
     "prism-drop",
-    "cyber-hopper",
+    "penalty-clash",
     "stack-tower",
     "2048-blitz",
     "neon-snake",
@@ -60,8 +60,8 @@ async function main() {
   );
 
   check(
-    "All 12 registered games (including lexiduel and peakguess) are Tournament Certified",
-    getCertifiedGameIds().sort().join(",") === "2048-blitz,blitz-chess,brick-breaker,checkers,connect-4,cyber-hopper,lexiduel,minesweeper-sprint,neon-snake,peakguess,prism-drop,stack-tower",
+    "All 12 registered games (including lexiduel, peakguess, and penalty-clash) are Tournament Certified",
+    getCertifiedGameIds().sort().join(",") === "2048-blitz,blitz-chess,brick-breaker,checkers,connect-4,lexiduel,minesweeper-sprint,neon-snake,peakguess,penalty-clash,prism-drop,stack-tower",
   );
 
   check(
@@ -122,7 +122,7 @@ async function main() {
     const snapshotTimes = new Map<number, number>([[1, 1000]]);
 
     const controls: AuthorityControls =
-      gameId === "lexiduel" || gameId === "peakguess"
+      gameId === "lexiduel" || gameId === "peakguess" || gameId === "penalty-clash"
         ? {
             sessionId: "s1",
             instanceId: "i1",
@@ -244,19 +244,6 @@ async function main() {
             snapshot: 1,
             drop: false,
           }
-        : gameId === "cyber-hopper"
-          ? {
-              sessionId: "s1",
-              instanceId: "i1",
-              matchId: "m1",
-              gameId,
-              version: plugin.authorityVersion,
-              nonce: "n1",
-              epoch: 1,
-              seq: 1,
-              snapshot: 1,
-              hopUp: true,
-            }
           : {
               sessionId: "s1",
               instanceId: "i1",
@@ -309,7 +296,7 @@ async function main() {
     const snap = plugin.serializeSnapshot(stateA, baseSnapshot);
     check(
       `ServerGamePlugin '${gameId}' serializeSnapshot populates game-specific fields`,
-      gameId === "lexiduel" || gameId === "peakguess"
+      gameId === "lexiduel" || gameId === "peakguess" || gameId === "penalty-clash"
         ? typeof snap.ticksRemaining === "number" &&
             !("targetWord" in snap) &&
             !("solutionWord" in snap) &&
@@ -331,9 +318,7 @@ async function main() {
         ? Array.isArray(snap.board) && snap.board.length === 16 && typeof snap.ticksRemaining === "number"
         : gameId === "stack-tower"
         ? Array.isArray(snap.tower) && Boolean(snap.activeBlock) && typeof snap.cameraY === "number"
-        : gameId === "cyber-hopper"
-          ? typeof snap.gridX === "number" && typeof snap.gridY === "number" && Array.isArray(snap.obstacles)
-          : Array.isArray(snap.pdBoard) && snap.pdBoard.length === 200 && Boolean(snap.pdActive) && typeof snap.ticksRemaining === "number",
+        : Array.isArray(snap.pdBoard) && snap.pdBoard.length === 200 && Boolean(snap.pdActive) && typeof snap.ticksRemaining === "number",
     );
 
     check(
