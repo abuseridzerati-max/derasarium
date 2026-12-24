@@ -16,7 +16,7 @@
 import "./require-disposable-test-database.ts";
 
 import {TowerDuel} from "../packages/server/src/matchmaking/towerDuel.ts";
-import {MEMORY_HEIST_AUTHORITY_VERSION,STACK_DUEL_VERSION,type AuthoritySnapshot} from "@derasarium/shared";
+import {BLITZ_CHESS_AUTHORITY_VERSION,type TurnMatchEndedPayload,type TurnMatchStatePayload,MEMORY_HEIST_AUTHORITY_VERSION,STACK_DUEL_VERSION,type AuthoritySnapshot} from "@derasarium/shared";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
@@ -158,9 +158,9 @@ async function main() {
 
   async function connectUser(
     user: { userId: string; username: string; token: string },
-    opts: { readyAck?: boolean; heistVersion?: string } = {},
+    opts: { readyAck?: boolean; heistVersion?: string; legacyChess?: boolean } = {},
   ): Promise<TrackedClient> {
-    const auth: Record<string, unknown> = { token: user.token, heistVersion: opts.heistVersion };
+    const auth: Record<string, unknown> = { token: user.token, chessVersion: opts.legacyChess ? undefined : BLITZ_CHESS_AUTHORITY_VERSION, heistVersion: opts.heistVersion };
     if (opts.readyAck !== undefined) auth.readyAck = opts.readyAck;
     const socket = ioClient(baseUrl, {
       transports: ["websocket"],
@@ -409,6 +409,108 @@ async function main() {
         settlements.length === 1 && settlements[0].status === "PAYOUT" &&
         paid.length === 1 && paid[0].userId === b.userId && paid[0].amount === 40 &&
         (await getBalances(a.userId)).coins === 80 && (await getBalances(b.userId)).coins === 120);
+    }
+
+    for (const reason of ["checkmate", "draw", "disconnect"] as const) {
+      configureTimers?.({ noShowAbortMs: 5000, arcadeWatchdogMs: null, reconnectGraceMs: 350 });
+      const a = await createUser("chessA" + reason, 100);
+      const b = await createUser("chessB" + reason, 100);
+      if (reason === "checkmate") {
+        const old = await connectUser(a, { legacyChess: true });
+        old.socket.emit("joinQueue", { gameId: "blitz-chess", currency: "COINS", stake: 20 });
+        check("Legacy chess client cannot enter escrow", await waitUntil(() => old.queueErrors.length > 0) &&
+          (await getBalances(a.userId)).coins === 100);
+        old.socket.disconnect();
+      }
+      const left = await connectUser(a, { readyAck: true });
+      const right = await connectUser(b, { readyAck: true });
+      const states: TurnMatchStatePayload[] = [];
+      const ends: TurnMatchEndedPayload[] = [];
+      left.socket.on("turn_match:state", frame => states.push(frame));
+      const id = await pairViaQueue(left, right, "blitz-chess", 20);
+      await waitUntil(() => states.length > 0);
+      const [white, black] = states[0]?.yourSeat === "p1" ? [left, right] : [right, left];
+      black.socket.on("turn_match:ended", e => ends.push(e));
+      for (const client of [white, black]) {
+        client.socket.emit("match:ready", { matchId: id });
+        client.socket.emit("submitScore", { matchId: id, score: 999, reason: "done" });
+      }
+      const ready = await waitUntil(() => matchesMod.getMatchDebugStateForTests(id).joinedCount === 2);
+      const play = (client: TrackedClient, ply: number, move: Record<string, unknown>) =>
+        client.socket.emit("turn_match:move", { matchId: id, move: { ply, ...move } });
+      if (reason === "disconnect") white.socket.disconnect();
+      else {
+        play(white, 0, { from: "f2", to: "f3" });
+        await waitUntil(() => states.at(-1)?.turnNumber === 1);
+        if (reason === "draw") {
+          play(white, 1, { draw: "offer" });
+          await waitUntil(() => states.at(-1)?.chess?.drawOffer === "p1");
+          play(black, 1, { draw: "accept" });
+        } else {
+          play(black, 1, { from: "e7", to: "e5" });
+          await waitUntil(() => states.at(-1)?.turnNumber === 2);
+          play(white, 2, { from: "g2", to: "g4" });
+          await waitUntil(() => states.at(-1)?.turnNumber === 3);
+          play(black, 3, { from: "d8", to: "h4" });
+        }
+      }
+      await waitUntil(() => black.resolved.length > 0);
+      const row = await db.query.matchesHistory.findFirst({ where: eq(matchesHistory.id, id) });
+      const ledger = await db.select().from(matchSettlements).where(eq(matchSettlements.matchId, id));
+      const draw = reason === "draw";
+      check("Chess " + reason + " ignores client scores and settles exactly once",
+        ready && states[0]?.chess?.initialMs === 180000 && ends.length === 1 && ends[0].reason === reason &&
+        black.resolved[0]?.outcome === (draw ? "draw" : "win") &&
+        (reason !== "disconnect" || row?.status === "DISCONNECTED") &&
+        (draw ? row?.status === "DRAW" : row?.winnerId === black.userId) && ledger.length === 1 &&
+        (await getBalances(white.userId)).coins === (draw ? 100 : 80) &&
+        (await getBalances(black.userId)).coins === (draw ? 100 : 120));
+    }
+
+    // The winner drops transport just before the opponent resigns. The
+    // disconnect grace expires between the failed write and its retry.
+    {
+      configureTimers?.({ noShowAbortMs: 5000, arcadeWatchdogMs: null, reconnectGraceMs: 450 });
+      const a = await createUser("chessRetryA", 100);
+      const b = await createUser("chessRetryB", 100);
+      const left = await connectUser(a, { readyAck: true });
+      const right = await connectUser(b, { readyAck: true });
+      const states: TurnMatchStatePayload[] = [];
+      left.socket.on("turn_match:state", frame => states.push(frame));
+      const id = await pairViaQueue(left, right, "blitz-chess", 20);
+      await waitUntil(() => states.length > 0);
+      const [white, black] = states[0]?.yourSeat === "p1" ? [left, right] : [right, left];
+      const ends: TurnMatchEndedPayload[] = [];
+      black.socket.on("turn_match:ended", e => ends.push(e));
+      for (const client of [white, black]) client.socket.emit("match:ready", { matchId: id });
+      const ready = await waitUntil(() => matchesMod.getMatchDebugStateForTests(id).joinedCount === 2);
+      const attempts: number[] = [];
+      matchesMod.configureTerminalResolutionRetryForTests({
+        retryDelayMs: 1000,
+        failureInjector: (mid, attempt) => {
+          if (mid !== id) return;
+          attempts.push(Date.now());
+          if (attempt === 1) throw Object.assign(new Error("transient chess settlement failure"), { code: "08006" });
+        },
+      });
+      try {
+        white.socket.disconnect();
+        await sleep(75);
+        black.socket.emit("turn_match:resign", { matchId: id });
+        await waitUntil(() => black.resolved.length > 0);
+        const row = await db.query.matchesHistory.findFirst({ where: eq(matchesHistory.id, id) });
+        const ledger = await db.select().from(matchSettlements).where(eq(matchSettlements.matchId, id));
+        check("Chess settlement retry preserves resignation through a pending disconnect",
+          ready && attempts.length === 2 && attempts[1] - attempts[0] >= 900 &&
+          ends.length === 1 && ends[0].winnerSeat === "p1" && ends[0].reason === "resignation" &&
+          black.resolved.length === 1 && black.resolved[0].outcome === "loss" &&
+          row?.status === "COMPLETED" && row.winnerId === white.userId && ledger.length === 1 &&
+          ledger[0].status === "PAYOUT" && (await getBalances(white.userId)).coins === 120 &&
+          (await getBalances(black.userId)).coins === 80,
+          "status=" + row?.status + " outcome=" + black.resolved[0]?.outcome + " attempts=" + attempts.length);
+      } finally {
+        matchesMod.configureTerminalResolutionRetryForTests({ failureInjector: null, retryDelayMs: null });
+      }
     }
 
     // Memory Heist uses the same durable disconnect and escrow path even

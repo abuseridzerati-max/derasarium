@@ -1,0 +1,13 @@
+Stockfish.js 19 lite single-threaded, release v19.0.2
+Copyright 2026 Chess.com, LLC and the Stockfish developers.
+Distributed without warranty under GNU GPL v3. See Copying.txt in this directory.
+The unmodified engine runs in its own worker and communicates using UCI.
+
+Get the corresponding source and build scripts at no charge:
+https://github.com/nmrugg/stockfish.js/archive/6ab3d63f7fe06d609b113f1caff2eac039542843.tar.gz
+Build instructions (single lite, npm run build-single-lite):
+https://github.com/nmrugg/stockfish.js/tree/6ab3d63f7fe06d609b113f1caff2eac039542843
+Network:
+https://tests.stockfishchess.org/nns?network_name=nn-61e7af4bb97d
+Original release:
+https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.2

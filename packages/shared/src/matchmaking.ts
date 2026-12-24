@@ -324,6 +324,16 @@ export type TurnMatchEndReason =
   | "win";
 
 export type TurnMatchStatePayload = {
+  /** Chess snapshots include the server-selected rules and remaining start grace. */
+  chess?: {
+    moves: string[];
+    initialMs: number;
+    incrementMs: number;
+    graceMs: number;
+    drawOffer: TurnMatchSeat | null;
+    offeredThisTurn: boolean;
+    tournament: boolean;
+  };
   matchId: string;
   gameId: string;
   yourSeat: TurnMatchSeat;

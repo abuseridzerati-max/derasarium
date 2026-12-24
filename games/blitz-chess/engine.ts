@@ -93,6 +93,7 @@ function drawRoundedRect(
 }
 
 export type ChessMovePayload = {
+  promotion?: string;
   from: string;
   to: string;
 };
@@ -100,6 +101,7 @@ export type ChessMovePayload = {
 export type BlitzChessInput = {
   moveFrom?: string;
   moveTo?: string;
+  promotion?: string;
   resign?: boolean;
 };
 
@@ -334,7 +336,7 @@ export class BlitzChessEngine implements TurnBasedEngine<string, ChessMovePayloa
       move = this.chess.move({
         from: payload.from as Square,
         to: payload.to as Square,
-        promotion: "q",
+        promotion: payload.promotion ?? "q",
       });
     } catch {
       return false;
@@ -485,7 +487,7 @@ export class BlitzChessEngine implements TurnBasedEngine<string, ChessMovePayloa
 
       // 2. Apply player's move (White)
       if (input.moveFrom && input.moveTo) {
-        this.applyMove({ from: input.moveFrom, to: input.moveTo });
+        this.applyMove({ from: input.moveFrom, to: input.moveTo, promotion: input.promotion });
         if (this.gameOver) return "collision";
       }
     } else {
@@ -504,7 +506,7 @@ export class BlitzChessEngine implements TurnBasedEngine<string, ChessMovePayloa
       } else {
         const aiMove = this.pickSeededAiMove();
         if (aiMove) {
-          this.applyMove({ from: aiMove.from, to: aiMove.to });
+          this.applyMove({ from: aiMove.from, to: aiMove.to, promotion: aiMove.promotion });
           if (this.gameOver) return "collision";
         }
       }
@@ -805,7 +807,7 @@ export class BlitzChessEngine implements TurnBasedEngine<string, ChessMovePayloa
     ctx.textAlign = "left";
     ctx.fillStyle = CHESS_COLORS.textMuted;
     ctx.font = "bold 12px monospace";
-    ctx.fillText(this.pvpMode ? "LIVE 1v1 BLITZ · 3+0" : "TOURNAMENT SCORE · 3+0", PANEL_X + 20, 232);
+    ctx.fillText(this.pvpMode ? "LIVE 1v1 BLITZ · 3+0" : "PRACTICE SCORE · 3+0", PANEL_X + 20, 232);
 
     ctx.fillStyle = CHESS_COLORS.accentGreen;
     ctx.font = "bold 36px monospace";
@@ -889,4 +891,18 @@ export class BlitzChessEngine implements TurnBasedEngine<string, ChessMovePayloa
 
     ctx.restore();
   }
+}
+
+// Insufficient mating material for one side, including promoted bishops
+// confined to a single square color. Opposing blockers can enable mate.
+export function hasMatingMaterial(chess: Chess, color: "w" | "b") {
+  const pieces = chess.board().flat().filter(p => p !== null).filter(p => p.type !== "k");
+  const own = pieces.filter(p => p.color === color);
+  if (!own.length) return false;
+  if (own.some(p => p.type === "p" || p.type === "r" || p.type === "q")) return true;
+  if (own.some(p => p.type === "n")) {
+    return own.length > 1 || pieces.some(p => p.color !== color && p.type !== "q");
+  }
+  const shades = new Set(pieces.filter(p => p.type === "b").map(p => chess.squareColor(p.square)));
+  return shades.size > 1 || pieces.some(p => p.type === "p" || p.type === "n");
 }

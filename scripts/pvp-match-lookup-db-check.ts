@@ -8,6 +8,7 @@
 // T18 (finished match removed from memory still fetchable by participants from DB, 404 for others).
 // Runs ONLY through guarded scripts/run-regression.mjs against loopback *_test PostgreSQL.
 import "./require-disposable-test-database.ts";
+import { BLITZ_CHESS_AUTHORITY_VERSION as chessVersion } from "@derasarium/shared";
 
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -94,7 +95,7 @@ async function main() {
     const socket = ioClient(baseUrl, {
       transports: ["websocket"],
       reconnection: false,
-      auth,
+      auth: { ...auth, chessVersion },
       extraHeaders: { origin: "http://127.0.0.1:5173" },
     });
     const tracked: TrackedClient = {

@@ -329,7 +329,7 @@
     "neonSnakeControls": "Use arrow keys, WASD, swipe, or D-pad to steer the snake. Eat apples and avoid the walls and your tail.",
     "memoryHeistControls": "Study each scene for 8 seconds. Choose 1–4 or place and confirm your pin. Most correct wins, then the fastest time on correct answers.",
     "brickBreakerControls": "Use Left / Right arrow keys, A / D, or touch buttons to steer the paddle and clear brick waves.",
-    "blitzChessControls": "Click or tap a White piece to highlight legal squares, then click or tap a destination square to move.",
+    "blitzChessControls": "Click or tap your piece to highlight legal squares, then click or tap a destination square to move.",
     "connect4Controls": "Click or tap any column (or press 1–7 / Arrows + Space) to drop a disc and connect 4 in a row.",
     "checkersControls": "Click or drag a piece to move diagonally or jump opponent pieces. Captures and multi-jumps are mandatory.",
     "lexiduelControls": "Type on your keyboard or tap the on-screen letters, then press Enter to submit each 5-letter guess within 3 minutes.",
@@ -779,7 +779,7 @@
       "title": "Blitz Chess",
       "description": "Three minutes per player. Checkmate your opponent before your clock runs out.",
       "controls": "Click or tap a piece to view legal moves, then click or tap a highlighted destination square.",
-      "rules": "Play official 3+0 Blitz Chess (180 seconds per side) live 1v1 against human opponents or practice against a deterministic seeded tactical AI."
+      "rules": "Tournament games use 3+0. Each player has three minutes with no increment. Colors are assigned automatically. Practice against five bot levels or solve daily puzzles."
     },
     "connect4": {
       "title": "Connect 4",

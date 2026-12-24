@@ -1,3 +1,4 @@
+import { BLITZ_CHESS_AUTHORITY_VERSION } from "@derasarium/shared";
 import type {
   TurnMatchEndReason,
   TurnMatchEndedPayload,
@@ -6,7 +7,7 @@ import type {
   TurnMatchSeat,
   TurnMatchStatePayload,
 } from "@derasarium/shared";
-import { Chess } from "@derasarium/games/blitz-chess/engine";
+import { Chess, hasMatingMaterial } from "@derasarium/games/blitz-chess/engine";
 import { findDropRow, findWinningCells, isBoardFull } from "@derasarium/games/connect-4/engine";
 import { BOARD_CELLS, COLS } from "@derasarium/games/connect-4/constants";
 import {
@@ -37,7 +38,12 @@ export interface TurnBasedPvpAdapter<TState = unknown, TMove = Record<string, un
   };
 }
 
+export function supportsChess(socket: MatchmakingSocket) {
+  return socket.handshake?.auth?.chessVersion === BLITZ_CHESS_AUTHORITY_VERSION;
+}
+
 type BlitzChessPvpState = {
+  moves: string[];
   chess: Chess;
   turnNumber: number;
   lastMoveFrom: string | null;
@@ -55,6 +61,7 @@ export const blitzChessPvpAdapter: TurnBasedPvpAdapter<BlitzChessPvpState, Recor
   createInitialState(): BlitzChessPvpState {
     return {
       chess: new Chess(),
+      moves: [],
       turnNumber: 0,
       lastMoveFrom: null,
       lastMoveTo: null,
@@ -78,7 +85,8 @@ export const blitzChessPvpAdapter: TurnBasedPvpAdapter<BlitzChessPvpState, Recor
     const from = typeof rawMove.from === "string" ? rawMove.from.trim().toLowerCase() : "";
     const to = typeof rawMove.to === "string" ? rawMove.to.trim().toLowerCase() : "";
     const rawPromo = typeof rawMove.promotion === "string" ? rawMove.promotion.trim().toLowerCase() : "q";
-    const promotion = VALID_PROMOTIONS.has(rawPromo) ? rawPromo : "q";
+    if (!VALID_PROMOTIONS.has(rawPromo)) return { ok: false, code: "INVALID_MOVE", message: "Choose a valid promotion." };
+    const promotion = rawPromo;
 
     if (!from || !to) {
       return { ok: false, code: "INVALID_MOVE", message: "Move requires from and to squares." };
@@ -98,6 +106,7 @@ export const blitzChessPvpAdapter: TurnBasedPvpAdapter<BlitzChessPvpState, Recor
     state.lastMoveFrom = executed.from;
     state.lastMoveTo = executed.to;
     state.lastMoveSan = executed.san;
+    state.moves.push(executed.san);
     if (executed.captured) {
       if (executed.color === "w") state.capturedByWhite.push(executed.captured);
       else state.capturedByBlack.push(executed.captured);
@@ -316,6 +325,9 @@ type TurnBasedPvpSession = {
   p1ClockMs: number;
   p2ClockMs: number;
   incrementMs: number;
+  initialMs: number;
+  drawOffer: TurnMatchSeat | null;
+  offerPly: number;
   clockStartedAtMs: number;
   lastClockUpdateMs: number;
   ended: boolean;
@@ -385,6 +397,9 @@ export class TurnBasedPvpRuntime {
       (tickInterval as { unref: () => void }).unref();
     }
 
+    // Server-assigned sides and exactly 3+0 in every competitive chess session.
+    const fixedChess = params.gameId === "blitz-chess" && (params.mode !== "Friend" || !!params.instanceId);
+    const initialMs = fixedChess ? 180_000 : params.initialClockMs ?? adapter.initialClockMs;
     const session: TurnBasedPvpSession = {
       matchId: params.matchId,
       gameId: params.gameId,
@@ -394,9 +409,12 @@ export class TurnBasedPvpRuntime {
       state,
       p1: { ...params.p1 },
       p2: { ...params.p2 },
-      p1ClockMs: params.initialClockMs ?? adapter.initialClockMs,
-      p2ClockMs: params.initialClockMs ?? adapter.initialClockMs,
-      incrementMs: params.incrementMs ?? 0,
+      p1ClockMs: initialMs,
+      p2ClockMs: initialMs,
+      initialMs,
+      drawOffer: null,
+      offerPly: -1,
+      incrementMs: fixedChess ? 0 : params.incrementMs ?? 0,
       clockStartedAtMs: now + START_GRACE_MS,
       lastClockUpdateMs: now + START_GRACE_MS,
       ended: false,
@@ -431,21 +449,33 @@ export class TurnBasedPvpRuntime {
     }
 
     const now = Date.now();
-    // If p1 moves during the initial 3s grace period, start clocks immediately.
-    if (now < session.clockStartedAtMs) {
-      session.clockStartedAtMs = now;
-      session.lastClockUpdateMs = now;
-    } else {
-      this.deductElapsedClock(session, now);
-    }
-
-    const timedOutSeat = this.checkTimeout(session);
-    if (timedOutSeat) {
-      this.finishSession(session, timedOutSeat === "p1" ? "p2" : "p1", "timeout", now);
-      return;
-    }
-
+    if (this.expire(session, now)) return;
     const activeTurn = session.adapter.getActiveTurn(session.state);
+    if (session.gameId === "blitz-chess") {
+      const ply = session.adapter.getTurnNumber(session.state);
+      if (payload.move.ply !== ply) {
+        socket.emit("turn_match:error", { matchId: session.matchId, code: "INVALID_MOVE", message: "Position changed. Check the board." });
+        this.sendCurrent(session, seat, now);
+        return;
+      }
+      const action = payload.move.draw;
+      if (action !== undefined) {
+        if (action === "offer" && ply > 0 && activeTurn !== seat && session.offerPly !== ply) {
+          session.drawOffer = seat;
+          session.offerPly = ply;
+        } else if (session.drawOffer && session.drawOffer !== seat && action === "accept") {
+          this.finishSession(session, null, "draw", now);
+          return;
+        } else if (session.drawOffer && session.drawOffer !== seat && action === "decline") {
+          session.drawOffer = null;
+        } else {
+          socket.emit("turn_match:error", { matchId: session.matchId, code: "INVALID_MOVE", message: "Draw offer unavailable." });
+          return;
+        }
+        this.broadcastState(session, now);
+        return;
+      }
+    }
     if (activeTurn !== seat) {
       socket.emit("turn_match:error", {
         matchId: session.matchId,
@@ -466,6 +496,8 @@ export class TurnBasedPvpRuntime {
     }
 
     session.state = result.state;
+    session.drawOffer = null;
+    session.clockStartedAtMs = Math.min(session.clockStartedAtMs, now);
     session.lastClockUpdateMs = now;
 
     if (result.ended) {
@@ -493,7 +525,7 @@ export class TurnBasedPvpRuntime {
     if (!seat) return;
 
     const now = Date.now();
-    this.deductElapsedClock(session, now);
+    if (this.expire(session, now)) return;
     const winnerSeat: TurnMatchSeat = seat === "p1" ? "p2" : "p1";
     this.finishSession(session, winnerSeat, "resignation", now);
   }
@@ -507,7 +539,7 @@ export class TurnBasedPvpRuntime {
     if (!seat) return;
 
     const now = Date.now();
-    this.deductElapsedClock(session, now);
+    if (this.expire(session, now)) return;
     if (socket.connected) {
       socket.emit("turn_match:state", this.buildStatePayload(session, seat, now));
     }
@@ -544,6 +576,7 @@ export class TurnBasedPvpRuntime {
       p1ClockMs: Math.round(p1ClockMs),
       p2ClockMs: Math.round(p2ClockMs),
       serverTimeMs: now,
+      chess: this.chessSnapshot(session, now),
       boardState: serialized.boardState,
       lastMove: serialized.lastMove,
       inCheck: serialized.inCheck,
@@ -566,7 +599,7 @@ export class TurnBasedPvpRuntime {
 
     if (seat && newSocket.connected) {
       const now = Date.now();
-      this.deductElapsedClock(session, now);
+      if (this.expire(session, now)) return;
       newSocket.emit("turn_match:state", this.buildStatePayload(session, seat, now));
     }
   }
@@ -582,7 +615,7 @@ export class TurnBasedPvpRuntime {
           : null;
     if (!winnerSeat) return false;
     const now = Date.now();
-    this.deductElapsedClock(session, now);
+    if (this.expire(session, now)) return true;
     this.finishSession(session, winnerSeat, "disconnect", now);
     return true;
   }
@@ -602,8 +635,8 @@ export class TurnBasedPvpRuntime {
   }
 
   private seatForSocket(session: TurnBasedPvpSession, socket: MatchmakingSocket): TurnMatchSeat | null {
-    if (session.p1.socket === socket || session.p1.userId === socket.data.userId) return "p1";
-    if (session.p2.socket === socket || session.p2.userId === socket.data.userId) return "p2";
+    if (session.p1.socket === socket && session.p1.userId === socket.data.userId) return "p1";
+    if (session.p2.socket === socket && session.p2.userId === socket.data.userId) return "p2";
     return null;
   }
 
@@ -629,13 +662,39 @@ export class TurnBasedPvpRuntime {
     const session = this.sessions.get(matchId);
     if (!session || session.ended) return;
 
-    const now = Date.now();
-    this.deductElapsedClock(session, now);
+    this.expire(session, Date.now());
+  }
 
-    const timedOutSeat = this.checkTimeout(session);
-    if (timedOutSeat) {
-      this.finishSession(session, timedOutSeat === "p1" ? "p2" : "p1", "timeout", now);
+  private expire(session: TurnBasedPvpSession, now: number) {
+    this.deductElapsedClock(session, now);
+    const loser = this.checkTimeout(session);
+    if (!loser) return false;
+    const winner = loser === "p1" ? "p2" : "p1";
+    if (session.gameId === "blitz-chess") {
+      const chess = (session.state as BlitzChessPvpState).chess;
+      const color = winner === "p1" ? "w" : "b";
+      if (!hasMatingMaterial(chess, color)) {
+        this.finishSession(session, null, "draw", now);
+        return true;
+      }
     }
+    this.finishSession(session, winner, "timeout", now);
+    return true;
+  }
+
+  private sendCurrent(session: TurnBasedPvpSession, seat: TurnMatchSeat, now: number) {
+    session[seat].socket?.emit("turn_match:state", this.buildStatePayload(session, seat, now));
+  }
+
+  private chessSnapshot(session: TurnBasedPvpSession, now: number) {
+    if (session.gameId !== "blitz-chess") return undefined;
+    const { moves } = session.state as BlitzChessPvpState;
+    return {
+      moves: [...moves], initialMs: session.initialMs, incrementMs: session.incrementMs,
+      graceMs: Math.max(0, session.clockStartedAtMs - now), drawOffer: session.drawOffer,
+      offeredThisTurn: session.offerPly === moves.length,
+      tournament: session.mode === "Tournament",
+    };
   }
 
   private buildStatePayload(
@@ -655,6 +714,7 @@ export class TurnBasedPvpRuntime {
       p1ClockMs: Math.round(session.p1ClockMs),
       p2ClockMs: Math.round(session.p2ClockMs),
       serverTimeMs: now,
+      chess: this.chessSnapshot(session, now),
       boardState: serialized.boardState,
       lastMove: serialized.lastMove,
       inCheck: serialized.inCheck,

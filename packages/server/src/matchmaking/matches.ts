@@ -23,7 +23,7 @@ import { lexiduelPvpRuntime, type LexiDuelMatchCompletion } from "./lexiduelPvp"
 import { peakguessPvpRuntime, type PeakGuessMatchCompletion } from "./peakguessPvp";
 import { penaltyClashPvpRuntime, type PenaltyClashMatchCompletion } from "./penaltyClashPvp";
 import { supportsHeist, memoryHeistPvpRuntime, type MemoryHeistMatchCompletion } from "./memoryHeistPvp";
-import { turnBasedPvpRuntime } from "./turnBasedPvp";
+import { supportsChess, turnBasedPvpRuntime } from "./turnBasedPvp";
 import {
   REMATCH_POST_MATCH_WINDOW_MS,
   rematchManager,
@@ -294,6 +294,17 @@ function toSidedSubmission(player: MatchPlayer): SidedSubmission {
   return { score: player.result.score };
 }
 
+function cancelDisconnectTimers(match: MatchState): void {
+  for (const player of match.players) {
+    const timerKey = `${match.id}:${player.userId}`;
+    const timer = disconnectTimers.get(timerKey);
+    if (timer) {
+      clearTimeout(timer);
+      disconnectTimers.delete(timerKey);
+    }
+  }
+}
+
 // Single cleanup path for every way a match can end (both submitted, forfeit
 // timer fired, a player disconnected) — always clears the pending forfeit
 // timer along with the match state, so a stale timer can never fire against
@@ -318,14 +329,7 @@ function endMatch(matchId: string): MatchState | undefined {
     match.resolutionRetryTimer = null;
   }
 
-  for (const player of match.players) {
-    const timerKey = `${matchId}:${player.userId}`;
-    const timer = disconnectTimers.get(timerKey);
-    if (timer) {
-      clearTimeout(timer);
-      disconnectTimers.delete(timerKey);
-    }
-  }
+  cancelDisconnectTimers(match);
 
   clearInterval(match.prismTimer);
   matches.delete(matchId);
@@ -462,6 +466,15 @@ async function emitResolved(
   abortInfo?: AbortResolutionInfo,
 ): Promise<void> {
   if (match.resolutionInFlight) return;
+  if (match.gameId === "blitz-chess") {
+    // Only the scheduled retry (which clears its timer before re-entry)
+    // may resume this decision after a transient settlement failure.
+    if (match.resolutionRetryTimer) return;
+    cancelDisconnectTimers(match);
+    if (match.noShowTimer) clearTimeout(match.noShowTimer);
+    match.noShowTimer = null;
+    turnBasedPvpRuntime.cleanupSession(match.id);
+  }
   clearInterval(match.prismTimer);
   match.resolutionInFlight = true;
   match.resolutionAttempts++;
@@ -764,8 +777,9 @@ async function createMatchInternal(
     return { matchId: null, errorMessage: message };
   }
 
-  if (memoryHeistPvpRuntime.isSupported(gameId) && (!supportsHeist(a.socket) || !supportsHeist(b.socket))) {
-    const message = "Both players must refresh Memory Heist before playing. No Coins were taken.";
+  if ((gameId === "blitz-chess" && (!supportsChess(a.socket) || !supportsChess(b.socket))) ||
+      (memoryHeistPvpRuntime.isSupported(gameId) && (!supportsHeist(a.socket) || !supportsHeist(b.socket)))) {
+    const message = gameId === "blitz-chess" ? "Both players must refresh Chess before playing. No Coins were taken." : "Both players must refresh Memory Heist before playing. No Coins were taken.";
     if (!options?.suppressQueueErrorOnFailure) {
       a.socket.emit("queueError", { message });
       b.socket.emit("queueError", { message });
@@ -1133,6 +1147,12 @@ export async function resolveTurnBasedMatch(
   if (!match) return;
 
   const [p1, p2] = match.players;
+  if (match.gameId === "blitz-chess" && match.resolutionAttempts > 0) return;
+  if (match.gameId === "blitz-chess" && reason === "disconnect" && winnerSeat) {
+    const winner = winnerSeat === "p1" ? p1 : p2;
+    winner.result = { score: 1, reason };
+    return emitResolved(match, winner === p1 ? p2 : p1);
+  }
   if (winnerSeat === "p1") {
     p1.result = { score: 1, reason };
     p2.result = { score: 0, reason };
@@ -1229,7 +1249,7 @@ export async function submitScore(socket: MatchmakingSocket, payload: SubmitScor
   const match = matches.get(matchId);
   if (!match) return;
 
-  if (match.prism) return;
+  if (match.prism || turnBasedPvpRuntime.isSupported(match.gameId)) return;
   // LexiDuel, PeakGuess, Penalty Clash, and Memory Heist are 100% server-authoritative — never accept client-reported scores.
   if (
     lexiduelPvpRuntime.isSupported(match.gameId) ||
@@ -1286,6 +1306,12 @@ async function executeDisconnectForfeit(match: MatchState, disconnected: MatchPl
     memoryHeistPvpRuntime.forfeitByDisconnect(match.id, disconnected.userId);
     return;
   }
+  if (match.gameId === "blitz-chess") {
+    // A missing session means the game already ended. Never substitute
+    // a generic disconnect outcome for the chess runtime's decision.
+    turnBasedPvpRuntime.forfeitByDisconnect(match.id, disconnected.userId);
+    return;
+  }
   if (penaltyClashPvpRuntime.forfeitByDisconnect(match.id, disconnected.userId)) return;
   await emitResolved(match, disconnected);
 }
@@ -1306,7 +1332,7 @@ export async function handleDisconnect(socket: MatchmakingSocket, graceMs?: numb
   const disconnected = playerFor(match, socket);
   if (!disconnected) return;
 
-  if (disconnected.result) return;
+  if (disconnected.result || (match.gameId === "blitz-chess" && match.resolutionAttempts > 0)) return;
 
   const timerKey = `${matchId}:${disconnected.userId}`;
   if (disconnectTimers.has(timerKey)) return;
@@ -1351,6 +1377,7 @@ export function handleReconnect(userId: string, newSocket: MatchmakingSocket): b
     const player = playerForUserId(match, userId);
     if (player && (!player.result || (match.prism && !match.resolutionInFlight))) {
       // Bind before Socket.IO flushes buffered inputs for a legitimate retry.
+      if (match.gameId === "blitz-chess" && !supportsChess(newSocket)) return false;
       if (memoryHeistPvpRuntime.isSupported(match.gameId) && !supportsHeist(newSocket)) return false;
       if (staleRetry(player, newSocket)) return false;
       const timerKey = `${matchId}:${userId}`;
@@ -1429,6 +1456,10 @@ export function handleMatchJoin(socket: MatchmakingSocket, payload: { matchId?: 
     return false;
   }
 
+  if (match.gameId === "blitz-chess" && !supportsChess(socket)) {
+    socket.emit("match:error", { matchId, code: "INVALID_PAYLOAD", message: "Refresh Chess to reconnect." });
+    return false;
+  }
   if (memoryHeistPvpRuntime.isSupported(match.gameId) && !supportsHeist(socket)) {
     socket.emit("match:error", { matchId, code: "INVALID_PAYLOAD", message: "Refresh Memory Heist to reconnect." });
     return false;

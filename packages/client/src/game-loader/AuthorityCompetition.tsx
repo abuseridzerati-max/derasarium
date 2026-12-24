@@ -1,3 +1,5 @@
+import { ChessReport } from './ChessReview'
+import { BLITZ_CHESS_AUTHORITY_VERSION as chessVersion } from '@derasarium/shared'
 import { heistVersion } from '../lib/heistTransport'
 import {SnakeDuel} from './SnakeStage'
 import {blitzChannel} from './blitzChannel'
@@ -270,7 +272,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       auth:callback=>{authFailure=undefined;const controller=new AbortController();ticketRequest=controller
         const timeout=window.setTimeout(()=>controller.abort(),6000)
         void apiFetch<{token:string}>('/api/auth/socket-ticket',{method:'POST',signal:controller.signal})
-        .then(result=>{if(!disposed)callback({socketTicket:result.token,heistVersion})})
+        .then(result=>{if(!disposed)callback({socketTicket:result.token, chessVersion, heistVersion})})
         .catch(error=>{if(!disposed){authFailure=error instanceof ApiError&&[401,403].includes(error.status)?`errors.${resolveCompetitionErrorReason('signIn',currencyRef.current)}`:'connectionError';say(authFailure);callback({socketTicket:null})}})
         .finally(()=>{window.clearTimeout(timeout);if(ticketRequest===controller)ticketRequest=null})},
     })
@@ -1077,6 +1079,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
                 </button>
               )}
             </div>
+            {pvpEnded?.gameId==='blitz-chess'&&pvpEnded.matchId===pvpState?.matchId&&<ChessReport ended={pvpEnded}/>}
             {memoryHeistEnded&&memoryHeistState&&memoryHeistEnded.matchId===memoryHeistState.matchId&&<MemoryHeistMatchReport ended={memoryHeistEnded} seat={memoryHeistState.yourSeat} tournament={Boolean(instance?.tournament)}/>}
             {instance?.tournament && (
               <div className="competition-play__bracket-wrap">
@@ -1093,6 +1096,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
               {penaltyEnded&&penaltyState&&penaltyEnded.matchId===penaltyState.matchId&&<LiveReport ended={penaltyEnded} seat={penaltyState.yourSeat}/>}
               <CompetitionResult instance={instance} userId={user?.id} onRetry={() => refreshInstance.current?.()} />
             </div>
+            {pvpEnded?.gameId==='blitz-chess'&&pvpEnded.matchId===pvpState?.matchId&&<ChessReport ended={pvpEnded}/>}
             {memoryHeistEnded&&memoryHeistState&&memoryHeistEnded.matchId===memoryHeistState.matchId&&<MemoryHeistMatchReport ended={memoryHeistEnded} seat={memoryHeistState.yourSeat} tournament={Boolean(instance?.tournament)}/>}
             {instance?.tournament && (
               <div className="competition-play__bracket-wrap">

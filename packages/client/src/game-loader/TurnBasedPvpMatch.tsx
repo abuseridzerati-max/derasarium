@@ -1,3 +1,4 @@
+import { ChessLive } from './ChessLive'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -14,7 +15,7 @@ import { clientPointToColumn, COLS } from '@derasarium/games/connect-4/constants
 import { CheckersEngine, checkersSounds, ownerOfPiece } from '@derasarium/games/checkers/engine'
 import { clientPointToCheckersIndex } from '@derasarium/games/checkers/constants'
 
-type TurnBasedPvpMatchProps = {
+export type TurnBasedPvpMatchProps = {
   match: MatchedPayload
   state: TurnMatchStatePayload | null
   ended: TurnMatchEndedPayload | null
@@ -29,7 +30,12 @@ function msToTicks(ms: number): number {
   return Math.max(0, Math.round((ms / 1000) * 60))
 }
 
-export function TurnBasedPvpMatch({
+export function TurnBasedPvpMatch(props: TurnBasedPvpMatchProps) {
+  if (props.match.gameId === 'blitz-chess') return <ChessLive key={props.match.matchId} {...props} />
+  return <LegacyTurnBasedPvpMatch {...props} />
+}
+
+function LegacyTurnBasedPvpMatch({
   match,
   state,
   ended,

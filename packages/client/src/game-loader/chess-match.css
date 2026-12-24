@@ -1,0 +1,22 @@
+.ch-live, .ch-review, .ch-dialog {
+  color: var(--color-text);
+  background: radial-gradient(ellipse at top, #39291c, #161413 70%);
+  padding: clamp(6px, 1.5vw, 20px);
+  box-sizing: border-box;
+  overflow: auto;
+  width: 100%;
+}
+.ch-live { position: absolute; inset: 0; }
+.ch-dialog { margin: auto; border: 1px solid #986344; border-radius: 16px; max-width: 72rem; max-height: 98dvh; }
+.ch-dialog::backdrop { background: #090705de; }
+.ch-controls { display: grid; gap: .65rem; justify-items: center; text-align: center; }
+.ch-controls > div { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; justify-content: center; }
+.ch-controls button {
+  background: #37281f; border: 1px solid #826047; color: #fff1d8; border-radius: 10px;
+  min-height: 42px; padding: .5rem .72rem; font: inherit; cursor: pointer;
+}
+.ch-controls button:hover { background: #674630; }
+.ch-controls button:disabled { opacity: .5; cursor: default; }
+.ch-controls a, .cp-bot-setup small a { color: #edc78c; text-decoration: underline; }
+.ch-controls p { margin: 0; }
+@media (max-width: 720px) { .ch-dialog { padding: 0; } }

@@ -1,3 +1,4 @@
+import { ChessReport } from './ChessReview'
 import {SnakeDuel,Report as SnakeReport} from './SnakeStage'
 import {duelRecord} from './snakeSession'
 import type {Blitz2048Module} from '@derasarium/games/2048-blitz'
@@ -1145,7 +1146,7 @@ function LegacyMatchLoader({
           <ResolvedPanel
             resolution={phase.resolution}
             progressReceipt={progressReceipt}
-            gameReport={finalSnake&&finalSnake.id===phase.resolution.matchId?<SnakeReport r={finalSnake}/>:finalBlitz?.sessionId===phase.resolution.matchId?<Suspense fallback={<span>Loading results…</span>}><BlitzDuelReport frame={finalBlitz}/></Suspense>:gameId==='stack-tower'&&phase.resolution.outcome!=='void'&&
+            gameReport={turnMatchEnded?.gameId==='blitz-chess'&&turnMatchEnded.matchId===phase.resolution.matchId?<ChessReport ended={turnMatchEnded}/>:finalSnake&&finalSnake.id===phase.resolution.matchId?<SnakeReport r={finalSnake}/>:finalBlitz?.sessionId===phase.resolution.matchId?<Suspense fallback={<span>Loading results…</span>}><BlitzDuelReport frame={finalBlitz}/></Suspense>:gameId==='stack-tower'&&phase.resolution.outcome!=='void'&&
               phase.resolution.you.status==='completed'&&phase.resolution.opponent.status==='completed'&&
               prismFrame?.sessionId===phase.resolution.matchId&&prismFrame.gameOver&&prismFrame.stackRival?.finished?<TowerDuelReport frame={prismFrame}/>:penaltyEnded&&penaltyState&&penaltyEnded.matchId===phase.resolution.matchId?<LiveReport ended={penaltyEnded} seat={penaltyState.yourSeat}/>:null}
             rematchState={rematchState}

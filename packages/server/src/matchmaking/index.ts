@@ -50,7 +50,7 @@ import { lexiduelPvpRuntime } from "./lexiduelPvp";
 import { peakguessPvpRuntime } from "./peakguessPvp";
 import { penaltyClashPvpRuntime } from "./penaltyClashPvp";
 import { memoryHeistPvpRuntime, supportsHeist } from "./memoryHeistPvp";
-import { turnBasedPvpRuntime } from "./turnBasedPvp";
+import { supportsChess, turnBasedPvpRuntime } from "./turnBasedPvp";
 import { rematchManager } from "./rematch";
 import { getUserGameRatingForQueue } from "../ratings/ratingService";
 
@@ -156,6 +156,10 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
         return;
       }
 
+      if (payload?.gameId === "blitz-chess" && !supportsChess(socket)) {
+        socket.emit("queueError", { message: "Refresh Chess before joining the queue." });
+        return;
+      }
       if (payload?.gameId === "memory-heist" && !supportsHeist(socket)) {
         socket.emit("queueError", { message: "Refresh Memory Heist before joining the queue." });
         return;
@@ -231,6 +235,9 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
           !validMockAuthorization((socket.handshake.auth as {stagingMockAuthorization?:unknown})?.stagingMockAuthorization)))
           throw new Error('Staging mock competition authorization required.');
         const template = await templateService.getTemplate(templateId);
+        if (template?.gameId === "blitz-chess" && !supportsChess(socket)) {
+          throw Object.assign(new Error("Refresh Chess before joining."), {code:"GAMEPLAY_BLOCKED"});
+        }
         if (template?.gameId === "memory-heist" && !supportsHeist(socket)) {
           throw Object.assign(new Error("Refresh Memory Heist before joining."), {code:"GAMEPLAY_BLOCKED"});
         }

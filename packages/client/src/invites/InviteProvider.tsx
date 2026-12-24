@@ -1,3 +1,4 @@
+import { BLITZ_CHESS_AUTHORITY_VERSION as chessVersion } from '@derasarium/shared'
 import { heistVersion } from '../lib/heistTransport'
 import {
   useCallback,
@@ -56,7 +57,7 @@ export function InviteProvider({ children, onAcceptInvite, enabled = true, gameS
 
     const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(API_URL, {
       withCredentials: true,
-      auth: { observeOnly: true, heistVersion },
+      auth: { observeOnly: true, chessVersion, heistVersion },
     })
     socketRef.current = socket
     const stop = observeLobby(socket)

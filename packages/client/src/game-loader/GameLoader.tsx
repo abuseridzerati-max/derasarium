@@ -36,10 +36,12 @@ type GameLoaderProps = {
 // listens for gameOver, and renders the actual results screen (with
 // navigation) itself — "back to lobby" is a host concern the module has no
 // way to perform through its fixed init/start/pause/destroy interface.
+const ChessPractice=lazy(()=>import('./ChessPractice'))
 const SnakePractice=lazy(()=>import('./SnakePractice'))
 const MemoryHeistPractice = lazy(() => import('./MemoryHeistPractice'))
 const BlitzPractice=lazy(()=>import('./BlitzPractice'))
 export default function GameLoader(props:GameLoaderProps){
+ if(props.gameId==='blitz-chess')return <Suspense fallback={<p>Loading chess…</p>}>{props.identity?<ChessPractice key={props.identity} identity={props.identity} exit={props.onExit} invite={props.onPlayWithFriend}/>:<button onClick={props.onExit}>Exit</button>}</Suspense>
  if(props.gameId==='neon-snake')return <Suspense fallback={<p>Loading temple…</p>}>{props.identity?<SnakePractice key={props.identity} identity={props.identity} exit={props.onExit} invite={props.onPlayWithFriend}/>:<button onClick={props.onExit}>Exit</button>}</Suspense>
  if(props.gameId==='2048-blitz')return <Suspense fallback={<p>Loading board…</p>}>{props.identity?<BlitzPractice key={props.identity} identity={props.identity} exit={props.onExit} invite={props.onPlayWithFriend}/>:<button onClick={props.onExit}>Exit</button>}</Suspense>
  if (props.gameId === 'memory-heist') return (

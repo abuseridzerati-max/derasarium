@@ -160,7 +160,7 @@ export const GAME_MANIFESTS: readonly GameManifest[] = [
   {
     id: "blitz-chess",
     title: "Blitz Chess",
-    tagline: "3+0 blitz chess vs deterministic seeded tactical AI",
+    tagline: "Live 3+0 blitz, five bot levels and daily chess puzzles",
     genre: "turn-based-board",
     certified: true,
     modes: ["practice", "casual", "tournament"],

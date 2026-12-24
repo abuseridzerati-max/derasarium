@@ -6,6 +6,7 @@
 // T10 (underfunded opponent -> valid player stays queued & loses nothing; error ONLY to underfunded player).
 // Runs ONLY through guarded scripts/run-regression.mjs against loopback *_test PostgreSQL.
 import "./require-disposable-test-database.ts";
+import { BLITZ_CHESS_AUTHORITY_VERSION as chessVersion } from "@derasarium/shared";
 
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -49,6 +50,7 @@ function fakeSocket(userId: string, username: string): MatchmakingSocket & { emi
   const emitted: FakeEmitted[] = [];
   return {
     id: `fake_${randomUUID()}`,
+    handshake: { auth: { chessVersion } },
     connected: true,
     data: { userId, username, isGuest: false } as MatchmakingSocketData,
     emit(event: string, payload: unknown) {
@@ -113,7 +115,7 @@ async function main() {
     const socket = ioClient(serverUrl, {
       transports: ["websocket"],
       reconnection: false,
-      auth: { token: user.token },
+      auth: { token: user.token, chessVersion },
       extraHeaders: { origin: "http://127.0.0.1:5173" },
     });
     const tracked: TrackedClient = {

@@ -221,7 +221,7 @@ async function run(): Promise<void> {
     } as any);
 
     const initChessState = tbRuntime.getStateForUser("tb_custom_chess", "tb_p1");
-    tbRuntime.handleMove(tbP1.socket, { matchId: "tb_custom_chess", move: { from: "e2", to: "e4" } });
+    tbRuntime.handleMove(tbP1.socket, { matchId: "tb_custom_chess", move: { from: "e2", to: "e4", ply: 0 } });
     const afterMoveChessState = tbRuntime.getStateForUser("tb_custom_chess", "tb_p1");
 
     tbRuntime.startSession({
