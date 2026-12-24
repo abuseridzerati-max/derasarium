@@ -60,7 +60,7 @@ function LiveHeist({
     renderer.showRevealPins = false
     return renderer
   })
-  const { artwork, retry } = useHeistArtwork(engine)
+  const { artwork } = useHeistArtwork(engine)
   const [remaining, setRemaining] = useState(0)
   const pending = useRef<number | null>(null)
   const [confirm, setConfirm] = useState(false)
@@ -139,7 +139,7 @@ function LiveHeist({
     bonusRound: tournament && state.roundIndex >= MEMORY_HEIST_ROUNDS,
   }
   return (
-    <HeistStage engine={engine} view={view} artwork={artwork} retry={retry} label="Versus"
+    <HeistStage engine={engine} view={view} artwork={artwork} label="Versus"
       submit={answer => {
         if (view.submitted || view.phase !== 'question' || remaining <= 0 || pending.current === state.roundIndex) return
         pending.current = state.roundIndex

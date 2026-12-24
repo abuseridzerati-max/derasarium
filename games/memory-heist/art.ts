@@ -29,7 +29,8 @@ const { width: W, height: H } = VIRTUAL_VIEWPORT;
 const BRASS = "#ecc783";
 const INK = "#0c1724";
 const TEAL = "#155462";
-const ART_TIMEOUT_MS = 4000;
+const ART_TIMEOUT_MS = 20_000;
+const inFlight = new Map<string, Promise<boolean>>();
 const library = new Map<string, HTMLImageElement>();
 let pending: Promise<boolean> | undefined;
 let status: ArtStatus = "idle";
@@ -42,26 +43,60 @@ export function heistArtworkStatus(): ArtStatus {
   return status;
 }
 
-function loadImage(name: string): Promise<boolean> {
-  if (library.has(name)) return Promise.resolve(true);
+function fetchImage(name: string): Promise<boolean> {
   return new Promise((resolve) => {
     const image = new Image();
+    let settled = false;
     const finish = (loaded: boolean) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timeout);
       image.onload = null;
       image.onerror = null;
       if (loaded) library.set(name, image);
       resolve(loaded);
     };
-    const timeout = setTimeout(() => finish(false), ART_TIMEOUT_MS);
-    image.onload = () => finish(true);
+    const timeout = setTimeout(() => {
+      finish(false);
+      image.removeAttribute?.("src");
+    }, ART_TIMEOUT_MS);
+    image.onload = () => {
+      if (typeof image.decode !== "function") finish(true);
+      else void image.decode().then(() => finish(true), () => finish(false));
+    };
     image.onerror = () => finish(false);
     image.src = "/games/memory-heist/" + name + (isPhoto(name) ? ".jpg" : ".webp");
   });
 }
 
+function loadImage(name: string): Promise<boolean> {
+  if (library.has(name)) return Promise.resolve(true);
+  const existing = inFlight.get(name);
+  if (existing) return existing;
+  const request = (async () => {
+    for (const delay of [0, 300, 900]) {
+      if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+      if (await fetchImage(name)) return true;
+    }
+    return false;
+  })().finally(() => inFlight.delete(name));
+  inFlight.set(name, request);
+  return request;
+}
+
+export async function loadPracticeScene(locale: MemoryHeistLocaleId): Promise<boolean> {
+  if (typeof Image === "undefined") return false;
+  if (isPhoto(locale)) return loadImage(locale);
+  const location = HEIST_LOCATIONS.find(entry => entry.id === locale);
+  return !!location && (await Promise.all([loadImage("cast"), loadImage(location.artwork)])).every(Boolean);
+}
+
+export function warmHeistVault() {
+  if (typeof Image !== "undefined") void loadImage("vault");
+}
+
 // The fixed illustration pack is independent of the question order.
-// Only solo play requests a deck upfront. Live play waits for each reveal.
+// Live play requests individual photographs only after answer lock.
 export async function loadHeistPhotos(ids: readonly string[]): Promise<boolean> {
   if (typeof Image === "undefined") return false;
   const queue = [...new Set(ids.filter(isPhoto))].sort();
@@ -605,7 +640,8 @@ export class HeistIllustration {
   paint(c: Pen, scene: MemoryHeistScenePublic, reveal: MemoryHeistRoundReveal | null): void {
     if (scene.roundIndex !== this.round) {
       this.round = scene.roundIndex;
-      this.roundLibrary = status === "ready" ? library : fallbackLibrary;
+      const location = HEIST_LOCATIONS.find(entry => entry.id === scene.locale);
+      this.roundLibrary = location && library.has(location.artwork) && library.has("cast") ? library : fallbackLibrary;
     }
     drawHeistScene(c, scene, reveal, isPhoto(scene.locale) ? library : this.roundLibrary);
   }

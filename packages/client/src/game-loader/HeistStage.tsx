@@ -17,6 +17,7 @@ type SceneVariant = 'single' | 'before' | 'after'
 export type HeistView = {
   phase: MemoryHeistPhase
   round: number
+  practiceIndex?: number
   total: number
   difficulty: number
   remaining: number
@@ -129,12 +130,11 @@ const pinMovement: Record<string, [number, number]> = {
 const clamp = (position: number) => Math.max(0, Math.min(1, position))
 
 export function HeistStage({
-  engine, view, artwork, retry, submit, skip, label, actions, hint, notice, practice = false,
+  engine, view, artwork, submit, skip, label, actions, hint, notice, practice = false,
 }: {
   engine: MemoryHeistEngine
   view: HeistView
   artwork: 'idle' | 'loading' | 'ready' | 'failed'
-  retry: () => void
   submit: (answer: MemoryHeistAnswerChoice) => void
   skip?: () => void
   label: string
@@ -176,6 +176,9 @@ export function HeistStage({
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     let previous = performance.now()
     const render = (now: number) => {
+      // A skip or natural advance can precede React's effect cleanup.
+      // Never bind the next scene to this canvas or its artwork state.
+      if (practice && engine.roundIndex !== view.practiceIndex) return
       engine.revealPresentation = beat === 0 ? 'vault' : beat === 1 ? 'search' : 'evidence'
       engine.revealVariant = beat >= 2 && engine.activeReveal?.evidence?.some(marker => marker.variant === 'after') && (beat >= 3 || !engine.activeReveal.evidence.some(marker => marker.variant === 'before')) ? 'after' : 'before'
       engine.showRevealPins = beat === 3
@@ -186,7 +189,7 @@ export function HeistStage({
     }
     raf = requestAnimationFrame(render)
     return () => cancelAnimationFrame(raf)
-  }, [artwork, beat, engine, imageVisible, phaseKey, practice])
+  }, [artwork, beat, engine, imageVisible, phaseKey, practice, view.practiceIndex])
 
   function confirmPin() {
     if (answering && pin) submit({ kind: 'diamond', x: engine.reticleX, y: engine.reticleY })
@@ -228,7 +231,8 @@ export function HeistStage({
     : view.sceneVariant === 'before' ? 'Scan the original'
     : view.sceneVariant === 'after' ? 'Spot what changed'
     : 'Study the scene'
-  const heading = view.phase === 'question' ? view.question?.prompt ?? phaseLabel : phaseLabel
+  const loading = practice && artwork !== 'ready'
+  const heading = loading ? 'Preparing the scene' : view.phase === 'question' ? view.question?.prompt ?? phaseLabel : phaseLabel
   const ratio = `${Math.max(0, Math.min(100, view.remaining * 100 / Math.max(1, view.duration)))}%`
   const currentDetail = view.reveal?.[view.seat ?? 'p1']
   const otherDetail = view.reveal?.[view.seat === 'p2' ? 'p1' : 'p2']
@@ -264,10 +268,10 @@ export function HeistStage({
             <div className="heist-round">{view.bonusRound ? 'Sudden death' : view.total > 1 && view.round === view.total ? 'Final Heist' : `Case ${view.round}`}{view.total > 0 && !view.bonusRound && ` / ${view.total}`} <span>Difficulty {view.difficulty}</span></div>
             <h1 id={id} ref={prompt} tabIndex={-1}>{heading}</h1>
           </div>
-          <div className="heist-clock" aria-label={`${Math.ceil(view.remaining / 1000)} seconds remaining`} role="timer">
+          {!loading && <div className="heist-clock" aria-label={`${Math.ceil(view.remaining / 1000)} seconds remaining`} role="timer">
             <span>{Math.ceil(view.remaining / 1000)}<small>s</small></span>
             <i aria-hidden="true" style={{ width: ratio }} />
-          </div>
+          </div>}
         </div>
         <div ref={board} className="heist-board"
           data-photo={view.phase === 'observe' ? view.photoFrame ?? engine.activeScene?.locale.startsWith('case-') : view.phase === 'reveal' && !!view.reveal?.revealScene.locale.startsWith('case-')}
@@ -283,14 +287,14 @@ export function HeistStage({
           }}>
           <canvas key={phaseKey} ref={canvas} width={VIRTUAL_VIEWPORT.width} height={VIRTUAL_VIEWPORT.height} aria-hidden="true" />
           {imageVisible && view.image && <Observation key={`${view.round}:${view.sceneVariant}`} image={view.image} deliveryId={view.deliveryId} frameKey={view.frameKey} onFrameReady={view.onFrameReady} />}
-          {!imageVisible && practice && artwork !== 'ready' && (
-            <div className="heist-stage-notice" role="status">{artwork === 'failed' ? (
-              <><p>The scene art could not load.</p><button type="button" className="heist-button" onClick={retry}>Retry art</button></>
-            ) : 'Preparing scene art…'}</div>
+          {loading && (
+            <div className="heist-stage-notice" role="status">
+              {artwork === 'failed' ? 'Reconnecting… Your timer is paused.' : 'Loading scene…'}
+            </div>
           )}
         </div>
         <div className="heist-interaction">
-          {view.phase === 'question' ? (
+          {loading ? <p>You’ll get the full study time when the scene is ready.</p> : view.phase === 'question' ? (
             view.submitted ? <p role="status">Answer secured. {view.opponentSubmitted ? 'Both players locked in.' : 'Waiting for the reveal.'}</p> :
               pin ? (
                 <div className="heist-pin-controls">

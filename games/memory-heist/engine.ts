@@ -1,4 +1,4 @@
-import { HeistIllustration, heistArtworkStatus, loadHeistArt, loadHeistPhotos, paintVault } from "./art";
+import { HeistIllustration, heistArtworkStatus, loadHeistArt, loadHeistPhotos, loadPracticeScene, paintVault, warmHeistVault } from "./art";
 import {
   MEMORY_HEIST_DIFF_SPLIT_MS,
   MEMORY_HEIST_OBSERVE_MS,
@@ -349,6 +349,18 @@ export class MemoryHeistEngine {
 
   public get artworkStatus() {
     return heistArtworkStatus();
+  }
+
+  public async loadPracticeArtwork(index: number): Promise<boolean> {
+    const round = this.rounds[index];
+    if (this.pvpMode || !round) return false;
+    return loadPracticeScene(round.sceneBefore.locale);
+  }
+
+  public preparePracticeExtras(index: number): void {
+    if (this.pvpMode) return;
+    if (index === 0) warmHeistVault();
+    if (index + 1 < this.totalRounds) void this.loadPracticeArtwork(index + 1);
   }
 
   public async loadArtwork(retry = false): Promise<boolean> {

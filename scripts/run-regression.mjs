@@ -14,7 +14,7 @@ const readOnlyChecks = new Set([
   'canvas-render-check.ts', 'cloudflare-turnstile-analytics-check.ts', 'competition-phase1-domain-check.ts', 'competition-socket-session-check.ts',
   'cors-audit-check.ts', 'determinism-check.ts', 'environment-safety-check.ts', 'file-upload-audit-check.ts',
   'friend-match-rules-check.ts', 'game-module-lifecycle-check.ts', 'game-plugin-contract-check.ts', 'i18n-check.ts', 'impeccable-ui-polish-check.ts', 'input-validation-check.ts',
-  'match-history-pagination-check.ts', 'matchmaking-liquidity-check.ts', 'memory-heist-check.ts', 'heist-scenes-check.ts', 'heist-progress-check.ts',
+  'match-history-pagination-check.ts', 'matchmaking-liquidity-check.ts', 'memory-heist-check.ts', 'heist-scenes-check.ts', 'heist-progress-check.ts', 'heist-loading-check.ts',
   'password-policy-check.ts', 'password-security-check.ts', 'partner-referrals-check.ts', 'penalty-clash-check.ts', 'phase2-visual-invariants-check.ts', 'private-tournaments-check.ts', 'proxy-rate-limit-check.ts',
   'prism-engine-check.ts', 'prism-input-check.ts',
   'rate-limit-check.ts', 'ratings-check.ts', 'registration-verification-check.ts', 'regression-runner-check.ts',

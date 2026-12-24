@@ -18,6 +18,7 @@
     "memory-heist-check.ts",
     "heist-scenes-check.ts",
     "heist-progress-check.ts",
+    "heist-loading-check.ts",
     "prism-engine-check.ts",
     "prism-input-check.ts",
     "proxy-rate-limit-check.ts",

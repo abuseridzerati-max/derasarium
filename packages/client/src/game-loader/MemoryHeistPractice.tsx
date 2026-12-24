@@ -108,7 +108,7 @@ function PracticeRun({ session, prefix, close, finish }: {
 }) {
   const { start, end } = usePracticeActivity(MEMORY_HEIST_GAME_ID)
   const [engine, setEngine] = useState(() => createEngine(session))
-  const { artwork, retry } = useHeistArtwork(engine)
+  const { artwork, index: loadedRound } = useHeistArtwork(engine)
   const rounds = useRef<MemoryHeistRoundReveal[]>([])
   const combinations = useRef<string[]>([])
   const recordedDaily = useRef(true)
@@ -126,6 +126,7 @@ function PracticeRun({ session, prefix, close, finish }: {
 
   useEffect(() => {
     if (!playing || artwork !== 'ready') return
+    engine.preparePracticeExtras(loadedRound)
     let frame = 0
     let prior = performance.now()
     let paintAt = 0
@@ -142,7 +143,9 @@ function PracticeRun({ session, prefix, close, finish }: {
     function tick(now: number) {
       const elapsed = Math.min(0.095, Math.max(0, (now - prior) / 1000))
       prior = now
-      engine.update(elapsed)
+      // Skip can advance the engine between frames. Wait for the new
+      // round's image before consuming any of its observation window.
+      if (engine.roundIndex === loadedRound) engine.update(elapsed)
       if (engine.activeReveal && engine.phase === 'reveal') {
         const index = chunk.current * MEMORY_HEIST_ROUNDS * 2 + engine.roundIndex
         if (rounds.current.length === index) {
@@ -171,6 +174,7 @@ function PracticeRun({ session, prefix, close, finish }: {
         setView({
           phase: engine.phase,
           round: index + 1,
+          practiceIndex: engine.roundIndex,
           total: session.mode === 'endless' ? 0 : engine.totalRounds,
           difficulty: engine.difficulty,
           remaining: engine.remainingMs,
@@ -182,33 +186,31 @@ function PracticeRun({ session, prefix, close, finish }: {
           players: [{ name: 'You', correct: correct.length, correctMs: correct.reduce((time, round) => time + round.p1.answerTimeMs, 0) }],
         })
       }
-      frame = requestAnimationFrame(tick)
+      if (engine.roundIndex === loadedRound) frame = requestAnimationFrame(tick)
     }
 
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [playing, engine, artwork, session, finish, prefix, end])
+  }, [playing, engine, artwork, loadedRound, session, finish, prefix, end])
 
   const label = session.lesson ? lessons[session.lesson].title : modes[session.mode].title
   if (!playing || !view) {
     return (
       <section className="heist-shell heist-briefing">
-        <img className="heist-brief-art" src="/games/memory-heist/vault.webp" alt="" />
+        <img fetchPriority="low" className="heist-brief-art" src="/games/memory-heist/vault.webp" alt="" />
         <div>
           <h1>{began ? 'Case paused' : label}</h1>
           <p>{session.lesson ? lessons[session.lesson].hint : modes[session.mode].description}</p>
           {session.mode === 'daily' && !began && <p>The first attempt is recorded even if you leave early. Further attempts are practice.</p>}
           <div className="heist-actions">
-            {artwork === 'failed'
-              ? <button className="heist-button heist-primary" type="button" onClick={retry}>Retry art</button>
-              : <button className="heist-button heist-primary" type="button" disabled={artwork !== 'ready'} onClick={() => {
-                  if (!began) {
-                    if (session.day !== undefined) recordedDaily.current = claimHeistDaily(prefix, session.day, session.id)
-                    start()
-                  }
-                  setBegan(true)
-                  setPlaying(true)
-                }}>{artwork !== 'ready' ? 'Preparing scene art…' : began ? 'Resume case' : 'Open case'}</button>}
+            <button className="heist-button heist-primary" type="button" disabled={artwork !== 'ready'} onClick={() => {
+              if (!began) {
+                if (session.day !== undefined) recordedDaily.current = claimHeistDaily(prefix, session.day, session.id)
+                start()
+              }
+              setBegan(true)
+              setPlaying(true)
+            }}>{artwork === 'failed' ? 'Reconnecting…' : artwork !== 'ready' ? 'Loading scene…' : began ? 'Resume case' : 'Open case'}</button>
             <button className="heist-button" type="button" onClick={close}>Case desk</button>
           </div>
         </div>
@@ -216,7 +218,7 @@ function PracticeRun({ session, prefix, close, finish }: {
     )
   }
   return (
-    <HeistStage practice engine={engine} view={view} label={label} artwork={artwork} retry={retry}
+    <HeistStage practice engine={engine} view={view} label={label} artwork={artwork}
       hint={session.lesson && lessons[session.lesson].hint}
       submit={answer => engine.submitPracticeAnswer(answer)}
       skip={() => { if (engine.phase === 'reveal') engine.skipReveal() }}
