@@ -1,3 +1,4 @@
+import type { NeonSnakeEndCause } from './gameModule';
 import type { TurnBasedOutcome } from './games/turnBased';
 
 /** RV-001 v1: current controls and current state only; no input history. */
@@ -10,6 +11,7 @@ export const STACK_DUEL_VERSION = 'stack-duel-v2';
 export const STACK_TOWER_AUTHORITY_VERSION = 'stack-tower-rv001-v1';
 export const BLITZ_DUEL_VERSION = 'blitz-duel-v1';
 export const BLITZ_2048_AUTHORITY_VERSION = '2048-blitz-rv001-v1';
+export const SNAKE_DUEL_VERSION = 'snake-duel-v1';
 export const NEON_SNAKE_AUTHORITY_VERSION = 'neon-snake-rv001-v1';
 export const MINESWEEPER_SPRINT_AUTHORITY_VERSION = 'minesweeper-sprint-rv001-v1';
 export const MEMORY_HEIST_AUTHORITY_VERSION = 'memory-heist-rv001-v1';
@@ -32,6 +34,7 @@ export interface AuthorityControls extends AuthorityBinding {
   drop?: boolean;
   stackLevel?: number; stackTick?: number;
   blitzDir?: BlitzDir;
+  snakeDir?: SnakeDirection;
   moveUp?: boolean; moveDown?: boolean; moveLeft?: boolean; moveRight?: boolean;
   softDrop?: boolean; softDropTap?: boolean; hardDrop?: boolean; rotateCw?: boolean; rotateCcw?: boolean; holdPiece?: boolean;
   cellAction?: 'reveal' | 'flag'; cellCol?: number; cellRow?: number;
@@ -73,6 +76,21 @@ export interface BlitzState {
   escaped: boolean; slides: BlitzSlide[]; spawn: number; points: number; over: boolean;
   elapsed: number; cause?: 'time' | 'no_moves';
 }
+export type SnakeDirection = 'up' | 'down' | 'left' | 'right';
+export interface SnakeEvent { dir: SnakeDirection; tick: number }
+export interface SnakeState {
+  snake: Array<{ x: number; y: number }>;
+  snakeDirection: SnakeDirection;
+  food: { x: number; y: number };
+  bonusFood: { x: number; y: number } | null;
+  bonusFoodTicks: number;
+  stepIntervalTicks: number;
+  stepAccumulator: number;
+  orbsEaten: number;
+  bonusEaten: number;
+  ticksRemaining: number;
+  snakeEndCause: NeonSnakeEndCause | null;
+}
 export interface AuthoritySnapshot {
   sessionId: string; epoch: number; createdAt: number; emittedAt: number;
   seq: number; serverTime: number; startAt: number | null; deadline: number | null;
@@ -108,13 +126,21 @@ export interface AuthoritySnapshot {
   moves?: number;
   bestTile?: number;
   ticksRemaining?: number;
-  snake?: Array<{ x: number; y: number }>;
-  snakeDirection?: 'up' | 'down' | 'left' | 'right';
-  food?: { x: number; y: number };
-  bonusFood?: { x: number; y: number } | null;
+  snake?: SnakeState['snake'];
+  snakeDirection?: SnakeDirection;
+  food?: SnakeState['food'];
+  bonusFood?: SnakeState['bonusFood'];
   bonusFoodTicks?: number;
   stepIntervalTicks?: number;
+  stepAccumulator?: number;
   orbsEaten?: number;
+  bonusEaten?: number;
+  snakeEndCause?: NeonSnakeEndCause | null;
+  snakeAck?: number;
+  snakeRival?: SnakeState & { name: string; score: number; finished: boolean; tickCount: number };
+  snakeHistory?: SnakeEvent[];
+  snakeSeed?: number;
+  snakeDurationMs?: number;
   visibleBoard?: number[];
   safeCellsRemaining?: number;
   flagsPlaced?: number;

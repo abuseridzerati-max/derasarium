@@ -68,8 +68,8 @@ export function describePracticeResult(result: GameOverPayload): PracticeResultC
     case 'neon-snake':
       return {
         headline: snakeHeadlines[outcome.cause],
-        summary: `${outcome.orbsEaten} standard ${outcome.orbsEaten === 1 ? 'orb' : 'orbs'} collected`,
-        scoring: 'Standard and bonus orbs earn points.',
+        summary: `${outcome.orbsEaten} red ${outcome.orbsEaten === 1 ? 'apple' : 'apples'} collected`,
+        scoring: 'Red apples earn 100 points and golden apples earn 300.',
       }
     case 'prism-drop':
       return {

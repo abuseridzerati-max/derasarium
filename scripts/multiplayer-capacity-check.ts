@@ -1,3 +1,4 @@
+// Brick Breaker retains the client score submission and watchdog contract exercised here.
 // A bounded loopback workload. Never accept a remote Socket.IO target.
 import "./require-disposable-test-database.ts";
 import { createServer } from "node:http";
@@ -53,7 +54,7 @@ async function run() {
       const pairing = performance.now();
       const paired = await Promise.all(batch.map(async socket => {
         const result = receive(socket, "matched");
-        socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 0 });
+        socket.emit("joinQueue", { gameId: "brick-breaker", currency: "COINS", stake: 0 });
         const { matchId } = await result;
         socket.emit("match:ready", { matchId });
         return matchId;

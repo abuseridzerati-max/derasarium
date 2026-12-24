@@ -1,3 +1,5 @@
+export {SnakeRenderer} from './renderer'
+export {SnakeAudio} from './audio'
 import {
   createFixedTimestepLoop,
   FIXED_TIMESTEP_SEC,
@@ -30,7 +32,6 @@ export class NeonSnakeModule extends EventTarget implements GameModule {
 
   private state: ModuleState = "idle";
   private fixedLoop: FixedTimestepLoop | null = null;
-  private runStartTime = 0;
   private countdownTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
   private seed = 0;
@@ -73,16 +74,16 @@ export class NeonSnakeModule extends EventTarget implements GameModule {
     if (this.state !== "running" || e.repeat) return;
     if (e.code === "ArrowUp" || e.code === "KeyW") {
       e.preventDefault();
-      this.input.moveUp = true;
+      this.engine.queueTurn('up');
     } else if (e.code === "ArrowDown" || e.code === "KeyS") {
       e.preventDefault();
-      this.input.moveDown = true;
+      this.engine.queueTurn('down');
     } else if (e.code === "ArrowLeft" || e.code === "KeyA") {
       e.preventDefault();
-      this.input.moveLeft = true;
+      this.engine.queueTurn('left');
     } else if (e.code === "ArrowRight" || e.code === "KeyD") {
       e.preventDefault();
-      this.input.moveRight = true;
+      this.engine.queueTurn('right');
     }
   };
 
@@ -108,14 +109,14 @@ export class NeonSnakeModule extends EventTarget implements GameModule {
     const dx = e.clientX - this.swipeStartX;
     const dy = e.clientY - this.swipeStartY;
     if (Math.abs(dx) < SWIPE_THRESHOLD_PX && Math.abs(dy) < SWIPE_THRESHOLD_PX) return;
-    this.swipeConsumed = true;
+    this.swipeStartX=e.clientX; this.swipeStartY=e.clientY;
     if (Math.abs(dx) > Math.abs(dy)) {
-      if (dx > 0) this.input.moveRight = true;
-      else this.input.moveLeft = true;
+      if (dx > 0) this.engine.queueTurn('right');
+      else this.engine.queueTurn('left');
     } else if (dy > 0) {
-      this.input.moveDown = true;
+      this.engine.queueTurn('down');
     } else {
-      this.input.moveUp = true;
+      this.engine.queueTurn('up');
     }
   };
 
@@ -129,6 +130,7 @@ export class NeonSnakeModule extends EventTarget implements GameModule {
   private handleVisibilityChange = () => {
     if (document.hidden) {
       this.clearInputs();
+      if(this.state==="countdown"&&this.countdownTimeoutId!==null){clearTimeout(this.countdownTimeoutId);this.state="paused";if(this.pauseOverlay)this.pauseOverlay.style.display="flex";return}
       if (this.state === "running") {
         if (this.mode === "match") {
           this.endRun("backgrounded");
@@ -162,7 +164,7 @@ export class NeonSnakeModule extends EventTarget implements GameModule {
       }
       btn.classList?.add("is-pressed");
       if (this.state === "running") {
-        this.input[dir] = true;
+        this.engine.queueTurn(({moveUp:'up',moveLeft:'left',moveDown:'down',moveRight:'right'} as const)[dir]);
       }
     });
     btn.addEventListener("pointerup", release);
@@ -259,7 +261,6 @@ export class NeonSnakeModule extends EventTarget implements GameModule {
   start(): void {
     if (this.state !== "idle") return;
     this.state = "countdown";
-    this.runStartTime = performance.now();
     this.runCountdown(0);
   }
 
@@ -278,7 +279,6 @@ export class NeonSnakeModule extends EventTarget implements GameModule {
 
   private beginRun() {
     this.state = "running";
-    this.runStartTime = performance.now();
     this.engine.reset();
     this.fixedLoop = createFixedTimestepLoop({
       update: (tick) => this.tick(tick),
@@ -295,7 +295,7 @@ export class NeonSnakeModule extends EventTarget implements GameModule {
     this.input.moveRight = false;
 
     if (result === "collision") {
-      this.endRun("collision", this.engine.endCause ? {
+      this.endRun(this.engine.endCause === 'time' || this.engine.endCause === 'no_space' ? 'completed' : 'collision', this.engine.endCause ? {
         game: "neon-snake",
         cause: this.engine.endCause,
         orbsEaten: this.engine.orbsEaten,
@@ -311,7 +311,7 @@ export class NeonSnakeModule extends EventTarget implements GameModule {
     if (this.state !== "paused") return;
     this.state = "running";
     if (this.pauseOverlay) this.pauseOverlay.style.display = "none";
-    this.fixedLoop?.start();
+    if(!this.fixedLoop){this.runCountdown(0);return}this.fixedLoop.start();
   }
 
   pause(): void {
@@ -322,7 +322,7 @@ export class NeonSnakeModule extends EventTarget implements GameModule {
     if (this.pauseOverlay) this.pauseOverlay.style.display = "flex";
   }
 
-  private endRun(reason: "collision" | "quit" | "backgrounded", practiceOutcome?: PracticeOutcome) {
+  private endRun(reason: "completed" | "collision" | "quit" | "backgrounded", practiceOutcome?: PracticeOutcome) {
     this.state = "ended";
     this.fixedLoop?.stop();
     if (this.pauseOverlay) this.pauseOverlay.style.display = "none";
@@ -331,7 +331,7 @@ export class NeonSnakeModule extends EventTarget implements GameModule {
       score: this.engine.score,
       reason,
       ...(this.mode === "practice" && practiceOutcome ? { practiceOutcome } : {}),
-      durationMs: Math.round(performance.now() - this.runStartTime),
+      durationMs: Math.round(this.engine.tickCount * 1000 / 60),
       seed: this.seed,
     };
     this.dispatchEvent(new CustomEvent("gameOver", { detail: payload }));

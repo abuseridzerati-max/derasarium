@@ -1,3 +1,4 @@
+// Brick Breaker retains the client score submission and watchdog contract exercised here.
 // Local PostgreSQL integration verification for Stage 1 casual 1v1 PvP match creation & escrow safety:
 // T3 (2 players -> 1 DB match record, both removed from queue),
 // T5 (idempotent createMatch retry via requestedMatchId -> escrow deducted once per player),
@@ -157,9 +158,9 @@ async function main() {
       const c1 = await connectUser(u1);
       const c2 = await connectUser(u2);
 
-      c1.socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 10 });
+      c1.socket.emit("joinQueue", { gameId: "brick-breaker", currency: "COINS", stake: 10 });
       await waitUntil(() => queue.getPublicQueueState().some((e) => e.userId === u1.userId));
-      c2.socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 10 });
+      c2.socket.emit("joinQueue", { gameId: "brick-breaker", currency: "COINS", stake: 10 });
 
       const bothMatched = await waitUntil(() => c1.matched.length === 1 && c2.matched.length === 1);
       const matchId = c1.matched[0]?.matchId ?? "";
@@ -277,14 +278,14 @@ async function main() {
 
       const [rA, rB] = await Promise.all([
         createMatch(
-          "neon-snake",
+          "brick-breaker",
           { socket: s3, userId: u3.userId, username: u3.username, currency: "COINS", stake: 25 },
           { socket: s4, userId: u4.userId, username: u4.username, currency: "COINS", stake: 25 },
           654321,
           fixedId2,
         ),
         createMatch(
-          "neon-snake",
+          "brick-breaker",
           { socket: s3, userId: u3.userId, username: u3.username, currency: "COINS", stake: 25 },
           { socket: s4, userId: u4.userId, username: u4.username, currency: "COINS", stake: 25 },
           654321,
@@ -316,7 +317,7 @@ async function main() {
       const r2 = await createUserWithCoins("t6_r2", 100);
 
       const cSeeker = await connectUser(seeker);
-      cSeeker.socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 20 });
+      cSeeker.socket.emit("joinQueue", { gameId: "brick-breaker", currency: "COINS", stake: 20 });
       await waitUntil(() => queue.getPublicQueueState().some((e) => e.userId === seeker.userId));
       const seekerBalanceWhileQueued = await getBalances(seeker.userId);
       check(
@@ -328,7 +329,7 @@ async function main() {
       const sR1 = fakeSocket(r1.userId, r1.username);
       const sR2 = fakeSocket(r2.userId, r2.username);
       const activeId = await createMatch(
-        "neon-snake",
+        "brick-breaker",
         { socket: sR1, userId: r1.userId, username: r1.username, currency: "COINS", stake: 30 },
         { socket: sR2, userId: r2.userId, username: r2.username, currency: "COINS", stake: 30 },
         777777,
@@ -382,10 +383,10 @@ async function main() {
       const cBroke1 = await connectUser(broke1);
       const cFunded2 = await connectUser(funded2);
 
-      cFunded1.socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 50 });
+      cFunded1.socket.emit("joinQueue", { gameId: "brick-breaker", currency: "COINS", stake: 50 });
       await waitUntil(() => queue.getPublicQueueState().some((e) => e.userId === funded1.userId));
 
-      cBroke1.socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 50 });
+      cBroke1.socket.emit("joinQueue", { gameId: "brick-breaker", currency: "COINS", stake: 50 });
       const brokeGotError = await waitUntil(() => cBroke1.queueErrors.length > 0, 2_000);
       await sleep(150);
 
@@ -393,7 +394,7 @@ async function main() {
       const broke1BalanceAfterFail = await getBalances(broke1.userId);
       const queueAfterFail = queue.getPublicQueueState();
       const funded1StillQueued = queueAfterFail.some(
-        (e) => e.userId === funded1.userId && e.gameId === "neon-snake" && e.stake === 50,
+        (e) => e.userId === funded1.userId && e.gameId === "brick-breaker" && e.stake === 50,
       );
       const broke1InQueue = queueAfterFail.some((e) => e.userId === broke1.userId);
 
@@ -413,7 +414,7 @@ async function main() {
       );
 
       // Now a second funded player joins -> should immediately match with still-queued funded1!
-      cFunded2.socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 50 });
+      cFunded2.socket.emit("joinQueue", { gameId: "brick-breaker", currency: "COINS", stake: 50 });
       const matchedFollowup = await waitUntil(() => cFunded1.matched.length === 1 && cFunded2.matched.length === 1, 2_000);
       const f1AfterMatch = await getBalances(funded1.userId);
       const f2AfterMatch = await getBalances(funded2.userId);

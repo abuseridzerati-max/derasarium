@@ -759,7 +759,7 @@
     },
     "neonSnake": {
       "title": "Neon Snake",
-      "description": "Eat glowing apples to grow longer. Dodge the walls and your own tail.",
+      "description": "Race through the Neon Temple. Grow with red apples and chase gold before it fades.",
       "controls": "Use Arrow keys, WASD, swipe on canvas, or the on-screen D-pad to steer.",
       "rules": "Eat red apples to grow (+100 points). Every fifth apple increases your speed up to the limit and reveals a golden apple worth 300 points for six seconds. Avoid walls and your own tail until the 120-second timer expires."
     },

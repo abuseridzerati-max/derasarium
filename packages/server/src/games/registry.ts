@@ -26,6 +26,7 @@ import {
   type AuthoritySnapshot,
   type BlitzDir,
 } from "@derasarium/shared";
+import { snakeSnapshot } from "./snakeSnapshot";
 import type { ServerGamePlugin, ServerTieCandidate } from "./contract";
 export type { ServerGamePlugin, ServerTieCandidate } from "./contract";
 
@@ -101,12 +102,6 @@ interface Blitz2048ServerState {
 interface NeonSnakeServerState {
   engine: NeonSnakeEngine;
   guard: ControlGuard;
-  movePulses: {
-    moveUp: boolean;
-    moveDown: boolean;
-    moveLeft: boolean;
-    moveRight: boolean;
-  };
 }
 
 interface BrickBreakerServerState {
@@ -474,42 +469,29 @@ const blitz2048ServerPlugin: ServerGamePlugin<Blitz2048ServerState> = {
 const neonSnakeServerPlugin: ServerGamePlugin<NeonSnakeServerState> = {
   gameId: "neon-snake",
   authorityVersion: NEON_SNAKE_AUTHORITY_VERSION,
-  allowedControlKeys: [...BASE_CONTROL_KEYS, "moveUp", "moveDown", "moveLeft", "moveRight"],
+  allowedControlKeys: [...BASE_CONTROL_KEYS, ...BLITZ_CONTROL_KEYS],
   defaultReferenceEntryMinor: 400,
 
   createState(seed: number): NeonSnakeServerState {
     const engine = new NeonSnakeEngine(seed);
     engine.resize(VIRTUAL_VIEWPORT.width, VIRTUAL_VIEWPORT.height);
-    return {
-      engine,
-      guard: new ControlGuard(),
-      movePulses: { moveUp: false, moveDown: false, moveLeft: false, moveRight: false },
-    };
+    return { engine, guard: new ControlGuard() };
   },
 
   applyInput(state, controls, now, snapshotTimes) {
     state.guard.validateAndConsume(controls, now, snapshotTimes);
-    for (const key of ["moveUp", "moveDown", "moveLeft", "moveRight"] as const) {
-      if (controls[key] !== undefined && typeof controls[key] !== "boolean") {
-        throw Error("INPUT_SHAPE");
-      }
+    for (const key of BLITZ_CONTROL_KEYS) {
+      if (controls[key] !== undefined && typeof controls[key] !== "boolean") throw Error("INPUT_SHAPE");
     }
+    const moves = BLITZ_CONTROL_KEYS.filter(key => controls[key]);
+    if (moves.length > 1) throw Error("INPUT_SHAPE");
     state.guard.commit(controls.seq, now);
-    state.movePulses = {
-      moveUp: state.movePulses.moveUp || Boolean(controls.moveUp),
-      moveDown: state.movePulses.moveDown || Boolean(controls.moveDown),
-      moveLeft: state.movePulses.moveLeft || Boolean(controls.moveLeft),
-      moveRight: state.movePulses.moveRight || Boolean(controls.moveRight),
-    };
+    if (moves.length === 1) state.engine.queueTurn(BLITZ_MOVES[moves[0]]);
   },
 
-  tick(state, dtSec, now) {
-    if (now - state.guard.lastInput > 250) {
-      state.movePulses = { moveUp: false, moveDown: false, moveLeft: false, moveRight: false };
-    }
-    const input = { ...state.movePulses };
-    state.movePulses = { moveUp: false, moveDown: false, moveLeft: false, moveRight: false };
-    return Boolean(state.engine.update(dtSec, input));
+  tick(state, dtSec) {
+    state.engine.update(dtSec, {});
+    return state.engine.endCause === "wall" || state.engine.endCause === "body";
   },
 
   getScore(state) {
@@ -525,24 +507,30 @@ const neonSnakeServerPlugin: ServerGamePlugin<NeonSnakeServerState> = {
   },
 
   serializeSnapshot(state, base): AuthoritySnapshot {
+    const { engine } = state;
+    const snake = snakeSnapshot(engine);
+    const capTicks = base.startAt === null || base.deadline === null
+      ? Infinity
+      : Math.round((base.deadline - base.startAt) * 60 / 1000);
+    const clockEnded = base.state === "COMPLETED" && !engine.endCause && engine.tickCount >= capTicks;
+    const durationMs = (engine.tickCount + engine.ticksRemaining) * 1000 / 60;
+    const deadline = base.startAt === null || base.deadline === null
+      ? base.deadline
+      : Math.min(base.deadline, base.startAt + durationMs);
     return {
       ...base,
-      tickCount: state.engine.tickCount,
-      score: state.engine.score,
-      gameOver: state.engine.gameOver,
-      ticksRemaining: state.engine.ticksRemaining,
-      snake: state.engine.snake.map((s) => ({ x: s.x, y: s.y })),
-      snakeDirection: state.engine.direction,
-      food: { x: state.engine.food.x, y: state.engine.food.y },
-      bonusFood: state.engine.bonusFood ? { x: state.engine.bonusFood.x, y: state.engine.bonusFood.y } : null,
-      bonusFoodTicks: state.engine.bonusFoodTicks,
-      stepIntervalTicks: state.engine.stepIntervalTicks,
-      orbsEaten: state.engine.orbsEaten,
+      ...snake,
+      deadline,
+      tickCount: engine.tickCount,
+      score: engine.score,
+      gameOver: engine.gameOver || clockEnded,
+      ticksRemaining: Math.min(snake.ticksRemaining, Math.max(0, capTicks - engine.tickCount)),
+      snakeEndCause: clockEnded ? "time" : snake.snakeEndCause,
     };
   },
 
   resetControls(state, resetSession = false) {
-    state.movePulses = { moveUp: false, moveDown: false, moveLeft: false, moveRight: false };
+    state.engine.clearQueuedTurns();
     if (resetSession) state.guard = new ControlGuard();
   },
 

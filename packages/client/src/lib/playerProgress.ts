@@ -1,3 +1,4 @@
+import {snakeBook,snakeBadges} from './snakeProgress'
 import {blitzBook,blitzBadges} from './blitzProgress'
 import {towerBook,towerBadges} from './towerProgress'
 import {penaltyProgress} from './penaltyProgress'
@@ -126,6 +127,7 @@ export function readProgress(identity: string, today = localDay()): PlayerProgre
       { id: 'daily', title: 'Five dailies', description: 'Complete five daily challenges.', value: challenges.size, target: 5 },
       { id: 'week', title: 'Perfect week', description: 'Play seven days in a row.', value: bestStreak, target: 7 },
       { id: 'regular', title: 'Regular', description: 'Play on 30 different days.', value: active.size, target: 30 },
+      ...snakeBadges(snakeBook(progressPrefix(identity))),
       ...blitzBadges(blitzBook(progressPrefix(identity))),
       ...towerBadges(towerBook(progressPrefix(identity))).map(([title,value,target],i)=>({id:'stack-'+i,title,description:'Stack Tower · Endless, Blitz or duel',value,target})),
       ...penaltyProgress(progressPrefix(identity)),

@@ -1,3 +1,4 @@
+// Brick Breaker retains the client score submission and watchdog contract exercised here.
 // Local PostgreSQL integration verification for Stage 4b no-show abort, disconnect precedence,
 // arcade stuck-match watchdog, presence ack, capability exemption, and settlement races:
 // T8  (no-show abort -> ABORTED / VOIDED, 1 settlement, 2 stake_refund rows, balances restored, void + reason),
@@ -75,7 +76,7 @@ async function runT30UnrefChild(): Promise<void> {
       emit() { },
     }) as any;
   const res = await matchesMod.createMatchForQueue(
-    "neon-snake",
+    "brick-breaker",
     { socket: mkSocket(id1, "t30a"), userId: id1, username: "t30a", currency: "COINS", stake: 0 },
     { socket: mkSocket(id2, "t30b"), userId: id2, username: "t30b", currency: "COINS", stake: 0 },
     123456,
@@ -220,7 +221,7 @@ async function main() {
       const c1 = await connectUser(u1, { readyAck: true });
       const c2 = await connectUser(u2, { readyAck: true });
 
-      const matchId = await pairViaQueue(c1, c2, "neon-snake", 25);
+      const matchId = await pairViaQueue(c1, c2, "brick-breaker", 25);
       // Only c1 sends match:ready; c2 never becomes present
       (c1.socket as unknown as { emit: (e: string, p: unknown) => void }).emit("match:ready", { matchId });
 
@@ -288,9 +289,9 @@ async function main() {
       const err1Before = c1.queueErrors.length;
       const err2Before = c2.queueErrors.length;
       // This fixture exercises the generic arcade client-submit path.
-      c1.socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 10 });
+      c1.socket.emit("joinQueue", { gameId: "brick-breaker", currency: "COINS", stake: 10 });
       const c1Requeued = await waitUntil(() => queueMod.getPublicQueueState().some((e) => e.userId === u1.userId), 1_000);
-      c2.socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 10 });
+      c2.socket.emit("joinQueue", { gameId: "brick-breaker", currency: "COINS", stake: 10 });
       const pairedAgain = await waitUntil(() => c1.matched.length === 2 && c2.matched.length === 2, 1_500);
       // Mark both present & clean up the second match
       if (pairedAgain) {
@@ -329,7 +330,7 @@ async function main() {
       const c1 = await connectUser(u1, { readyAck: true });
       const c2 = await connectUser(u2, { readyAck: true });
 
-      const matchId = await pairViaQueue(c1, c2, "neon-snake", 20);
+      const matchId = await pairViaQueue(c1, c2, "brick-breaker", 20);
       (c1.socket as unknown as { emit: (e: string, p: unknown) => void }).emit("match:ready", { matchId });
       await sleep(30);
       // c2 NEVER sends match:ready and disconnects; should abort in ~120ms (NOT wait 2000ms, NOT forfeit win)
@@ -366,7 +367,7 @@ async function main() {
       const c3 = await connectUser(u3, { readyAck: true });
       const c4 = await connectUser(u4, { readyAck: true });
 
-      const controlId = await pairViaQueue(c3, c4, "neon-snake", 20);
+      const controlId = await pairViaQueue(c3, c4, "brick-breaker", 20);
       (c3.socket as unknown as { emit: (e: string, p: unknown) => void }).emit("match:ready", { matchId: controlId });
       (c4.socket as unknown as { emit: (e: string, p: unknown) => void }).emit("match:ready", { matchId: controlId });
       await sleep(40);
@@ -391,7 +392,7 @@ async function main() {
       const b = await createUser("bothB", 100);
       const left = await connectUser(a, { readyAck: true });
       const right = await connectUser(b, { readyAck: true });
-      const id = await pairViaQueue(left, right, "neon-snake", 20);
+      const id = await pairViaQueue(left, right, "brick-breaker", 20);
       left.socket.emit("match:ready", { matchId: id });
       right.socket.emit("match:ready", { matchId: id });
       const ready = await waitUntil(() => matchesMod.getMatchDebugStateForTests(id).joinedCount === 2);
@@ -469,7 +470,7 @@ async function main() {
       const c1 = await connectUser(u1, { readyAck: true });
       const c2 = await connectUser(u2, { readyAck: true });
 
-      const matchId = await pairViaQueue(c1, c2, "neon-snake", 15);
+      const matchId = await pairViaQueue(c1, c2, "brick-breaker", 15);
       const c1MatchedCountBeforeReady = c1.matched.length;
       // c1 confirms via match:ready (silent — must NOT re-emit matched), c2 confirms via match:join
       (c1.socket as unknown as { emit: (e: string, p: unknown) => void }).emit("match:ready", { matchId });
@@ -518,7 +519,7 @@ async function main() {
       const c1 = await connectUser(u1); // NO readyAck flag
       const c2 = await connectUser(u2); // NO readyAck flag
 
-      const matchId = await pairViaQueue(c1, c2, "neon-snake", 10);
+      const matchId = await pairViaQueue(c1, c2, "brick-breaker", 10);
       // Neither ever sends match:ready or match:join
       await sleep(260);
       const debug = getMatchDebugState ? getMatchDebugState(matchId) : null;
@@ -544,7 +545,7 @@ async function main() {
         const c1 = await connectUser(u1, { readyAck: true });
         const c2 = await connectUser(u2, { readyAck: true });
 
-        const matchId = await pairViaQueue(c1, c2, "neon-snake", 30);
+        const matchId = await pairViaQueue(c1, c2, "brick-breaker", 30);
         // Only u1 ready so triggerNoShowAbort is eligible to race
         (c1.socket as unknown as { emit: (e: string, p: unknown) => void }).emit("match:ready", { matchId });
         await sleep(20);
@@ -588,7 +589,7 @@ async function main() {
         const c1 = await connectUser(u1, { readyAck: true });
         const c2 = await connectUser(u2, { readyAck: true });
 
-        const matchId = await pairViaQueue(c1, c2, "neon-snake", 30);
+        const matchId = await pairViaQueue(c1, c2, "brick-breaker", 30);
         (c1.socket as unknown as { emit: (e: string, p: unknown) => void }).emit("match:ready", { matchId });
         await sleep(20);
 
@@ -628,7 +629,7 @@ async function main() {
       const c1 = await connectUser(u1);
       const c2 = await connectUser(u2);
 
-      const m1 = await pairViaQueue(c1, c2, "neon-snake", 20);
+      const m1 = await pairViaQueue(c1, c2, "brick-breaker", 20);
       const watchdogFired = await waitUntil(() => c1.resolved.length === 1 && c2.resolved.length === 1, 1_500);
       const row1 = await db.query.matchesHistory.findFirst({ where: eq(matchesHistory.id, m1) });
       const settlements1 = await db.select().from(matchSettlements).where(eq(matchSettlements.matchId, m1));
@@ -663,7 +664,7 @@ async function main() {
       const c3 = await connectUser(u3);
       const c4 = await connectUser(u4);
 
-      const m2 = await pairViaQueue(c3, c4, "neon-snake", 20);
+      const m2 = await pairViaQueue(c3, c4, "brick-breaker", 20);
       c3.socket.emit("submitScore", { matchId: m2, score: 120, reason: "collision" });
       await sleep(280); // past 180ms watchdog
       const debug2 = getMatchDebugState ? getMatchDebugState(m2) : null;
@@ -698,7 +699,7 @@ async function main() {
       const u8 = await createUser("t27h", 100);
       const c7 = await connectUser(u7);
       const c8 = await connectUser(u8);
-      const m4 = await pairViaQueue(c7, c8, "neon-snake", 25);
+      const m4 = await pairViaQueue(c7, c8, "brick-breaker", 25);
 
       const pWatchdog = triggerWatchdogAbort ? triggerWatchdogAbort(m4) : Promise.resolve();
       c7.socket.emit("submitScore", { matchId: m4, score: 100, reason: "done" });
@@ -739,7 +740,7 @@ async function main() {
         const u2 = await createUser("t8cb", 100);
         const c1 = await connectUser(u1, { readyAck: true });
         const c2 = await connectUser(u2, { readyAck: true });
-        const retryMatchId = await pairViaQueue(c1, c2, "neon-snake", 25);
+        const retryMatchId = await pairViaQueue(c1, c2, "brick-breaker", 25);
         const resolvedAfterRetry = await waitUntil(() => c1.resolved.length === 1 && c2.resolved.length === 1, 2_000);
         const settlements = await db.select().from(matchSettlements).where(eq(matchSettlements.matchId, retryMatchId));
         const b1 = await getBalances(u1.userId);
@@ -770,7 +771,7 @@ async function main() {
       const u2 = await createUser("t8db", 100);
       const c1 = await connectUser(u1, { readyAck: true });
       const c2 = await connectUser(u2, { readyAck: true });
-      const mId = await pairViaQueue(c1, c2, "neon-snake", 20);
+      const mId = await pairViaQueue(c1, c2, "brick-breaker", 20);
 
       // Simulate an already-committed terminal status in DB while memory still holds the match
       await db.update(matchesHistory).set({ status: "COMPLETED" }).where(eq(matchesHistory.id, mId));

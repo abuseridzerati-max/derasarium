@@ -193,7 +193,7 @@ export function getFriendMatchRuleConfig(gameId: string): FriendMatchRuleConfig 
       };
     case "arcade":
     default:
-      if (gameId === "2048-blitz") {
+      if (gameId === "2048-blitz" || gameId === "neon-snake") {
         return {
           gameId, category: "arcade",
           fields: [{ key: "durationSec", label: "Duel length", options: ARCADE_FORFEIT_OPTIONS }],
@@ -330,7 +330,7 @@ export function formatFriendMatchRulesSummary(gameId: string, rules: FriendMatch
     const answerSec = merged.roundDurationSec ?? config.defaults.roundDurationSec ?? 12;
     badges.push(`${rounds} Rounds`);
     badges.push(`${answerSec}s / Answer`);
-  } else if (gameId === "2048-blitz") {
+  } else if (gameId === "2048-blitz" || gameId === "neon-snake") {
     badges.push(`${merged.durationSec ?? 120}s duel`);
   } else if(gameId==="stack-tower"){
     badges.push((merged.durationSec??90)+"s duel");

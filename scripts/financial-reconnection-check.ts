@@ -48,6 +48,7 @@ async function main() {
       id: `socket-${userId}`,
       data: { userId, username },
       connected: true,
+      get volatile() { return this },
       emit: (event: string, payload: unknown) => {
         emitted.push({ event, payload });
         return true;

@@ -120,7 +120,7 @@ const GAME_DESCRIPTIONS: Readonly<Record<string, string>> = {
   'penalty-clash': 'Take turns shooting and saving penalties in a soccer shootout.',
   'stack-tower': 'Time your drops and line up blocks to build a taller tower.',
   '2048-blitz': 'Merge number tiles on a 4×4 board in a two-minute 2048 challenge.',
-  'neon-snake': 'Collect orbs and steer around walls and your own tail as the pace picks up.',
+  'neon-snake': 'Collect apples and steer around walls and your own tail as the pace picks up.',
   'memory-heist': 'Study each scene, then answer questions about what you saw.',
   'brick-breaker': 'Aim your rebounds and clear waves of armored bricks.',
   'blitz-chess': 'Think fast and play chess with three minutes per side.',

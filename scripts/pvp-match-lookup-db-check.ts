@@ -1,3 +1,4 @@
+// Brick Breaker retains the client score submission and watchdog contract exercised here.
 // Local PostgreSQL integration verification for Stage 2 match lookup & participant checks:
 // T7  (3rd user GET /api/matches/:id -> 404 no data; 3rd user match:join -> rejected no data),
 // T7b (unknown matchId -> 404 identical body to T7),
@@ -144,15 +145,15 @@ async function main() {
     const cBob = await connectSocket({ token: bob.token }, bob.userId);
     const cCarol = await connectSocket({ token: carol.token }, carol.userId);
 
-    // Pair Alice and Bob into a real active arcade match ("neon-snake")
-    cAlice.socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 0 });
+    // Pair Alice and Bob into a real active arcade match ("brick-breaker")
+    cAlice.socket.emit("joinQueue", { gameId: "brick-breaker", currency: "COINS", stake: 0 });
     await sleep(60);
-    cBob.socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 0 });
+    cBob.socket.emit("joinQueue", { gameId: "brick-breaker", currency: "COINS", stake: 0 });
     const matched = await waitUntil(() => cAlice.matched.length === 1 && cBob.matched.length === 1);
     const matchId = cAlice.matched[0]?.matchId ?? "";
     const matchSeed = cAlice.matched[0]?.seed;
 
-    check("Setup: Alice and Bob paired into active neon-snake match", matched && matchId.length > 0, `matchId=${matchId}`);
+    check("Setup: Alice and Bob paired into active brick-breaker match", matched && matchId.length > 0, `matchId=${matchId}`);
 
     // -----------------------------------------------------------------------
     // T7, T7b, T7c: Participant isolation, identical 404 body, unauth 401
@@ -165,7 +166,7 @@ async function main() {
       const forgedGuestHttp = await fetchMatch(matchId, { "X-Guest-Ticket": "not-a-valid-jwt" });
 
       const leaksMatchData =
-        thirdPartyHttp.rawText.includes("neon-snake") ||
+        thirdPartyHttp.rawText.includes("brick-breaker") ||
         thirdPartyHttp.rawText.includes(alice.username) ||
         thirdPartyHttp.rawText.includes(bob.username) ||
         thirdPartyHttp.rawText.includes(String(matchSeed));
@@ -226,7 +227,7 @@ async function main() {
         "T17a: participant mid-game GET /api/matches/:id returns 200 ACTIVE and hides opponent's submitted score",
         bobMidGame.status === 200 &&
           bobMidGame.json?.match?.matchId === matchId &&
-          bobMidGame.json?.match?.gameId === "neon-snake" &&
+          bobMidGame.json?.match?.gameId === "brick-breaker" &&
           bobMidGame.json?.match?.seed === matchSeed &&
           bobMidGame.json?.match?.opponentUsername === alice.username &&
           bobMidGame.json?.match?.status === "ACTIVE" &&
@@ -387,10 +388,10 @@ async function main() {
       const cGuest1 = await connectSocket({ guestTicket: guestTicket1 }, guestId1);
       const cGuest2 = await connectSocket({ guestTicket: guestTicket2 }, guestId2);
 
-      // Pair host & guest1 into a free-play neon-snake match (guest stake=0)
-      cHost.socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 0 });
+      // Pair host & guest1 into a free-play brick-breaker match (guest stake=0)
+      cHost.socket.emit("joinQueue", { gameId: "brick-breaker", currency: "COINS", stake: 0 });
       await sleep(60);
-      cGuest1.socket.emit("joinQueue", { gameId: "neon-snake", currency: "COINS", stake: 0 });
+      cGuest1.socket.emit("joinQueue", { gameId: "brick-breaker", currency: "COINS", stake: 0 });
       const guestMatched = await waitUntil(() => cHost.matched.length === 1 && cGuest1.matched.length === 1);
       const guestMatchId = cGuest1.matched[0]?.matchId ?? "";
 

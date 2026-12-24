@@ -1,3 +1,4 @@
+// Brick Breaker retains the client score submission and watchdog contract exercised here.
 // Standalone verification for the matchmaking queue/match lifecycle — same
 // convention as scripts/determinism-check.ts: runs outside a real Socket.IO
 // server or browser, no HTTP handshake, no database. Exercises the actual
@@ -64,6 +65,7 @@ function fakeSocket(userId: string, username: string): MatchmakingSocket & { emi
   const emitted: Emitted[] = [];
   const socket = {
     connected: true,
+    get volatile() { return this },
     data: { userId, username } as MatchmakingSocketData,
     emit(event: string, payload: unknown) {
       emitted.push({ event, payload });
@@ -157,7 +159,7 @@ const matchSeed = 424242;
     return s >= 0 && s < 0x100000000;
   })());
   await createMatch(
-    "neon-snake",
+    "brick-breaker",
     { socket: alice, userId: "user-alice", username: "Alice", currency: "COINS", stake: 0 },
     { socket: bob, userId: "user-bob", username: "Bob", currency: "COINS", stake: 0 },
     matchSeed,
@@ -228,7 +230,7 @@ console.log("\nTest 7: forfeit timeout");
   const dana = fakeSocket("user-dana", "Dana");
   const seed = generateSeed();
   await createMatch(
-    "neon-snake",
+    "brick-breaker",
     { socket: carl, userId: "user-carl", username: "Carl", currency: "COINS", stake: 0 },
     { socket: dana, userId: "user-dana", username: "Dana", currency: "COINS", stake: 0 },
     seed,
@@ -281,7 +283,7 @@ console.log("\nTest 8: disconnect mid-match");
   const fay = fakeSocket("user-fay", "Fay");
   const seed = generateSeed();
   await createMatch(
-    "neon-snake",
+    "brick-breaker",
     { socket: eli, userId: "user-eli", username: "Eli", currency: "COINS", stake: 0 },
     { socket: fay, userId: "user-fay", username: "Fay", currency: "COINS", stake: 0 },
     seed,
@@ -319,7 +321,7 @@ console.log("\nTest 8: disconnect mid-match");
   const hana = fakeSocket("user-hana", "Hana");
   const seed = generateSeed();
   await createMatch(
-    "neon-snake",
+    "brick-breaker",
     { socket: gus, userId: "user-gus", username: "Gus", currency: "COINS", stake: 0 },
     { socket: hana, userId: "user-hana", username: "Hana", currency: "COINS", stake: 0 },
     seed,
@@ -355,7 +357,7 @@ console.log("\nTest 8: disconnect mid-match");
   const ivy = fakeSocket("user-ivy", "Ivy");
   const jack = fakeSocket("user-jack", "Jack");
   await createMatch(
-    "neon-snake",
+    "brick-breaker",
     { socket: ivy, userId: "user-ivy", username: "Ivy", currency: "COINS", stake: 0 },
     { socket: jack, userId: "user-jack", username: "Jack", currency: "COINS", stake: 0 },
     generateSeed(),
@@ -387,7 +389,7 @@ console.log("\nTest 9: guest instant play & zero-stake enforcement\n");
 
   const seed = generateSeed();
   await createMatch(
-    "neon-snake",
+    "brick-breaker",
     { socket: hostSocket, userId: "user-host", username: "HostUser", currency: "COINS", stake: 0 },
     { socket: guestSocket, userId: "guest_abc123", username: "Guest_abc1", currency: "COINS", stake: 0 },
     seed,
@@ -566,7 +568,7 @@ console.log("\nTest 14: rematch after resolved match\n");
   const p2 = fakeSocket("user_rm_b", "RematchB");
   const seed = generateSeed();
   await createMatch(
-    "neon-snake",
+    "brick-breaker",
     { socket: p1, userId: "user_rm_a", username: "RematchA", currency: "COINS", stake: 0 },
     { socket: p2, userId: "user_rm_b", username: "RematchB", currency: "COINS", stake: 0 },
     seed,
@@ -604,13 +606,13 @@ console.log("\nTest 14: rematch after resolved match\n");
   const rematchPayload = [...p1.emitted].reverse().find((e) => e.event === "matched")?.payload as any;
   check("both rematch requests start a new match", matchedAfter === matchedBefore + 1);
   check("rematch issues a new matchId", Boolean(rematchPayload?.matchId) && rematchPayload.matchId !== firstMatchId);
-  check("rematch keeps the same gameId", rematchPayload?.gameId === "neon-snake");
+  check("rematch keeps the same gameId", rematchPayload?.gameId === "brick-breaker");
 
   const p3 = fakeSocket("user_rm_c", "RematchC");
   const p4 = fakeSocket("user_rm_d", "RematchD");
   const seed2 = generateSeed();
   await createMatch(
-    "neon-snake",
+    "brick-breaker",
     { socket: p3, userId: "user_rm_c", username: "RematchC", currency: "COINS", stake: 0 },
     { socket: p4, userId: "user_rm_d", username: "RematchD", currency: "COINS", stake: 0 },
     seed2,

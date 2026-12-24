@@ -1,3 +1,5 @@
+import {SnakeDuel,Report as SnakeReport} from './SnakeStage'
+import {duelRecord} from './snakeSession'
 import type {Blitz2048Module} from '@derasarium/games/2048-blitz'
 import {lazy,Suspense} from 'react'
 import './blitz-arena.css'
@@ -173,7 +175,7 @@ function LegacyMatchLoader({
     memoryHeistEnded,
     memoryHeistError,
     cancelCompetition,
-    prismFrame, sendPrism,sendTower,sendBlitz,
+    prismFrame, sendPrism,sendTower,sendBlitz,sendSnake,
     submitScore,
     sendTurnMove,
     resignTurnMatch,
@@ -299,12 +301,12 @@ function LegacyMatchLoader({
   }, [queueEnded, onQueueEnded])
 
   useEffect(() => {
-    if((gameId !== 'prism-drop'&&gameId!=='stack-tower'&&gameId!=='2048-blitz') || !prismFrame) return
+    if((gameId !== 'prism-drop'&&gameId!=='stack-tower'&&gameId!=='2048-blitz'&&gameId!=='neon-snake') || !prismFrame) return
     if(phase.kind === 'countdown' && phase.match.matchId === prismFrame.sessionId) {
       const count = prismFrame.startAt === null ? 3 : Math.max(0, Math.ceil((prismFrame.startAt-prismFrame.serverTime)/1000))
       if(count !== phase.count) setPhase({...phase,count})
     }
-    if(phase.kind === 'playing' && phase.match.matchId === prismFrame.sessionId) {
+    if(gameId!=='neon-snake' && phase.kind === 'playing' && phase.match.matchId === prismFrame.sessionId) {
       if(gameId==='2048-blitz'){
         const blitz=moduleRef.current as Blitz2048Module|null
         blitz?.receiveDuel(prismFrame)
@@ -327,6 +329,7 @@ function LegacyMatchLoader({
 
     if (phase.count <= 0) {
       const matchInfo = phase.match
+      if(gameId==='neon-snake'){setPhase({kind:'playing', match:matchInfo});return}
       if (
         TURN_BASED_PVP_GAMES.has(gameId) ||
         gameId === LEXIDUEL_GAME_ID ||
@@ -387,7 +390,7 @@ function LegacyMatchLoader({
       return
     }
 
-    if (gameId === 'prism-drop'||gameId==='stack-tower'||gameId==='2048-blitz') return
+    if (gameId === 'prism-drop'||gameId==='stack-tower'||gameId==='2048-blitz'||gameId==='neon-snake') return
     const timeoutId = setTimeout(() => {
       setPhase((prev) => (prev.kind === 'countdown' ? { ...prev, count: prev.count - 1 } : prev))
     }, COUNTDOWN_STEP_MS)
@@ -401,12 +404,13 @@ function LegacyMatchLoader({
       return playPrismResult(resolution.outcome)
     }
   }, [gameId, resolution])
+  const finalSnake=gameId==='neon-snake'&&resolution&&resolution.outcome!=='void'&&prismFrame?.sessionId===resolution.matchId&&prismFrame.gameOver&&prismFrame.snakeRival?.finished?duelRecord(prismFrame,resolution.outcome):undefined
   const finalBlitz=gameId==='2048-blitz'&&resolution&&resolution.outcome!=='void'&&resolution.you.status==='completed'&&resolution.opponent.status==='completed'&&prismFrame?.sessionId===resolution.matchId&&prismFrame.blitz?.over&&prismFrame.blitzRival?.finished?prismFrame:null
   const progressReceipt = useProgressReceipt(gameId,
     matchMode.kind !== 'competition' && resolution && completedMatch(resolution) ? resolution.matchId : undefined, gameId === 'prism-drop' && resolution?.outcome === 'win',
     penaltyEnded&&penaltyState&&penaltyEnded.matchId===resolution?.matchId&&penaltyState.matchId===resolution.matchId?{history:penaltyEnded.history,seat:penaltyState.yourSeat,won:resolution.outcome==='win',full:penaltyState.regulationKicks===5&&!['forfeit','disconnect'].includes(penaltyEnded.reason),id:resolution.matchId}:undefined,
     resolution&&gameId==='stack-tower'&&prismFrame?.sessionId===resolution.matchId&&prismFrame.stack?{id:resolution.matchId,mode:'Duel',stats:prismFrame.stack,won:resolution.outcome==='win'}:undefined,
-    finalBlitz?.blitz&&resolution&&finalBlitz.blitzHistory&&finalBlitz.blitzSeed!==undefined?{id:resolution.matchId,state:finalBlitz.blitz,mode:'Duel',won:resolution.outcome==='win',tape:{seed:finalBlitz.blitzSeed,events:finalBlitz.blitzHistory,elapsed:finalBlitz.blitz.elapsed,duration:finalBlitz.blitzDurationMs??120000}}:undefined)
+    finalBlitz?.blitz&&resolution&&finalBlitz.blitzHistory&&finalBlitz.blitzSeed!==undefined?{id:resolution.matchId,state:finalBlitz.blitz,mode:'Duel',won:resolution.outcome==='win',tape:{seed:finalBlitz.blitzSeed,events:finalBlitz.blitzHistory,elapsed:finalBlitz.blitz.elapsed,duration:finalBlitz.blitzDurationMs??120000}}:undefined,finalSnake)
 
   // Can arrive from any non-terminal phase — see the Phase type's comment.
   useEffect(() => {
@@ -636,6 +640,7 @@ function LegacyMatchLoader({
 
       <div className="ac-game-shell__stage">
         <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} />
+        {gameId==='neon-snake'&&phase.kind==='playing'&&prismFrame?.sessionId===phase.match.matchId&&<SnakeDuel key={phase.match.matchId} frame={prismFrame} send={sendSnake}/>}
         {gameId==='prism-drop' && phase.kind==='playing' && prismFrame?.gameOver && (
           <div role="status" className="pd-wait">Your stack reached the top · Watching {phase.match.opponentUsername} finish</div>
         )}
@@ -1104,7 +1109,7 @@ function LegacyMatchLoader({
               {!recoveringConnection && (
                 <>
                   {matchMode.kind !== 'competition' && (
-                    <p style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>{gameId==='2048-blitz'?prismFrame?.startAt?'Same start · '+(prismFrame.blitzDurationMs??120000)/1000+'s · Highest score wins':'Waiting for both players':gameId==='stack-tower' ? prismFrame?.startAt ? 'Same sequence · Drop within 20s' : 'Waiting for both players' : gameId==='prism-drop' ? prismFrame?.startAt ? 'Same sequence · Two minutes' : 'Waiting for both players' : 'Match starting in'}</p>
+                    <p style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>{gameId==='neon-snake'?prismFrame?.startAt?'Same seed · '+(prismFrame.snakeDurationMs??120000)/1000+'s · Highest score wins':'Waiting for both players':gameId==='2048-blitz'?prismFrame?.startAt?'Same start · '+(prismFrame.blitzDurationMs??120000)/1000+'s · Highest score wins':'Waiting for both players':gameId==='stack-tower' ? prismFrame?.startAt ? 'Same sequence · Drop within 20s' : 'Waiting for both players' : gameId==='prism-drop' ? prismFrame?.startAt ? 'Same sequence · Two minutes' : 'Waiting for both players' : 'Match starting in'}</p>
                   )}
                   <div style={{ fontSize: 'var(--font-size-4xl)', fontWeight: 'var(--font-weight-bold)' }}>
                     {phase.count > 0 ? phase.count : 'GO!'}
@@ -1130,7 +1135,7 @@ function LegacyMatchLoader({
           <ResolvedPanel
             resolution={phase.resolution}
             progressReceipt={progressReceipt}
-            gameReport={finalBlitz?.sessionId===phase.resolution.matchId?<Suspense fallback={<span>Loading results…</span>}><BlitzDuelReport frame={finalBlitz}/></Suspense>:gameId==='stack-tower'&&phase.resolution.outcome!=='void'&&
+            gameReport={finalSnake&&finalSnake.id===phase.resolution.matchId?<SnakeReport r={finalSnake}/>:finalBlitz?.sessionId===phase.resolution.matchId?<Suspense fallback={<span>Loading results…</span>}><BlitzDuelReport frame={finalBlitz}/></Suspense>:gameId==='stack-tower'&&phase.resolution.outcome!=='void'&&
               phase.resolution.you.status==='completed'&&phase.resolution.opponent.status==='completed'&&
               prismFrame?.sessionId===phase.resolution.matchId&&prismFrame.gameOver&&prismFrame.stackRival?.finished?<TowerDuelReport frame={prismFrame}/>:penaltyEnded&&penaltyState&&penaltyEnded.matchId===phase.resolution.matchId?<LiveReport ended={penaltyEnded} seat={penaltyState.yourSeat}/>:null}
             rematchState={rematchState}

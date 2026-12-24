@@ -1,3 +1,4 @@
+// Brick Breaker retains the client score submission and watchdog contract exercised here.
 // Guard with centralized disposable database check before anything else
 import "./require-disposable-test-database.ts";
 import { tournamentTestDatabase } from "./tournament-test-database.ts";
@@ -121,7 +122,7 @@ async function main() {
     const sAlice1 = createMockSocket(aliceId, `alice_${suffix}`);
     const sBob1 = createMockSocket(bobId, `bob_${suffix}`);
     const pvpCreated = await createMatchForQueue(
-      "neon-snake",
+      "brick-breaker",
       { socket: sAlice1.socket, userId: aliceId, username: `alice_${suffix}`, currency: "COINS", stake: 0 },
       { socket: sBob1.socket, userId: bobId, username: `bob_${suffix}`, currency: "COINS", stake: 0 },
       1001,
@@ -148,14 +149,14 @@ async function main() {
         aliceResolved!.ratingChange!.delta > 0 &&
         bobResolved!.ratingChange!.delta === -aliceResolved!.ratingChange!.delta &&
         aliceResolved!.ratingChange!.source === "CASUAL_PVP" &&
-        aliceResolved!.ratingChange!.gameId === "neon-snake",
+        aliceResolved!.ratingChange!.gameId === "brick-breaker",
       `aliceRC=${JSON.stringify(aliceResolved?.ratingChange)}, bobRC=${JSON.stringify(bobResolved?.ratingChange)}`,
     );
 
     const pgrRows1 = (
       await pool.query(
         `SELECT user_id, game_id, rating, rating_deviation, peak_rating, games_played, wins, losses, draws, current_streak, best_streak
-         FROM player_game_ratings WHERE game_id = 'neon-snake' ORDER BY rating DESC`,
+         FROM player_game_ratings WHERE game_id = 'brick-breaker' ORDER BY rating DESC`,
       )
     ).rows;
     const eventRows1 = (
@@ -189,7 +190,7 @@ async function main() {
       await clientIdem.query("BEGIN");
       await applyMatchRatingInTransaction(clientIdem, {
         matchId: pvpMatchId,
-        gameId: "neon-snake",
+        gameId: "brick-breaker",
         player1Id: aliceId,
         player2Id: bobId,
         outcome: "p1_win",
@@ -200,7 +201,7 @@ async function main() {
       clientIdem.release();
     }
     const aliceAfterDup = (
-      await pool.query(`SELECT rating, games_played FROM player_game_ratings WHERE user_id = $1 AND game_id = 'neon-snake'`, [aliceId])
+      await pool.query(`SELECT rating, games_played FROM player_game_ratings WHERE user_id = $1 AND game_id = 'brick-breaker'`, [aliceId])
     ).rows[0];
     const eventsAfterDup = (
       await pool.query(`SELECT COUNT(*)::int AS cnt FROM player_rating_events WHERE match_id = $1`, [pvpMatchId])
@@ -216,12 +217,12 @@ async function main() {
     );
 
     // ----------------------------------------------------------------------
-    // 3. Per-game isolation: rating a match on brick-breaker doesn't touch neon-snake
+    // 3. Per-game isolation: rating a match on neon-snake doesn't touch brick-breaker
     // ----------------------------------------------------------------------
     const hopperMatchId = `m_hopper_${randomUUID()}`;
     await pool.query(
       `INSERT INTO matches_history (id, game_id, player1_id, player2_id, winner_id, currency, stake, seed, score_p1, score_p2, status, ended_at)
-       VALUES ($1, 'brick-breaker', $2, $3, $3, 'COINS', 0, 2002, 400, 900, 'COMPLETED', now())`,
+       VALUES ($1, 'neon-snake', $2, $3, $3, 'COINS', 0, 2002, 400, 900, 'COMPLETED', now())`,
       [hopperMatchId, aliceId, bobId],
     );
     const clientIso = await pool.connect();
@@ -229,7 +230,7 @@ async function main() {
       await clientIso.query("BEGIN");
       await applyMatchRatingInTransaction(clientIso, {
         matchId: hopperMatchId,
-        gameId: "brick-breaker",
+        gameId: "neon-snake",
         player1Id: aliceId,
         player2Id: bobId,
         outcome: "p2_win",
@@ -241,14 +242,14 @@ async function main() {
     }
 
     const aliceSpaceAfterHopper = (
-      await pool.query(`SELECT rating, games_played FROM player_game_ratings WHERE user_id = $1 AND game_id = 'neon-snake'`, [aliceId])
+      await pool.query(`SELECT rating, games_played FROM player_game_ratings WHERE user_id = $1 AND game_id = 'brick-breaker'`, [aliceId])
     ).rows[0];
     const aliceHopper = (
-      await pool.query(`SELECT rating, games_played, losses FROM player_game_ratings WHERE user_id = $1 AND game_id = 'brick-breaker'`, [aliceId])
+      await pool.query(`SELECT rating, games_played, losses FROM player_game_ratings WHERE user_id = $1 AND game_id = 'neon-snake'`, [aliceId])
     ).rows[0];
 
     check(
-      "Per-game isolation: brick-breaker match updates brick-breaker rating without mutating neon-snake",
+      "Per-game isolation: neon-snake match updates neon-snake rating without mutating brick-breaker",
       aliceSpaceAfterHopper &&
         Number(aliceSpaceAfterHopper.rating) === Number(aliceRatingBeforeDup) &&
         Number(aliceSpaceAfterHopper.games_played) === 1 &&
@@ -265,7 +266,7 @@ async function main() {
     const sAliceFriend = createMockSocket(aliceId, `alice_${suffix}`);
     const sBobFriend = createMockSocket(bobId, `bob_${suffix}`);
     const friendMatchId = await createMatch(
-      "neon-snake",
+      "brick-breaker",
       { socket: sAliceFriend.socket, userId: aliceId, username: `alice_${suffix}`, currency: "COINS", stake: 0 },
       { socket: sBobFriend.socket, userId: bobId, username: `bob_${suffix}`, currency: "COINS", stake: 0 },
       3003,
@@ -288,7 +289,7 @@ async function main() {
     const sAliceGuest = createMockSocket(aliceId, `alice_${suffix}`);
     const sGuest = createMockSocket(guestId, "GuestPlayer", true);
     const guestCreated = await createMatchForQueue(
-      "neon-snake",
+      "brick-breaker",
       { socket: sAliceGuest.socket, userId: aliceId, username: `alice_${suffix}`, currency: "COINS", stake: 0 },
       { socket: sGuest.socket, userId: guestId, username: "GuestPlayer", currency: "COINS", stake: 0 },
       4004,
@@ -311,7 +312,7 @@ async function main() {
     (sAliceAbort.socket.data as any).readyAck = true;
     (sBobAbort.socket.data as any).readyAck = true;
     const abortCreated = await createMatchForQueue(
-      "neon-snake",
+      "brick-breaker",
       { socket: sAliceAbort.socket, userId: aliceId, username: `alice_${suffix}`, currency: "COINS", stake: 0 },
       { socket: sBobAbort.socket, userId: bobId, username: `bob_${suffix}`, currency: "COINS", stake: 0 },
       5005,
@@ -444,12 +445,12 @@ async function main() {
     const suspMatchId = `m_susp_${randomUUID()}`;
     await pool.query(
       `INSERT INTO matches_history (id, game_id, player1_id, player2_id, winner_id, currency, stake, seed, score_p1, score_p2, status, ended_at)
-       VALUES ($1, 'neon-snake', $2, $3, $2, 'COINS', 0, 8008, 9999, 100, 'COMPLETED', now())`,
+       VALUES ($1, 'brick-breaker', $2, $3, $2, 'COINS', 0, 8008, 9999, 100, 'COMPLETED', now())`,
       [suspMatchId, suspendedId, charlieId],
     );
     await pool.query(
       `INSERT INTO player_game_ratings (user_id, game_id, rating, rating_deviation, peak_rating, games_played, wins, losses, draws)
-       VALUES ($1, 'neon-snake', 2400, 80, 2400, 15, 14, 1, 0)`,
+       VALUES ($1, 'brick-breaker', 2400, 80, 2400, 15, 14, 1, 0)`,
       [suspendedId],
     );
 
@@ -461,7 +462,7 @@ async function main() {
 
     // 6a. Unauthenticated 401
     const unauthRatings = await fetch(`${base}/api/users/me/ratings`);
-    const unauthHistory = await fetch(`${base}/api/users/me/ratings/neon-snake/history`);
+    const unauthHistory = await fetch(`${base}/api/users/me/ratings/brick-breaker/history`);
     check(
       "GET /api/users/me/ratings & history reject unauthenticated requests with 401",
       unauthRatings.status === 401 && unauthHistory.status === 401,
@@ -477,11 +478,11 @@ async function main() {
       "GET /api/users/me/ratings returns 200, Cache-Control: no-store, and accurate multi-game summary",
       aliceRatingsRes.status === 200 &&
         aliceRatingsRes.headers.get("cache-control") === "no-store" &&
-        Boolean(aliceRatingsBody.ratings["neon-snake"]) &&
         Boolean(aliceRatingsBody.ratings["brick-breaker"]) &&
+        Boolean(aliceRatingsBody.ratings["neon-snake"]) &&
         aliceRatingsBody.summary.ratedGamesCount === 2 &&
         aliceRatingsBody.summary.totalRatedMatches === 2 &&
-        aliceRatingsBody.summary.highestRatingGameId === "neon-snake",
+        aliceRatingsBody.summary.highestRatingGameId === "brick-breaker",
       `status=${aliceRatingsRes.status}, summary=${JSON.stringify(aliceRatingsBody.summary)}`,
     );
 
@@ -489,7 +490,7 @@ async function main() {
     const badGameHistRes = await fetch(`${base}/api/users/me/ratings/not-a-real-game/history`, {
       headers: { Cookie: `${SESSION_COOKIE_NAME}=${aliceToken}` },
     });
-    const aliceHistRes = await fetch(`${base}/api/users/me/ratings/neon-snake/history?limit=10`, {
+    const aliceHistRes = await fetch(`${base}/api/users/me/ratings/brick-breaker/history?limit=10`, {
       headers: { Cookie: `${SESSION_COOKIE_NAME}=${aliceToken}` },
     });
     const aliceHistBody = (await aliceHistRes.json()) as PlayerGameRatingHistoryResponse;
@@ -515,12 +516,12 @@ async function main() {
       `bad=${badGameHistRes.status}, aliceEv=${aliceHistBody.events?.length}, bobEv=${bobHistBody.events?.length}`,
     );
 
-    // 6d. /api/leaderboards?gameId=neon-snake&sort=rating
-    const invalidSortRes = await fetch(`${base}/api/leaderboards?gameId=neon-snake&sort=invalid_sort`);
-    const lbRatingRes = await fetch(`${base}/api/leaderboards?gameId=neon-snake&sort=rating&limit=10`);
+    // 6d. /api/leaderboards?gameId=brick-breaker&sort=rating
+    const invalidSortRes = await fetch(`${base}/api/leaderboards?gameId=brick-breaker&sort=invalid_sort`);
+    const lbRatingRes = await fetch(`${base}/api/leaderboards?gameId=brick-breaker&sort=rating&limit=10`);
     const lbRatingBody = (await lbRatingRes.json()) as LeaderboardResponse;
     const lbRaw = JSON.stringify(lbRatingBody);
-    const lbScoreRes = await fetch(`${base}/api/leaderboards?gameId=neon-snake&sort=score&limit=10`);
+    const lbScoreRes = await fetch(`${base}/api/leaderboards?gameId=brick-breaker&sort=score&limit=10`);
     const lbScoreBody = (await lbScoreRes.json()) as LeaderboardResponse;
 
     check(

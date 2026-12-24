@@ -103,7 +103,7 @@ export const GAME_MANIFESTS: readonly GameManifest[] = [
   {
     id: "neon-snake",
     title: "Neon Snake",
-    tagline: "Deterministic neon arena snake with speed tiers & bonus orbs",
+    tagline: "Race through the Neon Temple and chase golden apples in 120 seconds",
     genre: "runner",
     certified: true,
     modes: ["practice", "casual", "tournament"],

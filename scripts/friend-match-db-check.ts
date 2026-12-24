@@ -24,7 +24,8 @@ import {
   handleCreateGuestLink,
   handleJoinGuestLink,
 } from "../packages/server/src/matchmaking/invites.ts";
-import { submitScore } from "../packages/server/src/matchmaking/matches.ts";
+import { SNAKE_DUEL_VERSION, type AuthoritySnapshot } from "@derasarium/shared";
+import { prismInput, submitScore } from "../packages/server/src/matchmaking/matches.ts";
 import { turnBasedPvpRuntime } from "../packages/server/src/matchmaking/turnBasedPvp.ts";
 import type { MatchmakingSocket, MatchmakingSocketData } from "../packages/server/src/matchmaking/socketAuth.ts";
 
@@ -48,6 +49,7 @@ function fakeSocket(userId: string, username: string, isGuest = false): FakeSock
   const emitted: Emitted[] = [];
   const socket = {
     connected: true,
+    get volatile() { return this },
     data: { userId, username, isGuest } as MatchmakingSocketData,
     emit(event: string, payload: unknown) {
       emitted.push({ event, payload });
@@ -213,7 +215,7 @@ async function main() {
         gameId: "neon-snake",
         currency: "COINS",
         stake: 25,
-        rules: { forfeitGraceSec: 120, allowRematch: true },
+        rules: { durationSec: 120, allowRematch: true },
       });
 
       const created = await waitForEvent<GuestLinkCreatedPayload>(hostSock, "guestLinkCreated");
@@ -224,11 +226,18 @@ async function main() {
       check("T2: neon-snake staked friend match started", Boolean(hostMatched && hostMatched.stake === 25));
 
       const matchId = hostMatched!.matchId;
-      // Both players submit identical score -> draw
-      submitScore(hostSock, { matchId, score: 400, reason: "gameover" });
-      submitScore(joinerSock, { matchId, score: 400, reason: "gameover" });
-
-      const resolved = await waitForEvent<MatchResolvedPayload>(hostSock, "matchResolved");
+      // Scores from the old arcade protocol must not settle a live Snake duel.
+      await submitScore(hostSock, { matchId, score: 400, reason: "gameover" });
+      await submitScore(joinerSock, { matchId, score: 0, reason: "gameover" });
+      check("T2: client scores do not end a Snake duel", !hostSock.emitted.some(e=>e.event==="matchResolved"));
+      for (const socket of [hostSock,joinerSock]) {
+        const frame = await waitForEvent<AuthoritySnapshot>(socket,"prism:frame");
+        if(!frame) throw Error("Missing Snake ready frame");
+        prismInput(socket,{sessionId:matchId,instanceId:matchId,matchId,gameId:"neon-snake",version:SNAKE_DUEL_VERSION,nonce:"",seq:1,epoch:frame.epoch,snapshot:frame.seq});
+      }
+      // Identical movement from the same seed must yield a server-scored draw.
+      const resolved = await waitForEvent<MatchResolvedPayload>(hostSock, "matchResolved", 14_000);
+      check("T2: server produced the final Snake replay",hostSock.emitted.some(e=>e.event==="prism:frame" && (e.payload as AuthoritySnapshot).snakeHistory?.length===0));
       check("T2: matchResolved reports draw", Boolean(resolved && resolved.outcome === "draw"));
 
       const settlement = await db.query.matchSettlements.findFirst({ where: eq(matchSettlements.matchId, matchId) });
@@ -303,7 +312,7 @@ async function main() {
       const joinerSock = fakeSocket(joinerId, "FMJoinerFour");
 
       handleCreateGuestLink(hostSock, {
-        gameId: "neon-snake",
+        gameId: "brick-breaker",
         currency: "COINS",
         stake: 0,
         rules: { forfeitGraceSec: 60, allowRematch: false },

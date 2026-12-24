@@ -1,5 +1,5 @@
+import { createSeededRandom, type NeonSnakeEndCause, type RandomFn, type SnakeDirection } from "@derasarium/shared";
 import { SnakeRenderer } from "./renderer";
-import { createSeededRandom, type NeonSnakeEndCause, type RandomFn } from "@derasarium/shared";
 import {
   BASE_STEP_TICKS,
   BONUS_ORB_INTERVAL,
@@ -7,7 +7,7 @@ import {
   BONUS_ORB_POINTS,
   GRID_COLS,
   GRID_ROWS,
-  MATCH_DURATION_TICKS,
+  MATCH_DURATION_SEC,
   MIN_STEP_TICKS,
   ORBS_PER_SPEED_TIER,
   STANDARD_ORB_POINTS,
@@ -15,7 +15,7 @@ import {
   VIRTUAL_WIDTH,
 } from "./constants";
 
-export type SnakeDirection = "up" | "down" | "left" | "right";
+export type { SnakeDirection } from "@derasarium/shared";
 
 export type NeonSnakeInput = {
   moveUp?: boolean;
@@ -24,27 +24,34 @@ export type NeonSnakeInput = {
   moveRight?: boolean;
 };
 
-export type GridPoint = {
-  x: number;
-  y: number;
+export type GridPoint = { x: number; y: number };
+
+export type NeonSnakeOptions = {
+  durationSec?: number;
+  fixedStep?: number;
+  invincible?: boolean;
 };
 
-function isOpposite(a: SnakeDirection, b: SnakeDirection): boolean {
-  return (
-    (a === "up" && b === "down") ||
-    (a === "down" && b === "up") ||
-    (a === "left" && b === "right") ||
-    (a === "right" && b === "left")
-  );
-}
+const VECTOR: Record<SnakeDirection, GridPoint> = {
+  up: { x: 0, y: -1 },
+  down: { x: 0, y: 1 },
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 },
+};
+
+const OPPOSITE: Record<SnakeDirection, SnakeDirection> = {
+  up: "down", down: "up", left: "right", right: "left",
+};
 
 export class NeonSnakeEngine {
   public score = 0;
   public tickCount = 0;
   public gameOver = false;
-  public ticksRemaining = MATCH_DURATION_TICKS;
+  public ticksRemaining = 0;
   public orbsEaten = 0;
+  public bonusEaten = 0;
   public stepIntervalTicks = BASE_STEP_TICKS;
+  public stepAccumulator = 0;
 
   public snake: GridPoint[] = [];
   public direction: SnakeDirection = "right";
@@ -53,16 +60,22 @@ export class NeonSnakeEngine {
   public bonusFoodTicks = 0;
 
   #endCause: NeonSnakeEndCause | null = null;
-  private queuedDirection: SnakeDirection | null = null;
-  private stepAccumulator = 0;
+  private readonly queuedDirections: SnakeDirection[] = [];
+  private readonly durationTicks: number;
+  private readonly fixedStep?: number;
+  private readonly invincible: boolean;
   private rng!: RandomFn;
   private width = VIRTUAL_WIDTH;
   private height = VIRTUAL_HEIGHT;
+  private renderer?: SnakeRenderer;
 
   public readonly seed: number;
 
-  constructor(seed: number) {
+  constructor(seed: number, options: NeonSnakeOptions = {}) {
     this.seed = seed;
+    this.durationTicks = Math.round((options.durationSec ?? MATCH_DURATION_SEC) * 60);
+    this.fixedStep = options.fixedStep;
+    this.invincible = options.invincible ?? false;
     this.reset();
   }
 
@@ -80,18 +93,17 @@ export class NeonSnakeEngine {
     this.tickCount = 0;
     this.gameOver = false;
     this.#endCause = null;
-    this.ticksRemaining = MATCH_DURATION_TICKS;
+    this.ticksRemaining = this.durationTicks;
     this.orbsEaten = 0;
-    this.stepIntervalTicks = BASE_STEP_TICKS;
+    this.bonusEaten = 0;
+    this.stepIntervalTicks = this.fixedStep ?? BASE_STEP_TICKS;
     this.direction = "right";
-    this.queuedDirection = null;
+    this.clearQueuedTurns();
     this.stepAccumulator = 0;
     this.bonusFood = null;
     this.bonusFoodTicks = 0;
-
     this.rng = createSeededRandom(this.seed).stream("gameplay");
 
-    // 4-segment starting snake near center-left moving right
     const startY = Math.floor(GRID_ROWS / 2);
     this.snake = [
       { x: 10, y: startY },
@@ -99,150 +111,126 @@ export class NeonSnakeEngine {
       { x: 8, y: startY },
       { x: 7, y: startY },
     ];
-
     this.food = this.spawnEmptyCell() ?? { x: 22, y: startY };
   }
 
   private spawnEmptyCell(excludeExtra?: GridPoint | null): GridPoint | null {
     const occupied = new Set<number>();
-    for (const seg of this.snake) {
-      occupied.add(seg.y * GRID_COLS + seg.x);
-    }
-    if (excludeExtra) {
-      occupied.add(excludeExtra.y * GRID_COLS + excludeExtra.x);
-    }
+    for (const segment of this.snake) occupied.add(segment.y * GRID_COLS + segment.x);
+    if (excludeExtra) occupied.add(excludeExtra.y * GRID_COLS + excludeExtra.x);
 
-    const empty: GridPoint[] = [];
-    for (let y = 0; y < GRID_ROWS; y++) {
-      for (let x = 0; x < GRID_COLS; x++) {
-        if (!occupied.has(y * GRID_COLS + x)) {
-          empty.push({ x, y });
-        }
-      }
+    const capacity = GRID_COLS * GRID_ROWS;
+    const emptyCount = capacity - occupied.size;
+    if (emptyCount === 0) return null;
+    // Select the same row-major empty cell using the same RNG draw.
+    let ordinal = Math.floor(this.rng() * emptyCount);
+    for (let index = 0; index < capacity; index++) {
+      if (occupied.has(index)) continue;
+      if (ordinal-- === 0) return { x: index % GRID_COLS, y: Math.floor(index / GRID_COLS) };
     }
-    if (empty.length === 0) return null;
-    return empty[Math.floor(this.rng() * empty.length)];
+    return null;
   }
 
-  private queueInput(input: NeonSnakeInput): void {
-    let requested: SnakeDirection | null = null;
-    if (input.moveUp) requested = "up";
-    else if (input.moveDown) requested = "down";
-    else if (input.moveLeft) requested = "left";
-    else if (input.moveRight) requested = "right";
+  public clearQueuedTurns(): void {
+    this.queuedDirections.length = 0;
+  }
 
-    if (!requested) return;
-    // Prevent 180-degree self-reversal against the active movement direction
-    if (requested !== this.direction && !isOpposite(this.direction, requested)) {
-      this.queuedDirection = requested;
-    }
+  public queueTurn(direction: SnakeDirection): boolean {
+    const previous = this.queuedDirections.at(-1) ?? this.direction;
+    if (this.gameOver || this.queuedDirections.length >= 2 ||
+        direction === previous || OPPOSITE[previous] === direction) return false;
+    this.queuedDirections.push(direction);
+    return true;
+  }
+
+  private finish(cause: NeonSnakeEndCause): "collision" {
+    this.#endCause = cause;
+    this.gameOver = true;
+    return "collision";
   }
 
   public update(_dtSec: number, input: NeonSnakeInput): "collision" | null {
     if (this.gameOver) return "collision";
 
     this.tickCount++;
-    this.ticksRemaining = Math.max(0, MATCH_DURATION_TICKS - this.tickCount);
+    this.ticksRemaining = Math.max(0, this.durationTicks - this.tickCount);
+    if (input.moveUp) this.queueTurn("up");
+    else if (input.moveDown) this.queueTurn("down");
+    else if (input.moveLeft) this.queueTurn("left");
+    else if (input.moveRight) this.queueTurn("right");
 
-    // 1. Buffer 1 upcoming turn per tick with strict 180-degree reversal guard
-    this.queueInput(input);
-
-    // 2. Tick bonus orb countdown
-    if (this.bonusFood !== null) {
-      this.bonusFoodTicks--;
-      if (this.bonusFoodTicks <= 0) {
-        this.bonusFood = null;
-        this.bonusFoodTicks = 0;
-      }
+    if (this.bonusFood && --this.bonusFoodTicks <= 0) {
+      this.bonusFood = null;
+      this.bonusFoodTicks = 0;
     }
 
-    // 3. Advance snake on deterministic step cadence
     this.stepAccumulator++;
     if (this.stepAccumulator >= this.stepIntervalTicks) {
       this.stepAccumulator = 0;
-
-      if (this.queuedDirection && !isOpposite(this.direction, this.queuedDirection)) {
-        this.direction = this.queuedDirection;
-      }
-      this.queuedDirection = null;
-
-      const head = this.snake[0];
-      const nextHead: GridPoint = {
-        x: head.x + (this.direction === "right" ? 1 : this.direction === "left" ? -1 : 0),
-        y: head.y + (this.direction === "down" ? 1 : this.direction === "up" ? -1 : 0),
-      };
-
-      // Wall collision
-      if (nextHead.x < 0 || nextHead.x >= GRID_COLS || nextHead.y < 0 || nextHead.y >= GRID_ROWS) {
-        this.#endCause = "wall";
-        this.gameOver = true;
-        return "collision";
-      }
-
-      const willEatFood = nextHead.x === this.food.x && nextHead.y === this.food.y;
-      const willEatBonus =
-        this.bonusFood !== null && nextHead.x === this.bonusFood.x && nextHead.y === this.bonusFood.y;
-
-      // Self-collision (tail cell is vacated if not growing on this step)
-      const checkLen = willEatFood ? this.snake.length : this.snake.length - 1;
-      for (let i = 0; i < checkLen; i++) {
-        if (this.snake[i].x === nextHead.x && this.snake[i].y === nextHead.y) {
-          this.#endCause = "body";
-          this.gameOver = true;
-          return "collision";
-        }
-      }
-
-      // Move snake
-      this.snake.unshift(nextHead);
-      if (!willEatFood) {
-        this.snake.pop();
-      }
-
-      if (willEatFood) {
-        this.score += STANDARD_ORB_POINTS;
-        this.orbsEaten++;
-        this.stepIntervalTicks = Math.max(
-          MIN_STEP_TICKS,
-          BASE_STEP_TICKS - Math.floor(this.orbsEaten / ORBS_PER_SPEED_TIER),
-        );
-
-        const nextFood = this.spawnEmptyCell(this.bonusFood);
-        if (!nextFood) {
-          // No space remains for a new standard orb.
-          this.#endCause = "no_space";
-          this.gameOver = true;
-          return "collision";
-        }
-        this.food = nextFood;
-
-        // Deterministic bonus orb every 5th standard orb
-        if (this.orbsEaten % BONUS_ORB_INTERVAL === 0 && this.bonusFood === null) {
-          const bonusCell = this.spawnEmptyCell(this.food);
-          if (bonusCell) {
-            this.bonusFood = bonusCell;
-            this.bonusFoodTicks = BONUS_ORB_LIFETIME_TICKS;
-          }
-        }
-      }
-
-      if (willEatBonus) {
-        this.score += BONUS_ORB_POINTS;
-        this.bonusFood = null;
-        this.bonusFoodTicks = 0;
-      }
+      const cause = this.step();
+      if (cause) return this.finish(cause);
     }
 
-    if (this.ticksRemaining <= 0) {
-      this.#endCause = "time";
-      this.gameOver = true;
-      return "collision";
-    }
-
+    if (this.durationTicks > 0 && this.ticksRemaining === 0) return this.finish("time");
     return null;
   }
 
-  private renderer?: SnakeRenderer;
+  private step(): NeonSnakeEndCause | null {
+    this.direction = this.queuedDirections.shift() ?? this.direction;
+    const head = this.snake[0];
+    const vector = VECTOR[this.direction];
+    const next = { x: head.x + vector.x, y: head.y + vector.y };
+    if (next.x < 0 || next.x >= GRID_COLS || next.y < 0 || next.y >= GRID_ROWS) {
+      if (!this.invincible) return "wall";
+      next.x = (next.x + GRID_COLS) % GRID_COLS;
+      next.y = (next.y + GRID_ROWS) % GRID_ROWS;
+    }
+
+    const willEatFood = next.x === this.food.x && next.y === this.food.y;
+    const checkLength = this.snake.length - (willEatFood ? 0 : 1);
+    if (!this.invincible) {
+      for (let i = 0; i < checkLength; i++) {
+        if (this.snake[i].x === next.x && this.snake[i].y === next.y) return "body";
+      }
+    }
+
+    this.snake.unshift(next);
+    if (willEatFood) return this.eatFood();
+
+    this.snake.pop();
+    if (this.bonusFood && next.x === this.bonusFood.x && next.y === this.bonusFood.y) {
+      this.score += BONUS_ORB_POINTS;
+      this.bonusEaten++;
+      this.bonusFood = null;
+      this.bonusFoodTicks = 0;
+    }
+    return null;
+  }
+
+  private eatFood(): NeonSnakeEndCause | null {
+    this.score += STANDARD_ORB_POINTS;
+    this.orbsEaten++;
+    this.stepIntervalTicks = this.fixedStep ?? Math.max(
+      MIN_STEP_TICKS,
+      BASE_STEP_TICKS - Math.floor(this.orbsEaten / ORBS_PER_SPEED_TIER),
+    );
+
+    const nextFood = this.spawnEmptyCell(this.bonusFood);
+    if (!nextFood) {
+      if (!this.bonusFood) return "no_space";
+      this.food = this.bonusFood;
+      this.bonusFood = null;
+      this.bonusFoodTicks = 0;
+      return null;
+    }
+
+    this.food = nextFood;
+    if (this.orbsEaten % BONUS_ORB_INTERVAL === 0 && !this.bonusFood) {
+      this.bonusFood = this.spawnEmptyCell(this.food);
+      if (this.bonusFood) this.bonusFoodTicks = BONUS_ORB_LIFETIME_TICKS;
+    }
+    return null;
+  }
 
   public render(ctx: CanvasRenderingContext2D): void {
     this.renderer ??= new SnakeRenderer();

@@ -1,4 +1,4 @@
-import { BLITZ_DUEL_VERSION,type BlitzDir,STACK_DUEL_VERSION, PRISM_DUEL_VERSION, type AuthoritySnapshot } from '@derasarium/shared'
+import { BLITZ_DUEL_VERSION, SNAKE_DUEL_VERSION, type SnakeDirection, type BlitzDir,STACK_DUEL_VERSION, PRISM_DUEL_VERSION, type AuthoritySnapshot } from '@derasarium/shared'
 import type { PrismDropInput } from '@derasarium/games/prism-drop/engine'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -81,6 +81,7 @@ export type RematchStartedInfo = Pick<
 export type UseMatchSocketResult = {
   prismFrame: AuthoritySnapshot | null
   sendBlitz:(frame:AuthoritySnapshot,dir:BlitzDir)=>number
+  sendSnake:(frame:AuthoritySnapshot,dir:SnakeDirection)=>number
   sendTower:(frame:AuthoritySnapshot,tick:number)=>number
   sendPrism: (input: PrismDropInput) => void
   connectionState: MatchmakingConnectionState
@@ -478,9 +479,11 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
       prismLatest.current = frame
       setPrismFrame(frame)
       if (frame.state === 'READY' && frame.startAt === null) {
-        socket.volatile.emit('prism:input',{
-          sessionId:frame.sessionId,instanceId:frame.sessionId,matchId:frame.sessionId,gameId:frame.blitz?'2048-blitz':frame.stack?'stack-tower':'prism-drop',
-          version:frame.blitz?BLITZ_DUEL_VERSION:frame.stack?STACK_DUEL_VERSION:PRISM_DUEL_VERSION,nonce:'',epoch:frame.epoch,seq:++prismSeq.current,snapshot:frame.seq,
+        const isSnake = frame.snakeDurationMs !== undefined
+        const transport = isSnake ? socket : socket.volatile
+        transport.emit('prism:input',{
+          sessionId:frame.sessionId,instanceId:frame.sessionId,matchId:frame.sessionId,gameId:isSnake?'neon-snake':frame.blitz?'2048-blitz':frame.stack?'stack-tower':'prism-drop',
+          version:isSnake?SNAKE_DUEL_VERSION:frame.blitz?BLITZ_DUEL_VERSION:frame.stack?STACK_DUEL_VERSION:PRISM_DUEL_VERSION,nonce:'',epoch:frame.epoch,seq:++prismSeq.current,snapshot:frame.seq,
         })
       }
     })
@@ -803,6 +806,17 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     socket.emit('prism:input',{sessionId:frame.sessionId,instanceId:frame.sessionId,matchId:frame.sessionId,gameId:'2048-blitz',version:BLITZ_DUEL_VERSION,nonce:'',epoch:frame.epoch,seq,snapshot:frame.seq,blitzDir})
     return seq
   },[])
+  const sendSnake = useCallback((frame: AuthoritySnapshot, snakeDir: SnakeDirection) => {
+    const socket = socketRef.current
+    if (!socket?.connected || frame.snakeDurationMs === undefined || frame.state !== 'ACTIVE' ||
+        frame.sessionId !== currentMatchIdRef.current || frame.epoch !== prismLatest.current?.epoch) return 0
+    const seq = ++prismSeq.current
+    socket.emit('prism:input', {
+      sessionId: frame.sessionId, instanceId: frame.sessionId, matchId: frame.sessionId, gameId: 'neon-snake',
+      version: SNAKE_DUEL_VERSION, nonce: '', epoch: frame.epoch, seq, snapshot: frame.seq, snakeDir,
+    })
+    return seq
+  }, [])
   const sendTower=useCallback((frame:AuthoritySnapshot,tick:number)=>{
     const socket=socketRef.current
     if(!socket?.connected||!frame.stack||frame.sessionId!==currentMatchIdRef.current||frame.epoch!==prismLatest.current?.epoch)return 0
@@ -1014,7 +1028,7 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     memoryHeistEnded,
     memoryHeistError,
     cancelCompetition,
-    prismFrame, sendPrism,sendTower,sendBlitz,
+    prismFrame, sendPrism,sendTower,sendBlitz,sendSnake,
     submitScore,
     sendTurnMove,
     resignTurnMatch,

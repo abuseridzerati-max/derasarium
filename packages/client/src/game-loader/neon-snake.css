@@ -1,97 +1,447 @@
-.snake-banner, .snake-guide { display: none; }
-
-.neon-snake-root {
+.ns,
+.ns-duel,
+.ns-report {
+  color: #effff3;
+  --jade: #91f9b7;
+  --amber: #ffd585;
+  --rim: #327469;
+  font-family: var(--font-display, system-ui);
+}
+.ns-lobby,
+.ns-overlay {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(8px, 3vw, 36px);
+  background:
+    linear-gradient(#04181596, #030e12ef),
+    url('/games/neon-snake/temple.webp') center/cover;
+}
+.ns-card {
+  margin: auto;
+  max-width: 780px;
+  padding: clamp(14px, 3vw, 28px);
+  border: 1px solid #376c59;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #0b2726f7, #061717fc);
+  box-shadow: 0 22px 72px #010c12a6;
+}
+.ns-hero {
+  padding: clamp(16px, 4vw, 36px);
+  border-radius: 14px;
+  background:
+    linear-gradient(90deg, #021716 5%, #021716e6 28%, transparent 88%),
+    url('/covers/neon-snake.webp') 80% 48% / cover;
+  border: 1px solid #356452;
+  margin-bottom: 16px;
+}
+.ns-hero h1,
+.ns-card h2 {
+  font-size: clamp(28px, 5vw, 52px);
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+  margin: 7px 0 12px;
+  font-weight: 850;
+  color: #edffda;
+  text-shadow: 0 3px 6px #021e12;
+}
+.ns-card p,
+.ns-report p {
+  color: #bad9ce;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 10px 0;
+}
+.ns-hero p {
+  max-width: 52%;
+  color: #f2ffeb;
+  text-shadow: 0 1px 4px black;
+}
+.ns-card small {
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--amber);
+  font-weight: 750;
+}
+.ns-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 14px 0 20px;
+}
+:is(.ns, .ns-duel, .ns-report) :is(button, select) {
+  border-radius: 11px;
+  background: linear-gradient(#113f37, #0a2d29);
+  border: 1px solid var(--rim);
+  color: #eaffee;
+  padding: 9px 15px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  min-height: 44px;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px #ffffff12,
+    0 3px 0 #011311;
+  touch-action: manipulation;
+}
+:is(.ns, .ns-duel, .ns-report) button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  border-color: #a8f392;
+  color: #d8ff8a;
+  background: #17483b;
+}
+:is(.ns, .ns-duel, .ns-report) button:active {
+  transform: translateY(2px);
+}
+.ns-grid button {
+  display: grid;
+  align-content: start;
+  text-align: left;
+  gap: 5px;
+  padding: clamp(11px, 2vw, 18px);
+}
+.ns-grid button:first-child,
+.ns-actions button:first-child {
+  background: linear-gradient(115deg, #cbff86, #62e6ad);
+  border-color: #a9ec8e;
+  color: #05251a;
+}
+.ns-grid button:first-child :is(small, span) {
+  color: inherit;
+}
+.ns-grid b {
+  font-size: clamp(18px, 3vw, 24px);
+}
+.ns-grid span {
+  color: #c5dfd6;
+  font-size: 13px;
+  font-weight: 450;
+}
+.ns-card details {
+  border-top: 1px solid #305145;
+  padding: 12px 2px;
+}
+.ns-card summary {
+  cursor: pointer;
+  color: var(--jade);
+  font-weight: 600;
+}
+.ns-options,
+.ns-actions {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 6px 0;
+}
+.ns-options label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 6px;
+  font-size: 14px;
+}
+.ns-options input,
+.ns-replay input {
+  accent-color: #89eda1;
+}
+.ns-live,
+.ns-duel {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(#021615b0, #02171585 44%, #031612c9),
+    url('/games/neon-snake/temple.webp') center/cover;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  isolation: isolate;
+}
+.ns-live {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.ns-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  background: #01100edb;
+}
+.ns-arena {
+  width: 100%;
+  max-width: 1480px;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  align-content: center;
+  justify-items: center;
+  touch-action: none;
+  user-select: none;
   container-type: size;
+  padding: 4px 6px;
+  gap: 4px;
 }
-
-.neon-snake-root .ac-touch-dock {
-  background: transparent;
-  border: none;
+.ns-hud,
+.ns-line,
+.ns-tools,
+.ns-rival {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(100%, 1040px);
+  font-variant-numeric: tabular-nums;
 }
-
-.neon-snake-root .ac-touch-btn {
-  background: #082725;
-  border: 1px solid #297665;
-  box-shadow: inset 0 -4px #041b19, inset 0 1px #4b9383;
-  color: #9efbce;
+.ns-hud,
+.ns-line {
+  padding: 0 2%;
+  font-size: clamp(12px, 2cqw, 17px);
+  color: #b2ded3;
 }
-
-.neon-snake-root .ac-touch-btn.is-pressed {
-  color: #041b19;
-  background: #a8f848;
+.ns-hud b {
+  color: var(--jade);
+  font-size: clamp(16px, 3cqw, 28px);
 }
-
-@container (max-aspect-ratio: 4/5) and (min-height: 490px) {
-  .snake-stage {
-    display: flex;
+.ns-hud strong,
+.ns-line span:last-child,
+.ns-rival b {
+  color: var(--amber);
+}
+.ns-hud strong {
+  font-size: clamp(20px, 4cqw, 32px);
+}
+.ns-hud .urgent {
+  color: #ff9278;
+}
+.ns-field {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.ns-board {
+  display: block;
+  aspect-ratio: 16/9;
+  width: 100%;
+  height: auto;
+}
+.ns-field .ns-board {
+  width: min(100cqw, 177.77778cqh);
+  max-height: 100cqh;
+}
+.ns-count {
+  position: absolute;
+  inset: auto;
+  font-size: clamp(36px, 10vw, 80px);
+  text-shadow: 0 4px 14px #000;
+  color: #d6ff94;
+}
+.ns-line em {
+  font-style: normal;
+  color: var(--jade);
+}
+.ns-tools {
+  gap: 6px;
+  flex-direction: row-reverse;
+  justify-content: space-evenly;
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+.ns-left .ns-tools {
+  flex-direction: row;
+}
+.ns-pad {
+  display: grid;
+  grid-template-columns: repeat(3, clamp(44px, 14cqw, 72px));
+  gap: 4px;
+}
+.ns-pad button {
+  font-size: 20px;
+  min-height: clamp(44px, 9cqh, 68px);
+  padding: 0;
+  color: #afffbc;
+  touch-action: none;
+}
+.ns-pad button:first-child {
+  grid-column: 2;
+}
+.ns-pad button:nth-child(2) {
+  grid-column: 1;
+}
+.ns-tools .ns-actions {
+  justify-content: center;
+}
+.ns-hint,
+.ns-rival {
+  padding: 4px 10px;
+  text-align: center;
+  font-size: 14px;
+  color: #c5f7cf;
+  background: #0a2a26;
+}
+.ns-rival {
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.ns-rival .ns-board {
+  width: clamp(78px, 13vw, 160px);
+}
+.ns-report {
+  max-width: 100%;
+  overflow: hidden;
+}
+.ns-replay {
+  text-align: center;
+  font-size: 14px;
+}
+.ns-replay .ns-board {
+  max-width: 680px;
+  margin: 10px auto;
+}
+.ns-replay input {
+  width: 100%;
+  min-height: 34px;
+}
+.ns-marks {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  white-space: nowrap;
+  padding: 6px 0;
+}
+.ns-marks button {
+  font-size: 12px;
+}
+@container (max-aspect-ratio: 1/1) {
+  .ns-arena .ns-field {
+    height: min(100%, 56.25cqw);
+  }
+  .ns-tools {
+    padding-bottom: clamp(0px, 6cqh, 52px);
+  }
+}
+@container (min-aspect-ratio: 3/2) and (max-height: 520px) {
+  .ns-field {
+    grid-area: 2/1;
+  }
+  .ns-hud {
+    grid-area: 1/1;
+  }
+  .ns-line {
+    grid-area: 3/1;
+  }
+  .ns-tools {
+    grid-area: 1/2/4/3;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: #041418;
+    width: 145px;
   }
-
-  .snake-banner, .snake-guide {
-    width: 100%;
-    flex: 1 1 0;
-    min-height: 0;
-    display: flex;
-    justify-content: center;
+  .ns-tools .ns-pad {
+    grid-template-columns: repeat(3, 44px);
+  }
+  .ns-tools button {
+    padding: 4px;
+  }
+  .ns-tools .ns-actions {
+    gap: 4px;
+  }
+}
+@media (max-width: 580px) {
+  .ns-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .ns-tools .ns-actions {
     flex-direction: column;
-    overflow: hidden;
   }
-
-  .snake-banner {
-    padding-left: 6%;
-    background: linear-gradient(90deg, #021a18 5%, transparent 67%), url('/covers/neon-snake.webp') center 60% / cover;
-    color: #baff45;
-    font: italic 1000 min(12cqw, 6cqh)/.92 var(--font-display, system-ui);
-    text-shadow: 0 3px #075348;
-    letter-spacing: -.05em;
+  .ns-hero p {
+    max-width: 76%;
   }
-  .snake-banner b {
-    color: #effffb;
-    font-size: .78em;
-  }
-
-  .snake-stage canvas {
-    flex: none !important;
-    width: min(118cqw, 80cqh) !important;
-    height: auto !important;
-    aspect-ratio: 16/9;
-  }
-
-  .snake-guide {
-    align-items: center;
-    text-align: center;
+  .ns-options {
     gap: 6px;
-    color: #b9d6d0;
-    font-size: min(3.6cqw, 1.9cqh);
-    background: linear-gradient(#04141888, #041418), url('/games/neon-snake/temple.webp') center 96% / cover;
   }
-  .snake-guide strong {
-    color: #e2fff2;
-    font-size: 1.2em;
+  .ns-rival {
+    font-size: 12px;
   }
-  .neon-snake-root .ac-touch-dock {
-    width: 100%;
-    background: #041418;
+}
+@media (max-height: 450px) {
+  .ns-rival {
+    height: 33px;
+    padding: 1px 4px;
   }
-  .neon-snake-root .ac-touch-dpad {
-    grid-template-columns: repeat(3, clamp(54px, 16cqw, 76px));
-    grid-template-rows: repeat(3, clamp(44px, 7cqh, 64px));
+  .ns-rival .ns-board {
+    width: 52px;
   }
+  .ns-hint {
+    font-size: 12px;
+    padding: 2px;
+  }
+  .ns .ac-game-shell__header {
+    min-height: 32px;
+    padding: 0 6px;
+  }
+  .ns .ac-game-shell__header button {
+    min-height: 32px;
+    padding: 4px 8px;
+  }
+}
+.ns-tournament {
+  position: relative;
+  width: 100%;
+  height: min(74dvh, 800px);
+  min-height: 230px;
+  flex: 1;
 }
 
-[data-practice="neon-snake"] .practice-result {
-  background: #010e10ae !important;
-  backdrop-filter: blur(2px) !important;
+.ns-field .ns-board {
+  box-shadow: 0 8px 40px #00110f88;
 }
-[data-practice="neon-snake"] .practice-result .ac-modal-panel {
-  background: linear-gradient(#021617aa, #031416 38%), url('/games/neon-snake/temple.webp') center top / 100% auto no-repeat, #031416;
-  border-color: #328571 !important;
+.ns-hud,
+.ns-line {
+  background: #031918d9;
+  border-radius: 10px;
+  min-height: 27px;
+  text-shadow: 0 1px 2px #000;
 }
-[data-practice="neon-snake"] .practice-result [data-testid="practice-invite-friend-cta"] {
-  background: #09332c;
-  color: #b2ffdf;
-  box-shadow: none;
+.ns-hero {
+  background-position: 80% 65%;
+}
+@media (max-aspect-ratio: 4/5) {
+  .ns-arena {
+    grid-template-rows: auto minmax(0, min(56.25vw, 55%)) auto auto;
+    align-content: center;
+    gap: clamp(5px, 2vh, 20px);
+  }
+  .ns-tools {
+    padding: 4px 0;
+  }
+}
+@media (min-aspect-ratio: 3/2) and (max-height: 520px) {
+  .ns-arena {
+    grid-template-columns: minmax(0, 1fr) 148px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .ns-left .ns-tools {
+    flex-direction: column;
+  }
+  .ns-left {
+    direction: rtl;
+  }
+  .ns-left > * {
+    direction: ltr;
+  }
+  .ns-swipe {
+    grid-template-columns: minmax(0, 1fr) 98px;
+  }
+  .ns-swipe .ns-tools {
+    width: 96px;
+  }
 }
