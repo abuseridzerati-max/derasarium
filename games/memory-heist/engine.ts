@@ -1,4 +1,4 @@
-import { HeistIllustration, paintVault } from "./art";
+import { HeistIllustration, heistArtworkStatus, loadHeistArt, loadHeistPhotos, paintVault } from "./art";
 import {
   MEMORY_HEIST_DIFF_SPLIT_MS,
   MEMORY_HEIST_OBSERVE_MS,
@@ -9,11 +9,10 @@ import {
   type MemoryHeistAnswerChoice,
   type MemoryHeistBlueprintPublic,
   type MemoryHeistPhase,
+  type MemoryHeistMode,
+  type MemoryHeistQuestionKind,
   type MemoryHeistQuestionPublic,
   type MemoryHeistRoundReveal,
-  type MemoryHeistSceneCar,
-  type MemoryHeistScenePerson,
-  type MemoryHeistSceneProp,
   type MemoryHeistScenePublic,
   type MemoryHeistStatePayload,
 } from "@derasarium/shared";
@@ -22,7 +21,6 @@ import {
   encodeMemoryHeistMatchScore,
   generateMemoryHeistMatch,
   HEIST_COLORS,
-  HEIST_LOCALES,
   sanitizeSceneForObserve,
   scoreMemoryHeistRound,
   toPublicQuestion,
@@ -89,15 +87,25 @@ export class MemoryHeistEngine {
   public yourCorrectCount = 0;
   public opponentCorrectCount = 0;
   public opponentSubmitted = false;
+  public cleanStage = false;
+  public revealPresentation: "vault" | "search" | "evidence" = "evidence";
+  public revealVariant: "before" | "after" = "before";
+  public showRevealPins = true;
 
   private readonly rounds: MemoryHeistRoundSecret[];
   private phaseElapsedMs = 0;
-  private animPhase = 0;
+  private readonly illustration = new HeistIllustration();
 
-  constructor(seed: number, totalRounds = MEMORY_HEIST_ROUNDS) {
+  constructor(
+    seed: number,
+    totalRounds = MEMORY_HEIST_ROUNDS,
+    mode: MemoryHeistMode = "standard",
+    lesson?: MemoryHeistQuestionKind,
+  ) {
     this.seed = seed;
-    this.totalRounds = totalRounds;
-    this.rounds = generateMemoryHeistMatch(seed, totalRounds);
+
+    this.rounds = generateMemoryHeistMatch(seed, totalRounds, mode, lesson);
+    this.totalRounds = this.rounds.length;
     this.loadPracticeRound(0);
   }
 
@@ -116,7 +124,7 @@ export class MemoryHeistEngine {
     this.practiceRecords = [];
     this.yourCorrectCount = 0;
     this.opponentCorrectCount = 0;
-    this.animPhase = 0;
+    this.illustration.reset();
     this.loadPracticeRound(0);
   }
 
@@ -152,7 +160,8 @@ export class MemoryHeistEngine {
     this.phase = "observe";
     this.phaseElapsedMs = 0;
     this.remainingMs = this.observeDurationMs;
-    this.sceneVariant = r.kind === "missing_object" ? "before" : "single";
+    this.sceneVariant = r.sceneAfter ? "before" : "single";
+    this.revealVariant = "before";
     this.activeScene = sanitizeSceneForObserve(r, this.sceneVariant);
     this.activeQuestion = null;
     this.activeBlueprint = null;
@@ -216,7 +225,9 @@ export class MemoryHeistEngine {
       ...(r.missingProp ? { missingProp: { ...r.missingProp } } : {}),
       ...(r.highlightCarId ? { highlightCarId: r.highlightCarId } : {}),
       ...(r.highlightHats ? { highlightHats: true } : {}),
-      revealScene: sanitizeSceneForObserve(r, r.kind === "missing_object" ? "before" : "single"),
+      ...(r.evidence ? { evidence: r.evidence.map((item) => ({ ...item })) } : {}),
+      ...(r.sceneAfter ? { revealSceneAfter: sanitizeSceneForObserve(r, "after") } : {}),
+      revealScene: sanitizeSceneForObserve(r, r.sceneAfter ? "before" : "single"),
       p1: p1Detail,
       p2: { submitted: false, answer: null, correct: false, points: 0, answerTimeMs: 0 },
     };
@@ -227,9 +238,8 @@ export class MemoryHeistEngine {
   }
 
   public update(dtSec: number, input: MemoryHeistInput = {}): void {
-    const safeDt = Math.max(0, Math.min(0.1, dtSec));
+    const safeDt = Number.isFinite(dtSec) ? Math.max(0, Math.min(0.1, dtSec)) : 0;
     this.tickCount += 1;
-    this.animPhase += safeDt;
 
     if (this.pvpMode || this.gameOver) return;
 
@@ -244,7 +254,7 @@ export class MemoryHeistEngine {
     }
 
     if (this.phase === "observe") {
-      if (r.kind === "missing_object" && this.phaseElapsedMs >= MEMORY_HEIST_DIFF_SPLIT_MS && this.sceneVariant !== "after") {
+      if (r.sceneAfter && this.phaseElapsedMs >= MEMORY_HEIST_DIFF_SPLIT_MS && this.sceneVariant !== "after") {
         this.sceneVariant = "after";
         this.activeScene = sanitizeSceneForObserve(r, "after");
       }
@@ -268,11 +278,9 @@ export class MemoryHeistEngine {
         if (input.moveRight) this.reticleX = clamp(this.reticleX + moveSpeed, 0.05, 0.95);
         if (input.moveUp) this.reticleY = clamp(this.reticleY - moveSpeed, 0.14, 0.9);
         if (input.moveDown) this.reticleY = clamp(this.reticleY + moveSpeed, 0.14, 0.9);
-        if (typeof input.pinX === "number" && typeof input.pinY === "number") {
-          this.reticleX = clamp(input.pinX, 0.04, 0.96);
-          this.reticleY = clamp(input.pinY, 0.12, 0.92);
-          this.submitPracticeAnswer({ kind: "diamond", x: this.reticleX, y: this.reticleY });
-          return;
+        if (Number.isFinite(input.pinX) && Number.isFinite(input.pinY)) {
+          this.reticleX = clamp(input.pinX!, 0.03, 0.97);
+          this.reticleY = clamp(input.pinY!, 0.06, 0.94);
         }
         if (input.confirmPin) {
           this.submitPracticeAnswer({ kind: "diamond", x: this.reticleX, y: this.reticleY });
@@ -302,7 +310,12 @@ export class MemoryHeistEngine {
     }
   }
 
+  public skipReveal(): void {
+    if (!this.pvpMode && this.phase === "reveal") this.loadPracticeRound(this.roundIndex + 1);
+  }
+
   public applyPvpState(state: MemoryHeistStatePayload, displayRemainingMs?: number): void {
+    if (this.roundIndex !== state.roundIndex) this.revealVariant = "before";
     this.pvpMode = true;
     this.yourSeat = state.yourSeat;
     this.p1Username = state.p1Username;
@@ -320,6 +333,7 @@ export class MemoryHeistEngine {
     this.activeBlueprint = state.blueprint;
     this.activeQuestion = state.question;
     this.activeReveal = state.lastReveal;
+    if (state.lastReveal) void loadHeistPhotos([state.lastReveal.revealScene.locale]);
     this.lockedAnswer = state.yourLockedAnswer;
     this.yourCorrectCount = state.yourCorrectCount;
     this.opponentCorrectCount = state.opponentCorrectCount;
@@ -329,11 +343,25 @@ export class MemoryHeistEngine {
     this.gameOver = state.ended;
   }
 
-  public advanceVisual(dtSec: number): void {
-    this.animPhase += Math.max(0, Math.min(0.1, dtSec));
+  public advanceVisual(_dtSec: number): void {
+    // The renderer has no frame-dependent state.
   }
 
-  private readonly illustration = new HeistIllustration();
+  public get artworkStatus() {
+    return heistArtworkStatus();
+  }
+
+  public async loadArtwork(retry = false): Promise<boolean> {
+    const ids = this.pvpMode ? [] : this.rounds.map(round => round.sceneBefore.locale);
+    const results = await Promise.all([loadHeistArt(retry),loadHeistPhotos(ids)]);
+    return results.every(Boolean);
+  }
+
+  public async retryArtwork(): Promise<boolean> {
+    const loaded = await this.loadArtwork(true);
+    if (loaded && this.phase === "ended") this.illustration.reset();
+    return loaded;
+  }
 
   public render(ctx: CanvasRenderingContext2D): void {
     const W = VIRTUAL_VIEWPORT.width;
@@ -344,662 +372,30 @@ export class MemoryHeistEngine {
     ctx.fillRect(0, 0, W, H);
 
     if (this.phase === "observe" && this.activeScene) {
-      this.drawIllustratedScene(ctx, this.activeScene, W, H, null);
-      this.drawObserveHud(ctx, this.activeScene, W, H);
+      this.illustration.paint(ctx, this.activeScene, null);
+      if (!this.cleanStage) this.drawObserveHud(ctx, this.activeScene, W, H);
     } else if (this.phase === "question") {
       if (this.activeQuestion?.kind === "diamond_location" && this.activeBlueprint) {
         this.drawDiamondBlueprint(ctx, this.activeBlueprint, W, H);
       } else {
         this.drawVaultClosedBackdrop(ctx, W, H);
       }
-      this.drawQuestionHud(ctx, W, H);
+      if (!this.cleanStage) this.drawQuestionHud(ctx, W, H);
     } else if (this.phase === "reveal" && this.activeReveal) {
-      this.drawIllustratedScene(ctx, this.activeReveal.revealScene, W, H, this.activeReveal);
-      this.drawRevealOverlay(ctx, this.activeReveal, W, H);
+      const reveal = this.activeReveal;
+      if (this.revealPresentation === "vault") {
+        this.drawVaultClosedBackdrop(ctx, W, H);
+        return;
+      }
+      const scene = this.revealVariant === "after" && reveal.revealSceneAfter ? reveal.revealSceneAfter : reveal.revealScene;
+      const evidence = this.revealPresentation === "evidence";
+      this.illustration.paint(ctx, scene, evidence ? reveal : null);
+      if (evidence) this.drawRevealOverlay(ctx, reveal, W, H);
     } else {
       this.drawVaultClosedBackdrop(ctx, W, H);
-      this.drawEndSummaryBanner(ctx, W, H);
+      if (!this.cleanStage) this.drawEndSummaryBanner(ctx, W, H);
     }
   }
-
-  private drawIllustratedScene(
-    ctx: CanvasRenderingContext2D,
-    scene: MemoryHeistScenePublic,
-    W: number,
-    H: number,
-    reveal: MemoryHeistRoundReveal | null,
-  ): void {
-    if (!this.illustration.paint(ctx, scene, reveal, W, H)) {
-      this.drawFallbackScene(ctx, scene, W, H, reveal);
-    }
-    // Keep the actual target visible even when it shares a cell with a parked car.
-    this.drawDiamond(ctx, scene.diamond.x * W, scene.diamond.y * H, scene.diamond.size, Boolean(reveal?.diamondTarget));
-  }
-
-  private drawFallbackScene(
-    ctx: CanvasRenderingContext2D,
-    scene: MemoryHeistScenePublic,
-    W: number,
-    H: number,
-    reveal: MemoryHeistRoundReveal | null,
-  ): void {
-    const localeCfg =
-      HEIST_LOCALES.find((l) => l.id === scene.locale) ?? HEIST_LOCALES[0];
-
-    // Sky / upper wall bands
-    ctx.fillStyle = localeCfg.skyTop;
-    ctx.fillRect(0, 0, W, H * 0.34);
-    ctx.fillStyle = localeCfg.skyBottom;
-    ctx.fillRect(0, H * 0.34, W, H * 0.3);
-
-    // Subtle atmospheric horizon accent strip
-    ctx.fillStyle = localeCfg.trimColor;
-    ctx.fillRect(0, H * 0.59, W, 14);
-
-    // Floor / road / pier surface
-    ctx.fillStyle = localeCfg.floorColor;
-    ctx.fillRect(0, H * 0.61, W, H * 0.39);
-
-    // Locale-specific architecture
-    this.drawLocaleArchitecture(ctx, scene, W, H);
-
-    // Props
-    for (const prop of scene.props) {
-      this.drawProp(ctx, prop, W, H, false);
-    }
-
-    // If reveal is for missing_object, draw a ghost highlight of the vanished prop
-    if (reveal?.kind === "missing_object" && reveal.missingProp) {
-      this.drawProp(ctx, reveal.missingProp, W, H, true);
-    }
-
-    // People (sorted back to front by y)
-    const sortedPeople = [...scene.people].sort((a, b) => a.y - b.y);
-    for (const person of sortedPeople) {
-      const highlightHat = Boolean(reveal?.highlightHats && person.hat !== "none");
-      this.drawPerson(ctx, person, W, H, highlightHat);
-    }
-
-    // Parked cars (foreground curb/driveway)
-    for (const car of scene.cars) {
-      const highlightCar = Boolean(reveal?.highlightCarId && reveal.highlightCarId === car.id);
-      this.drawCar(ctx, car, W, H, highlightCar);
-    }
-  }
-
-  private drawLocaleArchitecture(
-    ctx: CanvasRenderingContext2D,
-    scene: MemoryHeistScenePublic,
-    W: number,
-    H: number,
-  ): void {
-    // Moon / skylight glow
-    ctx.fillStyle = "#1e3a5f";
-    ctx.beginPath();
-    ctx.arc(W * 0.86, H * 0.16, 42, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#e2e8f0";
-    ctx.beginPath();
-    ctx.arc(W * 0.86, H * 0.16, 26, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (scene.locale === "midnight-street") {
-      // Buildings along boulevard
-      const buildings = [
-        { x: 60, y: 120, w: 190, h: 315, c: "#121b2c" },
-        { x: 270, y: 175, w: 300, h: 260, c: "#162236" },
-        { x: 590, y: 145, w: 265, h: 290, c: "#131e30" },
-        { x: 880, y: 165, w: 280, h: 270, c: "#162133" },
-      ];
-      for (const b of buildings) {
-        ctx.fillStyle = b.c;
-        ctx.fillRect(b.x, b.y, b.w, b.h);
-        ctx.strokeStyle = "#263650";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(b.x, b.y, b.w, b.h);
-        // Lit windows
-        ctx.fillStyle = "#f59e0b";
-        for (let wx = b.x + 22; wx < b.x + b.w - 30; wx += 48) {
-          for (let wy = b.y + 34; wy < b.y + b.h - 90; wy += 52) {
-            ctx.fillRect(wx, wy, 24, 30);
-          }
-        }
-      }
-      // Clock tower dial
-      this.drawClockDial(ctx, 155, 195, 34, scene.clockHour, scene.clockMinute);
-      // Cafe awning
-      ctx.fillStyle = "#10b981";
-      ctx.fillRect(285, 315, 270, 26);
-      // Road lane stripes
-      ctx.fillStyle = "#fbbf24";
-      for (let lx = 60; lx < W - 60; lx += 130) {
-        ctx.fillRect(lx, H * 0.84, 72, 6);
-      }
-    } else if (scene.locale === "museum-gallery") {
-      // Skylight dome ribs
-      ctx.fillStyle = "#162740";
-      ctx.fillRect(W * 0.25, 86, W * 0.5, 64);
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(W * 0.25, 86, W * 0.5, 64);
-      // Classical columns
-      const colXs = [90, 310, 540, 770, 990, 1170];
-      for (const cx of colXs) {
-        ctx.fillStyle = "#1e2c42";
-        ctx.fillRect(cx - 18, 150, 36, 290);
-        ctx.fillStyle = "#334155";
-        ctx.fillRect(cx - 26, 146, 52, 16);
-        ctx.fillRect(cx - 26, 428, 52, 16);
-      }
-      // Velvet rope barriers
-      ctx.strokeStyle = "#ef4444";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(140, 415);
-      ctx.lineTo(1140, 415);
-      ctx.stroke();
-      // Marble floor grid lines
-      ctx.strokeStyle = "#243248";
-      ctx.lineWidth = 1.5;
-      for (let gx = 80; gx < W; gx += 120) {
-        ctx.beginPath();
-        ctx.moveTo(gx, H * 0.61);
-        ctx.lineTo(gx - 40, H);
-        ctx.stroke();
-      }
-    } else if (scene.locale === "harbor-dock") {
-      // Water band & shimmering reflections
-      ctx.fillStyle = "#0a2239";
-      ctx.fillRect(0, H * 0.44, W, H * 0.17);
-      ctx.fillStyle = "#38bdf8";
-      for (let rx = 90; rx < W - 90; rx += 140) {
-        ctx.fillRect(rx, H * 0.5, 64, 3);
-        ctx.fillRect(rx + 28, H * 0.55, 42, 3);
-      }
-      // Cargo crane gantry
-      ctx.strokeStyle = "#f59e0b";
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(120, 440);
-      ctx.lineTo(165, 130);
-      ctx.lineTo(360, 180);
-      ctx.stroke();
-      // Warehouse
-      ctx.fillStyle = "#17263a";
-      ctx.fillRect(420, 210, 380, 225);
-      ctx.strokeStyle = "#2b4260";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(420, 210, 380, 225);
-      // Lighthouse
-      ctx.fillStyle = "#e2e8f0";
-      ctx.fillRect(1020, 150, 56, 285);
-      ctx.fillStyle = "#dc2626";
-      ctx.fillRect(1020, 210, 56, 42);
-      ctx.fillRect(1020, 300, 56, 42);
-      ctx.fillStyle = "#fbbf24";
-      ctx.beginPath();
-      ctx.arc(1048, 146, 22, 0, Math.PI * 2);
-      ctx.fill();
-      // Pier planks
-      ctx.strokeStyle = "#243447";
-      ctx.lineWidth = 2;
-      for (let px = 40; px < W; px += 64) {
-        ctx.beginPath();
-        ctx.moveTo(px, H * 0.61);
-        ctx.lineTo(px, H);
-        ctx.stroke();
-      }
-    } else if (scene.locale === "grand-station") {
-      // Arched iron train shed
-      ctx.strokeStyle = "#2a3b55";
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.arc(W * 0.5, H * 0.58, 520, Math.PI, Math.PI * 2);
-      ctx.stroke();
-      // Departure board
-      ctx.fillStyle = "#0b1220";
-      ctx.fillRect(420, 118, 440, 108);
-      ctx.strokeStyle = "#f59e0b";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(420, 118, 440, 108);
-      ctx.fillStyle = "#fbbf24";
-      ctx.font = "bold 18px monospace";
-      ctx.textAlign = "center";
-      ctx.fillText("EXPRESS 04 · PLATFORM 2 · ON TIME", W * 0.5, 162);
-      ctx.fillStyle = "#34d399";
-      ctx.fillText("VAULT LINE 09 · DEPARTING 23:45", W * 0.5, 198);
-      this.drawClockDial(ctx, 215, 220, 42, scene.clockHour, scene.clockMinute);
-      // Ticket booth
-      ctx.fillStyle = "#182538";
-      ctx.fillRect(110, 285, 240, 155);
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(110, 285, 240, 155);
-    } else {
-      // Rooftop Vault Terrace
-      // Distant skyline silhouettes
-      const towers = [
-        { x: 50, y: 170, w: 95, h: 270 },
-        { x: 170, y: 120, w: 110, h: 320 },
-        { x: 960, y: 135, w: 120, h: 305 },
-        { x: 1110, y: 185, w: 115, h: 255 },
-      ];
-      for (const t of towers) {
-        ctx.fillStyle = "#0f1a2b";
-        ctx.fillRect(t.x, t.y, t.w, t.h);
-      }
-      // Central vault dome
-      ctx.fillStyle = "#16253b";
-      ctx.beginPath();
-      ctx.arc(W * 0.5, 420, 200, Math.PI, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#10b981";
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      // Laser grid beams across dome
-      ctx.strokeStyle = "#ef4444";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(460, 260);
-      ctx.lineTo(820, 390);
-      ctx.moveTo(820, 260);
-      ctx.lineTo(460, 390);
-      ctx.stroke();
-      // Helipad H marking
-      ctx.strokeStyle = "#f59e0b";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(220, 560, 56, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-  }
-
-  private drawClockDial(
-    ctx: CanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    r: number,
-    hour: number,
-    minute: number,
-  ): void {
-    ctx.fillStyle = "#0b1220";
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#f59e0b";
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    const hAngle = ((hour % 12) / 12) * Math.PI * 2 - Math.PI / 2;
-    const mAngle = (minute / 60) * Math.PI * 2 - Math.PI / 2;
-    ctx.strokeStyle = "#f3f6fc";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(hAngle) * (r * 0.52), cy + Math.sin(hAngle) * (r * 0.52));
-    ctx.stroke();
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(mAngle) * (r * 0.76), cy + Math.sin(mAngle) * (r * 0.76));
-    ctx.stroke();
-  }
-
-  private drawProp(
-    ctx: CanvasRenderingContext2D,
-    prop: MemoryHeistSceneProp,
-    W: number,
-    H: number,
-    isGhostMissing: boolean,
-  ): void {
-    const px = prop.x * W;
-    const py = prop.y * H;
-    const s = prop.scale;
-
-    ctx.save();
-    if (isGhostMissing) {
-      ctx.strokeStyle = "#f59e0b";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(px, py, 44 * s, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = "rgba(245, 158, 11, 0.22)";
-      ctx.fill();
-    }
-
-    // Pedestal / shadow plate
-    ctx.fillStyle = "#0b111d";
-    ctx.fillRect(px - 28 * s, py + 22 * s, 56 * s, 10 * s);
-
-    ctx.fillStyle = prop.accentHex;
-    ctx.strokeStyle = "#0b111d";
-    ctx.lineWidth = 2;
-
-    if (prop.kind === "briefcase") {
-      ctx.fillRect(px - 22 * s, py - 10 * s, 44 * s, 30 * s);
-      ctx.strokeRect(px - 22 * s, py - 10 * s, 44 * s, 30 * s);
-      ctx.strokeStyle = "#f3f6fc";
-      ctx.strokeRect(px - 8 * s, py - 18 * s, 16 * s, 8 * s);
-    } else if (prop.kind === "painting") {
-      ctx.fillStyle = "#f59e0b";
-      ctx.fillRect(px - 24 * s, py - 24 * s, 48 * s, 42 * s);
-      ctx.fillStyle = "#0f2942";
-      ctx.fillRect(px - 18 * s, py - 18 * s, 36 * s, 30 * s);
-      ctx.fillStyle = "#34d399";
-      ctx.beginPath();
-      ctx.moveTo(px - 16 * s, py + 10 * s);
-      ctx.lineTo(px - 2 * s, py - 6 * s);
-      ctx.lineTo(px + 14 * s, py + 10 * s);
-      ctx.closePath();
-      ctx.fill();
-    } else if (prop.kind === "vase") {
-      ctx.beginPath();
-      ctx.arc(px, py + 4 * s, 16 * s, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(px - 7 * s, py - 22 * s, 14 * s, 18 * s);
-      ctx.fillRect(px - 11 * s, py - 24 * s, 22 * s, 5 * s);
-    } else if (prop.kind === "lantern") {
-      ctx.fillStyle = "#334155";
-      ctx.fillRect(px - 14 * s, py - 20 * s, 28 * s, 40 * s);
-      ctx.fillStyle = "#fbbf24";
-      ctx.fillRect(px - 9 * s, py - 12 * s, 18 * s, 24 * s);
-      ctx.fillStyle = "#f97316";
-      ctx.beginPath();
-      ctx.arc(px, py, 6 * s, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (prop.kind === "crown") {
-      ctx.beginPath();
-      ctx.moveTo(px - 20 * s, py + 14 * s);
-      ctx.lineTo(px - 22 * s, py - 12 * s);
-      ctx.lineTo(px - 8 * s, py + 2 * s);
-      ctx.lineTo(px, py - 18 * s);
-      ctx.lineTo(px + 8 * s, py + 2 * s);
-      ctx.lineTo(px + 22 * s, py - 12 * s);
-      ctx.lineTo(px + 20 * s, py + 14 * s);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else if (prop.kind === "safe") {
-      ctx.fillStyle = "#334155";
-      ctx.fillRect(px - 22 * s, py - 20 * s, 44 * s, 42 * s);
-      ctx.strokeStyle = "#38bdf8";
-      ctx.strokeRect(px - 18 * s, py - 16 * s, 36 * s, 34 * s);
-      ctx.beginPath();
-      ctx.arc(px + 4 * s, py + 1 * s, 8 * s, 0, Math.PI * 2);
-      ctx.stroke();
-    } else if (prop.kind === "telescope") {
-      ctx.strokeStyle = "#cbd5e1";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(px, py + 2 * s);
-      ctx.lineTo(px - 14 * s, py + 22 * s);
-      ctx.moveTo(px, py + 2 * s);
-      ctx.lineTo(px + 14 * s, py + 22 * s);
-      ctx.stroke();
-      ctx.strokeStyle = "#f59e0b";
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.moveTo(px - 18 * s, py + 4 * s);
-      ctx.lineTo(px + 22 * s, py - 14 * s);
-      ctx.stroke();
-    } else if (prop.kind === "statue") {
-      ctx.fillStyle = "#e2e8f0";
-      ctx.beginPath();
-      ctx.arc(px, py - 10 * s, 11 * s, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(px - 14 * s, py + 2 * s, 28 * s, 20 * s);
-    } else if (prop.kind === "blueprint") {
-      ctx.fillStyle = "#0369a1";
-      ctx.fillRect(px - 24 * s, py - 16 * s, 48 * s, 34 * s);
-      ctx.strokeStyle = "#e0f2fe";
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(px - 18 * s, py - 10 * s, 36 * s, 22 * s);
-      ctx.beginPath();
-      ctx.moveTo(px - 18 * s, py + 1 * s);
-      ctx.lineTo(px + 18 * s, py + 1 * s);
-      ctx.stroke();
-    } else if (prop.kind === "clock") {
-      this.drawClockDial(ctx, px, py, 20 * s, 10, 10);
-    } else if (prop.kind === "chalice") {
-      ctx.fillRect(px - 14 * s, py - 18 * s, 28 * s, 16 * s);
-      ctx.fillRect(px - 4 * s, py - 2 * s, 8 * s, 18 * s);
-      ctx.fillRect(px - 14 * s, py + 14 * s, 28 * s, 6 * s);
-    } else {
-      // Spy camera
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(px - 20 * s, py - 12 * s, 40 * s, 26 * s);
-      ctx.fillStyle = "#14b8a6";
-      ctx.beginPath();
-      ctx.arc(px, py + 1 * s, 9 * s, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#ef4444";
-      ctx.beginPath();
-      ctx.arc(px + 13 * s, py - 6 * s, 3 * s, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Small crisp tag below prop during reveal
-    if (isGhostMissing) {
-      ctx.fillStyle = "#070a10";
-      ctx.fillRect(px - 68, py - 58, 136, 24);
-      ctx.strokeStyle = "#f59e0b";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(px - 68, py - 58, 136, 24);
-      ctx.fillStyle = "#fbbf24";
-      ctx.font = "bold 13px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(`MISSING: ${prop.label.toUpperCase()}`, px, py - 41);
-    }
-    ctx.restore();
-  }
-
-  private drawPerson(
-    ctx: CanvasRenderingContext2D,
-    person: MemoryHeistScenePerson,
-    W: number,
-    H: number,
-    highlightHat: boolean,
-  ): void {
-    const px = person.x * W;
-    const py = person.y * H;
-    const s = person.scale;
-
-    ctx.save();
-    // Shadow
-    ctx.fillStyle = "rgba(0,0,0,0.45)";
-    ctx.fillRect(px - 18 * s, py + 48 * s, 36 * s, 8 * s);
-
-    // Legs
-    ctx.fillStyle = "#0f172a";
-    ctx.fillRect(px - 11 * s, py + 18 * s, 9 * s, 32 * s);
-    ctx.fillRect(px + 2 * s, py + 18 * s, 9 * s, 32 * s);
-
-    // Coat / torso
-    ctx.fillStyle = person.coatColor;
-    ctx.beginPath();
-    ctx.moveTo(px - 17 * s, py - 18 * s);
-    ctx.lineTo(px + 17 * s, py - 18 * s);
-    ctx.lineTo(px + 22 * s, py + 22 * s);
-    ctx.lineTo(px - 22 * s, py + 22 * s);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "#0b111d";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Head
-    ctx.fillStyle = "#e2c3a4";
-    ctx.beginPath();
-    ctx.arc(px, py - 32 * s, 12 * s, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Optional bag or umbrella
-    if (person.carrying === "bag") {
-      ctx.fillStyle = "#78350f";
-      ctx.fillRect(px + person.facing * 18 * s - 7 * s, py + 6 * s, 14 * s, 16 * s);
-    } else if (person.carrying === "umbrella") {
-      ctx.strokeStyle = "#94a3b8";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(px + person.facing * 20 * s, py - 6 * s);
-      ctx.lineTo(px + person.facing * 20 * s, py + 46 * s);
-      ctx.stroke();
-    }
-
-    // Distinct unmistakable hats
-    if (person.hat !== "none") {
-      ctx.fillStyle = person.hatColor;
-      ctx.strokeStyle = "#070a10";
-      ctx.lineWidth = 2;
-      if (person.hat === "fedora") {
-        ctx.fillRect(px - 22 * s, py - 42 * s, 44 * s, 6 * s);
-        ctx.fillRect(px - 13 * s, py - 56 * s, 26 * s, 15 * s);
-        ctx.strokeRect(px - 13 * s, py - 56 * s, 26 * s, 15 * s);
-      } else if (person.hat === "tophat") {
-        ctx.fillRect(px - 20 * s, py - 42 * s, 40 * s, 5 * s);
-        ctx.fillRect(px - 12 * s, py - 64 * s, 24 * s, 23 * s);
-        ctx.strokeRect(px - 12 * s, py - 64 * s, 24 * s, 23 * s);
-      } else if (person.hat === "beanie") {
-        ctx.beginPath();
-        ctx.arc(px, py - 39 * s, 13 * s, Math.PI, Math.PI * 2);
-        ctx.closePath();
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(px, py - 53 * s, 4.5 * s, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        // cap
-        ctx.beginPath();
-        ctx.arc(px, py - 39 * s, 13 * s, Math.PI, Math.PI * 2);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillRect(px + (person.facing > 0 ? 0 : -20 * s), py - 42 * s, 20 * s, 5 * s);
-      }
-
-      if (highlightHat) {
-        ctx.strokeStyle = "#fbbf24";
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.arc(px, py - 46 * s, 26 * s, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
-  }
-
-  private drawCar(
-    ctx: CanvasRenderingContext2D,
-    car: MemoryHeistSceneCar,
-    W: number,
-    H: number,
-    highlight: boolean,
-  ): void {
-    const cx = car.x * W;
-    const cy = car.y * H;
-    const s = car.scale;
-
-    ctx.save();
-    if (highlight) {
-      ctx.strokeStyle = "#fbbf24";
-      ctx.lineWidth = 4;
-      ctx.strokeRect(cx - 102 * s, cy - 56 * s, 204 * s, 94 * s);
-    }
-
-    // Ground shadow
-    ctx.fillStyle = "rgba(0,0,0,0.55)";
-    ctx.fillRect(cx - 90 * s, cy + 20 * s, 180 * s, 14 * s);
-
-    // Lower body
-    ctx.fillStyle = car.colorHex;
-    ctx.strokeStyle = "#070a10";
-    ctx.lineWidth = 2.5;
-    ctx.fillRect(cx - 88 * s, cy - 12 * s, 176 * s, 36 * s);
-    ctx.strokeRect(cx - 88 * s, cy - 12 * s, 176 * s, 36 * s);
-
-    // Cabin roof
-    ctx.beginPath();
-    ctx.moveTo(cx - 56 * s, cy - 12 * s);
-    ctx.lineTo(cx - 34 * s, cy - 42 * s);
-    ctx.lineTo(cx + 38 * s, cy - 42 * s);
-    ctx.lineTo(cx + 62 * s, cy - 12 * s);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Windshield & side windows
-    ctx.fillStyle = "#0f172a";
-    ctx.beginPath();
-    ctx.moveTo(cx - 46 * s, cy - 14 * s);
-    ctx.lineTo(cx - 28 * s, cy - 35 * s);
-    ctx.lineTo(cx + 32 * s, cy - 35 * s);
-    ctx.lineTo(cx + 50 * s, cy - 14 * s);
-    ctx.closePath();
-    ctx.fill();
-
-    // Headlight & taillight
-    const frontX = car.facing > 0 ? cx + 80 * s : cx - 88 * s;
-    const rearX = car.facing > 0 ? cx - 88 * s : cx + 80 * s;
-    ctx.fillStyle = car.headlightsOn ? "#fef08a" : "#94a3b8";
-    ctx.fillRect(frontX, cy - 4 * s, 8 * s, 10 * s);
-    ctx.fillStyle = "#ef4444";
-    ctx.fillRect(rearX, cy - 4 * s, 8 * s, 10 * s);
-
-    // Wheels & alloy rims
-    for (const wx of [cx - 52 * s, cx + 52 * s]) {
-      ctx.fillStyle = "#090d14";
-      ctx.beginPath();
-      ctx.arc(wx, cy + 24 * s, 18 * s, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#cbd5e1";
-      ctx.beginPath();
-      ctx.arc(wx, cy + 24 * s, 8 * s, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  private drawDiamond(
-    ctx: CanvasRenderingContext2D,
-    dx: number,
-    dy: number,
-    size: number,
-    emphasize: boolean,
-  ): void {
-    ctx.save();
-    const pulse = emphasize ? 1.25 : 1 + Math.sin(this.animPhase * 4) * 0.08;
-    const r = size * pulse;
-
-    // Subtle sparkle aura
-    ctx.fillStyle = emphasize ? "rgba(56, 189, 248, 0.32)" : "rgba(56, 189, 248, 0.16)";
-    ctx.beginPath();
-    ctx.arc(dx, dy, r * 1.4, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Diamond faceted polygon
-    ctx.fillStyle = "#38bdf8";
-    ctx.strokeStyle = "#e0f2fe";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(dx, dy - r);
-    ctx.lineTo(dx + r * 0.88, dy - r * 0.2);
-    ctx.lineTo(dx, dy + r);
-    ctx.lineTo(dx - r * 0.88, dy - r * 0.2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Inner bright facet
-    ctx.fillStyle = "#e0f2fe";
-    ctx.beginPath();
-    ctx.moveTo(dx, dy - r * 0.72);
-    ctx.lineTo(dx + r * 0.42, dy - r * 0.18);
-    ctx.lineTo(dx, dy + r * 0.35);
-    ctx.lineTo(dx - r * 0.42, dy - r * 0.18);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
   private drawObserveHud(
     ctx: CanvasRenderingContext2D,
     scene: MemoryHeistScenePublic,
@@ -1074,7 +470,7 @@ export class MemoryHeistEngine {
       ctx.fillStyle = "#7dd3fc";
       ctx.font = "bold 14px monospace";
       ctx.textAlign = "center";
-      ctx.fillText(lm.label, lx + lw / 2, ly + lh / 2 + 5);
+      if (!this.cleanStage) ctx.fillText(lm.label, lx + lw / 2, ly + lh / 2 + 5);
     }
 
     // Draw locked pin or active crosshair reticle
@@ -1205,7 +601,7 @@ export class MemoryHeistEngine {
     H: number,
   ): void {
     // If diamond reveal, draw hit radius ring and both player pins
-    if (reveal.diamondTarget) {
+    if (reveal.diamondTarget && this.showRevealPins) {
       const tx = reveal.diamondTarget.x * W;
       const ty = reveal.diamondTarget.y * H;
       ctx.strokeStyle = HEIST_COLORS.emeraldLight;
@@ -1230,13 +626,15 @@ export class MemoryHeistEngine {
         ctx.fillStyle = color;
         ctx.font = "bold 13px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(label, px, py - 15);
+        if (!this.cleanStage) ctx.fillText(label, px, py - 15);
       };
       drawPin(reveal.p1, "#34d399", this.pvpMode ? this.p1Username : "YOU");
       if (this.pvpMode) {
         drawPin(reveal.p2, "#fbbf24", this.p2Username);
       }
     }
+
+    if (this.cleanStage) return;
 
     // Top reveal banner
     const yourDetail = this.yourSeat === "p2" && this.pvpMode ? reveal.p2 : reveal.p1;

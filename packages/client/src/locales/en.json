@@ -327,7 +327,7 @@
     "stackTowerControls": "Classic · Single axis. Tap or press Space, Enter or ↓ to drop.",
     "blitz2048Controls": "Use arrow keys, WASD, swipe, or D-pad to slide and merge tiles before the 120s blitz ends.",
     "neonSnakeControls": "Use arrow keys, WASD, swipe, or D-pad to steer the snake. Eat apples and avoid the walls and your tail.",
-    "memoryHeistControls": "Study each illustrated heist scene for 8 seconds, then answer with keys 1–4 or click/tap the blueprint to pinpoint the hidden diamond. Accuracy comes first; speed breaks ties.",
+    "memoryHeistControls": "Study each scene for 8 seconds. Choose 1–4 or place and confirm your pin. Most correct wins, then the fastest time on correct answers.",
     "brickBreakerControls": "Use Left / Right arrow keys, A / D, or touch buttons to steer the paddle and clear brick waves.",
     "blitzChessControls": "Click or tap a White piece to highlight legal squares, then click or tap a destination square to move.",
     "connect4Controls": "Click or tap any column (or press 1–7 / Arrows + Space) to drop a disc and connect 4 in a row.",
@@ -629,7 +629,7 @@
       "stack-tower": "Tap, Space, Enter or ↓ to drop · Alternate X and Z · Perfect drops build a streak",
       "2048-blitz": "Arrows / WASD or Swipe to merge tiles · 120s blitz · Highest score wins",
       "neon-snake": "Arrows / WASD or Swipe to steer · Eat apples and chase the golden bonus",
-      "memory-heist": "Study each illustrated scene for 8s · Answer 1–4 or tap the blueprint for the hidden diamond · Accuracy first, speed breaks ties",
+      "memory-heist": "Study the scene for 8s · Choose 1–4 or place and confirm your pin · Accuracy first",
       "brick-breaker": "Left / Right Arrows, A / D, or drag paddle · Chain brick combos & clear waves",
       "blitz-chess": "Click / Tap a piece, then a highlighted square · 3+0 Blitz live PvP or AI",
       "connect-4": "Click / Tap a column, keys 1–7, or Arrows + Space · Connect 4 in a row to win",
@@ -765,9 +765,9 @@
     },
     "memoryHeist": {
       "title": "Memory Heist",
-      "description": "Memorize an illustrated heist scene for 8 seconds before it vanishes, then answer sharp observation questions.",
-      "controls": "Press 1–4 or click an answer option. On hidden-diamond rounds, click/tap the blueprint or steer with Arrows/WASD + Enter.",
-      "rules": "Play 5 increasingly difficult rounds across unique heist scenes: car colours, hat counts, two-image missing objects, and hidden-diamond pinpoints. Accuracy comes first; faster server-measured answers break ties."
+      "description": "Study six photographs and four illustrated scenes. You have 8 seconds to remember each one.",
+      "controls": "Choose an answer or press 1–4. Move your pin by touch, mouse or arrow keys and confirm with the button or Enter.",
+      "rules": "Study 10 scenes across five difficulty levels. Each question ends with a 10-second reveal. Most correct answers wins. Ties go to the fastest combined time on correct answers."
     },
     "brickBreaker": {
       "title": "Brick Breaker",
@@ -896,7 +896,7 @@
     "forfeitBtn": "Forfeit",
     "confirmForfeit": "Confirm Forfeit?",
     "pinLocked": "Pin Locked — Waiting for Opponent",
-    "dropPinBtn": "Tap Blueprint or Confirm Pin (Enter)",
+    "dropPinBtn": "Confirm pin (Enter)",
     "observeBefore": "Image 1 of 2 (Before) — memorize the props before Image 2 appears.",
     "observeAfter": "Image 2 of 2 (After) — spot which object vanished!",
     "observeHint": "Study every detail — the scene disappears in 8 seconds!",

@@ -1,4 +1,4 @@
-import { GAME_MANIFEST_MAP } from "./games";
+import { MEMORY_HEIST_FRIEND_ROUND_COUNTS, MEMORY_HEIST_ROUNDS, GAME_MANIFEST_MAP } from "./games";
 
 export const MAX_FRIEND_COIN_STAKE = 10_000;
 
@@ -100,11 +100,9 @@ const PENALTY_CLASH_PREP_OPTIONS = [
   { value: 15, label: "15s / Kick" },
 ];
 
-const MEMORY_HEIST_ROUNDS_OPTIONS = [
-  { value: 3, label: "3 Rounds" },
-  { value: 5, label: "5 Rounds" },
-  { value: 7, label: "7 Rounds" },
-];
+const MEMORY_HEIST_ROUNDS_OPTIONS = MEMORY_HEIST_FRIEND_ROUND_COUNTS.map(value => ({
+  value, label: value + " Rounds",
+}));
 
 const MEMORY_HEIST_ANSWER_OPTIONS = [
   { value: 10, label: "10s / Answer" },
@@ -189,7 +187,7 @@ export function getFriendMatchRuleConfig(gameId: string): FriendMatchRuleConfig 
           { key: "rounds", label: "Rounds", options: MEMORY_HEIST_ROUNDS_OPTIONS },
           { key: "roundDurationSec", label: "Answer Timer", options: MEMORY_HEIST_ANSWER_OPTIONS },
         ],
-        defaults: { rounds: 5, roundDurationSec: 12, allowRematch: true },
+        defaults: { rounds: MEMORY_HEIST_ROUNDS, roundDurationSec: 12, allowRematch: true },
       };
     case "arcade":
     default:
@@ -326,7 +324,7 @@ export function formatFriendMatchRulesSummary(gameId: string, rules: FriendMatch
     badges.push(`${kicks} Kicks`);
     badges.push(`${prepSec}s / Kick`);
   } else if (config.category === "memory-heist") {
-    const rounds = merged.rounds ?? config.defaults.rounds ?? 5;
+    const rounds = merged.rounds ?? config.defaults.rounds ?? MEMORY_HEIST_ROUNDS;
     const answerSec = merged.roundDurationSec ?? config.defaults.roundDurationSec ?? 12;
     badges.push(`${rounds} Rounds`);
     badges.push(`${answerSec}s / Answer`);

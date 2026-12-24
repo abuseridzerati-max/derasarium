@@ -1,4 +1,3 @@
-import { loadHeistArt } from "./art";
 import {
   createFixedTimestepLoop,
   FIXED_TIMESTEP_SEC,
@@ -24,6 +23,7 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
   private engine!: MemoryHeistEngine;
   private loop!: FixedTimestepLoop;
   private resizeObserver: ResizeObserver | null = null;
+  private starting = false;
   private countdownTimer: ReturnType<typeof setTimeout> | null = null;
   private destroyed = false;
   private ready = false;
@@ -36,8 +36,8 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
   private pendingConfirmPin = false;
 
   private readonly onKeyDown = (e: KeyboardEvent) => {
-    if (this.destroyed) return;
-    if (e.target instanceof HTMLElement && e.target.closest("input,textarea,select")) return;
+    if (this.destroyed || !this.ready || this.engine.phase !== "question") return;
+    if (e.target instanceof HTMLElement && e.target.closest("input,textarea,select,button")) return;
     if (e.code === "Digit1" || e.code === "Numpad1") { e.preventDefault(); this.pendingSelect = 0; }
     else if (e.code === "Digit2" || e.code === "Numpad2") { e.preventDefault(); this.pendingSelect = 1; }
     else if (e.code === "Digit3" || e.code === "Numpad3") { e.preventDefault(); this.pendingSelect = 2; }
@@ -66,23 +66,13 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
   };
 
   private readonly onCanvasPointerDown = (e: PointerEvent) => {
-    if (this.destroyed || this.engine.phase !== "question") return;
+    if (this.destroyed || !this.ready || this.engine.phase !== "question") return;
     if (this.engine.activeQuestion?.kind !== "diamond_location") return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     e.preventDefault();
     const coords = clientPointToHeistCoords(this.canvas.getBoundingClientRect(), e.clientX, e.clientY);
     if (coords) {
       this.pendingPin = coords;
-    }
-  };
-
-  private readonly onCanvasPointerMove = (e: PointerEvent) => {
-    if (this.destroyed || this.engine.phase !== "question") return;
-    if (this.engine.activeQuestion?.kind !== "diamond_location" || this.engine.lockedAnswer) return;
-    const coords = clientPointToHeistCoords(this.canvas.getBoundingClientRect(), e.clientX, e.clientY);
-    if (coords) {
-      this.engine.reticleX = coords.x;
-      this.engine.reticleY = coords.y;
     }
   };
 
@@ -97,6 +87,7 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
     this.seed = seed;
     this.destroyed = false;
     this.ready = false;
+    this.starting = false;
     this.gameOverEmitted = false;
     this.engine = new MemoryHeistEngine(this.seed);
     this.engine.resize(VIRTUAL_VIEWPORT.width, VIRTUAL_VIEWPORT.height);
@@ -130,7 +121,6 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
     this.ctx = ctx;
 
     this.canvas.addEventListener("pointerdown", this.onCanvasPointerDown);
-    this.canvas.addEventListener("pointermove", this.onCanvasPointerMove);
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
     window.addEventListener("blur", this.onBlur);
@@ -159,23 +149,45 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
   }
 
   public start(): void {
-    if (this.destroyed || this.ready) return;
-    if (this.countdownTimer !== null) {
-      clearTimeout(this.countdownTimer);
-      this.countdownTimer = null;
+    if (this.destroyed || this.ready || this.starting) return;
+    if (typeof Image === "undefined") {
+      this.starting = true;
+      this.countdownTimer = setTimeout(() => this.begin(), 3_500);
+      return;
     }
-    const begin = () => {
-      if (this.destroyed || this.ready) return;
-      this.ready = true;
-      if (this.countdownTimer !== null) clearTimeout(this.countdownTimer);
-      this.countdownTimer = null;
-      this.lastRenderedQuestionKey = "";
-      this.syncDock();
-      this.loop.start();
-    };
-    // Only guest practice waits for art. Online countdowns remain server-owned.
-    this.countdownTimer = setTimeout(begin, 3500);
-    void loadHeistArt().then(begin);
+    void this.startAfterArt();
+  }
+
+  private async startAfterArt(retry = false): Promise<void> {
+    this.starting = true;
+    this.dock.textContent = "Loading artwork…";
+    const engine = this.engine;
+    const loaded = await (retry ? engine.retryArtwork() : engine.loadArtwork());
+    if (this.destroyed || engine !== this.engine) return;
+    this.starting = false;
+    if (!loaded) {
+      const message = document.createElement("span");
+      message.textContent = "The artwork could not load.";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ac-btn ac-btn--primary";
+      button.textContent = "Retry";
+      button.addEventListener("click", () => { void this.startAfterArt(true); }, { once: true });
+      this.dock.replaceChildren(message, button);
+      return;
+    }
+    this.begin();
+  }
+
+  private begin(): void {
+    if (this.countdownTimer !== null) clearTimeout(this.countdownTimer);
+    this.countdownTimer = null;
+    this.starting = false;
+    if (this.destroyed || this.ready) return;
+    this.ready = true;
+    this.lastRenderedQuestionKey = "";
+    this.syncDock();
+    this.loop.start();
   }
 
   public pause(): void {
@@ -190,15 +202,12 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
 
   public destroy(): void {
     this.destroyed = true;
-    if (this.countdownTimer !== null) {
-      clearTimeout(this.countdownTimer);
-      this.countdownTimer = null;
-    }
+    if (this.countdownTimer !== null) clearTimeout(this.countdownTimer);
+    this.countdownTimer = null;
     this.loop?.stop();
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     this.canvas?.removeEventListener("pointerdown", this.onCanvasPointerDown);
-    this.canvas?.removeEventListener("pointermove", this.onCanvasPointerMove);
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("keyup", this.onKeyUp);
     window.removeEventListener("blur", this.onBlur);
@@ -249,7 +258,7 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
   private syncDock(): void {
     if (!this.dock) return;
     const q: MemoryHeistQuestionPublic | null = this.engine.getPracticeQuestion();
-    const key = `${this.engine.phase}:${this.engine.roundIndex}:${this.engine.sceneVariant}:${q?.kind ?? "none"}:${Boolean(this.engine.lockedAnswer)}`;
+    const key = `${this.engine.phase}:${this.engine.roundIndex}:${this.engine.sceneVariant}:${this.engine.revealVariant}:${q?.kind ?? "none"}:${Boolean(this.engine.lockedAnswer)}`;
     if (key === this.lastRenderedQuestionKey) return;
     this.lastRenderedQuestionKey = key;
 
@@ -259,10 +268,10 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
       hint.style.cssText = `color:${HEIST_COLORS.textMuted};font-size:14px;font-weight:600;`;
       hint.textContent =
         this.engine.sceneVariant === "before"
-          ? "Study the display cases. One item will disappear."
+          ? "Study the first view."
           : this.engine.sceneVariant === "after"
-            ? "Which item is gone?"
-            : "Remember the cars, hats, valuables and diamond.";
+            ? "Look for what changed."
+            : "Study the people, valuables and diamond.";
       this.dock.appendChild(hint);
       return;
     }
@@ -279,7 +288,7 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
         btn.style.cssText = "min-height:44px;min-width:220px;font-size:15px;font-weight:700;";
         btn.textContent = this.engine.lockedAnswer
           ? "Pin Locked!"
-          : "Tap Blueprint or Press Enter to Drop Pin";
+          : "Confirm pin";
         btn.disabled = Boolean(this.engine.lockedAnswer);
         btn.addEventListener("click", () => {
           this.pendingConfirmPin = true;
@@ -313,6 +322,29 @@ export class MemoryHeistModule extends EventTarget implements GameModule {
         ? `Round ${this.engine.roundIndex + 1} complete — ${this.engine.correctCount}/${this.engine.roundIndex + 1} accurate (${this.mode} mode)`
         : `Final Accuracy: ${this.engine.correctCount}/${this.engine.totalRounds}`;
     this.dock.appendChild(status);
+    if (this.engine.phase === "reveal") {
+      const reveal = this.engine.activeReveal;
+      if (reveal?.revealSceneAfter) {
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "ac-btn ac-btn--secondary";
+        toggle.textContent = this.engine.revealVariant === "before" ? "Show second view" : "Show first view";
+        toggle.addEventListener("click", () => {
+          this.engine.revealVariant = this.engine.revealVariant === "before" ? "after" : "before";
+          this.syncDock();
+        });
+        this.dock.appendChild(toggle);
+      }
+      const next = document.createElement("button");
+      next.type = "button";
+      next.className = "ac-btn ac-btn--primary";
+      next.textContent = this.engine.roundIndex + 1 === this.engine.totalRounds ? "See results" : "Next round";
+      next.addEventListener("click", () => {
+        this.engine.skipReveal();
+        this.syncDock();
+      });
+      this.dock.appendChild(next);
+    }
   }
 }
 

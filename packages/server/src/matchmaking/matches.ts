@@ -22,7 +22,7 @@ import { generateSeed, removeFromQueue, type QueueEntry } from "./queue";
 import { lexiduelPvpRuntime, type LexiDuelMatchCompletion } from "./lexiduelPvp";
 import { peakguessPvpRuntime, type PeakGuessMatchCompletion } from "./peakguessPvp";
 import { penaltyClashPvpRuntime, type PenaltyClashMatchCompletion } from "./penaltyClashPvp";
-import { memoryHeistPvpRuntime, type MemoryHeistMatchCompletion } from "./memoryHeistPvp";
+import { supportsHeist, memoryHeistPvpRuntime, type MemoryHeistMatchCompletion } from "./memoryHeistPvp";
 import { turnBasedPvpRuntime } from "./turnBasedPvp";
 import {
   REMATCH_POST_MATCH_WINDOW_MS,
@@ -764,6 +764,15 @@ async function createMatchInternal(
     return { matchId: null, errorMessage: message };
   }
 
+  if (memoryHeistPvpRuntime.isSupported(gameId) && (!supportsHeist(a.socket) || !supportsHeist(b.socket))) {
+    const message = "Both players must refresh Memory Heist before playing. No Coins were taken.";
+    if (!options?.suppressQueueErrorOnFailure) {
+      a.socket.emit("queueError", { message });
+      b.socket.emit("queueError", { message });
+    }
+    return { matchId: null, errorMessage: message };
+  }
+
   // Idempotent retry: an already-active match with the same requestedMatchId is a no-op.
   if (requestedMatchId && matches.has(requestedMatchId)) {
     return { matchId: null };
@@ -1002,6 +1011,11 @@ async function createMatchInternal(
           : {}),
         p1: { userId: a.userId, username: a.username, socket: a.socket },
         p2: { userId: b.userId, username: b.username, socket: b.socket },
+        onRenderFailure: () => emitResolved(match, undefined, {
+          abortCode: "watchdog",
+          reason: "The scene could not be prepared. Match cancelled.",
+          statusReason: "Aborted: Memory Heist observation unavailable",
+        }),
         onComplete: (completion) => resolveMemoryHeistMatch(matchId, completion),
       });
     }
@@ -1183,10 +1197,13 @@ export async function resolveMemoryHeistMatch(
   if (!match) return;
 
   const [p1, p2] = match.players;
-  p1.result = { score: completion.scoreP1, reason: completion.reason };
-  p2.result = { score: completion.scoreP2, reason: completion.reason };
-
-  await emitResolved(match);
+  // Keep the winner's encoded score. Record a forfeited seat as absent
+  // so the common settlement path retains disconnect/forfeit semantics.
+  const lost = completion.reason === "completed" ? undefined :
+    completion.winnerSeat === "p1" ? p2 : p1;
+  if (lost !== p1) p1.result = { score: completion.scoreP1, reason: completion.reason };
+  if (lost !== p2) p2.result = { score: completion.scoreP2, reason: completion.reason };
+  await emitResolved(match, completion.reason === "disconnect" ? lost : undefined);
 }
 
 export function prismInput(socket: MatchmakingSocket, payload: AuthorityControls) {
@@ -1265,6 +1282,10 @@ async function executeDisconnectForfeit(match: MatchState, disconnected: MatchPl
     });
     return;
   }
+  if (memoryHeistPvpRuntime.hasSession(match.id)) {
+    memoryHeistPvpRuntime.forfeitByDisconnect(match.id, disconnected.userId);
+    return;
+  }
   if (penaltyClashPvpRuntime.forfeitByDisconnect(match.id, disconnected.userId)) return;
   await emitResolved(match, disconnected);
 }
@@ -1330,6 +1351,7 @@ export function handleReconnect(userId: string, newSocket: MatchmakingSocket): b
     const player = playerForUserId(match, userId);
     if (player && (!player.result || (match.prism && !match.resolutionInFlight))) {
       // Bind before Socket.IO flushes buffered inputs for a legitimate retry.
+      if (memoryHeistPvpRuntime.isSupported(match.gameId) && !supportsHeist(newSocket)) return false;
       if (staleRetry(player, newSocket)) return false;
       const timerKey = `${matchId}:${userId}`;
       const timer = disconnectTimers.get(timerKey);
@@ -1404,6 +1426,11 @@ export function handleMatchJoin(socket: MatchmakingSocket, payload: { matchId?: 
       code: "NOT_FOUND",
       message: "Match not found.",
     });
+    return false;
+  }
+
+  if (memoryHeistPvpRuntime.isSupported(match.gameId) && !supportsHeist(socket)) {
+    socket.emit("match:error", { matchId, code: "INVALID_PAYLOAD", message: "Refresh Memory Heist to reconnect." });
     return false;
   }
 

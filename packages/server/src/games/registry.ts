@@ -982,7 +982,7 @@ function createDirectPvpServerPlugin(
 const lexiduelServerPlugin = createDirectPvpServerPlugin("lexiduel", LEXIDUEL_AUTHORITY_VERSION, 180 * 60);
 const peakguessServerPlugin = createDirectPvpServerPlugin("peakguess", PEAKGUESS_AUTHORITY_VERSION, 90 * 60);
 const penaltyClashServerPlugin = createDirectPvpServerPlugin("penalty-clash", PENALTY_CLASH_AUTHORITY_VERSION, 180 * 60);
-const memoryHeistServerPlugin = createDirectPvpServerPlugin("memory-heist", MEMORY_HEIST_AUTHORITY_VERSION, 150 * 60);
+const memoryHeistServerPlugin = createDirectPvpServerPlugin("memory-heist", MEMORY_HEIST_AUTHORITY_VERSION, 300 * 60);
 
 /**
  * Single server-side registry of certified authoritative game plugins.

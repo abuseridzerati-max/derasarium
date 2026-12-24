@@ -1,3 +1,4 @@
+import { heistVersion } from '../lib/heistTransport'
 import {
   useCallback,
   useEffect,
@@ -55,7 +56,7 @@ export function InviteProvider({ children, onAcceptInvite, enabled = true, gameS
 
     const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(API_URL, {
       withCredentials: true,
-      auth: { observeOnly: true },
+      auth: { observeOnly: true, heistVersion },
     })
     socketRef.current = socket
     const stop = observeLobby(socket)

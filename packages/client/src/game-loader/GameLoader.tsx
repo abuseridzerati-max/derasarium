@@ -37,10 +37,16 @@ type GameLoaderProps = {
 // navigation) itself — "back to lobby" is a host concern the module has no
 // way to perform through its fixed init/start/pause/destroy interface.
 const SnakePractice=lazy(()=>import('./SnakePractice'))
+const MemoryHeistPractice = lazy(() => import('./MemoryHeistPractice'))
 const BlitzPractice=lazy(()=>import('./BlitzPractice'))
 export default function GameLoader(props:GameLoaderProps){
  if(props.gameId==='neon-snake')return <Suspense fallback={<p>Loading temple…</p>}>{props.identity?<SnakePractice key={props.identity} identity={props.identity} exit={props.onExit} invite={props.onPlayWithFriend}/>:<button onClick={props.onExit}>Exit</button>}</Suspense>
  if(props.gameId==='2048-blitz')return <Suspense fallback={<p>Loading board…</p>}>{props.identity?<BlitzPractice key={props.identity} identity={props.identity} exit={props.onExit} invite={props.onPlayWithFriend}/>:<button onClick={props.onExit}>Exit</button>}</Suspense>
+ if (props.gameId === 'memory-heist') return (
+   <Suspense fallback={<p>Loading case desk…</p>}>
+     {props.identity ? <MemoryHeistPractice key={props.identity} identity={props.identity} exit={props.onExit} invite={props.onPlayWithFriend} /> : <button onClick={props.onExit}>Exit</button>}
+   </Suspense>
+ )
  return <OtherPractice {...props}/>
 }
 function OtherPractice({ identity=null, createModule, gameTitle, gameId, onExit, onPlayWithFriend }: GameLoaderProps) {

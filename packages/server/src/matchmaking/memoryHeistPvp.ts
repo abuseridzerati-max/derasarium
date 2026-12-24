@@ -1,7 +1,9 @@
-import { randomInt } from 'node:crypto';
+import { dealHeistDuel } from "./heistDeck";
+import { randomInt, randomUUID, randomBytes, createCipheriv } from 'node:crypto';
 import {
   MEMORY_HEIST_DIFF_SPLIT_MS,
   MEMORY_HEIST_GAME_ID,
+  MEMORY_HEIST_AUTHORITY_VERSION,
   MEMORY_HEIST_OBSERVE_MS,
   MEMORY_HEIST_QUESTION_MS,
   MEMORY_HEIST_REVEAL_MS,
@@ -24,13 +26,13 @@ import {
 import {
   buildBlueprintForDiamond,
   encodeMemoryHeistMatchScore,
-  generateMemoryHeistMatch,
   resolveMemoryHeistWinner,
   sanitizeSceneForObserve,
   scoreMemoryHeistRound,
   toPublicQuestion,
   type MemoryHeistRoundSecret,
 } from "../../../../games/memory-heist/constants";
+import { renderHeistFrames, type HeistFrames } from "./heistFrames";
 import { logger } from "../utils/safeLogger";
 import type { MatchmakingSocket } from "./socketAuth";
 
@@ -59,9 +61,33 @@ export type MemoryHeistMatchCompletion = {
   reason: MemoryHeistEndReason;
 };
 
+export function supportsHeist(socket: MatchmakingSocket): boolean {
+  return socket.handshake?.auth?.heistVersion === MEMORY_HEIST_AUTHORITY_VERSION;
+}
+
+// One independent AES-GCM key per shutter. Padding hides photo identity from
+// the transfer size. Only the clock-start message releases the key.
+function sealFrame(image: string) {
+  const bytes = Buffer.from(image.slice(image.indexOf(",") + 1), "base64");
+  const padded = Buffer.alloc(Math.max(256 * 1024, bytes.length + 4));
+  padded.writeUInt32BE(bytes.length);
+  bytes.copy(padded, 4);
+  const key = randomBytes(32);
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const sealed = Buffer.concat([iv, cipher.update(padded), cipher.final(), cipher.getAuthTag()]);
+  return { image: sealed.toString("base64"), key: key.toString("base64") };
+}
+
 type MemoryHeistSession = {
   matchId: string;
   rounds: MemoryHeistRoundSecret[];
+  suddenDeath: boolean;
+  preparing: Promise<void>;
+  frames?: HeistFrames;
+  visible: boolean;
+  delivery?: { frame: ReturnType<typeof sealFrame>; id: string; until: number; ready: Set<MemoryHeistSeat> };
+  onRenderFailure?: () => Promise<void> | void;
   totalRounds: number;
   observeDurationMs: number;
   diffSplitMs: number;
@@ -86,10 +112,39 @@ type MemoryHeistSession = {
 };
 
 const START_GRACE_MS = 2_400; // Matches MatchLoader's 3 * 800ms countdown
-const TICK_INTERVAL_MS = 120;
+const TICK_INTERVAL_MS = 40;
+export const HEIST_DELIVERY_MS = 8_000;
 
 export class MemoryHeistPvpRuntime {
   private readonly sessions = new Map<string, MemoryHeistSession>();
+
+  constructor(private readonly render = renderHeistFrames) {}
+
+  // The server only prepares the current observation or its immediate successor.
+  // Preparation never counts against a player's observation window.
+  public async whenPrepared(matchId: string) {
+    await this.sessions.get(matchId)?.preparing;
+  }
+
+  private prepare(session: MemoryHeistSession, round: MemoryHeistRoundSecret) {
+    session.frames = undefined;
+    let timeout: ReturnType<typeof setTimeout>;
+    const expiry = new Promise<never>((_, reject) => {
+      timeout = setTimeout(() => reject(Error("Image preparation timeout")), 5000);
+    });
+    session.preparing = Promise.race([this.render(round), expiry]).then(frames => {
+      if (session.ended) return;
+      session.frames = frames;
+      this.tickSession(session.matchId);
+    }).catch(async () => {
+      if (session.ended) return;
+      this.cleanupSession(session.matchId);
+      logger.error("[memory-heist-pvp] Cannot render shared observation. Cancelling match.");
+      await session.onRenderFailure?.();
+    }).finally(() => clearTimeout(timeout)).catch(() => {
+      logger.error("[memory-heist-pvp] Failed to finalize cancelled match.");
+    });
+  }
 
   public isSupported(gameId: string): boolean {
     return gameId === MEMORY_HEIST_GAME_ID;
@@ -104,6 +159,8 @@ export class MemoryHeistPvpRuntime {
     /** Deterministic fixtures only. Live matches must omit the public match seed. */
     seed?: number;
     totalRounds?: number;
+    suddenDeath?: boolean;
+    onRenderFailure?: () => Promise<void> | void;
     observeDurationMs?: number;
     questionDurationMs?: number;
     revealDurationMs?: number;
@@ -118,7 +175,7 @@ export class MemoryHeistPvpRuntime {
     const totalRounds = params.totalRounds ?? MEMORY_HEIST_ROUNDS;
     // Both seats and reconnects share these rounds. The client-visible match
     // seed must not reveal upcoming questions, scenes or correct options.
-    const rounds = generateMemoryHeistMatch(params.seed ?? randomInt(0x100000000), totalRounds);
+    const rounds = dealHeistDuel(params.seed ?? randomInt(0x100000000), totalRounds);
     if (rounds.length === 0) return false;
 
     const observeDurationMs = params.observeDurationMs ?? MEMORY_HEIST_OBSERVE_MS;
@@ -143,6 +200,10 @@ export class MemoryHeistPvpRuntime {
     const session: MemoryHeistSession = {
       matchId: params.matchId,
       rounds,
+      suddenDeath: params.suddenDeath ?? false,
+      visible: false,
+      preparing: Promise.resolve(),
+      onRenderFailure: params.onRenderFailure,
       totalRounds: rounds.length,
       observeDurationMs,
       diffSplitMs,
@@ -175,7 +236,7 @@ export class MemoryHeistPvpRuntime {
       },
       phase: "observe",
       roundIndex: 0,
-      sceneVariant: firstRound.kind === "missing_object" ? "before" : "single",
+      sceneVariant: firstRound.sceneAfter ? "before" : "single",
       observeStartedAtMs,
       observeDeadlineMs,
       questionStartedAtMs: 0,
@@ -192,7 +253,7 @@ export class MemoryHeistPvpRuntime {
     logger.info(
       `[memory-heist-pvp] Started session match=${params.matchId} p1=${params.p1.username} p2=${params.p2.username} rounds=${rounds.length}`,
     );
-    this.broadcastState(session);
+    this.prepare(session, firstRound);
     return true;
   }
 
@@ -218,10 +279,9 @@ export class MemoryHeistPvpRuntime {
       return;
     }
 
-    // Rebind active socket transparently
-    seatState.socket = socket;
-
-    if (session.phase !== "question") {
+    if (seatState.socket !== socket) return;
+    const now = session.nowFn();
+    if (session.phase !== "question" || now >= session.questionDeadlineMs) {
       this.emitError(socket, payload.matchId, "ROUND_NOT_ACCEPTING", "Wait until the scene disappears before answering.");
       return;
     }
@@ -247,7 +307,6 @@ export class MemoryHeistPvpRuntime {
       return;
     }
 
-    const now = session.nowFn();
     const answerTimeMs = Math.max(
       0,
       Math.min(session.questionDurationMs, Math.round(now - session.questionStartedAtMs)),
@@ -277,6 +336,7 @@ export class MemoryHeistPvpRuntime {
       return;
     }
 
+    if (seatState.socket !== socket) return;
     seatState.forfeited = true;
     const winnerSeat: MemoryHeistSeat = seatState.seat === "p1" ? "p2" : "p1";
     this.finishSession(session, winnerSeat, "forfeit");
@@ -293,7 +353,24 @@ export class MemoryHeistPvpRuntime {
       return;
     }
 
-    seatState.socket = socket;
+    if (seatState.socket !== socket) return;
+    this.tickSession(session.matchId);
+    if (session.ended) return;
+    if (payload.received !== undefined) {
+      const delivery = session.delivery;
+      if (!delivery || delivery.id !== payload.received) return;
+      delivery.ready.add(seatState.seat);
+      if (delivery.ready.size === 2) {
+        session.delivery = undefined;
+        const elapsed = session.sceneVariant === "after" ? session.diffSplitMs : 0;
+        session.observeStartedAtMs = session.nowFn() - elapsed;
+        session.observeDeadlineMs = session.observeStartedAtMs + session.observeDurationMs;
+        // Start both clocks without sending another large image.
+        this.sendStateToSeat(session, session.p1, delivery.frame.key);
+        this.sendStateToSeat(session, session.p2, delivery.frame.key);
+      }
+      return;
+    }
     this.sendStateToSeat(session, seatState);
   }
 
@@ -302,8 +379,10 @@ export class MemoryHeistPvpRuntime {
     if (!session || session.ended) return;
     const seatState = this.getSeatByUserId(session, userId);
     if (!seatState) return;
+    if (seatState.socket !== socket) session.delivery?.ready.delete(seatState.seat);
     seatState.socket = socket;
-    this.sendStateToSeat(session, seatState);
+    this.tickSession(session.matchId);
+    if (!session.ended) this.sendStateToSeat(session, seatState);
   }
 
   public forfeitByDisconnect(matchId: string, disconnectedUserId: string): void {
@@ -332,6 +411,14 @@ export class MemoryHeistPvpRuntime {
     this.sessions.clear();
   }
 
+  private deliver(session: MemoryHeistSession, now: number) {
+    // The first image may queue behind the game bundle on a cold phone.
+    const cold = session.roundIndex === 0 && session.sceneVariant !== "after";
+    const image = session.sceneVariant === "after" ? session.frames!.second! : session.frames!.first;
+    session.delivery = { frame: sealFrame(image), id: randomUUID(), until: now + (cold ? 25_000 : HEIST_DELIVERY_MS), ready: new Set() };
+    this.broadcastState(session);
+  }
+
   private tickSession(matchId: string): void {
     const session = this.sessions.get(matchId);
     if (!session || session.ended) return;
@@ -341,19 +428,41 @@ export class MemoryHeistPvpRuntime {
     if (!round) return;
 
     if (session.phase === "observe") {
+      if (!session.frames || now < session.observeStartedAtMs) return;
+      const delivery = session.delivery;
+      if (delivery) {
+        if (now < delivery.until) return;
+        if (delivery.ready.size === 1) {
+          // Withholding a receipt cannot force a draw or void a losing game.
+          this.forfeitByDisconnect(matchId, delivery.ready.has("p1") ? session.p2.userId : session.p1.userId);
+        } else {
+          this.cleanupSession(matchId);
+          void Promise.resolve(session.onRenderFailure?.()).catch(() => {
+            logger.error("[memory-heist-pvp] Failed to finalize undelivered match.");
+          });
+        }
+        return;
+      }
+      if (!session.visible) {
+        session.visible = true;
+        session.observeStartedAtMs = now;
+        session.observeDeadlineMs = now + session.observeDurationMs;
+        this.deliver(session, now);
+        return;
+      }
       // Two-image diff shutter split at 4s
       if (
-        round.kind === "missing_object" &&
+        round.sceneAfter &&
         session.sceneVariant === "before" &&
-        now >= session.observeStartedAtMs + session.diffSplitMs &&
-        now < session.observeDeadlineMs
+        now >= session.observeStartedAtMs + session.diffSplitMs
       ) {
         session.sceneVariant = "after";
-        this.broadcastState(session);
+        this.deliver(session, now);
         return;
       }
 
       if (now >= session.observeDeadlineMs) {
+        session.frames = undefined;
         session.phase = "question";
         session.questionStartedAtMs = now;
         session.questionDeadlineMs = now + session.questionDurationMs;
@@ -381,16 +490,17 @@ export class MemoryHeistPvpRuntime {
           );
           this.finishSession(session, winnerSeat, "completed");
         } else {
+          if (!session.frames) return;
           const nextRound = session.rounds[nextIdx];
           session.roundIndex = nextIdx;
           session.phase = "observe";
-          session.sceneVariant = nextRound.kind === "missing_object" ? "before" : "single";
+          session.sceneVariant = nextRound.sceneAfter ? "before" : "single";
           session.observeStartedAtMs = now;
           session.observeDeadlineMs = now + session.observeDurationMs;
           session.p1.currentSubmission = null;
           session.p2.currentSubmission = null;
           session.lastReveal = null;
-          this.broadcastState(session);
+          this.deliver(session, now);
         }
       }
     }
@@ -416,9 +526,11 @@ export class MemoryHeistPvpRuntime {
       ...(round.missingProp ? { missingProp: { ...round.missingProp } } : {}),
       ...(round.highlightCarId ? { highlightCarId: round.highlightCarId } : {}),
       ...(round.highlightHats ? { highlightHats: true } : {}),
+      ...(round.evidence ? { evidence: round.evidence.map(marker => ({ ...marker })) } : {}),
+      ...(round.sceneAfter ? { revealSceneAfter: sanitizeSceneForObserve(round, "after") } : {}),
       revealScene: sanitizeSceneForObserve(
         round,
-        round.kind === "missing_object" ? "before" : "single",
+        round.sceneAfter ? "before" : "single",
       ),
       p1: p1Detail,
       p2: p2Detail,
@@ -426,9 +538,21 @@ export class MemoryHeistPvpRuntime {
 
     const now = session.nowFn();
     session.completedRounds.push(reveal);
+    // A knockout can play one extra case. A second exact tie returns to
+    // the existing bracket draw/replay policy, with no arbitrary winner.
+    if (session.suddenDeath && session.completedRounds.length === session.totalRounds &&
+        resolveMemoryHeistWinner(this.toStanding(session.p1), this.toStanding(session.p2)) === null) {
+      session.suddenDeath = false;
+      const extra = dealHeistDuel(randomInt(0x100000000), session.totalRounds + 1)[session.totalRounds];
+      session.rounds.push(extra);
+      session.totalRounds++;
+    }
     session.lastReveal = reveal;
     session.phase = "reveal";
     session.revealDeadlineMs = now + session.revealDurationMs;
+
+    const next = session.rounds[session.roundIndex + 1];
+    if (next) this.prepare(session, next);
 
     const resultPayload: MemoryHeistRoundResultPayload = {
       matchId: session.matchId,
@@ -559,7 +683,7 @@ export class MemoryHeistPvpRuntime {
     this.sendStateToSeat(session, session.p2);
   }
 
-  private sendStateToSeat(session: MemoryHeistSession, seatState: MemoryHeistSeatState): void {
+  private sendStateToSeat(session: MemoryHeistSession, seatState: MemoryHeistSeatState, frameKey?: string): void {
     if (!seatState.socket) return;
     const other = seatState.seat === "p1" ? session.p2 : session.p1;
     const round = session.rounds[session.roundIndex];
@@ -567,21 +691,19 @@ export class MemoryHeistPvpRuntime {
 
     let remainingMs = 0;
     if (session.phase === "observe") {
-      remainingMs = Math.max(0, session.observeDeadlineMs - Math.max(now, session.observeStartedAtMs));
+      remainingMs = session.delivery
+        ? session.observeDurationMs - (session.sceneVariant === "after" ? session.diffSplitMs : 0)
+        : Math.max(0, session.observeDeadlineMs - Math.max(now, session.observeStartedAtMs));
     } else if (session.phase === "question") {
       remainingMs = Math.max(0, session.questionDeadlineMs - now);
     } else if (session.phase === "reveal") {
       remainingMs = Math.max(0, session.revealDeadlineMs - now);
     }
 
-    // STRICT ZERO-LEAK SANITIZATION:
-    // - observe: scene only (strictly single variant — never both before & after), question=null, blueprint=null, lastReveal=null
-    // - question: scene=null, public question (no correctOptionIndex/diamondTarget), static blueprint for diamond only, opponent choice hidden
-    // - reveal: annotated reveal in lastReveal
-    const scene =
-      session.phase === "observe" && round
-        ? sanitizeSceneForObserve(round, session.sceneVariant)
-        : null;
+    if (session.phase === "observe" && !session.visible) return;
+    const observationImage = session.phase === "observe"
+      ? session.delivery?.frame.image ?? (session.sceneVariant === "after" ? session.frames?.second : session.frames?.first)
+      : undefined;
     const question =
       session.phase === "question" && round ? toPublicQuestion(round) : null;
     const blueprint =
@@ -604,7 +726,8 @@ export class MemoryHeistPvpRuntime {
       remainingMs,
       serverTimeMs: now,
       ...(session.phase === "observe" ? { sceneVariant: session.sceneVariant } : {}),
-      scene,
+      scene: null,
+      ...(observationImage ? { ...(frameKey ? { frameStarted: true, frameKey } : { observationImage, deliveryId: session.delivery?.id }), photoFrame: round?.sceneBefore.locale.startsWith("case-") } : {}),
       blueprint,
       question,
       yourSubmitted: seatState.currentSubmission !== null,

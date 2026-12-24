@@ -79,20 +79,22 @@ async function main() {
     check(file + " keeps the public match seed out of the private question generator", Boolean(call && !/\bseed\b/.test(call)));
   }
   const runtime = new MemoryHeistPvpRuntime();
-  function observe(id: string) {
+  async function observe(id: string) {
     const scenes: string[] = [];
     function player(userId: string) {
       return { userId, username: userId, socket: {
-        connected: true, emit(event: string, payload: { scene?: unknown }) {
-          if (event === "memory_heist:state" && payload.scene) scenes.push(JSON.stringify(payload.scene));
+        connected: true, emit(event: string, payload: { observationImage?: string }) {
+          if (event === "memory_heist:state" && payload.observationImage) scenes.push(payload.observationImage);
         },
       } as unknown as NonNullable<Parameters<typeof runtime.startSession>[0]["p1"]["socket"]> };
     }
-    runtime.startSession({ matchId: id, p1: player("a"), p2: player("b"), onComplete: () => {} });
+    runtime.startSession({ matchId: id, startGraceMs:0, p1: player("a"), p2: player("b"), onComplete: () => {} });
+    await runtime.whenPrepared(id);
     runtime.cleanupSession(id);
     return scenes;
   }
-  const scenes = [observe("one"), observe("two"), observe("three")];
+  const scenes: string[][] = [];
+  for (let i = 0; i < 12; i++) scenes.push(await observe("private-" + i));
   check("Players share a scene but fresh private sessions do not replay a constant layout",
     scenes.every(pair => pair.length === 2 && pair[0] === pair[1]) && new Set(scenes.map(pair => pair[0])).size > 1);
 

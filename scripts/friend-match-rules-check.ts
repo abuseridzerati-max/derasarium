@@ -87,7 +87,8 @@ async function run(): Promise<void> {
   const peakBad = validateFriendMatchRules("peakguess", { rounds: 2 });
   const penaltyCustom = validateFriendMatchRules("penalty-clash", { rounds: 7, roundDurationSec: 15, allowRematch: true });
   const penaltyBad = validateFriendMatchRules("penalty-clash", { rounds: 9 });
-  const heistCustom = validateFriendMatchRules("memory-heist", { rounds: 3, roundDurationSec: 18, allowRematch: true });
+  const heistCustom = validateFriendMatchRules("memory-heist", { rounds: 20, roundDurationSec: 18, allowRematch: true });
+  check("Heist supports 5/10/15/20 and defaults to 10", [5,10,15,20].every(rounds => validateFriendMatchRules("memory-heist",{rounds}).ok) && formatFriendMatchRulesSummary("memory-heist",{allowRematch:true}).includes("10 Rounds"));
   const heistBad = validateFriendMatchRules("memory-heist", { rounds: 4 });
   const arcadeCustom = validateFriendMatchRules("prism-drop", { forfeitGraceSec: 60, allowRematch: false });
   const arcadeBad = validateFriendMatchRules("prism-drop", { forfeitGraceSec: 15 });
@@ -115,7 +116,7 @@ async function run(): Promise<void> {
       penaltyCustom.rules.roundDurationSec === 15 &&
       !penaltyBad.ok &&
       heistCustom.ok &&
-      heistCustom.rules.rounds === 3 &&
+      heistCustom.rules.rounds === 20 &&
       heistCustom.rules.roundDurationSec === 18 &&
       !heistBad.ok &&
       arcadeCustom.ok &&

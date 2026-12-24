@@ -122,7 +122,7 @@ export const GAME_MANIFESTS: readonly GameManifest[] = [
   {
     id: "memory-heist",
     title: "Memory Heist",
-    tagline: "8-second heist observation duel across 5 escalating rounds — accuracy first, speed breaks ties",
+    tagline: "Study six photos and four illustrated scenes. Recall the evidence, then see how your rival answered.",
     genre: "word-trivia",
     certified: true,
     modes: ["practice", "casual", "tournament"],
@@ -132,7 +132,7 @@ export const GAME_MANIFESTS: readonly GameManifest[] = [
     authorityVersion: MEMORY_HEIST_AUTHORITY_VERSION,
     certificationScope: "LEVEL_3_CERTIFIED",
     matchConfig: {
-      defaultDurationSec: 150,
+      defaultDurationSec: 300,
       tieBreaker: "faster-completion",
       minPlayers: 2,
       maxPlayers: 2,

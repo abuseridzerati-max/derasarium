@@ -1,3 +1,4 @@
+import { heistVersion } from '../lib/heistTransport'
 import { BLITZ_DUEL_VERSION, SNAKE_DUEL_VERSION, type SnakeDirection, type BlitzDir,STACK_DUEL_VERSION, PRISM_DUEL_VERSION, type AuthoritySnapshot } from '@derasarium/shared'
 import type { PrismDropInput } from '@derasarium/games/prism-drop/engine'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -132,7 +133,7 @@ export type UseMatchSocketResult = {
   syncPenaltyClash: (matchId: string) => void
   sendMemoryHeistAnswer: (matchId: string, roundIndex: number, answer: MemoryHeistAnswerChoice) => void
   forfeitMemoryHeist: (matchId: string) => void
-  syncMemoryHeist: (matchId: string) => void
+  syncMemoryHeist: (matchId: string, received?: string) => void
   // Evidence-only, fire-and-forget — see PROGRESS.md's freeze-frame Known
   // Gaps entry. No-ops if there's no active match yet (nothing to report
   // against).
@@ -598,7 +599,13 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     socket.on('memory_heist:state', (payload) => {
       if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
       setMemoryHeistError(null)
-      setMemoryHeistState(payload)
+      setMemoryHeistState(previous => {
+        const next = payload
+        if (!next.frameStarted) return next
+        if (!previous || previous.matchId !== next.matchId || previous.roundIndex !== next.roundIndex ||
+            previous.sceneVariant !== next.sceneVariant) return previous
+        return { ...next, observationImage: previous.observationImage }
+      })
     })
 
     socket.on('memory_heist:ended', (payload) => {
@@ -774,7 +781,7 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     void getGuestProof()
       .then((guestTicket) => {
         if (socketRef.current !== socket || intentionalDisconnectRef.current) return
-        socket.auth = { ...(socket.auth as Record<string, unknown>), guestTicket, readyAck: true }
+        socket.auth = { ...(socket.auth as Record<string, unknown>), guestTicket, readyAck: true, heistVersion }
         socket.connect()
       })
       .catch(() => {
@@ -907,8 +914,8 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     socketRef.current?.emit('memory_heist:forfeit', { matchId })
   }, [])
 
-  const syncMemoryHeist = useCallback((matchId: string) => {
-    socketRef.current?.emit('memory_heist:sync', { matchId })
+  const syncMemoryHeist = useCallback((matchId: string, received?: string) => {
+    socketRef.current?.emit('memory_heist:sync', { matchId, received })
   }, [])
 
   const reportVisibilityHidden = useCallback((matchId: string) => {

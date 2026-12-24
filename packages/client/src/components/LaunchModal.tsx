@@ -37,7 +37,7 @@ const DEFAULT_CONTROLS_HINT: Record<string, string> = {
   'stack-tower': 'Tap, Space, Enter or ↓ to drop · Alternate X and Z · Perfect drops build a streak',
   '2048-blitz': 'Arrows / WASD or Swipe to merge tiles · 120s Blitz · Highest score wins',
   'neon-snake': 'Arrows / WASD or Swipe to steer · Eat red apples and chase gold · 120s',
-  'memory-heist': 'Study each illustrated scene for 8s · Answer 1–4 or tap the blueprint for the hidden diamond · Accuracy first, speed breaks ties',
+  'memory-heist': 'Study each scene for 8s · Choose 1–4 or place and confirm a pin · Accuracy first, then speed on correct answers',
   'brick-breaker': 'Left / Right Arrows, A / D, or drag paddle · Chain brick combos & clear waves',
   'blitz-chess': 'Click / Tap a piece, then a highlighted square · Customizable clock & increment',
   'connect-4': 'Click / Tap a column, keys 1–7, or Arrows + Space · Connect 4 in a row to win',

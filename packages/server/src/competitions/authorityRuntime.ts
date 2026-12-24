@@ -7,7 +7,7 @@ import { getServerGamePlugin, type ServerGamePlugin } from '../games/registry';
 import type { MatchmakingSocket } from '../matchmaking/socketAuth';
 import { getOnlineSocket } from '../matchmaking/presence';
 import { lexiduelPvpRuntime } from '../matchmaking/lexiduelPvp';
-import { memoryHeistPvpRuntime } from '../matchmaking/memoryHeistPvp';
+import { HEIST_DELIVERY_MS, memoryHeistPvpRuntime, supportsHeist } from '../matchmaking/memoryHeistPvp';
 import { peakguessPvpRuntime } from '../matchmaking/peakguessPvp';
 import { penaltyClashPvpRuntime } from '../matchmaking/penaltyClashPvp';
 import { turnBasedPvpRuntime } from '../matchmaking/turnBasedPvp';
@@ -446,6 +446,7 @@ export class AuthorityRuntime {
   }
   private bindPvp(r:Run,p:Player,socket:MatchmakingSocket) {
     if(r.stopped)return;
+    if(r.pvpKind==='memory-heist'&&!supportsHeist(socket))throw Error('GAMEPLAY_BLOCKED');
     if(p.socket&&p.socket.id!==socket.id&&p.socket.connected) {
       p.socket.emit('authority:error',{code:'CONTROLLER_REPLACED'});
     }
@@ -517,6 +518,10 @@ export class AuthorityRuntime {
       for(const p of r.players){
         const socket=this.resolvePlayerSocket(r.instanceId,p.userId);
         if(socket?.connected){
+          if(pvpKind==='memory-heist'&&!supportsHeist(socket)){
+            await this.finish(r,'HEIST_INCOMPATIBLE',undefined,true);
+            return r;
+          }
           p.socket=socket;
           p.disconnectedAt=null;
           if(socket.data.username)p.username=socket.data.username;
@@ -530,7 +535,7 @@ export class AuthorityRuntime {
             : pvpKind==='penalty-clash'
               ? 360_000
               : pvpKind==='memory-heist'
-                ? (MEMORY_HEIST_OBSERVE_MS+MEMORY_HEIST_QUESTION_MS+MEMORY_HEIST_REVEAL_MS)*MEMORY_HEIST_ROUNDS+60_000
+                ? (MEMORY_HEIST_OBSERVE_MS+MEMORY_HEIST_QUESTION_MS+MEMORY_HEIST_REVEAL_MS+2*HEIST_DELIVERY_MS)*(MEMORY_HEIST_ROUNDS+Number(Boolean(bracketMatchId)))+60_000
                 : (PEAKGUESS_ROUND_MS+PEAKGUESS_REVEAL_MS)*PEAKGUESS_ROUNDS+60_000;
         const timing=typeof (this.store as any).activateDirectRun==='function'
           ? await (this.store as any).activateDirectRun(r.id,durationMs)
@@ -590,6 +595,8 @@ export class AuthorityRuntime {
         });
       }else if(pvpKind==='memory-heist'){
         memoryHeistPvpRuntime.startSession({
+          suddenDeath:Boolean(r.bracketMatchId),
+          onRenderFailure:()=>this.finish(r,"HEIST_RENDER_FAILED",undefined,true),
           matchId:r.matchId,
           startGraceMs:0,
           p1:{userId:p1.userId,username:p1.username,socket:p1.socket},

@@ -54,3 +54,453 @@
   color: #beffeb;
   box-shadow: none;
 }
+
+.heist-shell {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+}
+.heist-shell *,
+.heist-match-report * { box-sizing: border-box; }
+.heist-practice,
+.heist-desk,
+.heist-briefing,
+.heist-practice-result {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.heist-play {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  align-self: stretch;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.heist-shell:fullscreen {
+  height: 100dvh;
+  width: 100vw;
+  overflow: auto;
+}
+.heist-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  padding: max(var(--space-2), var(--safe-top)) max(var(--space-4), var(--safe-right)) var(--space-2) max(var(--space-4), var(--safe-left));
+  background: var(--color-bg-subtle);
+  border-bottom: 1px solid var(--color-border);
+}
+.heist-brand,
+.heist-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.heist-brand b {
+  color: var(--color-secondary-hover);
+  font: 700 clamp(1rem, 3vw, 1.25rem) / 1.2 var(--font-display);
+}
+.heist-brand span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+.heist-button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 700 var(--font-size-sm) / 1.3 var(--font-sans);
+  cursor: pointer;
+}
+.heist-button:hover,
+.heist-mode:hover {
+  background: var(--color-surface-hover);
+  border-color: var(--color-primary);
+}
+.heist-primary {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-accent);
+}
+.heist-primary:hover { background: var(--color-primary-hover); }
+.heist-button:disabled {
+  opacity: .6;
+  cursor: default;
+}
+.heist-shell :is(button, summary, [tabindex="0"]):focus-visible,
+.heist-match-report summary:focus-visible {
+  outline: 2px solid var(--color-primary-hover);
+  outline-offset: 3px;
+}
+.heist-work {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  width: min(100%, 72rem);
+  margin-inline: auto;
+  padding: var(--space-3) max(var(--space-3), var(--safe-right)) var(--space-3) max(var(--space-3), var(--safe-left));
+  gap: var(--space-3);
+}
+.heist-brief {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.heist-round {
+  font: 700 var(--font-size-xs) / 1.2 var(--font-mono);
+  color: var(--color-secondary-hover);
+}
+.heist-round span {
+  margin-inline-start: var(--space-2);
+  color: var(--color-text-muted);
+}
+.heist-brief h1,
+.heist-result h1,
+.heist-briefing h1,
+.heist-folder h1 {
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 3.4vw, 2.5rem);
+  line-height: 1.08;
+  letter-spacing: -.028em;
+  text-wrap: balance;
+}
+.heist-brief h1:focus { outline: none; }
+.heist-clock {
+  color: var(--color-secondary-hover);
+  font: 700 clamp(1.5rem, 5vw, 3rem) / 1.05 var(--font-mono);
+  text-align: right;
+  min-width: 4.25rem;
+  flex: 0 0 auto;
+}
+.heist-clock small { font-size: .5em; }
+.heist-clock i {
+  display: block;
+  height: 2px;
+  margin: var(--space-1) 0 0 auto;
+  background: currentColor;
+}
+.heist-board {
+  position: relative;
+  min-width: 0;
+  width: min(100%, 64rem, calc(100dvh * 1.04));
+  aspect-ratio: 16 / 9;
+  align-self: center;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+  box-shadow: 0 0 0 1px var(--color-primary-border), var(--shadow-sm);
+}
+.heist-board[data-pin="true"] {
+  cursor: crosshair;
+  touch-action: none;
+}
+.heist-board canvas,
+.heist-observation {
+  display: block;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  object-fit: contain;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.heist-board[data-search="true"]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  outline: 2px solid var(--color-secondary-border);
+  background: radial-gradient(circle at 50% 50%, transparent 14%, var(--color-surface-glass) 68%);
+  pointer-events: none;
+  animation: heist-search 1.95s var(--ease-out-quart) both;
+}
+@keyframes heist-search {
+  from { background-position: -17vw 0; opacity: .85; }
+  to { background-position: 16vw 0; opacity: .35; }
+}
+.heist-stage-notice,
+.heist-wait {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+.heist-stage-notice { position: absolute; inset: 0; }
+.heist-interaction {
+  min-height: 3rem;
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+.heist-interaction p { margin: var(--space-1) 0; }
+.heist-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.heist-options button {
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 50px;
+  font-size: clamp(.875rem, 2.25vw, 1.125rem);
+}
+.heist-options kbd {
+  color: var(--color-secondary-hover);
+  font: 700 var(--font-size-xs) / 1 var(--font-mono);
+}
+.heist-pin-controls {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.heist-reveal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.heist-beats {
+  display: flex;
+  width: 100%;
+  gap: var(--space-1);
+}
+.heist-beats i {
+  flex: 1;
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+}
+.heist-beats i[data-active="true"] { background: var(--color-secondary); }
+.heist-reveal-story { flex: 1; min-width: 12rem; }
+.heist-answers {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: var(--space-3);
+}
+.heist-answer-detail {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-subtle);
+  overflow-wrap: anywhere;
+}
+.heist-answer-detail span,
+.heist-answer-detail small,
+.heist-standings :is(span, small) { color: var(--color-text-secondary); }
+.heist-answer-detail[data-correct="true"] small { color: var(--color-primary-hover); }
+.heist-answer-detail[data-correct="false"] small { color: var(--color-secondary-hover); }
+.heist-footer {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+  padding: var(--space-2) max(var(--space-4), var(--safe-right)) max(var(--space-2), var(--safe-bottom)) max(var(--space-4), var(--safe-left));
+}
+.heist-standings {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-8);
+}
+.heist-standings > div {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.heist-standings strong {
+  font: 700 var(--font-size-md) / 1.2 var(--font-mono);
+  color: var(--color-primary-hover);
+}
+.heist-standings small { font-size: var(--font-size-xs); }
+.heist-folder,
+.heist-desk-content,
+.heist-result-content {
+  width: min(100%, 70rem);
+  margin-inline: auto;
+  padding-inline: max(var(--space-4), var(--safe-left));
+}
+.heist-folder {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: clamp(var(--space-4), 4vw, var(--space-8));
+  align-items: center;
+  padding-top: clamp(var(--space-4), 5vw, var(--space-8));
+  padding-bottom: var(--space-4);
+}
+.heist-folder img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 8;
+  object-fit: cover;
+  object-position: center 45%;
+  border-radius: var(--radius-md);
+}
+.heist-folder h1,
+.heist-briefing h1 { font-size: clamp(2rem, 5vw, 4rem); }
+.heist-folder p,
+.heist-briefing p {
+  color: var(--color-text-secondary);
+  max-width: 32ch;
+}
+.heist-desk-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  padding-bottom: max(var(--space-6), var(--safe-bottom));
+  gap: var(--space-6);
+}
+.heist-shell h2,
+.heist-match-report h2 {
+  margin: var(--space-4) 0 var(--space-2);
+  font: 700 var(--font-size-xl) / 1.18 var(--font-display);
+}
+.heist-case-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.heist-mode {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  min-height: 6rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: left;
+  font-family: var(--font-sans);
+  cursor: pointer;
+}
+.heist-mode strong { font-size: var(--font-size-md); }
+.heist-mode small { color: var(--color-text-secondary); }
+.heist-dossier dl { margin: 0; }
+.heist-dossier dl div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.heist-dossier dt { color: var(--color-text-secondary); }
+.heist-dossier dd {
+  color: var(--color-primary-hover);
+  margin: 0;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+.heist-dossier details,
+.heist-review-list details { border-bottom: 1px solid var(--color-border); }
+.heist-dossier summary,
+.heist-review-list summary {
+  padding: var(--space-3) 0;
+  cursor: pointer;
+}
+.heist-dossier ul {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+  padding: 0;
+}
+.heist-dossier li { display: grid; }
+.heist-dossier li span { color: var(--color-text-secondary); }
+.heist-briefing {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  text-align: center;
+  padding: max(var(--space-4), var(--safe-top)) max(var(--space-4), var(--safe-right)) max(var(--space-4), var(--safe-bottom)) max(var(--space-4), var(--safe-left));
+}
+.heist-brief-art {
+  width: min(100%, 42rem, calc(90dvh - 10rem));
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: var(--radius-md);
+}
+.heist-briefing p { margin-inline: auto; }
+.heist-briefing .heist-actions { justify-content: center; }
+.heist-result-content {
+  padding-top: var(--space-6);
+  padding-bottom: max(var(--space-6), var(--safe-bottom));
+}
+.heist-result-content > .heist-actions { margin-bottom: var(--space-4); }
+.heist-review { margin-bottom: var(--space-4); text-align: left; }
+.heist-review > .heist-standings {
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-3) 0;
+}
+.heist-review-list summary :is(strong, span) { margin-inline-end: var(--space-3); }
+.heist-review-list summary span { color: var(--color-text-secondary); }
+.heist-review-list details[open] { padding-bottom: var(--space-3); }
+.heist-match-report { min-width: 0; }
+.heist-match-report .heist-review p { color: var(--color-text-secondary); }
+.heist-result:not(.heist-practice-result) {
+  align-self: stretch;
+  height: 100%;
+  overflow: auto;
+  padding: var(--space-4);
+}
+.ac-game-shell__stage:has(.heist-play),
+.competition-play__stage:has(.heist-play) { touch-action: pan-y; }
+.ac-game-shell__stage > .heist-play,
+.ac-game-shell__stage > .heist-wait { position: relative; }
+
+@media (max-width: 650px) {
+  .heist-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .heist-folder,
+  .heist-desk-content { grid-template-columns: 1fr; gap: var(--space-3); }
+  .heist-folder img { max-height: 26dvh; }
+  .heist-board[data-photo="true"] { aspect-ratio: 3 / 2; overflow: hidden; }
+  .heist-board[data-photo="true"] :is(canvas, .heist-observation) { object-fit: cover; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .heist-work {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-content: start;
+  }
+  .heist-brief { grid-column: 2; align-items: start; }
+  .heist-brief h1 { font-size: clamp(1.15rem, 3vw, 1.65rem); }
+  .heist-board { width: 100%; grid-column: 1; grid-row: 1 / span 2; align-self: start; }
+  .heist-interaction { grid-column: 2; grid-row: 2; }
+  .heist-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .heist-briefing { grid-template-columns: 1fr 1fr; align-items: center; }
+  .heist-brief-art { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .heist-board[data-search="true"]::after { animation: none; }
+}

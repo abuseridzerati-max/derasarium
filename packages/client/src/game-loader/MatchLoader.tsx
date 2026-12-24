@@ -62,7 +62,7 @@ import { formatSolveSeconds } from './lexiduelFormat'
 import { FINAL_REVEAL_HOLD_MS, FinalRevealBanner } from './FinalRevealBanner'
 import { LexiDuelMatch } from './LexiDuelMatch'
 import { formatTotalSeconds } from './peakguessFormat'
-import { MemoryHeistMatch } from './MemoryHeistMatch'
+import { MemoryHeistMatch, MemoryHeistMatchReport } from './MemoryHeistMatch'
 import { PeakGuessMatch } from './PeakGuessMatch'
 import { PenaltyClashMatch } from './PenaltyClashMatch'
 import { TurnBasedPvpMatch } from './TurnBasedPvpMatch'
@@ -320,6 +320,15 @@ function LegacyMatchLoader({
     }
   }, [gameId,phase,prismFrame])
 
+  useEffect(() => {
+    if (gameId !== MEMORY_HEIST_GAME_ID || !memoryHeistState) return
+    setPhase(current => (
+      current.kind === 'countdown' && current.match.matchId === memoryHeistState.matchId
+        ? { kind: 'playing', match: current.match }
+        : current
+    ))
+  }, [gameId, memoryHeistState, phase.kind])
+
   // countdown -> playing. Mounts the GameModule with the server-issued seed
   // once the count reaches zero — server generates, server sends, client
   // never proposes.
@@ -431,6 +440,7 @@ function LegacyMatchLoader({
       }else destroyModule()
       if (
         prev.kind === 'playing' &&
+        gameId !== MEMORY_HEIST_GAME_ID &&
         shouldHoldFinalReveal({
           prevPhaseKind: prev.kind,
           gameId,
@@ -1571,47 +1581,7 @@ function ResolvedPanel({
             </div>
           </div>
         ) : memoryHeistEnded ? (
-          <div style={{ marginBottom: 'var(--space-5)' }} data-testid="memory-heist-match-summary">
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: 'var(--space-3)',
-                background: 'var(--color-surface-raised)',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-md)',
-                padding: 'var(--space-4)',
-              }}
-            >
-              {(() => {
-                const yourSeat = memoryHeistSeat ?? 'p1'
-                const yourSummary = yourSeat === 'p1' ? memoryHeistEnded.p1 : memoryHeistEnded.p2
-                const oppSummary = yourSeat === 'p1' ? memoryHeistEnded.p2 : memoryHeistEnded.p1
-                return (
-                  <>
-                    <div>
-                      <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)' }}>You</div>
-                      <div style={{ fontWeight: 700, fontSize: 'var(--font-size-xl)', fontFamily: 'var(--font-mono)', color: outcome === 'win' ? '#34d399' : undefined }}>
-                        {yourSummary.correctCount}/{yourSummary.totalRounds}
-                      </div>
-                      <div className="ac-text-muted" style={{ fontSize: '12px', fontFamily: 'var(--font-mono)' }}>
-                        {(yourSummary.correctAnswerMs / 1000).toFixed(2)}s · {yourSummary.totalScore.toLocaleString()} pts
-                      </div>
-                    </div>
-                    <div>
-                      <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)' }}>{oppSummary.username}</div>
-                      <div style={{ fontWeight: 700, fontSize: 'var(--font-size-xl)', fontFamily: 'var(--font-mono)', color: outcome === 'loss' ? '#34d399' : undefined }}>
-                        {oppSummary.correctCount}/{oppSummary.totalRounds}
-                      </div>
-                      <div className="ac-text-muted" style={{ fontSize: '12px', fontFamily: 'var(--font-mono)' }}>
-                        {(oppSummary.correctAnswerMs / 1000).toFixed(2)}s · {oppSummary.totalScore.toLocaleString()} pts
-                      </div>
-                    </div>
-                  </>
-                )
-              })()}
-            </div>
-          </div>
+          <MemoryHeistMatchReport ended={memoryHeistEnded} seat={memoryHeistSeat ?? (memoryHeistEnded.p1.username === you.username ? 'p1' : 'p2')} />
         ) : gameReport ? gameReport : (
           <div
             style={{

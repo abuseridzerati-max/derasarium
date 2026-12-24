@@ -369,7 +369,7 @@ console.log("\nTest 3.78: Memory Heist 300-Frame Headless Canvas draw() Suite\n"
 
 {
   const mockCtx = createMockCanvasContext();
-  const engine = new MemoryHeistEngine(11223344);
+  const engine = new MemoryHeistEngine(11223344, 1, "academy", "hat_count");
   engine.resize(VIRTUAL_VIEWPORT.width, VIRTUAL_VIEWPORT.height);
   engine.reset();
 
@@ -386,7 +386,9 @@ console.log("\nTest 3.78: Memory Heist 300-Frame Headless Canvas draw() Suite\n"
       if (engine.phase === "question") {
         sawQuestion = true;
         const secret = engine.getCurrentRoundSecret();
-        if (secret && secret.correctOptionIndex !== undefined && !engine.lockedAnswer) {
+        if (secret?.diamondTarget) {
+          engine.update(1 / 60, { pinX:secret.diamondTarget.x,pinY:secret.diamondTarget.y,confirmPin:true });
+        } else if (secret && secret.correctOptionIndex !== undefined && !engine.lockedAnswer) {
           engine.update(1 / 60, { selectOption: secret.correctOptionIndex });
         } else {
           engine.update(1 / 60, {});
@@ -423,7 +425,7 @@ for (const locale of HEIST_LOCALES) {
 }
 
 {
-  const engine = new MemoryHeistEngine(11223344);
+  const engine = new MemoryHeistEngine(11223344, 1, "academy", "car_color");
   const scene = engine.activeScene;
   const sourceCar = scene?.cars[0];
   if (scene && sourceCar) {

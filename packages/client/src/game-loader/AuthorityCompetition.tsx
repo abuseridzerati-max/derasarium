@@ -1,3 +1,4 @@
+import { heistVersion } from '../lib/heistTransport'
 import {SnakeDuel} from './SnakeStage'
 import {blitzChannel} from './blitzChannel'
 import type {BlitzArena} from '@derasarium/games/2048-blitz/arena'
@@ -61,7 +62,7 @@ import { registerCompetitionFullscreenOverlay } from '../support/supportEvents'
 import { AuthorityPresentation } from './authorityPresentation'
 import { FINAL_REVEAL_HOLD_MS, FinalRevealBanner } from './FinalRevealBanner'
 import { LexiDuelMatch } from './LexiDuelMatch'
-import { MemoryHeistMatch } from './MemoryHeistMatch'
+import { MemoryHeistMatch, MemoryHeistMatchReport } from './MemoryHeistMatch'
 import { PeakGuessMatch } from './PeakGuessMatch'
 import { PenaltyClashMatch } from './PenaltyClashMatch'
 import { TurnBasedPvpMatch } from './TurnBasedPvpMatch'
@@ -269,7 +270,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       auth:callback=>{authFailure=undefined;const controller=new AbortController();ticketRequest=controller
         const timeout=window.setTimeout(()=>controller.abort(),6000)
         void apiFetch<{token:string}>('/api/auth/socket-ticket',{method:'POST',signal:controller.signal})
-        .then(result=>{if(!disposed)callback({socketTicket:result.token})})
+        .then(result=>{if(!disposed)callback({socketTicket:result.token,heistVersion})})
         .catch(error=>{if(!disposed){authFailure=error instanceof ApiError&&[401,403].includes(error.status)?`errors.${resolveCompetitionErrorReason('signIn',currencyRef.current)}`:'connectionError';say(authFailure);callback({socketTicket:null})}})
         .finally(()=>{window.clearTimeout(timeout);if(ticketRequest===controller)ticketRequest=null})},
     })
@@ -298,7 +299,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
     const commitReveal=(kind:'round-complete'|'terminal')=>{
       clearRevealHold()
       if(kind==='round-complete'){
-        binding.current=null;pvpActiveRef.current=false;pvpMatchIdRef.current=null;setPvpMatch(null);setPvpState(null);setPvpEnded(null);setPvpError(null);setLexiState(null);setLexiEnded(null);setLexiError(null);setPeakState(null);setPeakEnded(null);setPeakError(null);setPenaltyState(null);setPenaltyEnded(null);setPenaltyError(null);setMemoryHeistState(null);setMemoryHeistEnded(null);setMemoryHeistError(null);snapshot=null;presentation=new AuthorityPresentation();setHasSession(false);setActive(false);neutral();pendingRecovery=true;say('knockout.nextRound');void readInstance();return
+        binding.current=null;pvpActiveRef.current=false;pvpMatchIdRef.current=null;setPvpMatch(null);setPvpState(null);setPvpEnded(null);setPvpError(null);setLexiState(null);setLexiEnded(null);setLexiError(null);setPeakState(null);setPeakEnded(null);setPeakError(null);setPenaltyState(null);setPenaltyEnded(null);setPenaltyError(null);setMemoryHeistError(null);snapshot=null;presentation=new AuthorityPresentation();setHasSession(false);setActive(false);neutral();pendingRecovery=true;say('knockout.nextRound');void readInstance();return
       }
       complete=true;pvpActiveRef.current=false;pvpMatchIdRef.current=null;setPvpMatch(null);sessionStorage.removeItem(storageKey);setTerminal(true);setActive(false);setCanCancel(false);neutral()
       reportComplete()
@@ -406,7 +407,13 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       if(complete)return
       if(pvpMatchIdRef.current&&p.matchId!==pvpMatchIdRef.current)return
       setMemoryHeistError(null)
-      setMemoryHeistState(p)
+      setMemoryHeistState(previous => {
+        const next = p
+        if (!next.frameStarted) return next
+        if (!previous || previous.matchId !== next.matchId || previous.roundIndex !== next.roundIndex ||
+            previous.sceneVariant !== next.sceneVariant) return previous
+        return { ...next, observationImage: previous.observationImage }
+      })
     })
     socket.on('memory_heist:ended',p=>{
       if(pvpMatchIdRef.current&&p.matchId!==pvpMatchIdRef.current)return
@@ -461,7 +468,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
         prismAudio.finish(!p.winnerUserId ? 'draw' : p.winnerUserId===userId.current ? 'win' : 'loss')
       }
       if(p.status==='ROUND_COMPLETE'){
-        if(pvpActiveRef.current&&!skipHold){
+        if(pvpActiveRef.current&&!skipHold&&gameId!=='memory-heist'){
           if(pendingRevealRef.current)return
           setActive(false);neutral()
           pendingRevealRef.current='round-complete';setPendingReveal('round-complete')
@@ -471,7 +478,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
         }
         commitReveal('round-complete');return
       }
-      if(pvpActiveRef.current&&!skipHold){
+      if(pvpActiveRef.current&&!skipHold&&gameId!=='memory-heist'){
         if(pendingRevealRef.current)return
         setActive(false);setCanCancel(false);neutral()
         sessionStorage.removeItem(storageKey);reportComplete()
@@ -787,8 +794,8 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
   const forfeitMemoryHeist = useCallback((matchId: string) => {
     connection.current?.emit('memory_heist:forfeit', { matchId })
   }, [])
-  const syncMemoryHeist = useCallback((matchId: string) => {
-    connection.current?.emit('memory_heist:sync', { matchId })
+  const syncMemoryHeist = useCallback((matchId: string, received?: string) => {
+    connection.current?.emit('memory_heist:sync', { matchId, received })
   }, [])
   const terms=instance??template
   const isLivePvp=Boolean(pvpMatch&&!terminal)
@@ -998,6 +1005,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
           <MemoryHeistMatch
             match={pvpMatch}
             state={memoryHeistState}
+            tournament={Boolean(instance?.tournament)}
             ended={memoryHeistEnded}
             error={memoryHeistError}
             locked={Boolean(pendingReveal)}
@@ -1069,6 +1077,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
                 </button>
               )}
             </div>
+            {memoryHeistEnded&&memoryHeistState&&memoryHeistEnded.matchId===memoryHeistState.matchId&&<MemoryHeistMatchReport ended={memoryHeistEnded} seat={memoryHeistState.yourSeat} tournament={Boolean(instance?.tournament)}/>}
             {instance?.tournament && (
               <div className="competition-play__bracket-wrap">
                 <CompetitionBracket instance={instance} userId={user?.id} defaultOpen />
@@ -1084,6 +1093,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
               {penaltyEnded&&penaltyState&&penaltyEnded.matchId===penaltyState.matchId&&<LiveReport ended={penaltyEnded} seat={penaltyState.yourSeat}/>}
               <CompetitionResult instance={instance} userId={user?.id} onRetry={() => refreshInstance.current?.()} />
             </div>
+            {memoryHeistEnded&&memoryHeistState&&memoryHeistEnded.matchId===memoryHeistState.matchId&&<MemoryHeistMatchReport ended={memoryHeistEnded} seat={memoryHeistState.yourSeat} tournament={Boolean(instance?.tournament)}/>}
             {instance?.tournament && (
               <div className="competition-play__bracket-wrap">
                 <CompetitionBracket instance={instance} userId={user?.id} defaultOpen />

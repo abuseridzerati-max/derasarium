@@ -1,9 +1,10 @@
 export const MEMORY_HEIST_GAME_ID = "memory-heist";
-export const MEMORY_HEIST_ROUNDS = 5;
+export const MEMORY_HEIST_ROUNDS = 10;
+export const MEMORY_HEIST_FRIEND_ROUND_COUNTS = [5, 10, 15, 20] as const;
 export const MEMORY_HEIST_OBSERVE_MS = 8_000;
 export const MEMORY_HEIST_DIFF_SPLIT_MS = 4_000;
 export const MEMORY_HEIST_QUESTION_MS = 12_000;
-export const MEMORY_HEIST_REVEAL_MS = 3_500;
+export const MEMORY_HEIST_REVEAL_MS = 10_000;
 export const MEMORY_HEIST_CORRECT_POINTS = 10_000;
 export const MEMORY_HEIST_MAX_SPEED_BONUS = 1_000;
 export const MEMORY_HEIST_DIAMOND_RADIUS_D4 = 105;
@@ -11,18 +12,33 @@ export const MEMORY_HEIST_DIAMOND_RADIUS_D5 = 88;
 
 export type MemoryHeistSeat = "p1" | "p2";
 export type MemoryHeistPhase = "observe" | "question" | "reveal" | "ended";
-export type MemoryHeistLocaleId =
+export type MemoryHeistPhotoId = "case-workbench" | "case-palette" | "case-pasta" | "case-picnic"
+  | "case-memo" | "case-breakfast" | "case-windows" | "case-promenade"
+  | "case-peloton" | "case-project" | "case-shore" | "case-bicycle";
+export type MemoryHeistMode = "photos" | "standard" | "changes" | "academy";
+export type MemoryHeistLocaleId = MemoryHeistPhotoId
   | "midnight-street"
   | "museum-gallery"
   | "harbor-dock"
   | "grand-station"
-  | "rooftop-vault";
+  | "rooftop-vault"
+  | "night-market"
+  | "museum-archive"
+  | "lighthouse-quay"
+  | "platform-nine"
+  | "observatory-terrace";
 
-export type MemoryHeistQuestionKind =
-  | "car_color"
-  | "hat_count"
-  | "missing_object"
-  | "diamond_location";
+export const MEMORY_HEIST_QUESTION_KINDS = [
+  "car_color", "hat_count", "missing_object", "diamond_location",
+  "object_count", "leftmost_object", "object_row", "object_neighbor",
+  "object_pair", "clock_time", "person_count", "carrying_count",
+  "carrier_side", "hat_style", "person_direction", "car_count",
+  "lit_car", "diamond_zone", "added_object", "moved_object",
+  "changed_hat", "switched_lights", "swapped_objects", "item_display",
+] as const;
+
+export type MemoryHeistQuestionKind = MemoryHeistPhotoId | typeof MEMORY_HEIST_QUESTION_KINDS[number];
+export type MemoryHeistDisplayStyle = "arch" | "frame" | "crate" | "stand";
 
 export type MemoryHeistCarColorId =
   | "crimson"
@@ -58,6 +74,7 @@ export type MemoryHeistScenePerson = {
   hatColor: string;
   facing: -1 | 1;
   carrying?: "umbrella" | "bag" | "none";
+  artworkIndex?: number;
 };
 
 export type MemoryHeistSceneCar = {
@@ -81,6 +98,7 @@ export type MemoryHeistSceneProp = {
   y: number;
   scale: number;
   accentHex: string;
+  displayStyle?: MemoryHeistDisplayStyle;
 };
 
 export type MemoryHeistScenePublic = {
@@ -118,7 +136,7 @@ export type MemoryHeistBlueprintPublic = {
 export type MemoryHeistQuestionPublic = {
   roundIndex: number;
   difficulty: number;
-  kind: MemoryHeistQuestionKind;
+  kind: MemoryHeistQuestionKind | "photo_detail";
   prompt: string;
   options?: string[];
   hitRadiusPx?: number;
@@ -137,6 +155,13 @@ export type MemoryHeistPlayerRoundDetail = {
   distancePx?: number;
 };
 
+export type MemoryHeistEvidenceMarker = {
+  x: number;
+  y: number;
+  radiusPx: number;
+  variant?: "before" | "after";
+};
+
 export type MemoryHeistRoundReveal = {
   roundIndex: number;
   difficulty: number;
@@ -153,6 +178,8 @@ export type MemoryHeistRoundReveal = {
   missingProp?: MemoryHeistSceneProp;
   highlightCarId?: string;
   highlightHats?: boolean;
+  evidence?: MemoryHeistEvidenceMarker[];
+  revealSceneAfter?: MemoryHeistScenePublic;
   revealScene: MemoryHeistScenePublic;
   p1: MemoryHeistPlayerRoundDetail;
   p2: MemoryHeistPlayerRoundDetail;
@@ -188,6 +215,11 @@ export type MemoryHeistStatePayload = {
   serverTimeMs: number;
   sceneVariant?: "single" | "before" | "after";
   scene: MemoryHeistScenePublic | null;
+  observationImage?: string;
+  photoFrame?: boolean;
+  deliveryId?: string;
+  frameStarted?: boolean;
+  frameKey?: string;
   blueprint: MemoryHeistBlueprintPublic | null;
   question: MemoryHeistQuestionPublic | null;
   yourSubmitted: boolean;
@@ -232,6 +264,7 @@ export type MemoryHeistForfeitPayload = {
 };
 
 export type MemoryHeistSyncPayload = {
+  received?: string;
   matchId: string;
 };
 

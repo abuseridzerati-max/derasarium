@@ -16,7 +16,7 @@
 import "./require-disposable-test-database.ts";
 
 import {TowerDuel} from "../packages/server/src/matchmaking/towerDuel.ts";
-import {STACK_DUEL_VERSION,type AuthoritySnapshot} from "@derasarium/shared";
+import {MEMORY_HEIST_AUTHORITY_VERSION,STACK_DUEL_VERSION,type AuthoritySnapshot} from "@derasarium/shared";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
@@ -158,9 +158,9 @@ async function main() {
 
   async function connectUser(
     user: { userId: string; username: string; token: string },
-    opts: { readyAck?: boolean } = {},
+    opts: { readyAck?: boolean; heistVersion?: string } = {},
   ): Promise<TrackedClient> {
-    const auth: Record<string, unknown> = { token: user.token };
+    const auth: Record<string, unknown> = { token: user.token, heistVersion: opts.heistVersion };
     if (opts.readyAck !== undefined) auth.readyAck = opts.readyAck;
     const socket = ioClient(baseUrl, {
       transports: ["websocket"],
@@ -408,6 +408,52 @@ async function main() {
         ready && row?.status === "DISCONNECTED" && row.winnerId === b.userId &&
         settlements.length === 1 && settlements[0].status === "PAYOUT" &&
         paid.length === 1 && paid[0].userId === b.userId && paid[0].amount === 40 &&
+        (await getBalances(a.userId)).coins === 80 && (await getBalances(b.userId)).coins === 120);
+    }
+
+    // Memory Heist uses the same durable disconnect and escrow path even
+    // during its initial countdown. Client-submitted scores cannot settle it.
+    {
+      configureTimers?.({ noShowAbortMs: 5000, arcadeWatchdogMs: null, reconnectGraceMs: 350 });
+      const a = await createUser("heistA", 100);
+      const b = await createUser("heistB", 100);
+      const left = await connectUser(a, { readyAck: true, heistVersion: MEMORY_HEIST_AUTHORITY_VERSION });
+      const legacy = await connectUser(b, { readyAck: true });
+      const request = { gameId: "memory-heist", currency: "COINS" as const, stake: 20 };
+      left.socket.emit("joinQueue", request);
+      await waitUntil(() => queueMod.getPublicQueueState().some(e => e.userId === a.userId));
+      legacy.socket.emit("joinQueue", request);
+      const blocked = await waitUntil(() => legacy.queueErrors.length > 0);
+      check("Legacy Heist tab is rejected before escrow against a current player",
+        blocked && !legacy.matched.length && !left.matched.length &&
+        (await getBalances(a.userId)).coins === 100 && (await getBalances(b.userId)).coins === 100);
+      left.socket.emit("cancelQueue");
+      await waitUntil(() => !queueMod.getPublicQueueState().some(e => e.userId === a.userId));
+      legacy.socket.disconnect();
+      const right = await connectUser(b, { readyAck: true, heistVersion: MEMORY_HEIST_AUTHORITY_VERSION });
+      const id = await pairViaQueue(left, right, "memory-heist", 20);
+      const oldTab = await connectUser(b, { readyAck: true });
+      const errors: string[] = [];
+      oldTab.socket.on("match:error", e => errors.push(e.code));
+      oldTab.socket.emit("match:join", { matchId:id });
+      check("Legacy Heist tab cannot replace a compatible player", await waitUntil(()=>errors.length > 0) && !oldTab.matched.length);
+      oldTab.socket.disconnect();
+      const ends: Array<{ winnerSeat: string; reason: string; p2: { totalRounds: number } }> = [];
+      right.socket.on("memory_heist:ended", payload => ends.push(payload));
+      for (const client of [left, right]) {
+        client.socket.emit("match:ready", { matchId:id });
+        client.socket.emit("submitScore", { matchId:id, score:999999, reason:"done" });
+      }
+      const ready = await waitUntil(() => matchesMod.getMatchDebugStateForTests(id).joinedCount === 2);
+      left.socket.disconnect();
+      await waitUntil(() => right.resolved.length > 0);
+      const row = await db.query.matchesHistory.findFirst({ where: eq(matchesHistory.id, id) });
+      const settlements = await db.select().from(matchSettlements).where(eq(matchSettlements.matchId, id));
+      check("Heist disconnect matches server winner, durable status and one Coins payout",
+        ready && ends.length === 1 && ends[0].reason === "disconnect" && ends[0].p2.totalRounds === 10 &&
+        ends[0].winnerSeat === (row?.player1Id === b.userId ? "p1" : "p2") &&
+        right.resolved[0]?.outcome === "win" && row?.status === "DISCONNECTED" && row.winnerId === b.userId &&
+        settlements.length === 1 && settlements[0].status === "PAYOUT" &&
         (await getBalances(a.userId)).coins === 80 && (await getBalances(b.userId)).coins === 120);
     }
 

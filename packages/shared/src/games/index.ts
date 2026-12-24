@@ -120,6 +120,8 @@ export type {
   PenaltyClashTrajectory,
 } from "./penaltyClash";
 export {
+  MEMORY_HEIST_QUESTION_KINDS,
+  MEMORY_HEIST_FRIEND_ROUND_COUNTS,
   MEMORY_HEIST_CORRECT_POINTS,
   MEMORY_HEIST_DIAMOND_RADIUS_D4,
   MEMORY_HEIST_DIAMOND_RADIUS_D5,
@@ -132,6 +134,10 @@ export {
   MEMORY_HEIST_ROUNDS,
 } from "./memoryHeist";
 export type {
+  MemoryHeistEvidenceMarker,
+  MemoryHeistMode,
+  MemoryHeistPhotoId,
+  MemoryHeistDisplayStyle,
   MemoryHeistAnswerChoice,
   MemoryHeistAnswerPayload,
   MemoryHeistBlueprintLandmark,

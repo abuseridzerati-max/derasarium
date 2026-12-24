@@ -1,3 +1,6 @@
+import { openHeistFrame } from '../packages/client/src/lib/heistTransport';
+import { dealHeistDuel } from "../packages/server/src/matchmaking/heistDeck";
+import { PHOTO_IDS, PHOTOS, isPhoto } from "../games/memory-heist/photos";
 // DB-free Behavioral, Anti-Cheat, Scoring & Asset Verification for Memory Heist.
 // Run: npx tsx scripts/memory-heist-check.ts
 import { existsSync, readFileSync } from "node:fs";
@@ -77,113 +80,43 @@ async function run(): Promise<void> {
   console.log("=== Memory Heist — Behavioral, Observation, Anti-Cheat & PvP Check ===\n");
 
   // ---------------------------------------------------------------------------
-  // 1. Seeded 5-Round Escalation & Question Archetypes
-  // ---------------------------------------------------------------------------
-  console.log("1. Seeded 5-Round Escalation & Question Archetypes");
-
-  const matchA = generateMemoryHeistMatch(424242, MEMORY_HEIST_ROUNDS);
-  const matchA2 = generateMemoryHeistMatch(424242, MEMORY_HEIST_ROUNDS);
-  const matchB = generateMemoryHeistMatch(987654, MEMORY_HEIST_ROUNDS);
-
-  check(
-    "Same seed produces identical 5-round match; different seeds vary scene layouts",
-    matchA.length === 5 &&
-      JSON.stringify(matchA) === JSON.stringify(matchA2) &&
-      JSON.stringify(matchA) !== JSON.stringify(matchB),
-    `lenA=${matchA.length}`,
-  );
-
-  const uniqueLocales = new Set(matchA.map((r) => r.sceneBefore.locale));
-  const difficulties = matchA.map((r) => r.difficulty);
-  check(
-    "All 5 rounds visit 5 distinct heist locales with strictly escalating difficulty 1..5",
-    uniqueLocales.size === 5 && difficulties.join(",") === "1,2,3,4,5",
-    `locales=${[...uniqueLocales].join(",")} diffs=${difficulties.join(",")}`,
-  );
-
-  const fourRoundOrders = new Set<string>();
-  const fourthKindsByPrefix = new Map<string, Set<string>>();
-  const answerPositions = new Map<string, Set<number>>();
-  const invalidRounds: string[] = [];
-  let allCoverArchetypes = true;
-  let noAdjacentRepeats = true;
-  for (let seed = 0; seed < 1_024; seed++) {
-    const fourRounds = generateMemoryHeistMatch(seed, 4);
-    const fiveRounds = generateMemoryHeistMatch(seed, 5);
-    const rounds = generateMemoryHeistMatch(seed, 7);
-    const fourRoundOrder = fourRounds.map((round) => round.kind);
-    const opening = rounds.slice(0, 5).map((round) => round.kind);
-    const firstThree = opening.slice(0, 3);
-    const prefix = firstThree.join(",");
-    fourRoundOrders.add(fourRoundOrder.join(","));
-    allCoverArchetypes &&= new Set(fourRoundOrder).size === 4 &&
-      new Set(fiveRounds.map((round) => round.kind)).size === 4 &&
-      new Set(opening).size === 4;
-    noAdjacentRepeats &&= [fiveRounds, rounds].every((match) =>
-      match.every((round, i) => round.kind !== match[i - 1]?.kind),
-    );
-    const continuations = fourthKindsByPrefix.get(prefix) ?? new Set<string>();
-    continuations.add(opening[3]);
-    fourthKindsByPrefix.set(prefix, continuations);
-
-    for (const round of rounds) {
-      const { kind, options, correctOptionIndex, sceneBefore, difficulty } = round;
-      if (kind === "diamond_location") {
-        const expectedRadius = difficulty === 5 ? MEMORY_HEIST_DIAMOND_RADIUS_D5 : MEMORY_HEIST_DIAMOND_RADIUS_D4;
-        if (round.diamondTarget?.x !== sceneBefore.diamond.x ||
-            round.diamondTarget?.y !== sceneBefore.diamond.y ||
-            round.diamondTarget?.hitRadiusPx !== expectedRadius) {
-          invalidRounds.push(`${seed}/${difficulty}/${kind}`);
-        }
-        continue;
-      }
-
-      const expectedLabel = kind === "car_color"
-        ? sceneBefore.cars.find((car) => car.id === round.highlightCarId)?.label
-        : kind === "hat_count"
-          ? String(sceneBefore.people.filter((person) => person.hat !== "none").length)
-          : sceneBefore.props.find((prop) =>
-              !round.sceneAfter?.props.some((remaining) => remaining.id === prop.id),
-            )?.label;
-      if (options?.length !== 4 || new Set(options).size !== 4 || correctOptionIndex === undefined ||
-          options[correctOptionIndex] !== expectedLabel || round.correctAnswerLabel !== expectedLabel ||
-          (kind === "missing_object" && round.sceneAfter?.props.length !== sceneBefore.props.length - 1) ||
-          (kind === "hat_count" && options.some((option) => Number(option) > sceneBefore.people.length))) {
-        invalidRounds.push(`${seed}/${difficulty}/${kind}`);
-      }
-      if (correctOptionIndex !== undefined) {
-        const key = `${kind}/${difficulty}`;
-        const positions = answerPositions.get(key) ?? new Set<number>();
-        positions.add(correctOptionIndex);
-        answerPositions.set(key, positions);
-      }
-    }
+  const late = new MemoryHeistPvpRuntime()
+  let time = 0
+  const seat = createFakeSocket("a", "A")
+  const first = dealHeistDuel(21)[0]
+  const otherSeat = createFakeSocket("b", "B")
+  late.startSession({ matchId:"late", seed:21, nowFn:()=>time, startGraceMs:0,
+    p1:{userId:"a",username:"A",socket:seat.socket}, p2:{userId:"b",username:"B",socket:otherSeat.socket}, onComplete:()=>{} })
+  await late.whenPrepared("late")
+  const received = seat.last<MemoryHeistStatePayload>("memory_heist:state")!.deliveryId
+  for (const player of [seat, otherSeat]) late.handleSync(player.socket,{matchId:"late", received})
+  time=8000
+  late.tickNow("late")
+  time+=12000
+  late.handleAnswer(seat.socket,{matchId:"late",roundIndex:0,answer:first.diamondTarget?{kind:"diamond",x:first.diamondTarget.x,y:first.diamondTarget.y}:{kind:"mcq",choiceIndex:first.correctOptionIndex!}})
+  check("The exact deadline rejects a submission before the next server tick",seat.last<MemoryHeistErrorPayload>("memory_heist:error")?.code==="ROUND_NOT_ACCEPTING")
+  late.close()
+  const standing={correctCount:4,correctAnswerMs:10000,totalAnswerMs:15010,forfeited:false}
+  const other={...standing,totalAnswerMs:15150}
+  check("Wrong guess speed cannot create a winner when settlement draws", resolveMemoryHeistWinner(standing,other)===null && encodeMemoryHeistMatchScore(standing)===encodeMemoryHeistMatchScore(other))
+  check("Every correct answer through 20 dominates speed",encodeMemoryHeistMatchScore({...standing,correctCount:20,correctAnswerMs:359980})>encodeMemoryHeistMatchScore({...standing,correctCount:19,correctAnswerMs:0}))
+  const standard = generateMemoryHeistMatch(424242);
+  check("Identical seeds reproduce the case while different seeds vary", standard.length === 10 &&
+    JSON.stringify(standard) === JSON.stringify(generateMemoryHeistMatch(424242)) &&
+    JSON.stringify(standard) !== JSON.stringify(generateMemoryHeistMatch(424243)));
+  const matchA = Array.from({length:1024},(_,seed)=>generateMemoryHeistMatch(seed)).flat();
+  check("Ten unique locations and question types with pairwise escalation",new Set(standard.map(r=>r.kind)).size===10 &&
+    new Set(standard.map(r=>r.sceneBefore.locale)).size===10 && standard.map(r=>r.difficulty).join()==="1,1,2,2,3,3,4,4,5,5");
+  check("All 24 illustrated types and 12 photo cases occur across seeded matches",new Set(matchA.map(r=>r.kind)).size===24+PHOTO_IDS.length);
+  const positions=new Map<string,Set<number>>();
+  for(const r of matchA) if(r.correctOptionIndex!==undefined) {
+    const indexes=positions.get(r.kind)??new Set<number>();
+    indexes.add(r.correctOptionIndex);
+    positions.set(r.kind,indexes);
   }
-
-  check(
-    "Across 1,024 seeds four-round matches cover all four kinds in all 24 orders and longer matches cover them by round five",
-    allCoverArchetypes && fourRoundOrders.size === 24,
-    `four-round orders=${fourRoundOrders.size}`,
-  );
-  // An opening with three distinct kinds can continue with any kind except the last one.
-  // An opening with a repeat must continue with one of the two unseen kinds to cover all four.
-  check(
-    "Every opening of three rounds has all of its possible fourth kinds in longer matches",
-    fourthKindsByPrefix.size === 36 && [...fourthKindsByPrefix.entries()].every(([prefix, choices]) =>
-      choices.size === new Set(prefix.split(",")).size,
-    ),
-  );
-  check("Across 1,024 five- and seven-round matches each, no adjacent question kinds repeat", noAdjacentRepeats);
-  check(
-    "All 7,168 generated rounds have valid scene-based answers and four choices where applicable",
-    invalidRounds.length === 0,
-    `first invalid rounds: ${invalidRounds.slice(0, 5).join(", ")}`,
-  );
-  check(
-    "Each multiple-choice kind can use all four answer positions at every difficulty",
-    answerPositions.size === 15 && [...answerPositions.values()].every((positions) => positions.size === 4),
-  );
-
+  check("Every MCQ kind can use all four answer positions",positions.size===23+PHOTO_IDS.length && [...positions.values()].every(v=>v.size===4));
+  check("Every choice has exactly one correct label",matchA.every(r=>r.diamondTarget ||
+    r.options?.length===4 && new Set(r.options).size===4 && r.options[r.correctOptionIndex!]===r.correctAnswerLabel));
   const hatRound = matchA.find((round) => round.kind === "hat_count");
   const actualHatCount = hatRound
     ? hatRound.sceneBefore.people.filter((p) => p.hat !== "none").length
@@ -196,7 +129,7 @@ async function run(): Promise<void> {
     "hat_count answer matches exact unobstructed count of hat-wearing people drawn in scene",
     Boolean(hatRound) &&
       hatCorrectLabel === String(actualHatCount) &&
-      new Set(hatRound.options).size === 4,
+      new Set(hatRound?.options).size === 4,
     `actual=${actualHatCount} label=${hatCorrectLabel}`,
   );
 
@@ -219,8 +152,8 @@ async function run(): Promise<void> {
   );
 
   const allHaveSafeDiamond =
-    matchA.length === 5 &&
-    matchA.every((r) => {
+    matchA.length === 10240 &&
+    matchA.filter(r=>!isPhoto(r.kind)).every((r) => {
       const d = r.sceneBefore.diamond;
       return (
         Number.isFinite(d.x) &&
@@ -232,11 +165,11 @@ async function run(): Promise<void> {
       );
     });
   check(
-    "Every round scene embeds a visible unobstructed diamond inside safe margins (anti-metagame)",
+    "Every illustrated scene embeds a visible unobstructed diamond inside safe margins (anti-metagame)",
     allHaveSafeDiamond,
   );
 
-  const diamondRound = matchA.find((round) => round.kind === "diamond_location");
+  const diamondRound = matchA.find((round) => round.kind === "diamond_location" && round.difficulty < 5 && round.blueprint.landmarks.length >= 3);
   check(
     "diamond_location uses the standard hit radius (105px) before Difficulty 5 and supplies landmarks",
     Boolean(diamondRound?.diamondTarget) &&
@@ -292,8 +225,8 @@ async function run(): Promise<void> {
   const tieSameCorrectMsA = { correctCount: 4, correctAnswerMs: 10_000, totalAnswerMs: 15_000, forfeited: false };
   const tieSameCorrectMsB = { correctCount: 4, correctAnswerMs: 10_000, totalAnswerMs: 19_000, forfeited: false };
   check(
-    "Secondary tie-breaker favors lower totalAnswerMs; exact tie returns null (draw)",
-    resolveMemoryHeistWinner(tieSameCorrectMsA, tieSameCorrectMsB) === "p1" &&
+    "Wrong-answer time cannot break a tie",
+    resolveMemoryHeistWinner(tieSameCorrectMsA, tieSameCorrectMsB) === null && encodeMemoryHeistMatchScore(tieSameCorrectMsA)===encodeMemoryHeistMatchScore(tieSameCorrectMsB) &&
       resolveMemoryHeistWinner(tieSameCorrectMsA, { ...tieSameCorrectMsA }) === null,
   );
 
@@ -313,322 +246,211 @@ async function run(): Promise<void> {
   // ---------------------------------------------------------------------------
   // 3. Server-Authoritative 1v1 PvP Runtime & Anti-Cheat Zero-Leak Proof
   // ---------------------------------------------------------------------------
-  console.log("\n3. Server-Authoritative 1v1 PvP Runtime & Anti-Cheat Zero-Leak Proof");
-
+  console.log("3. Server-controlled observations, answer deadlines, suspense and recovery");
   let fakeNow = 1_000_000;
   const runtime = new MemoryHeistPvpRuntime();
   const p1 = createFakeSocket("mh_u1", "AgentOne");
   const p2 = createFakeSocket("mh_u2", "AgentTwo");
   const outsider = createFakeSocket("mh_intruder", "Intruder");
-  let completion: MemoryHeistMatchCompletion | null = null;
-
-  // This fixture covers each question kind in the order exercised below.
-  const runtimeSeed = 29;
-  const expectedRounds = generateMemoryHeistMatch(runtimeSeed, 5);
-  const started = runtime.startSession({
-    matchId: "m_mh_1",
-    seed: runtimeSeed,
-    totalRounds: 5,
-    observeDurationMs: MEMORY_HEIST_OBSERVE_MS,
-    questionDurationMs: MEMORY_HEIST_QUESTION_MS,
-    revealDurationMs: MEMORY_HEIST_REVEAL_MS,
-    startGraceMs: 0,
-    nowFn: () => fakeNow,
+  const completions: MemoryHeistMatchCompletion[] = [];
+  const matchId = "m_mh_1";
+  const players = {
     p1: { userId: "mh_u1", username: "AgentOne", socket: p1.socket },
     p2: { userId: "mh_u2", username: "AgentTwo", socket: p2.socket },
-    onComplete: (c) => {
-      completion = c;
-    },
-  });
-
-  const p1Observe = p1.last<MemoryHeistStatePayload>("memory_heist:state");
-  const p1ObserveJson = JSON.stringify(p1Observe ?? {});
-  check(
-    "Initial observe payload shows scene, keeps question=null, and leaks zero answer/target fields",
-    started &&
-      Boolean(p1Observe) &&
-      p1Observe?.phase === "observe" &&
-      p1Observe?.scene !== null &&
-      p1Observe?.question === null &&
-      p1Observe?.lastReveal === null &&
-      !p1ObserveJson.includes("correctOptionIndex") &&
-      !p1ObserveJson.includes("correctAnswerLabel") &&
-      !p1ObserveJson.includes("diamondTarget") &&
-      !p1ObserveJson.includes("missingPropId"),
-  );
-
-  // Reject answer during observe
-  runtime.handleAnswer(p1.socket, {
-    matchId: "m_mh_1",
-    roundIndex: 0,
-    answer: { kind: "mcq", choiceIndex: 0 },
-  });
-  check(
-    "Rejects answer submitted during 8s observe phase with ROUND_NOT_ACCEPTING",
-    p1.last<MemoryHeistErrorPayload>("memory_heist:error")?.code === "ROUND_NOT_ACCEPTING",
-  );
-
-  // Reject outsider
-  runtime.handleAnswer(outsider.socket, {
-    matchId: "m_mh_1",
-    roundIndex: 0,
-    answer: { kind: "mcq", choiceIndex: 0 },
-  });
-  check(
-    "Rejects non-participant socket with NOT_A_PARTICIPANT",
-    outsider.last<MemoryHeistErrorPayload>("memory_heist:error")?.code === "NOT_A_PARTICIPANT",
-  );
-
-  // Advance past 8s observe into Round 0 question phase
-  fakeNow += MEMORY_HEIST_OBSERVE_MS + 50;
-  runtime.tickNow("m_mh_1");
-
-  const p1Q0 = p1.last<MemoryHeistStatePayload>("memory_heist:state");
-  const p1Q0Json = JSON.stringify(p1Q0 ?? {});
-  check(
-    "Question phase hides scene (scene=null) and strips correctOptionIndex/diamondTarget from question payload",
-    p1Q0?.phase === "question" &&
-      p1Q0?.scene === null &&
-      p1Q0?.question !== null &&
-      !p1Q0Json.includes("correctOptionIndex") &&
-      !p1Q0Json.includes("correctAnswerLabel") &&
-      !p1Q0Json.includes("diamondTarget"),
-  );
-
-  // Malformed payloads
-  runtime.handleAnswer(p1.socket, {
-    matchId: "m_mh_1",
-    roundIndex: 0,
-    answer: { kind: "mcq", choiceIndex: 99 },
-  });
-  const badChoiceErr = p1.last<MemoryHeistErrorPayload>("memory_heist:error")?.code;
-  runtime.handleAnswer(p1.socket, {
-    matchId: "m_mh_1",
-    roundIndex: 3,
-    answer: { kind: "mcq", choiceIndex: 0 },
-  });
-  const wrongRoundErr = p1.last<MemoryHeistErrorPayload>("memory_heist:error")?.code;
-  check(
-    "Rejects out-of-range MCQ option (INVALID_ANSWER) and wrong roundIndex (WRONG_ROUND)",
-    badChoiceErr === "INVALID_ANSWER" && wrongRoundErr === "WRONG_ROUND",
-    `bad=${badChoiceErr} wrong=${wrongRoundErr}`,
-  );
-
-  // P1 answers Round 0 correctly; verify opponent sees opponentSubmitted=true but NOT P1's choice
-  fakeNow += 1_500;
-  runtime.handleAnswer(p1.socket, {
-    matchId: "m_mh_1",
-    roundIndex: 0,
-    answer: { kind: "mcq", choiceIndex: expectedRounds[0]?.correctOptionIndex ?? 0 },
-  });
-  const p2AfterP1Submit = p2.last<MemoryHeistStatePayload>("memory_heist:state");
-  check(
-    "Submitting sets opponentSubmitted=true for opponent without revealing answer before round ends",
-    p2AfterP1Submit?.phase === "question" &&
-      p2AfterP1Submit?.opponentSubmitted === true &&
-      p2AfterP1Submit?.lastReveal === null,
-  );
-
-  // Duplicate submission rejected
-  runtime.handleAnswer(p1.socket, {
-    matchId: "m_mh_1",
-    roundIndex: 0,
-    answer: { kind: "mcq", choiceIndex: expectedRounds[0]?.correctOptionIndex ?? 0 },
-  });
-  check(
-    "Rejects duplicate submission in the same round with ALREADY_SUBMITTED",
-    p1.last<MemoryHeistErrorPayload>("memory_heist:error")?.code === "ALREADY_SUBMITTED",
-  );
-
-  // P2 answers Round 0 slower -> immediately reveals Round 0
-  fakeNow += 2_000;
-  runtime.handleAnswer(p2.socket, {
-    matchId: "m_mh_1",
-    roundIndex: 0,
-    answer: { kind: "mcq", choiceIndex: expectedRounds[0]?.correctOptionIndex ?? 0 },
-  });
-  const res0 = p1.last<MemoryHeistRoundResultPayload>("memory_heist:round_result");
-  check(
-    "Both submissions transition immediately to reveal and emit memory_heist:round_result with server-measured times",
-    Boolean(res0) &&
-      res0?.roundIndex === 0 &&
-      res0?.reveal.p1.correct === true &&
-      res0?.reveal.p2.correct === true &&
-      res0?.reveal.p1.answerTimeMs < res0?.reveal.p2.answerTimeMs,
-  );
-
-  // Play Round 1 (hat_count): P1 correct, P2 wrong
-  fakeNow += MEMORY_HEIST_REVEAL_MS + 50;
-  runtime.tickNow("m_mh_1");
-  fakeNow += MEMORY_HEIST_OBSERVE_MS + 50;
-  runtime.tickNow("m_mh_1");
-  fakeNow += 1_200;
-  runtime.handleAnswer(p1.socket, {
-    matchId: "m_mh_1",
-    roundIndex: 1,
-    answer: { kind: "mcq", choiceIndex: expectedRounds[1]?.correctOptionIndex ?? 0 },
-  });
-  fakeNow += 600;
-  runtime.handleAnswer(p2.socket, {
-    matchId: "m_mh_1",
-    roundIndex: 1,
-    answer: { kind: "mcq", choiceIndex: ((expectedRounds[1]?.correctOptionIndex ?? 0) + 1) % 4 },
-  });
-
-  // Round 2 (missing_object): verify 4s before -> 4s after split with zero leak!
-  fakeNow += MEMORY_HEIST_REVEAL_MS + 50;
-  runtime.tickNow("m_mh_1");
-  const r2Before = p1.last<MemoryHeistStatePayload>("memory_heist:state");
-  const beforePropCount = r2Before?.scene?.props.length ?? 0;
-
-  fakeNow += MEMORY_HEIST_DIFF_SPLIT_MS + 50;
-  runtime.tickNow("m_mh_1");
-  const r2After = p1.last<MemoryHeistStatePayload>("memory_heist:state");
-  const afterPropCount = r2After?.scene?.props.length ?? 0;
-  const r2AfterJson = JSON.stringify(r2After ?? {});
-  check(
-    "Round 3 (missing_object) splits 4s BEFORE (N props) -> 4s AFTER (N-1 props) without leaking missingPropId",
-    r2Before?.roundIndex === 2 &&
-      r2Before?.sceneVariant === "before" &&
-      r2After?.sceneVariant === "after" &&
-      beforePropCount > 0 &&
-      afterPropCount === beforePropCount - 1 &&
-      !r2AfterJson.includes("missingProp"),
-    `before=${beforePropCount} after=${afterPropCount} varB=${r2Before?.sceneVariant} varA=${r2After?.sceneVariant}`,
-  );
-
-  // Answer Round 2
-  fakeNow += MEMORY_HEIST_DIFF_SPLIT_MS + 50;
-  runtime.tickNow("m_mh_1");
-  fakeNow += 1_000;
-  runtime.handleAnswer(p1.socket, {
-    matchId: "m_mh_1",
-    roundIndex: 2,
-    answer: { kind: "mcq", choiceIndex: expectedRounds[2]?.correctOptionIndex ?? 0 },
-  });
-  fakeNow += 1_000;
-  runtime.handleAnswer(p2.socket, {
-    matchId: "m_mh_1",
-    roundIndex: 2,
-    answer: { kind: "mcq", choiceIndex: expectedRounds[2]?.correctOptionIndex ?? 0 },
-  });
-
-  // Round 3 (diamond_location): test blueprint, invalid NaN/OOB rejection, hit vs miss
-  fakeNow += MEMORY_HEIST_REVEAL_MS + 50;
-  runtime.tickNow("m_mh_1");
-  fakeNow += MEMORY_HEIST_OBSERVE_MS + 50;
-  runtime.tickNow("m_mh_1");
-  const r3Q = p1.last<MemoryHeistStatePayload>("memory_heist:state");
-  const r3QJson = JSON.stringify(r3Q ?? {});
-  check(
-    "Round 4 (diamond_location) question sends static blueprint with scene=null and zero diamondTarget leak",
-    r3Q?.roundIndex === 3 &&
-      r3Q?.phase === "question" &&
-      r3Q?.scene === null &&
-      r3Q?.blueprint !== null &&
-      r3Q?.question?.kind === "diamond_location" &&
-      !r3QJson.includes("diamondTarget"),
-  );
-
-  runtime.handleAnswer(p1.socket, {
-    matchId: "m_mh_1",
-    roundIndex: 3,
-    answer: { kind: "diamond", x: Number.NaN, y: 1.5 },
-  });
-  check(
-    "Rejects NaN/out-of-bounds diamond coordinates with INVALID_ANSWER",
-    p1.last<MemoryHeistErrorPayload>("memory_heist:error")?.code === "INVALID_ANSWER",
-  );
-
-  const targetD = expectedRounds[3]?.diamondTarget ?? { x: 0.5, y: 0.5, hitRadiusPx: 105 };
-  fakeNow += 1_400;
-  runtime.handleAnswer(p1.socket, {
-    matchId: "m_mh_1",
-    roundIndex: 3,
-    answer: { kind: "diamond", x: targetD.x, y: targetD.y },
-  });
-  fakeNow += 1_000;
-  // Place P2 far away from diamond
-  const missX = targetD.x > 0.5 ? 0.05 : 0.95;
-  const missY = targetD.y > 0.5 ? 0.05 : 0.95;
-  runtime.handleAnswer(p2.socket, {
-    matchId: "m_mh_1",
-    roundIndex: 3,
-    answer: { kind: "diamond", x: missX, y: missY },
-  });
-  const res3 = p1.last<MemoryHeistRoundResultPayload>("memory_heist:round_result");
-  check(
-    "Diamond pinpoint awards hit inside radius and misses outside radius",
-    res3?.roundIndex === 3 &&
-      res3?.reveal.p1.correct === true &&
-      res3?.reveal.p2.correct === false,
-  );
-
-  // Round 4 (Difficulty 5 Expert Finale) -> complete match
-  fakeNow += MEMORY_HEIST_REVEAL_MS + 50;
-  runtime.tickNow("m_mh_1");
-  const r4Secret = expectedRounds[4];
-  if (r4Secret?.kind === "missing_object") {
-    fakeNow += MEMORY_HEIST_DIFF_SPLIT_MS;
-    runtime.tickNow("m_mh_1");
-    fakeNow += MEMORY_HEIST_OBSERVE_MS - MEMORY_HEIST_DIFF_SPLIT_MS + 50;
-  } else {
-    fakeNow += MEMORY_HEIST_OBSERVE_MS + 50;
-  }
-  runtime.tickNow("m_mh_1");
-  const r4Answer =
-    r4Secret?.kind === "diamond_location" && r4Secret.diamondTarget
-      ? { kind: "diamond" as const, x: r4Secret.diamondTarget.x, y: r4Secret.diamondTarget.y }
-      : { kind: "mcq" as const, choiceIndex: r4Secret?.correctOptionIndex ?? 0 };
-  fakeNow += 1_500;
-  runtime.handleAnswer(p1.socket, { matchId: "m_mh_1", roundIndex: 4, answer: r4Answer });
-  fakeNow += 1_200;
-  runtime.handleAnswer(p2.socket, { matchId: "m_mh_1", roundIndex: 4, answer: r4Answer });
-
-  // Advance past final reveal to end match
-  fakeNow += MEMORY_HEIST_REVEAL_MS + 50;
-  runtime.tickNow("m_mh_1");
-
-  const endedP1 = p1.last<MemoryHeistEndedPayload>("memory_heist:ended");
-  check(
-    "Completing all 5 rounds emits memory_heist:ended and invokes onComplete awarding more accurate P1 (5/5 vs 3/5)",
-    Boolean(endedP1) &&
-      endedP1?.winnerSeat === "p1" &&
-      endedP1?.p1.correctCount === 5 &&
-      endedP1?.p2.correctCount === 3 &&
-      (completion as MemoryHeistMatchCompletion | null)?.winnerSeat === "p1" &&
-      !runtime.hasSession("m_mh_1"),
-  );
-
-  // Forfeit + reconnect test on a second session
-  let forfeitCompletion: MemoryHeistMatchCompletion | null = null;
-  const p3 = createFakeSocket("mh_u3", "SpyThree");
-  const p4 = createFakeSocket("mh_u4", "SpyFour");
-  runtime.startSession({
-    matchId: "m_mh_forfeit",
-    seed: 7777,
-    startGraceMs: 0,
     nowFn: () => fakeNow,
-    p1: { userId: "mh_u3", username: "SpyThree", socket: p3.socket },
-    p2: { userId: "mh_u4", username: "SpyFour", socket: p4.socket },
-    onComplete: (c) => {
-      forfeitCompletion = c;
-    },
-  });
-  const p3Rebound = createFakeSocket("mh_u3", "SpyThree");
-  runtime.rebindSocket("m_mh_forfeit", "mh_u3", p3Rebound.socket);
-  runtime.handleSync(p3Rebound.socket, { matchId: "m_mh_forfeit" });
-  const syncedState = p3Rebound.last<MemoryHeistStatePayload>("memory_heist:state");
-  runtime.forfeitByDisconnect("m_mh_forfeit", "mh_u3");
-  check(
-    "Reconnect rebinds socket & syncs state; forfeitByDisconnect crowns remaining player and cleans session",
-    syncedState?.matchId === "m_mh_forfeit" &&
-      (forfeitCompletion as MemoryHeistMatchCompletion | null)?.winnerSeat === "p2" &&
-      (forfeitCompletion as MemoryHeistMatchCompletion | null)?.reason === "disconnect" &&
-      !runtime.hasSession("m_mh_forfeit"),
-  );
+    onComplete: (result: MemoryHeistMatchCompletion) => { completions.push(result); },
+  };
+  const state = (player = p1) => player.last<MemoryHeistStatePayload>("memory_heist:state")!;
+  function advance(ms: number) {
+    fakeNow += ms;
+    runtime.tickNow(matchId);
+  }
+  let seed = 0;
+  while (seed < 1000) {
+    const sample = generateMemoryHeistMatch(seed);
+    if (sample.some(r => r.diamondTarget) && sample.some(r => r.sceneAfter)) break;
+    seed++;
+  }
+  const rounds = dealHeistDuel(seed);
+  const practicePrompts = new Set<string>(Object.values(PHOTOS).flatMap(photo => photo.clues.map(c => c[0])));
+  const possibilities = new Map<string,Set<string>>();
+  for (let n=0; n<300; n++) {
+    for (const r of dealHeistDuel(n)) {
+      if (!isPhoto(r.kind)) continue;
+      const key = r.prompt + JSON.stringify([...(r.options ?? [])].sort());
+      if (!possibilities.has(key)) possibilities.set(key,new Set());
+      possibilities.get(key)!.add(r.correctAnswerLabel);
+    }
+  }
+  check("Competitive clues do not use the practice answer key", rounds.every(r=>!isPhoto(r.kind) || !practicePrompts.has(r.prompt)));
+  check("Identical competitive prompts and choice sets allow all four answers across photos",
+    [...possibilities.values()].filter(labels => labels.size === 4).length >= 60);
+  const pairs = matchA.filter(r=>r.kind==="object_pair");
+  check("All four pair choices share both labels symmetrically", pairs.length>0 && pairs.every(r=>{
+    const labels = r.options!.map(s=>s.split(" + "));
+    return [0,1].every(i=>labels.every(pair=>labels.filter(other=>other[i]===pair[i]).length===2));
+  }));
+  function ready(game = runtime) {
+    const received = state().deliveryId;
+    for (const player of [p1,p2]) game.handleSync(player.socket,{matchId,received});
+  }
+  runtime.startSession({ ...players, matchId, seed });
+  await runtime.whenPrepared(matchId);
+  check("Countdown withholds the first image", !state());
+  advance(2400);
+  const p1Observe = state();
+  let maxBytes = 0;
+  let seenDiff = false;
+  for (const round of rounds) {
+    const i = round.roundIndex;
+    const answer = round.diamondTarget
+      ? { kind: "diamond" as const, x: round.diamondTarget.x, y: round.diamondTarget.y }
+      : { kind: "mcq" as const, choiceIndex: round.correctOptionIndex! };
+    const submit = (player: typeof p1, roundIndex = i) =>
+      runtime.handleAnswer(player.socket, { matchId, roundIndex, answer });
+    const first = state();
+    maxBytes = Math.max(maxBytes, first.observationImage?.length ?? 0);
+    check("Shared pixels only in observation " + i,
+      first.phase === "observe" && first.remainingMs === 8000 && first.roundIndex === i &&
+      !!first.observationImage && !first.observationImage.startsWith("data:") && !first.frameKey && !state(p2).frameKey &&
+      first.observationImage === state(p2).observationImage &&
+      !first.scene && !first.question && !first.blueprint && !first.lastReveal &&
+      !JSON.stringify(first).includes("correctOptionIndex"));
+    if (i === 0) {
+      runtime.handleSync(p1.socket,{matchId,received:first.deliveryId});
+      runtime.handleSync(p2.socket,{matchId,received:"stale"});
+      advance(6500);
+      runtime.handleSync(p2.socket,{matchId});
+      check("Slow delivery holds both clocks and stale receipts are ignored", !!first.deliveryId &&
+        state(p2).deliveryId === first.deliveryId && state(p2).remainingMs === 8000);
+    }
+    ready();
+    check("Start signal preserves full study time without resending pixels " + i,
+      !!state().frameStarted && state().remainingMs === 8000 && !state().observationImage && !!state(p2).frameStarted);
+    const opened = await openHeistFrame(first.observationImage!, state().frameKey!);
+    check("Only the shared start key unlocks the JPEG " + i, state().frameKey === state(p2).frameKey &&
+      opened.startsWith("data:image/jpeg;base64,/9j/") && !state(p2).observationImage);
+    submit(p1);
+    check("Cannot answer during observation " + i,
+      p1.last<MemoryHeistErrorPayload>("memory_heist:error")?.code === "ROUND_NOT_ACCEPTING");
+    const previousKey = state().frameKey!;
+    advance(4000);
+    if (round.sceneAfter) {
+      seenDiff = true;
+      check("Only the new frame is sent at the change " + i,
+        first.sceneVariant === "before" && state().sceneVariant === "after" &&
+        state().observationImage && state().observationImage !== first.observationImage &&
+        state().observationImage === state(p2).observationImage && !state().scene);
+      const second = state();
+      const locked = await openHeistFrame(second.observationImage!, previousKey).then(()=>false,()=>true);
+      advance(1400);
+      ready();
+      check("Change shutter has a fresh key " + i, locked && !second.frameKey &&
+        (await openHeistFrame(second.observationImage!, state().frameKey!)).startsWith("data:image/jpeg;base64,/9j/"));
+    }
+    advance(4000);
+    const question = state();
+    check("Question hides evidence " + i, question.phase === "question" &&
+      question.question?.kind === (isPhoto(round.kind) ? "photo_detail" : round.kind) && !question.scene && !question.observationImage &&
+      !question.lastReveal && Boolean(question.blueprint) === Boolean(round.diamondTarget) &&
+      !/correctOptionIndex|diamondTarget|missingProp/.test(JSON.stringify(question)));
+    submit(outsider);
+    submit(p1,i+1);
+    check("Participant and round validation " + i,
+      outsider.last<MemoryHeistErrorPayload>("memory_heist:error")?.code === "NOT_A_PARTICIPANT" &&
+      p1.last<MemoryHeistErrorPayload>("memory_heist:error")?.code === "WRONG_ROUND");
+    runtime.handleAnswer(p1.socket, { matchId, roundIndex:i, answer:round.diamondTarget
+      ? { kind:"diamond", x:NaN, y:1.5 } : { kind:"mcq", choiceIndex:4 } });
+    check("Invalid input rejected " + i, p1.last<MemoryHeistErrorPayload>("memory_heist:error")?.code === "INVALID_ANSWER");
+    advance(1200);
+    submit(p1);
+    submit(p1);
+    check("One submission per seat and opponent choice private " + i,
+      p1.last<MemoryHeistErrorPayload>("memory_heist:error")?.code === "ALREADY_SUBMITTED" &&
+      state(p2).opponentSubmitted && !state(p2).yourLockedAnswer && !state(p2).lastReveal);
+    advance(600);
+    if (round.diamondTarget) {
+      runtime.handleAnswer(p2.socket,{matchId,roundIndex:i,answer:{kind:"diamond",x:0,y:0}});
+    } else submit(p2);
+    const result = p1.last<MemoryHeistRoundResultPayload>("memory_heist:round_result");
+    check("Server timing and both answers in reveal " + i, state().phase === "reveal" &&
+      result?.roundIndex === i && result.reveal.p1.correct &&
+      result.reveal.p2.correct === !round.diamondTarget &&
+      result.reveal.p1.answerTimeMs === 1200 && result.reveal.p2.answerTimeMs === 1800 &&
+      !!result.reveal.revealSceneAfter === !!round.sceneAfter);
+    await runtime.whenPrepared(matchId);
+    advance(9999);
+    runtime.handleSync(p1.socket,{matchId});
+    check("Suspense cannot end early, including final round " + i,
+      state().phase === "reveal" && state().remainingMs === 1 && !state().observationImage && !completions.length);
+    advance(1);
+  }
+  const ended = p1.last<MemoryHeistEndedPayload>("memory_heist:ended");
+  check("All ten rounds settle once after final suspense", seenDiff && ended?.rounds.length === 10 &&
+    ended.winnerSeat === "p1" && ended.p1.correctCount === 10 && ended.p2.correctCount === 9 &&
+    completions.length === 1 && completions[0].scoreP1 > completions[0].scoreP2 && !runtime.hasSession(matchId));
+  check("Largest observation stays below 512 KiB encoded", maxBytes > 0 && maxBytes < 524288, String(maxBytes));
+  console.log("Maximum sampled observation bytes",maxBytes);
 
+  runtime.startSession({...players, matchId, seed, startGraceMs:0});
+  await runtime.whenPrepared(matchId);
+  const packet = state().observationImage!;
+  ready();
+  const oldImage = await openHeistFrame(packet, state().frameKey!);
+  const replacement = createFakeSocket("mh_u1", "AgentOne");
+  advance(950);
+  runtime.rebindSocket(matchId,"mh_u1",replacement.socket);
+  runtime.handleSync(p1.socket,{matchId});
+  runtime.handleForfeit(p1.socket,{matchId});
+  check("Reconnect keeps original image and clock, replaced socket cannot take control",
+    state(replacement).observationImage === oldImage && state(replacement).remainingMs === 7050 && runtime.hasSession(matchId));
+  runtime.forfeitByDisconnect(matchId, "mh_u1");
+  check("Disconnect crowns remaining player and clears session",
+    completions.at(-1)?.reason === "disconnect" && completions.at(-1)?.winnerSeat === "p2" &&
+    completions.at(-1)?.scoreP1 === 0 && !runtime.hasSession(matchId));
+
+  const tied = new MemoryHeistPvpRuntime(async () => ({first:"image",second:"changed"}));
+  for (const suddenDeath of [false,true]) {
+    tied.startSession({...players,matchId,seed,startGraceMs:0,suddenDeath});
+    const count = suddenDeath ? 11 : 10;
+    for (let i=0;i<count;i++) {
+      await tied.whenPrepared(matchId);
+      const split = state().sceneVariant === "before";
+      ready(tied);
+      if (split) { fakeNow += 4000; tied.tickNow(matchId); ready(tied); }
+      for(const duration of [split ? 4000 : 8000,12000,10000]) {
+        fakeNow += duration;
+        tied.tickNow(matchId);
+      }
+    }
+    check("Exact tie follows " + (suddenDeath ? "one knockout decider then bracket replay" : "casual draw"),
+      !tied.hasSession(matchId) && completions.at(-1)?.winnerSeat === null &&
+      p1.last<MemoryHeistEndedPayload>("memory_heist:ended")?.rounds.length === count);
+  }
+  let aborted = 0;
+  tied.startSession({...players,matchId,seed,startGraceMs:0,onRenderFailure:()=>{aborted++;}});
+  await tied.whenPrepared(matchId);
+  fakeNow += 25000;
+  tied.tickNow(matchId);
+  check("Both deliveries missing cancels without scoring", aborted===1 && !tied.hasSession(matchId));
+  aborted = 0;
+  tied.startSession({...players,matchId,seed,startGraceMs:0});
+  await tied.whenPrepared(matchId);
+  tied.handleSync(p1.socket,{matchId,received:state().deliveryId});
+  fakeNow += 25000;
+  tied.tickNow(matchId);
+  check("One withheld receipt cannot stall or void the match", !tied.hasSession(matchId) &&
+    completions.at(-1)?.reason==="disconnect" && completions.at(-1)?.winnerSeat==="p1");
+  const completedBeforeRenderError = completions.length;
+  const broken = new MemoryHeistPvpRuntime(async () => { throw Error("Missing asset"); });
+  broken.startSession({...players,matchId,seed,onRenderFailure:()=>{aborted++;}});
+  await broken.whenPrepared(matchId);
+  check("Render failure cancels without scoring", aborted === 1 && !broken.hasSession(matchId) && completions.length === completedBeforeRenderError);
   runtime.close();
+  tied.close();
+  broken.close();
+
+
 
   // ---------------------------------------------------------------------------
   // 4. Catalog Registration, Hybrid Asset & Determinism Invariants
@@ -672,8 +494,8 @@ async function run(): Promise<void> {
   );
 
   check(
-    "Difficulty 4/5 hit radii and 8s observe / 5 rounds constants match specification",
-    MEMORY_HEIST_ROUNDS === 5 &&
+    "Difficulty 4/5 hit radii and 8s observe / 12s answer / 10s reveal / 10 rounds constants match specification",
+    MEMORY_HEIST_ROUNDS === 10 && MEMORY_HEIST_QUESTION_MS===12000 && MEMORY_HEIST_REVEAL_MS===10000 &&
       MEMORY_HEIST_OBSERVE_MS === 8_000 &&
       MEMORY_HEIST_DIFF_SPLIT_MS === 4_000 &&
       MEMORY_HEIST_DIAMOND_RADIUS_D4 === 105 &&
