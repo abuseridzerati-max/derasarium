@@ -250,13 +250,12 @@ async function run(): Promise<void> {
     tbRuntime.close();
   }
 
-  const lexiRuntime = new LexiDuelPvpRuntime();
+  const lexiRuntime = new LexiDuelPvpRuntime(() => "PLANT");
   const lxP1 = createMockSocket("lx_p1", "Alice");
   const lxP2 = createMockSocket("lx_p2", "Bob");
   try {
     lexiRuntime.startSession({
       matchId: "lx_custom_1",
-      seed: 333,
       durationMs: 90_000,
       maxGuesses: 5,
       startGraceMs: 0,
@@ -272,7 +271,7 @@ async function run(): Promise<void> {
     for (const w of probeWords) {
       const cur = lastLexiState();
       if (!cur || cur.yourStatus !== "playing") break;
-      lexiRuntime.handleGuess(lxP1.socket, { matchId: "lx_custom_1", guess: w });
+      lexiRuntime.handleGuess(lxP1.socket, { matchId: "lx_custom_1", guess: w, roundId: cur.roundId, guessIndex: guessesSubmitted, submissionId: w });
       guessesSubmitted++;
       if (guessesSubmitted >= 5) break;
     }

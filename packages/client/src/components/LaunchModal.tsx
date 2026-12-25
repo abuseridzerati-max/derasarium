@@ -42,7 +42,7 @@ const DEFAULT_CONTROLS_HINT: Record<string, string> = {
   'blitz-chess': 'Click / Tap a piece, then a highlighted square · Customizable clock & increment',
   'connect-4': 'Click / Tap a column, keys 1–7, or Arrows + Space · Connect 4 in a row to win',
   'checkers': 'Click / Drag a piece to move or jump · Mandatory captures & multi-jumps',
-  'lexiduel': 'Type or tap letters · Server-seeded word duel · Fewest guesses (then fastest solve) wins',
+  'lexiduel': 'LexiDuel Classic · One shared word · Six tries · Three minutes',
   'peakguess': 'Slide, step, or type your numeric estimate · Closest accuracy climbs to the summit',
 }
 

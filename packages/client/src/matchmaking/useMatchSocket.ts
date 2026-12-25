@@ -1,4 +1,4 @@
-import { CONNECT_4_AUTHORITY_VERSION as connectVersion, BLITZ_CHESS_AUTHORITY_VERSION as chessVersion, CHECKERS_AUTHORITY_VERSION as checkersVersion } from '@derasarium/shared'
+import { LEXIDUEL_PROTOCOL as lexiVersion, CONNECT_4_AUTHORITY_VERSION as connectVersion, BLITZ_CHESS_AUTHORITY_VERSION as chessVersion, CHECKERS_AUTHORITY_VERSION as checkersVersion } from '@derasarium/shared'
 import { heistVersion } from '../lib/heistTransport'
 import { BLITZ_DUEL_VERSION, SNAKE_DUEL_VERSION, type SnakeDirection, type BlitzDir,STACK_DUEL_VERSION, PRISM_DUEL_VERSION, type AuthoritySnapshot } from '@derasarium/shared'
 import type { PrismDropInput } from '@derasarium/games/prism-drop/engine'
@@ -9,6 +9,8 @@ import type {
   CompetitionTemplate,
   FriendMatchRules,
   GuestLinkCreatedPayload,
+  LexiDuelGuessPayload,
+  LexiDuelForfeitPayload,
   LexiDuelEndedPayload,
   LexiDuelErrorPayload,
   LexiDuelStatePayload,
@@ -120,8 +122,8 @@ export type UseMatchSocketResult = {
   sendTurnMove: (matchId: string, move: Record<string, unknown>) => void
   resignTurnMatch: (matchId: string) => void
   syncTurnMatch: (matchId: string) => void
-  sendLexiDuelGuess: (matchId: string, guess: string) => void
-  forfeitLexiDuel: (matchId: string) => void
+  sendLexiDuelGuess: (payload: LexiDuelGuessPayload) => void
+  forfeitLexiDuel: (payload: LexiDuelForfeitPayload) => void
   syncLexiDuel: (matchId: string) => void
   sendPeakGuess: (matchId: string, roundIndex: number, guess: number) => void
   forfeitPeakGuess: (matchId: string) => void
@@ -782,7 +784,7 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     void getGuestProof()
       .then((guestTicket) => {
         if (socketRef.current !== socket || intentionalDisconnectRef.current) return
-        socket.auth = { ...(socket.auth as Record<string, unknown>), guestTicket, readyAck: true, chessVersion, checkersVersion, connectVersion, heistVersion }
+        socket.auth = { ...(socket.auth as Record<string, unknown>), guestTicket, readyAck: true, chessVersion, checkersVersion, connectVersion, heistVersion, lexiVersion }
         socket.connect()
       })
       .catch(() => {
@@ -856,12 +858,12 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     socketRef.current?.emit('turn_match:sync', { matchId })
   }, [])
 
-  const sendLexiDuelGuess = useCallback((matchId: string, guess: string) => {
-    socketRef.current?.emit('lexiduel:guess', { matchId, guess })
+  const sendLexiDuelGuess = useCallback((payload: LexiDuelGuessPayload) => {
+    socketRef.current?.emit('lexiduel:guess', payload)
   }, [])
 
-  const forfeitLexiDuel = useCallback((matchId: string) => {
-    socketRef.current?.emit('lexiduel:forfeit', { matchId })
+  const forfeitLexiDuel = useCallback((payload: LexiDuelForfeitPayload) => {
+    socketRef.current?.emit('lexiduel:forfeit', payload)
   }, [])
 
   const syncLexiDuel = useCallback((matchId: string) => {

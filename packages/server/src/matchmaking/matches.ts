@@ -2,7 +2,7 @@ import { BlitzDuel } from "./blitzDuel";
 import { SnakeDuel } from "./snakeDuel";
 import {TowerDuel} from "./towerDuel";
 import { PrismDuel } from "./prismDuel";
-import type { AuthorityControls } from "@derasarium/shared";
+import type { AuthorityControls, MatchResolvedPayload } from "@derasarium/shared";
 import { logger } from '../utils/safeLogger';
 import { randomUUID } from "node:crypto";
 import type { FriendMatchRules, MatchAbortCode, MatchLookupResponse, PlayerResult, SubmitScorePayload, TurnMatchEndReason, TurnMatchSeat } from "@derasarium/shared";
@@ -19,7 +19,7 @@ import {
 } from "../wallet/ledger";
 import type { MatchmakingSocket } from "./socketAuth";
 import { generateSeed, removeFromQueue, type QueueEntry } from "./queue";
-import { lexiduelPvpRuntime, type LexiDuelMatchCompletion } from "./lexiduelPvp";
+import { supportsLexi, lexiduelPvpRuntime, type LexiDuelMatchCompletion } from "./lexiduelPvp";
 import { peakguessPvpRuntime, type PeakGuessMatchCompletion } from "./peakguessPvp";
 import { penaltyClashPvpRuntime, type PenaltyClashMatchCompletion } from "./penaltyClashPvp";
 import { supportsHeist, memoryHeistPvpRuntime, type MemoryHeistMatchCompletion } from "./memoryHeistPvp";
@@ -645,56 +645,56 @@ async function emitResolved(
         })
       : null;
     const canRematch = Boolean(openedRematch);
-    if (p1.socket.connected) {
-      p1.socket.emit("matchResolved", {
-        matchId: match.id,
-        outcome: outcome.a,
-        you: r1,
-        opponent: r2,
-        canRematch,
-        ...(openedRematch
-          ? {
-              rematchMeta: {
-                gameId: openedRematch.gameId,
-                currency: openedRematch.currency,
-                stake: openedRematch.stake,
-                yourSeat: "p1" as const,
-                yourNextSeat: "p2" as const,
-                windowExpiresAt: openedRematch.windowExpiresAt,
-                windowTtlMs: openedRematch.windowTtlMs,
-                serverTimeMs: openedRematch.serverTimeMs,
-              },
-            }
-          : {}),
-        ...(abortInfo ? { reason: abortInfo.reason, abortCode: abortInfo.abortCode } : {}),
-        ...(balances.ratingResult?.p1 ? { ratingChange: balances.ratingResult.p1 } : {}),
-      });
-    }
-    if (p2.socket.connected) {
-      p2.socket.emit("matchResolved", {
-        matchId: match.id,
-        outcome: outcome.b,
-        you: r2,
-        opponent: r1,
-        canRematch,
-        ...(openedRematch
-          ? {
-              rematchMeta: {
-                gameId: openedRematch.gameId,
-                currency: openedRematch.currency,
-                stake: openedRematch.stake,
-                yourSeat: "p2" as const,
-                yourNextSeat: "p1" as const,
-                windowExpiresAt: openedRematch.windowExpiresAt,
-                windowTtlMs: openedRematch.windowTtlMs,
-                serverTimeMs: openedRematch.serverTimeMs,
-              },
-            }
-          : {}),
-        ...(abortInfo ? { reason: abortInfo.reason, abortCode: abortInfo.abortCode } : {}),
-        ...(balances.ratingResult?.p2 ? { ratingChange: balances.ratingResult.p2 } : {}),
-      });
-    }
+    const deliverResult = (player: MatchPlayer, payload: MatchResolvedPayload) => {
+      if (match.gameId === "lexiduel") lexiduelPvpRuntime.rememberResolution(player.userId, payload);
+      if (player.socket.connected) player.socket.emit("matchResolved", payload);
+    };
+    deliverResult(p1, {
+      matchId: match.id,
+      outcome: outcome.a,
+      you: r1,
+      opponent: r2,
+      canRematch,
+      ...(openedRematch
+        ? {
+            rematchMeta: {
+              gameId: openedRematch.gameId,
+              currency: openedRematch.currency,
+              stake: openedRematch.stake,
+              yourSeat: "p1" as const,
+              yourNextSeat: "p2" as const,
+              windowExpiresAt: openedRematch.windowExpiresAt,
+              windowTtlMs: openedRematch.windowTtlMs,
+              serverTimeMs: openedRematch.serverTimeMs,
+            },
+          }
+        : {}),
+      ...(abortInfo ? { reason: abortInfo.reason, abortCode: abortInfo.abortCode } : {}),
+      ...(balances.ratingResult?.p1 ? { ratingChange: balances.ratingResult.p1 } : {}),
+    });
+    deliverResult(p2, {
+      matchId: match.id,
+      outcome: outcome.b,
+      you: r2,
+      opponent: r1,
+      canRematch,
+      ...(openedRematch
+        ? {
+            rematchMeta: {
+              gameId: openedRematch.gameId,
+              currency: openedRematch.currency,
+              stake: openedRematch.stake,
+              yourSeat: "p2" as const,
+              yourNextSeat: "p1" as const,
+              windowExpiresAt: openedRematch.windowExpiresAt,
+              windowTtlMs: openedRematch.windowTtlMs,
+              serverTimeMs: openedRematch.serverTimeMs,
+            },
+          }
+        : {}),
+      ...(abortInfo ? { reason: abortInfo.reason, abortCode: abortInfo.abortCode } : {}),
+      ...(balances.ratingResult?.p2 ? { ratingChange: balances.ratingResult.p2 } : {}),
+    });
     if (
       !abortInfo &&
       finalStatus !== "ABORTED" &&
@@ -781,11 +781,12 @@ async function createMatchInternal(
     return { matchId: null, errorMessage: message };
   }
 
-  if ((gameId === "connect-4" && (!supportsConnect(a.socket) || !supportsConnect(b.socket))) ||
+  if ((gameId === "lexiduel" && (!supportsLexi(a.socket) || !supportsLexi(b.socket))) ||
+      (gameId === "connect-4" && (!supportsConnect(a.socket) || !supportsConnect(b.socket))) ||
       (gameId === "checkers" && (!supportsCheckers(a.socket) || !supportsCheckers(b.socket))) ||
       (gameId === "blitz-chess" && (!supportsChess(a.socket) || !supportsChess(b.socket))) ||
       (memoryHeistPvpRuntime.isSupported(gameId) && (!supportsHeist(a.socket) || !supportsHeist(b.socket)))) {
-    const message = gameId === "connect-4" ? "Both players must refresh Connect 4 before playing. No Coins were taken." : gameId === "checkers" ? "Both players must refresh Checkers before playing. No Coins were taken." : gameId === "blitz-chess" ? "Both players must refresh Chess before playing. No Coins were taken." : "Both players must refresh Memory Heist before playing. No Coins were taken.";
+    const message = gameId === "lexiduel" ? "Both players must refresh LexiDuel before playing. No Coins were taken." : gameId === "connect-4" ? "Both players must refresh Connect 4 before playing. No Coins were taken." : gameId === "checkers" ? "Both players must refresh Checkers before playing. No Coins were taken." : gameId === "blitz-chess" ? "Both players must refresh Chess before playing. No Coins were taken." : "Both players must refresh Memory Heist before playing. No Coins were taken.";
     if (!options?.suppressQueueErrorOnFailure) {
       a.socket.emit("queueError", { message });
       b.socket.emit("queueError", { message });
@@ -981,7 +982,6 @@ async function createMatchInternal(
     } else if (isLexiDuel) {
       lexiduelPvpRuntime.startSession({
         matchId,
-        seed,
         ...(typeof match.customRules?.durationSec === "number"
           ? { durationMs: match.customRules.durationSec * 1000 }
           : {}),
@@ -1308,6 +1308,10 @@ async function executeDisconnectForfeit(match: MatchState, disconnected: MatchPl
     });
     return;
   }
+  if (lexiduelPvpRuntime.isSupported(match.gameId)) {
+    lexiduelPvpRuntime.forfeitByDisconnect(match.id, disconnected.userId);
+    return;
+  }
   if (memoryHeistPvpRuntime.hasSession(match.id)) {
     memoryHeistPvpRuntime.forfeitByDisconnect(match.id, disconnected.userId);
     return;
@@ -1383,6 +1387,7 @@ export function handleReconnect(userId: string, newSocket: MatchmakingSocket): b
     const player = playerForUserId(match, userId);
     if (player && (!player.result || (match.prism && !match.resolutionInFlight))) {
       // Bind before Socket.IO flushes buffered inputs for a legitimate retry.
+      if (match.gameId === "lexiduel" && !supportsLexi(newSocket)) return false;
       if (match.gameId === "connect-4" && !supportsConnect(newSocket)) return false;
       if (match.gameId === "checkers" && !supportsCheckers(newSocket)) return false;
       if (match.gameId === "blitz-chess" && !supportsChess(newSocket)) return false;
@@ -1455,6 +1460,7 @@ export function handleMatchJoin(socket: MatchmakingSocket, payload: { matchId?: 
   const matchId = payload.matchId.trim();
   const match = matches.get(matchId);
   const player = match ? playerForUserId(match, socket.data.userId) : null;
+  if (!match && supportsLexi(socket) && lexiduelPvpRuntime.restoreResolvedMatch(socket, matchId)) return true;
   if (!match || !player) {
     socket.emit("match:error", {
       matchId,
@@ -1464,6 +1470,10 @@ export function handleMatchJoin(socket: MatchmakingSocket, payload: { matchId?: 
     return false;
   }
 
+  if (match.gameId === "lexiduel" && !supportsLexi(socket)) {
+    socket.emit("match:error", { matchId, code: "INVALID_PAYLOAD", message: "Refresh LexiDuel to reconnect." });
+    return false;
+  }
   if (match.gameId === "connect-4" && !supportsConnect(socket)) {
     socket.emit("match:error", { matchId, code: "INVALID_PAYLOAD", message: "Refresh Connect 4 to reconnect." });
     return false;

@@ -27,6 +27,7 @@ export type {
 export {
   LEXIDUEL_DEFAULT_LOCALE,
   LEXIDUEL_DURATION_MS,
+  LEXIDUEL_PROTOCOL,
   LEXIDUEL_GAME_ID,
   LEXIDUEL_MAX_GUESSES,
   LEXIDUEL_WORD_LENGTH,
@@ -42,6 +43,7 @@ export type {
   LexiDuelOpponentRow,
   LexiDuelPlayerStatus,
   LexiDuelPlayerSummary,
+  LexiDuelPracticeMode,
   LexiDuelPracticeState,
   LexiDuelSeat,
   LexiDuelStatePayload,

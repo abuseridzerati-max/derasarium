@@ -797,7 +797,7 @@
       "title": "LexiDuel",
       "description": "Guess the hidden word in six tries. Fewer guesses win, and speed breaks a tie.",
       "controls": "Type on your keyboard or tap the on-screen letters, then press Enter to submit each 5-letter guess.",
-      "rules": "Both players race to solve the exact same server-seeded 5-letter word within 6 guesses and 3 minutes. Fewest guesses wins; ties break by fastest server-measured solve time, or highest unique letter score if neither solves."
+      "rules": "LexiDuel Classic · One shared five-letter English word, six tries and three minutes. Fewer attempts win, then faster solve time. If nobody solves, each distinct letter earns 2 points in the right spot or 1 elsewhere. Knockout draws replay with a fresh word."
     },
     "peakguess": {
       "title": "PeakGuess",

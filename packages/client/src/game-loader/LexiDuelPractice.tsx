@@ -1,298 +1,379 @@
-import { ProgressReceipt } from '../components/ProgressActivity'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import {
-  LEXIDUEL_DURATION_MS,
-  LEXIDUEL_GAME_ID,
-  LEXIDUEL_MAX_GUESSES,
-  LEXIDUEL_WORD_LENGTH,
-  type LexiDuelPracticeState,
-} from '@derasarium/shared'
+import { LEXIDUEL_GAME_ID, type LexiDuelPracticeMode, type LexiDuelPracticeState } from '@derasarium/shared'
+import { useAuth } from '../auth/AuthContext'
+import { useProgressReceipt } from '../components/ProgressActivity'
 import { apiFetch, ApiError } from '../lib/api'
 import { trackActivity } from '../lib/activity'
-import { usePracticeActivity } from './usePracticeActivity'
 import { LexiDuelBoard } from './LexiDuelBoard'
 import { formatSolveSeconds } from './lexiduelFormat'
+import {
+  ensureDailyKey,
+  practiceProfileKey,
+  readPracticeProfile,
+  recentPracticeResults,
+  recordPracticeState,
+  summarizePractice,
+  utcPuzzleDate,
+} from './lexiduelPracticeProfile'
+import { usePracticeActivity } from './usePracticeActivity'
+import './lexiduelPractice.css'
 
 type LexiDuelPracticeProps = {
   onExit: () => void
   onPlayWithFriend?: () => void
 }
 
-export function LexiDuelPractice({ onExit, onPlayWithFriend }: LexiDuelPracticeProps) {
-  const { t } = useTranslation()
+type PracticeResponse = { state: LexiDuelPracticeState }
+
+const MODES = [
+  { id: 'free', label: 'Free Practice', description: 'Six guesses. No time limit.' },
+  { id: 'classic', label: 'Timed Classic', description: 'Six guesses in three minutes.' },
+  { id: 'daily', label: 'Daily Puzzle', description: 'One shared word each day, with no timer. Resets at midnight UTC.' },
+] as const
+
+const RESULT_LABELS = { solved: 'Solved', exhausted: 'Out of guesses', timeout: 'Time up' }
+
+export function LexiDuelPractice(props: LexiDuelPracticeProps) {
+  const { user } = useAuth()
+  const profileKey = practiceProfileKey(user?.id ?? 'guest')
+  return <PracticeSession key={profileKey} {...props} profileKey={profileKey} />
+}
+
+function PracticeSession({ onExit, onPlayWithFriend, profileKey }: LexiDuelPracticeProps & { profileKey: string }) {
+  const [profile, setProfile] = useState(() => readPracticeProfile(profileKey))
+  const [today, setToday] = useState(utcPuzzleDate)
   const [state, setState] = useState<LexiDuelPracticeState | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState<LexiDuelPracticeMode | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [guessError, setGuessError] = useState<string | null>(null)
   const [errorNonce, setErrorNonce] = useState(0)
-  const [displayRemainingMs, setDisplayRemainingMs] = useState(LEXIDUEL_DURATION_MS)
-  const anchorRef = useRef<{ remainingMs: number; localTimeMs: number }>({
-    remainingMs: LEXIDUEL_DURATION_MS,
-    localTimeMs: Date.now(),
-  })
-  const timeoutRequestedRef = useRef<string | null>(null)
-
-  const startRequestRef = useRef<AbortController | null>(null)
+  const [displayRemainingMs, setDisplayRemainingMs] = useState(0)
+  const [receiptId, setReceiptId] = useState<string>()
+  const [timeoutFailed, setTimeoutFailed] = useState(false)
+  const [sessionExpired, setSessionExpired] = useState(false)
+  const profileRef = useRef(profile)
+  const startRequest = useRef<AbortController | null>(null)
+  const roundRequest = useRef<AbortController | null>(null)
   const currentSessionId = useRef<string | null>(null)
+  const deadline = useRef(0)
+  const nextTimeoutAttempt = useRef(0)
+  const timeoutFailures = useRef(0)
   const { start, end } = usePracticeActivity(LEXIDUEL_GAME_ID)
+  const receipt = useProgressReceipt(LEXIDUEL_GAME_ID, receiptId)
 
-  const startRound = useCallback(async () => {
-    if (startRequestRef.current) return
+  const updateProfile = useCallback((next: typeof profile) => {
+    profileRef.current = next
+    setProfile(next)
+  }, [])
+
+  const applyState = useCallback((next: LexiDuelPracticeState) => {
+    currentSessionId.current = next.sessionId
+    deadline.current = Date.now() + next.remainingMs
+    setDisplayRemainingMs(next.remainingMs)
+    setState(next)
+    const stored = recordPracticeState(profileKey, profileRef.current, next)
+    updateProfile(stored.profile)
+    if (next.ended) end(true)
+    if (stored.newResultId) setReceiptId(stored.newResultId)
+  }, [end, profileKey, updateProfile])
+
+  useEffect(() => {
+    function syncProfile(event: StorageEvent) {
+      if (event.key !== profileKey && event.key !== null) return
+      const latest = readPracticeProfile(profileKey)
+      updateProfile(latest)
+      const attempt = latest.daily
+      if (attempt?.sessionId === currentSessionId.current) {
+        setState((previous) => (
+          attempt && !previous?.ended && (attempt.ended || attempt.guesses.length > (previous?.guesses.length ?? 0))
+            ? attempt
+            : previous
+        ))
+        if (attempt?.ended) end(false)
+      }
+    }
+    const clockId = window.setInterval(() => setToday(utcPuzzleDate()), 1000)
+    window.addEventListener('storage', syncProfile)
+    return () => {
+      window.clearInterval(clockId)
+      window.removeEventListener('storage', syncProfile)
+      startRequest.current?.abort()
+      roundRequest.current?.abort()
+      currentSessionId.current = null
+    }
+  }, [end, profileKey, updateProfile])
+
+  const startRound = useCallback(async (mode: LexiDuelPracticeMode) => {
+    if (startRequest.current) return
     const controller = new AbortController()
-    startRequestRef.current = controller
+    startRequest.current = controller
+    roundRequest.current?.abort()
+    roundRequest.current = null
     currentSessionId.current = null
     end(false)
-    setLoading(true)
+    setState(null)
+    setLoading(mode)
     setLoadError(null)
     setGuessError(null)
-    timeoutRequestedRef.current = null
+    setSubmitting(false)
+    setTimeoutFailed(false)
+    setSessionExpired(false)
+    setReceiptId(undefined)
+    nextTimeoutAttempt.current = 0
+    timeoutFailures.current = 0
     try {
-      const res = await apiFetch<{ state: LexiDuelPracticeState }>('/api/lexiduel/practice/start', {
+      const todayAtStart = utcPuzzleDate()
+      setToday(todayAtStart)
+      const latest = readPracticeProfile(profileKey, profileRef.current)
+      const daily = latest.daily?.dailyDate === todayAtStart ? latest.daily : undefined
+      if (mode === 'daily' && daily?.ended) {
+        applyState(daily)
+        return
+      }
+      const dailyProfile = mode === 'daily' ? ensureDailyKey(profileKey, latest) : undefined
+      if (dailyProfile) updateProfile(dailyProfile)
+      const { state: next } = await apiFetch<PracticeResponse>('/api/lexiduel/practice/start', {
         method: 'POST',
-        body: JSON.stringify({ locale: 'en' }),
+        body: JSON.stringify({
+          mode,
+          recentWords: recentPracticeResults(latest).slice(0, 50).map((result) => result.word),
+          ...(dailyProfile ? {
+            dailyKey: dailyProfile.dailyKey,
+            resumeDate: daily?.dailyDate,
+            resumeGuesses: daily?.guesses.map((row) => row.guess),
+          } : {}),
+        }),
         signal: controller.signal,
       })
       if (controller.signal.aborted) return
-      currentSessionId.current = res.state.sessionId
-      anchorRef.current = { remainingMs: res.state.remainingMs, localTimeMs: Date.now() }
-      setDisplayRemainingMs(res.state.remainingMs)
-      setState(res.state)
-    } catch (err) {
+      if (!next.ended) start()
+      applyState(next)
+    } catch (error) {
       if (controller.signal.aborted) return
       trackActivity('load_failure', LEXIDUEL_GAME_ID)
-      setLoadError(err instanceof ApiError ? err.message : 'Could not start LexiDuel practice round.')
+      setLoadError(error instanceof ApiError ? error.message : 'Could not start a practice round. Choose a mode to retry.')
     } finally {
       if (!controller.signal.aborted) {
-        startRequestRef.current = null
-        setLoading(false)
+        startRequest.current = null
+        setLoading(null)
       }
     }
-  }, [end])
+  }, [applyState, end, profileKey, start, updateProfile])
 
-  useEffect(() => {
-    let cancelled = false
-    queueMicrotask(() => {
-      if (!cancelled) void startRound()
-    })
-    return () => {
-      cancelled = true
-      startRequestRef.current?.abort()
-      startRequestRef.current = null
-      currentSessionId.current = null
-    }
-  }, [startRound])
-
-  const sessionId = state?.sessionId
-  const ended = state?.ended
-  useEffect(() => {
-    if (sessionId) start()
-  }, [sessionId, start])
-
-  useEffect(() => {
-    if (ended) end(true)
-  }, [sessionId, ended, end])
-
-  useEffect(() => {
-    if (!state || state.ended) return
-    const id = window.setInterval(() => {
-      if (currentSessionId.current !== state.sessionId) return
-      const elapsed = Date.now() - anchorRef.current.localTimeMs
-      const rem = Math.max(0, anchorRef.current.remainingMs - elapsed)
-      setDisplayRemainingMs(rem)
-      if (rem === 0 && timeoutRequestedRef.current !== state.sessionId) {
-        timeoutRequestedRef.current = state.sessionId
-        void apiFetch<{ state: LexiDuelPracticeState }>('/api/lexiduel/practice/timeout', {
-          method: 'POST',
-          body: JSON.stringify({ sessionId: state.sessionId }),
-        })
-          .then((res) => {
-            if (currentSessionId.current === state.sessionId) setState(res.state)
-          })
-          .catch(() => {})
-      }
-    }, 100)
-    return () => window.clearInterval(id)
-  }, [state])
-
-  const handleSubmitGuess = useCallback(
-    async (guess: string) => {
-      if (!state || state.ended || submitting) return
-      setSubmitting(true)
+  const requestTimeout = useCallback(async (sessionId: string) => {
+    if (roundRequest.current || currentSessionId.current !== sessionId) return
+    const controller = new AbortController()
+    roundRequest.current = controller
+    setTimeoutFailed(false)
+    try {
+      const { state: next } = await apiFetch<PracticeResponse>('/api/lexiduel/practice/timeout', {
+        method: 'POST',
+        body: JSON.stringify({ sessionId }),
+        signal: controller.signal,
+      })
+      if (controller.signal.aborted) return
+      timeoutFailures.current = 0
       setGuessError(null)
-      try {
-        const res = await apiFetch<{ state: LexiDuelPracticeState }>('/api/lexiduel/practice/guess', {
-          method: 'POST',
-          body: JSON.stringify({ sessionId: state.sessionId, guess }),
-        })
-        if (currentSessionId.current !== state.sessionId) return
-        anchorRef.current = { remainingMs: res.state.remainingMs, localTimeMs: Date.now() }
-        setDisplayRemainingMs(res.state.remainingMs)
-        setState(res.state)
-      } catch (err) {
-        const msg = err instanceof ApiError ? err.message : 'Could not submit guess.'
-        setGuessError(msg)
-        setErrorNonce((n) => n + 1)
-      } finally {
+      applyState(next)
+    } catch (error) {
+      if (controller.signal.aborted) return
+      if (error instanceof ApiError && error.status === 404) {
+        setSessionExpired(true)
+        setGuessError(error.message)
+      } else {
+        nextTimeoutAttempt.current = Date.now() + 2000
+        timeoutFailures.current += 1
+        if (timeoutFailures.current >= 3) {
+          setTimeoutFailed(true)
+          setGuessError('Could not confirm the result. Retry to reveal the word.')
+        }
+      }
+    } finally {
+      if (roundRequest.current === controller) roundRequest.current = null
+    }
+  }, [applyState])
+
+  useEffect(() => {
+    if (state?.mode !== 'classic' || state.ended || sessionExpired) return
+    const sessionId = state.sessionId
+    const timer = window.setInterval(() => {
+      const now = Date.now()
+      const remaining = Math.max(0, deadline.current - now)
+      setDisplayRemainingMs(remaining)
+      if (remaining === 0 && !timeoutFailed && now >= nextTimeoutAttempt.current) void requestTimeout(sessionId)
+    }, 100)
+    return () => window.clearInterval(timer)
+  }, [state, requestTimeout, sessionExpired, timeoutFailed])
+
+  const submitGuess = useCallback(async (guess: string) => {
+    if (!state || state.ended || roundRequest.current || currentSessionId.current !== state.sessionId
+      || (state.mode === 'classic' && Date.now() >= deadline.current)) return
+    const controller = new AbortController()
+    roundRequest.current = controller
+    setSubmitting(true)
+    setGuessError(null)
+    try {
+      const { state: next } = await apiFetch<PracticeResponse>('/api/lexiduel/practice/guess', {
+        method: 'POST',
+        body: JSON.stringify({ sessionId: state.sessionId, guess }),
+        signal: controller.signal,
+      })
+      if (!controller.signal.aborted) applyState(next)
+    } catch (error) {
+      if (controller.signal.aborted) return
+      if (error instanceof ApiError) {
+        if (error.status === 404 && state.mode === 'daily') {
+          void startRound('daily')
+          return
+        }
+        if (error.status === 404) setSessionExpired(true)
+        const recoveredState = error.data?.state as LexiDuelPracticeState | undefined
+        if (recoveredState?.sessionId === state.sessionId) {
+          applyState(recoveredState)
+          if (recoveredState.ended) return
+        }
+      }
+      setGuessError(error instanceof ApiError ? error.message : 'Could not submit guess. Try again.')
+      setErrorNonce((previous) => previous + 1)
+    } finally {
+      if (roundRequest.current === controller) {
+        roundRequest.current = null
         setSubmitting(false)
       }
-    },
-    [state, submitting],
-  )
+    }
+  }, [applyState, startRound, state])
 
-  if (loading && !state) {
-    return (
-      <div className="ld-root" style={{ justifyContent: 'center' }}>
-        <div className="ac-panel" style={{ textAlign: 'center', maxWidth: 360, width: '100%' }}>
-          <h2 style={{ margin: '0 0 var(--space-2)' }}>LexiDuel</h2>
-          <p className="ac-text-muted" style={{ margin: 0 }}>
-            {t('common.loading', { defaultValue: 'Loading…' })}
-          </p>
-        </div>
-      </div>
-    )
+  const showModes = () => {
+    roundRequest.current?.abort()
+    roundRequest.current = null
+    currentSessionId.current = null
+    end(false)
+    setState(null)
+    setReceiptId(undefined)
+    setToday(utcPuzzleDate())
   }
 
-  if (loadError || !state) {
+  if (state) {
+    const modeLabel = MODES.find(({ id }) => id === state.mode)?.label ?? 'Practice'
+    const classic = state.mode === 'classic'
     return (
-      <div className="ld-root" style={{ justifyContent: 'center' }}>
-        <div className="ac-panel" style={{ textAlign: 'center', maxWidth: 400, width: '100%' }}>
-          <h2 style={{ margin: '0 0 var(--space-2)' }}>LexiDuel</h2>
-          <p className="ac-text-muted" style={{ margin: '0 0 var(--space-4)' }}>
-            {loadError ?? 'Unable to load practice session.'}
-          </p>
-          <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'center' }}>
-            <button type="button" className="ac-btn ac-btn--primary" onClick={() => void startRound()}>
-              {t('competition.retry', { defaultValue: 'Retry' })}
-            </button>
-            <button type="button" className="ac-btn ac-btn--ghost" onClick={onExit}>
-              {t('common.back', { defaultValue: 'Back' })}
-            </button>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <>
       <LexiDuelBoard
-        wordLength={state.wordLength || LEXIDUEL_WORD_LENGTH}
-        maxGuesses={state.maxGuesses || LEXIDUEL_MAX_GUESSES}
+        key={state.sessionId}
+        wordLength={state.wordLength}
+        maxGuesses={state.maxGuesses}
         guesses={state.guesses}
         status={state.status}
-        solveTimeMs={state.solveTimeMs}
-        remainingMs={displayRemainingMs}
+        solveTimeMs={classic ? state.solveTimeMs : null}
+        remainingMs={classic && !state.ended ? displayRemainingMs : undefined}
         ended={state.ended}
         submitting={submitting}
+        inputLocked={sessionExpired || (classic && displayRemainingMs === 0)}
         errorNotice={guessError}
         errorNonce={errorNonce}
-        yourLabel={t('lexiduel.youLabel', { defaultValue: 'You' })}
-        onSubmitGuess={(g) => void handleSubmitGuess(g)}
+        infoNotice={classic && !state.ended && !guessError && displayRemainingMs === 0 ? 'Confirming result…' : undefined}
+        yourLabel="Practice"
+        yourLetterScore={state.letterScore}
+        modeLabel={classic ? modeLabel : modeLabel + ' · Untimed'}
+        solutionWord={state.solutionWord}
+        solutionDefinition={state.solutionDefinition}
+        onSubmitGuess={(guess) => void submitGuess(guess)}
         footerRight={
-          <button
-            type="button"
-            className="ac-btn ac-btn--ghost ac-btn--sm"
-            onClick={() => void startRound()}
-          >
-            {t('lexiduel.newWordBtn', { defaultValue: 'New Word' })}
-          </button>
+          <div className="ld-practice__footer">
+            {receipt}
+            <button type="button" className="ac-btn ac-btn--ghost ac-btn--sm" onClick={showModes}>Modes</button>
+            {timeoutFailed && (
+              <button type="button" className="ac-btn ac-btn--secondary ac-btn--sm" onClick={() => void requestTimeout(state.sessionId)}>
+                Retry result
+              </button>
+            )}
+            {((state.ended && state.mode !== 'daily') || sessionExpired) && (
+              <button type="button" className="ac-btn ac-btn--primary ac-btn--sm" onClick={() => void startRound(state.mode)}>
+                {state.status === 'timeout' ? 'Try again' : 'New word'}
+              </button>
+            )}
+          </div>
         }
       />
+    )
+  }
 
-      {state.ended && (
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 'var(--space-4)',
-            background: 'rgba(7, 10, 16, 0.84)',
-            backdropFilter: 'blur(6px)',
-            zIndex: 10,
-          }}
-        >
-          <div className="ld-result-card" style={{ maxHeight: '100%', overflowY: 'auto' }}>
-            <ProgressReceipt gameId="lexiduel" />
-            <div
-              className="ac-badge"
-              style={{
-                background:
-                  state.status === 'solved' ? 'rgba(6, 182, 212, 0.16)' : 'rgba(249, 115, 22, 0.16)',
-                border:
-                  state.status === 'solved'
-                    ? '1px solid rgba(34, 211, 238, 0.5)'
-                    : '1px solid rgba(249, 115, 22, 0.5)',
-                color: state.status === 'solved' ? '#67e8f9' : '#fdba74',
-                marginBottom: 'var(--space-2)',
-              }}
-            >
-              {state.status === 'solved'
-                ? t('lexiduel.practiceSolved', { defaultValue: 'WORD SOLVED' })
-                : state.status === 'timeout'
-                  ? t('lexiduel.timeUp', { defaultValue: 'TIME UP' })
-                  : t('lexiduel.outOfGuesses', { defaultValue: 'OUT OF GUESSES' })}
-            </div>
+  const stats = summarizePractice(profile, today)
+  const maxDistribution = Math.max(1, ...stats.distribution)
+  const daily = profile.daily?.dailyDate === today ? profile.daily : undefined
 
-            <h2 style={{ margin: '0 0 var(--space-1)', fontSize: 'var(--font-size-xl)' }}>
-              {state.status === 'solved'
-                ? t('lexiduel.solvedSummary', {
-                    guesses: state.guesses.length,
-                    time: formatSolveSeconds(state.solveTimeMs),
-                    defaultValue: `Solved in ${state.guesses.length}/6 · ${formatSolveSeconds(state.solveTimeMs)}`,
-                  })
-                : t('lexiduel.letterScoreSummary', {
-                    score: state.letterScore,
-                    defaultValue: `Letter Score: ${state.letterScore}`,
-                  })}
-            </h2>
-
-            {state.status !== 'solved' && (
-              <p className="ac-text-muted" style={{ margin: '0 0 var(--space-2)', fontSize: 'var(--font-size-sm)' }}>
-                {t('lexiduel.practiceLetterScoring', {
-                  defaultValue: 'Each matched letter counts once. A correct position earns 2 points and a misplaced match earns 1.',
-                })}
-              </p>
-            )}
-
-            {state.solutionWord && (
-              <div>
-                <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)', marginTop: 'var(--space-2)' }}>
-                  {t('lexiduel.targetWordLabel', { defaultValue: 'Hidden Word' })}
-                </div>
-                <div className="ld-solution-pill" data-testid="lexiduel-solution">
-                  {Array.from(state.solutionWord).map((ch, idx) => (
-                    <span key={idx} className="ld-solution-char">
-                      {ch}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', marginTop: 'var(--space-4)' }}>
+  return (
+    <div className="ld-root ld-practice">
+      <div className="ld-practice__content">
+        <header className="ld-practice__heading">
+          <div>
+            <h1>LexiDuel Practice</h1>
+            <p>Find the five-letter word.</p>
+          </div>
+          <button type="button" className="ac-btn ac-btn--ghost ac-btn--sm" onClick={onExit}>Back</button>
+        </header>
+        {loadError && <p className="ld-practice__error" role="alert">{loadError}</p>}
+        <div className="ld-practice__layout">
+          <section className="ld-practice__modes" aria-label="Practice modes">
+            {MODES.map((mode) => (
               <button
                 type="button"
-                className="ac-btn ac-btn--primary"
-                onClick={() => void startRound()}
+                key={mode.id}
+                className="ld-practice__mode"
+                disabled={loading !== null}
+                onClick={() => void startRound(mode.id)}
               >
-                {t('lexiduel.playAgainBtn', { defaultValue: 'Play Another Word' })}
+                <strong>{mode.label}</strong>
+                <span>{mode.description}</span>
+                <span className="ld-practice__mode-action">
+                  {loading === mode.id ? 'Loading…' : mode.id === 'daily' && daily
+                    ? (daily.ended ? 'View result' : 'Resume')
+                    : 'Play'}
+                </span>
               </button>
-              {onPlayWithFriend && (
-                <button type="button" className="ac-btn ac-btn--secondary" onClick={onPlayWithFriend}>
-                  {t('gameHub.playWithFriendCta', { defaultValue: 'Play with a Friend (Invite Link)' })}
-                </button>
-              )}
-              <button type="button" className="ac-btn ac-btn--ghost" onClick={onExit}>
-                {t('common.back', { defaultValue: 'Back' })}
-              </button>
+            ))}
+            {onPlayWithFriend && (
+              <button type="button" className="ac-btn ac-btn--secondary" onClick={onPlayWithFriend}>Challenge a friend</button>
+            )}
+          </section>
+          <section className="ld-practice__stats" aria-labelledby="ld-practice-stats">
+            <div className="ld-practice__stats-title">
+              <h2 id="ld-practice-stats">Your stats</h2>
+              <span>On this browser</span>
             </div>
-          </div>
+            <dl className="ld-practice__numbers">
+              <div><dt>Played</dt><dd>{stats.played}</dd></div>
+              <div><dt>Solve rate</dt><dd>{stats.played ? Math.round(100 * stats.solved / stats.played) : 0}%</dd></div>
+              <div><dt>Avg. guesses per solve</dt><dd>{stats.averageAttempts?.toFixed(1) ?? '—'}</dd></div>
+              <div><dt>Daily streak</dt><dd>{stats.streak}</dd></div>
+              <div><dt>Best streak</dt><dd>{stats.bestStreak}</dd></div>
+              <div><dt>Best Classic time</dt><dd>{formatSolveSeconds(stats.bestClassicTimeMs)}</dd></div>
+            </dl>
+            <h3>Guesses to solve</h3>
+            <ol className="ld-practice__distribution">
+              {stats.distribution.map((total, index) => (
+                <li key={index}>
+                  <span aria-label={(index + 1) + ' guesses'}>{index + 1}</span>
+                  <meter min={0} max={maxDistribution} value={total} aria-label={total + ' solved'} />
+                  <span aria-hidden="true">{total}</span>
+                </li>
+              ))}
+            </ol>
+            <h3>Recent results</h3>
+            {stats.recent.length === 0 ? <p>No completed puzzles yet.</p> : (
+              <ul className="ld-practice__recent">
+                {stats.recent.map((result, index) => (
+                  <li key={result.finishedAt + '-' + index}>
+                    <strong>{result.word}</strong>
+                    <span>{MODES.find(({ id }) => id === result.mode)?.label}</span>
+                    <span>{result.status === 'solved' ? 'Solved in ' + result.guesses : RESULT_LABELS[result.status]}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </div>
-      )}
-    </>
+      </div>
+    </div>
   )
 }

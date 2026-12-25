@@ -61,7 +61,7 @@ import { apiFetch } from '../lib/api'
 import { trackActivity } from '../lib/activity'
 import { LinkIcon } from '../components/icons'
 import { AuthorityCompetition } from './AuthorityCompetition'
-import { formatSolveSeconds } from './lexiduelFormat'
+import { LexiDuelReport } from './LexiDuelReport'
 import { FINAL_REVEAL_HOLD_MS, FinalRevealBanner } from './FinalRevealBanner'
 import { LexiDuelMatch } from './LexiDuelMatch'
 import { formatTotalSeconds } from './peakguessFormat'
@@ -294,6 +294,7 @@ function LegacyMatchLoader({
         destroyModule()
         return { kind: 'awaiting-opponent', match, yourScore: submittedScore }
       }
+      if (canStart && match.gameId === LEXIDUEL_GAME_ID) return { kind: 'playing', match }
       return canStart ? { kind: 'countdown', match, count: COUNTDOWN_START } : prev
     })
   }, [match, onMatched])
@@ -673,6 +674,7 @@ function LegacyMatchLoader({
 
         {(phase.kind === 'playing' || phase.kind === 'revealing') && gameId === LEXIDUEL_GAME_ID && (
           <LexiDuelMatch
+            connected={connectionState === 'matched'}
             match={phase.match}
             state={lexiduelState}
             ended={lexiduelEnded}
@@ -1484,63 +1486,7 @@ function ResolvedPanel({
         )}
 
         {lexiduelEnded ? (
-          <div style={{ marginBottom: 'var(--space-5)' }}>
-            <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)', marginBottom: 4 }}>
-              {t('lexiduel.targetWordLabel', { defaultValue: 'Hidden Word' })}
-            </div>
-            <div className="ld-solution-pill" data-testid="lexiduel-match-solution">
-              {Array.from(lexiduelEnded.solutionWord).map((ch, idx) => (
-                <span key={idx} className="ld-solution-char">
-                  {ch}
-                </span>
-              ))}
-            </div>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: 'var(--space-3)',
-                background: 'var(--color-surface-raised)',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-md)',
-                padding: 'var(--space-4)',
-                marginTop: 'var(--space-3)',
-              }}
-            >
-              {(() => {
-                const yourSeat = lexiduelEnded.finalState.yourSeat
-                const maxGuesses = lexiduelEnded.finalState.maxGuesses || 6
-                const yourSummary = yourSeat === 'p1' ? lexiduelEnded.p1 : lexiduelEnded.p2
-                const oppSummary = yourSeat === 'p1' ? lexiduelEnded.p2 : lexiduelEnded.p1
-                return (
-                  <>
-                    <div>
-                      <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)' }}>You</div>
-                      <div style={{ fontWeight: 700, fontSize: 'var(--font-size-md)', color: outcome === 'win' ? '#22d3ee' : undefined }}>
-                        {yourSummary.solved
-                          ? `${yourSummary.guessesUsed}/${maxGuesses} · ${formatSolveSeconds(yourSummary.solveTimeMs)}`
-                          : `Score ${yourSummary.letterScore}`}
-                      </div>
-                      <div className="ac-text-muted" style={{ fontSize: '12px' }}>
-                        {yourSummary.solved ? 'Solved' : `${yourSummary.guessesUsed}/${maxGuesses} guesses`}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)' }}>{oppSummary.username}</div>
-                      <div style={{ fontWeight: 700, fontSize: 'var(--font-size-md)', color: outcome === 'loss' ? '#22d3ee' : undefined }}>
-                        {oppSummary.solved
-                          ? `${oppSummary.guessesUsed}/${maxGuesses} · ${formatSolveSeconds(oppSummary.solveTimeMs)}`
-                          : `Score ${oppSummary.letterScore}`}
-                      </div>
-                      <div className="ac-text-muted" style={{ fontSize: '12px' }}>
-                        {oppSummary.solved ? 'Solved' : `${oppSummary.guessesUsed}/${maxGuesses} guesses`}
-                      </div>
-                    </div>
-                  </>
-                )
-              })()}
-            </div>
-          </div>
+          <LexiDuelReport ended={lexiduelEnded}/>
         ) : peakguessEnded ? (
           <div style={{ marginBottom: 'var(--space-5)' }} data-testid="peakguess-match-summary">
             <div

@@ -46,7 +46,7 @@ import {
 } from "./queue";
 import { emitLobbyCountsSnapshot } from "./lobbyCounts";
 import { socketAuthMiddleware, guardSocketSession, type MatchmakingSocket, type MatchmakingSocketData } from "./socketAuth";
-import { lexiduelPvpRuntime } from "./lexiduelPvp";
+import { lexiduelPvpRuntime, supportsLexi } from "./lexiduelPvp";
 import { peakguessPvpRuntime } from "./peakguessPvp";
 import { penaltyClashPvpRuntime } from "./penaltyClashPvp";
 import { memoryHeistPvpRuntime, supportsHeist } from "./memoryHeistPvp";
@@ -143,6 +143,12 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
     socket.use(([event, payload], next) => {
       if (event === "match:ready" || /^(turn_match|lexiduel|peakguess|penalty|memory_heist):/.test(event)) {
         if (typeof payload?.matchId !== "string") return;
+        // A completed report outlives its controller. Only the authenticated
+        // participant can request it, and no live input is authorized here.
+        if (event === "lexiduel:sync" && lexiduelPvpRuntime.hasCompletedReport(payload.matchId, socket.data.userId)) {
+          next();
+          return;
+        }
         if (!isSocketInMatch(socket, payload.matchId) &&
             (event === "match:ready" || !authority.controlsBoard(socket, payload.matchId))) return;
       }
@@ -156,6 +162,10 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
         return;
       }
 
+      if (payload?.gameId === "lexiduel" && !supportsLexi(socket)) {
+        socket.emit("queueError", { message: "Refresh LexiDuel before joining the queue." });
+        return;
+      }
       if (payload?.gameId === "connect-4" && !supportsConnect(socket)) {
         socket.emit("queueError", { message: "Refresh Connect 4 before joining the queue." });
         return;
@@ -243,6 +253,9 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
           !validMockAuthorization((socket.handshake.auth as {stagingMockAuthorization?:unknown})?.stagingMockAuthorization)))
           throw new Error('Staging mock competition authorization required.');
         const template = await templateService.getTemplate(templateId);
+        if (template?.gameId === "lexiduel" && !supportsLexi(socket)) {
+          throw Object.assign(new Error("Refresh LexiDuel before joining."), {code:"GAMEPLAY_BLOCKED"});
+        }
         if (template?.gameId === "connect-4" && !supportsConnect(socket)) {
           throw Object.assign(new Error("Refresh Connect 4 before joining."), {code:"GAMEPLAY_BLOCKED"});
         }

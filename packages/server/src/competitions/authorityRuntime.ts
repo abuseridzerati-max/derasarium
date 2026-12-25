@@ -6,7 +6,7 @@ import { AUTHORITY_CAP_TICKS, FIXED_TIMESTEP_SEC, LEXIDUEL_DURATION_MS, MEMORY_H
 import { getServerGamePlugin, type ServerGamePlugin } from '../games/registry';
 import type { MatchmakingSocket } from '../matchmaking/socketAuth';
 import { getOnlineSocket } from '../matchmaking/presence';
-import { lexiduelPvpRuntime } from '../matchmaking/lexiduelPvp';
+import { lexiduelPvpRuntime, supportsLexi } from '../matchmaking/lexiduelPvp';
 import { HEIST_DELIVERY_MS, memoryHeistPvpRuntime, supportsHeist } from '../matchmaking/memoryHeistPvp';
 import { peakguessPvpRuntime } from '../matchmaking/peakguessPvp';
 import { penaltyClashPvpRuntime } from '../matchmaking/penaltyClashPvp';
@@ -446,6 +446,7 @@ export class AuthorityRuntime {
   }
   private bindPvp(r:Run,p:Player,socket:MatchmakingSocket) {
     if(r.stopped)return;
+    if(r.gameId==='lexiduel'&&!supportsLexi(socket))throw Error('GAMEPLAY_BLOCKED');
     if(r.gameId==='connect-4'&&!supportsConnect(socket))throw Error('GAMEPLAY_BLOCKED');
     if(r.gameId==='checkers'&&!supportsCheckers(socket))throw Error('GAMEPLAY_BLOCKED');
     if(r.gameId==='blitz-chess'&&!supportsChess(socket))throw Error('GAMEPLAY_BLOCKED');
@@ -521,6 +522,10 @@ export class AuthorityRuntime {
       for(const p of r.players){
         const socket=this.resolvePlayerSocket(r.instanceId,p.userId);
         if(socket?.connected){
+          if(record.gameId==='lexiduel'&&!supportsLexi(socket)){
+            await this.finish(r,'LEXIDUEL_INCOMPATIBLE',undefined,true);
+            return r;
+          }
           if(record.gameId==='connect-4'&&!supportsConnect(socket)){
             await this.finish(r,'CONNECT_INCOMPATIBLE',undefined,true);
             return r;
@@ -585,8 +590,7 @@ export class AuthorityRuntime {
       }else if(pvpKind==='lexiduel'){
         lexiduelPvpRuntime.startSession({
           matchId:r.matchId,
-          seed:record.seed,
-          startGraceMs:0,
+          tournament:true,
           p1:{userId:p1.userId,username:p1.username,socket:p1.socket},
           p2:{userId:p2.userId,username:p2.username,socket:p2.socket},
           onComplete:(completion)=>this.finishDirectPvpScore(r,completion.winnerSeat,completion.scoreP1,completion.scoreP2,completion.reason),
@@ -661,6 +665,7 @@ export class AuthorityRuntime {
       const graceMs=this.options.reconnectMs??15000;
       const disconnected=r.players.filter(p=>!p.socket?.connected);
       if(disconnected.length===2&&disconnected.every(p=>p.disconnectedAt!==null&&now-p.disconnectedAt>graceMs)){
+        if(r.pvpKind==='lexiduel' && lexiduelPvpRuntime.protectCompletedBoard(r.matchId))return;
         this.cleanupDirectPvp(r);
         void this.finish(r,'BOTH_DISCONNECTED',undefined,true);
         return;

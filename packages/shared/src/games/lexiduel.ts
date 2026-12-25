@@ -1,3 +1,4 @@
+export const LEXIDUEL_PROTOCOL = "classic-1";
 export const LEXIDUEL_GAME_ID = "lexiduel" as const;
 export const LEXIDUEL_WORD_LENGTH = 5;
 export const LEXIDUEL_MAX_GUESSES = 6;
@@ -47,6 +48,8 @@ export type LexiDuelStatePayload = {
   p1Username: string;
   p2Username: string;
   remainingMs: number;
+  startsAtMs: number;
+  roundId: string;
   serverTimeMs: number;
   durationMs: number;
   yourStatus: LexiDuelPlayerStatus;
@@ -66,12 +69,16 @@ export type LexiDuelEndedPayload = {
   winnerSeat: LexiDuelSeat | null;
   reason: LexiDuelEndReason;
   solutionWord: string;
+  solutionDefinition: string;
   p1: LexiDuelPlayerSummary;
   p2: LexiDuelPlayerSummary;
   finalState: LexiDuelStatePayload;
 };
 
 export type LexiDuelErrorCode =
+  | "NOT_STARTED"
+  | "STALE_GUESS"
+  | "REPEATED_WORD"
   | "INVALID_LENGTH"
   | "INVALID_CHARACTERS"
   | "NOT_IN_DICTIONARY"
@@ -87,6 +94,9 @@ export type LexiDuelErrorPayload = {
 };
 
 export type LexiDuelGuessPayload = {
+  roundId: string;
+  submissionId: string;
+  guessIndex: number;
   matchId: string;
   guess: string;
 };
@@ -96,10 +106,16 @@ export type LexiDuelSyncPayload = {
 };
 
 export type LexiDuelForfeitPayload = {
+  roundId: string;
   matchId: string;
 };
 
+export type LexiDuelPracticeMode = "free" | "classic" | "daily";
+
 export type LexiDuelPracticeState = {
+  mode: LexiDuelPracticeMode;
+  dailyDate?: string;
+  solutionDefinition?: string;
   sessionId: string;
   locale: string;
   wordLength: number;

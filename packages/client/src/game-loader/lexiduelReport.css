@@ -1,0 +1,13 @@
+.lex-report { margin: 12px auto; width: min(100%, 440px); text-align: center; color: var(--color-text); line-height: 1.45; }
+.lex-report h3 { font-size: 15px; margin: 0 auto 8px; }
+.lex-report > strong { font-size: 24px; letter-spacing: .18em; color: #6ee7b7; }
+.lex-report p { margin: 4px auto 12px; font-size: 13px; color: var(--color-text-muted); }
+.lex-report__scores { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-bottom: 10px; }
+.lex-report__player { background: var(--color-bg-subtle); border: 1px solid var(--color-border); border-radius: 12px; padding: 10px 4px; font-variant-numeric: tabular-nums; }
+.lex-report__player strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lex-report__player span { display: block; font-size: 12px; color: var(--color-text-muted); }
+.lex-report__tiles { width: min(100%, 120px); margin: 7px auto 0; }
+.lex-report__tiles > div { display: grid; grid-template-columns: repeat(5,1fr); gap: 3px; margin-top: 3px; }
+.lex-report__tiles i { font: 700 12px/17px system-ui; border-radius: 3px; background: #334155; color: white; }
+.lex-report__tiles [data-mark=correct] { background: #34d399; color: #052e28; }
+.lex-report__tiles [data-mark=present] { background: #fbbf24; color: #422006; }

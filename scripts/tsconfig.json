@@ -21,6 +21,7 @@
     "heist-loading-check.ts",
     "chess-check.ts", "chess-training-check.ts",
     "checkers-check.ts", "checkers-training-check.ts",
+    "lexiduel-check.ts", "lexiduel-practice-check.ts", "lexiduel-bracket-check.ts",
     "connect-duel-check.ts", "connect-training-check.ts",
     "prism-engine-check.ts",
     "prism-input-check.ts",

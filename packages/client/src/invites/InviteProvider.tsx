@@ -1,4 +1,4 @@
-import { CONNECT_4_AUTHORITY_VERSION as connectVersion, BLITZ_CHESS_AUTHORITY_VERSION as chessVersion, CHECKERS_AUTHORITY_VERSION as checkersVersion } from '@derasarium/shared'
+import { LEXIDUEL_PROTOCOL as lexiVersion, CONNECT_4_AUTHORITY_VERSION as connectVersion, BLITZ_CHESS_AUTHORITY_VERSION as chessVersion, CHECKERS_AUTHORITY_VERSION as checkersVersion } from '@derasarium/shared'
 import { heistVersion } from '../lib/heistTransport'
 import {
   useCallback,
@@ -57,7 +57,7 @@ export function InviteProvider({ children, onAcceptInvite, enabled = true, gameS
 
     const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(API_URL, {
       withCredentials: true,
-      auth: { observeOnly: true, chessVersion, checkersVersion, connectVersion, heistVersion },
+      auth: { observeOnly: true, chessVersion, checkersVersion, connectVersion, heistVersion, lexiVersion },
     })
     socketRef.current = socket
     const stop = observeLobby(socket)

@@ -220,7 +220,7 @@ export default function PrivateTournamentPage({
   const isNonTerminal = Boolean(tournament && !isTerminal)
   // A settlement refresh must keep the mounted player's move history until exit.
   // A fresh visit to a settled invitation must never start a socket session.
-  const keepBoardResult = (tournament?.gameId === 'checkers' || tournament?.gameId === 'connect-4') && tournament.status === 'SETTLED' &&
+  const keepBoardResult = (tournament?.gameId === 'checkers' || tournament?.gameId === 'connect-4' || tournament?.gameId === 'lexiduel') && tournament.status === 'SETTLED' &&
     playedBoard?.instanceId === tournament.instanceId && playedBoard.userId === user?.id
   const shouldConnectAuthority = Boolean(
     user && tournament && (keepBoardResult || (isNonTerminal && (tournament.viewerJoined || liveSessionActive))),
@@ -259,6 +259,7 @@ export default function PrivateTournamentPage({
             </div>
             <h1 id="private-tourn-title">{tournament.title}</h1>
             {tournament.gameId === 'connect-4' && <p>{t('games.connect4.rules')}</p>}
+            {tournament.gameId === 'lexiduel' && <p>{t('games.lexiduel.rules')}</p>}
             <p className="private-tourn-host">
               {t('competition.private.hostedBy', { username: tournament.hostUsername })}
             </p>

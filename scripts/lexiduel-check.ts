@@ -185,69 +185,85 @@ async function run() {
   );
 
   // 6. Live 1v1 PvP runtime simulation & zero secret leakage check
-  const runtime = new LexiDuelPvpRuntime();
-  const matchId = "lexi-test-match-1";
-  const matchSeed = 133742;
-  const expectedTarget = selectSeededTargetWord(matchSeed, "en");
-  const wrongWord = enPack.targets.find((w) => w !== expectedTarget)!;
-
-  const p1Sock = createMockSocket("u1", "Alice");
-  const p2Sock = createMockSocket("u2", "Bob");
-  let completion: LexiDuelMatchCompletion | null = null;
-
-  runtime.startSession({
-    matchId,
-    seed: matchSeed,
-    startGraceMs: 0,
-    p1: { userId: "u1", username: "Alice", socket: p1Sock as any },
-    p2: { userId: "u2", username: "Bob", socket: p2Sock as any },
-    onComplete: (res) => {
-      completion = res;
-    },
-  });
-
-  const p1Initial = p1Sock.events.find((e) => e.event === "lexiduel:state")?.payload as LexiDuelStatePayload;
-  const p2Initial = p2Sock.events.find((e) => e.event === "lexiduel:state")?.payload as LexiDuelStatePayload;
-  check(
-    "Initial lexiduel:state sent to both players with zero secret target leakage",
-    Boolean(p1Initial && p2Initial) &&
-      !JSON.stringify(p1Initial).includes(expectedTarget) &&
-      !JSON.stringify(p2Initial).includes(expectedTarget),
-  );
-
-  // Reject invalid dictionary word
-  runtime.handleGuess(p1Sock as any, { matchId, guess: "QWXYZ" });
-  const invalidErr = p1Sock.events.find((e) => e.event === "lexiduel:error")?.payload as LexiDuelErrorPayload;
-  check("Unknown word rejected with NOT_IN_DICTIONARY error", invalidErr?.code === "NOT_IN_DICTIONARY");
-
-  // P1 submits wrong valid word; verify P2 sees color-only row and NOT P1's guessed letters
-  runtime.handleGuess(p1Sock as any, { matchId, guess: wrongWord });
-  const p2AfterP1Guess = p2Sock.events.filter((e) => e.event === "lexiduel:state").at(-1)?.payload as LexiDuelStatePayload;
-  check(
-    "Opponent state shows feedback colors only — never leaks opponent guessed letters or target word",
-    p2AfterP1Guess.opponentRows.length === 1 &&
-      !("guess" in p2AfterP1Guess.opponentRows[0]) &&
-      !JSON.stringify(p2AfterP1Guess).includes(wrongWord) &&
-      !JSON.stringify(p2AfterP1Guess).includes(expectedTarget),
-  );
-
-  // P2 solves in 1 guess, P1 solves in 2 guesses -> P2 must win (fewest guesses)
-  runtime.handleGuess(p2Sock as any, { matchId, guess: expectedTarget });
-  check("Match stays active while P1 is still playing after P2 solves", runtime.hasSession(matchId) && completion === null);
-
-  runtime.handleGuess(p1Sock as any, { matchId, guess: expectedTarget });
-  const p1Ended = p1Sock.events.find((e) => e.event === "lexiduel:ended")?.payload as LexiDuelEndedPayload;
-  const p2Ended = p2Sock.events.find((e) => e.event === "lexiduel:ended")?.payload as LexiDuelEndedPayload;
-  check(
-    "Match ends immediately when both finish, reveals solutionWord only in ended payload, and awards fewest-guesses winner (p2)",
-    !runtime.hasSession(matchId) &&
-      completion !== null &&
-      (completion as LexiDuelMatchCompletion).winnerSeat === "p2" &&
-      p1Ended?.solutionWord === expectedTarget &&
-      p2Ended?.solutionWord === expectedTarget &&
-      p1Ended.p1.guessesUsed === 2 &&
-      p1Ended.p2.guessesUsed === 1,
-  );
+  const runtime = new LexiDuelPvpRuntime(() => "CRANE");
+  const savedNow = Date.now;
+  let now = 100000;
+  Date.now = () => now;
+  try {
+    const matchId = "lexi-test-match-1";
+    const a = createMockSocket("u1", "Alice");
+    const b = createMockSocket("u2", "Bob");
+    const completions: LexiDuelMatchCompletion[] = [];
+    const start = () => runtime.startSession({
+      matchId, tournament: true, durationMs: 90_000, maxGuesses: 8, startGraceMs: 0,
+      p1: { userId: "u1", username: "Alice", socket: a as any },
+      p2: { userId: "u2", username: "Bob", socket: b as any },
+      onComplete: res => { completions.push(res); },
+    });
+    const state = (s:MockSocket) => [...s.events].reverse().find(e=>e.event==="lexiduel:state")!.payload as LexiDuelStatePayload;
+    const ended = () => [...b.events].reverse().find(e=>e.event==="lexiduel:ended")!.payload as LexiDuelEndedPayload;
+    const guess = (s:MockSocket, word:string, id=word, index=state(s).yourGuesses.length, roundId=state(s).roundId) =>
+      runtime.handleGuess(s as any, {matchId, guess:word, submissionId:id, guessIndex:index, roundId});
+    start();
+    const first = state(a);
+    check("Tournament pins Classic despite overrides", first.durationMs===180000 && first.maxGuesses===6 && first.startsAtMs===now+3000);
+    check("Both initial states keep answer private", !JSON.stringify([first,state(b)]).includes("CRANE"));
+    guess(a,"APPLE");
+    check("Countdown cannot be shortened",state(a).yourGuesses.length===0);
+    now+=3001;
+    guess(a,"QWXYZ");
+    check("Invalid word costs nothing", (a.events.at(-1)?.payload as LexiDuelErrorPayload).code==="NOT_IN_DICTIONARY" && !state(a).yourGuesses.length);
+    guess(a,"APPLE");
+    check("Opponent receives only feedback",state(b).opponentRows.length===1 && !JSON.stringify(state(b)).includes("APPLE") && !JSON.stringify(state(b)).includes("CRANE"));
+    guess(a,"APPLE","second"); guess(a,"LIGHT","APPLE"); guess(a,"BRUSH","third",0);
+    check("Duplicate word, id and stale index cost nothing",state(a).yourGuesses.length===1);
+    guess(b,"CRANE");
+    check("Guaranteed first-try victory settles once",completions.length===1 && completions[0]?.winnerSeat==="p2");
+    runtime.forfeitByDisconnect(matchId,"u2");
+    check("Disconnect cannot reverse win",completions.length===1 && completions[0]?.winnerSeat==="p2");
+    start(); now+=3100;
+    guess(a,"LIGHT","stale",0,first.roundId);
+    check("Stale round rejected",state(a).yourGuesses.length===0);
+    const replacement = createMockSocket("u1","Alice");
+    runtime.rebindSocket(matchId,"u1",replacement as any);
+    guess(a,"BRUSH");
+    check("Replaced socket loses control",state(b).opponentRows.length===0);
+    guess(b,"BRUSH"); guess(b,"LIGHT"); guess(b,"CRANE");
+    runtime.handleForfeit(b as any,{matchId,roundId:state(b).roundId});
+    runtime.forfeitByDisconnect(matchId,"u2");
+    check("Solved board protected while comeback possible",runtime.hasSession(matchId) && state(b).yourStatus==="solved");
+    now+=100;
+    guess(replacement,"BRUSH");guess(replacement,"CRANE");
+    check("Fewer guesses win even when slower",completions.at(-1)?.winnerSeat==="p1" && ended().solutionWord==="CRANE" && ended().p2.guessesUsed===3);
+    start(); now+=3001; guess(a,"BRUSH");guess(a,"CRANE");
+    now+=180000; runtime.forfeitByDisconnect(matchId,"u1");
+    check("Deadline precedes disconnect",ended().reason==="timeout" && ended().winnerSeat==="p1");
+    start();now+=3000;guess(a,"CRANE");guess(b,"CRANE");
+    check("Exact same-ms result is a draw", ended().winnerSeat===null && ended().reason==="completed");
+    start();now+=3000;guess(a,"CRANE");now++;guess(b,"CRANE");
+    check("Later equal-guess solution cannot tie",ended().winnerSeat==="p1");
+    start();now+=3000;runtime.forfeitByDisconnect(matchId,"u2");
+    check("Active disconnect retained in result",ended().reason==="disconnect" && ended().winnerSeat==="p1");
+    start(); now+=3010;
+    b.connected=false;
+    guess(a,"CRANE");
+    now+=501;
+    runtime.forfeitByDisconnect(matchId,"u2");
+    const count = completions.length;
+    const back = createMockSocket("u2","Bob");
+    const stranger = createMockSocket("u3","Eve");
+    runtime.rebindSocket(matchId,"u2",back as any);
+    runtime.handleSync(back as any,{matchId});
+    runtime.handleSync(stranger as any,{matchId});
+    const recovered = back.events.find(e=>e.event==="lexiduel:ended")?.payload as LexiDuelEndedPayload;
+    check("Reconnect recovers personal report after early victory", recovered?.winnerSeat==="p1" &&
+      recovered.finalState.yourSeat==="p2" && recovered.solutionWord==="CRANE" && !recovered.finalState.yourGuesses.length);
+    check("Report retrieval never settles twice or reveals to non-participants",completions.length===count && stranger.events.length===0);
+    now+=61000;
+    back.events=[];
+    runtime.handleSync(back as any,{matchId});
+    check("Recovery expires",!back.events.length);
+  } finally { runtime.close(); Date.now=savedNow; }
 
   // 7. Practice route memory safety & secret hiding
   clearPracticeSessionsForTests();
@@ -314,7 +330,7 @@ async function run() {
     let dcCompletion: LexiDuelMatchCompletion | null = null;
     runtime.startSession({
       matchId: dcMatchId,
-      seed: 112233,
+      tournament: true,
       startGraceMs: 0,
       p1: { userId: "dc1", username: "Alpha", socket: dcP1 as any },
       p2: { userId: "dc2", username: "Beta", socket: dcP2 as any },
@@ -328,7 +344,7 @@ async function run() {
       !runtime.hasSession(dcMatchId) &&
         dcCompletion !== null &&
         (dcCompletion as LexiDuelMatchCompletion).winnerSeat === "p2" &&
-        (dcCompletion as LexiDuelMatchCompletion).reason === "forfeit",
+        (dcCompletion as LexiDuelMatchCompletion).reason === "disconnect",
     );
   } finally {
     server.close();

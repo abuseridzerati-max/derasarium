@@ -1,8 +1,11 @@
+import { randomUUID } from "node:crypto";
 import {
+  LEXIDUEL_PROTOCOL,
   LEXIDUEL_DEFAULT_LOCALE,
   LEXIDUEL_DURATION_MS,
   LEXIDUEL_GAME_ID,
   LEXIDUEL_MAX_GUESSES,
+  type MatchResolvedPayload,
   type LexiDuelEndReason,
   type LexiDuelEndedPayload,
   type LexiDuelErrorCode,
@@ -15,7 +18,7 @@ import {
   type LexiDuelStatePayload,
   type LexiDuelSyncPayload,
 } from "@derasarium/shared";
-import { getLexiDuelWordPack, selectSeededTargetWord } from "../lexiduel/dictionary";
+import { getLexiDuelWordPack, selectPrivateTargetWord, getWordDefinition } from "../lexiduel/dictionary";
 import {
   computeUniqueLetterScore,
   encodeLexiDuelMatchScore,
@@ -31,6 +34,7 @@ type LexiDuelSeatState = {
   username: string;
   socket?: MatchmakingSocket;
   guesses: LexiDuelGuessRow[];
+  submissions: Set<string>;
   status: LexiDuelPlayerStatus;
   solveTimeMs: number | null;
   letterScore: number;
@@ -46,7 +50,7 @@ export type LexiDuelMatchCompletion = {
 
 type LexiDuelSession = {
   matchId: string;
-  seed: number;
+  roundId: string;
   locale: string;
   wordLength: number;
   maxGuesses: number;
@@ -62,11 +66,53 @@ type LexiDuelSession = {
   onComplete: (completion: LexiDuelMatchCompletion) => void | Promise<void>;
 };
 
-const START_GRACE_MS = 2_400; // Matches MatchLoader's 3 * 800ms countdown
+export function supportsLexi(socket: MatchmakingSocket) {
+  return socket.handshake?.auth?.lexiVersion === LEXIDUEL_PROTOCOL;
+}
+
+const START_GRACE_MS = 3_000;
 const TICK_INTERVAL_MS = 250;
 
 export class LexiDuelPvpRuntime {
   private readonly sessions = new Map<string, LexiDuelSession>();
+
+  // Keep only the two sanitized, seat-specific reports. No sockets, sessions
+  // or settlement callbacks are retained or invoked by reconnects.
+  private readonly reports = new Map<string, {
+    expires: number;
+    players: Map<string, { ended: LexiDuelEndedPayload; resolution?: MatchResolvedPayload }>;
+  }>();
+
+  private report(matchId: string, userId: string) {
+    const entry = this.reports.get(matchId);
+    if (!entry) return;
+    if (entry.expires <= Date.now()) {
+      this.reports.delete(matchId);
+      return;
+    }
+    return entry.players.get(userId);
+  }
+
+  public hasCompletedReport(matchId: string, userId: string): boolean {
+    return !this.sessions.has(matchId) && Boolean(this.report(matchId, userId));
+  }
+
+  public rememberResolution(userId: string, payload: MatchResolvedPayload) {
+    const report = this.report(payload.matchId, userId);
+    if (report) report.resolution = { ...payload, canRematch: false, rematchMeta: undefined };
+  }
+
+  public restoreResolvedMatch(socket: MatchmakingSocket, matchId: string): boolean {
+    const report = this.report(matchId, socket.data.userId);
+    if (!report?.resolution || !socket.connected) return false;
+    socket.emit("lexiduel:ended", report.ended);
+    socket.emit("matchResolved", report.resolution);
+    return true;
+  }
+
+  private readonly recent = new Map<string, string[]>();
+
+  constructor(private readonly chooseWord = selectPrivateTargetWord) {}
 
   public isSupported(gameId: string): boolean {
     return gameId === LEXIDUEL_GAME_ID;
@@ -78,7 +124,7 @@ export class LexiDuelPvpRuntime {
 
   public startSession(params: {
     matchId: string;
-    seed: number;
+    tournament?: boolean;
     locale?: string;
     durationMs?: number;
     maxGuesses?: number;
@@ -88,12 +134,20 @@ export class LexiDuelPvpRuntime {
     onComplete: (completion: LexiDuelMatchCompletion) => void | Promise<void>;
   }): boolean {
     this.cleanupSession(params.matchId);
+    this.reports.delete(params.matchId);
 
-    const locale = params.locale ?? LEXIDUEL_DEFAULT_LOCALE;
+    const locale = params.tournament ? LEXIDUEL_DEFAULT_LOCALE : params.locale ?? LEXIDUEL_DEFAULT_LOCALE;
     const pack = getLexiDuelWordPack(locale);
-    const targetWord = selectSeededTargetWord(params.seed, pack.locale);
-    const durationMs = params.durationMs ?? LEXIDUEL_DURATION_MS;
-    const graceMs = params.startGraceMs ?? START_GRACE_MS;
+    const users = [params.p1.userId, params.p2.userId];
+    const targetWord = this.chooseWord(pack.locale, users.flatMap(id => this.recent.get(id) ?? []));
+    for (const id of users) {
+      const previous = this.recent.get(id) ?? [];
+      this.recent.delete(id);
+      this.recent.set(id, [...previous.slice(-19), targetWord]);
+      if (this.recent.size > 10_000) this.recent.delete(this.recent.keys().next().value!);
+    }
+    const durationMs = params.tournament ? LEXIDUEL_DURATION_MS : params.durationMs ?? LEXIDUEL_DURATION_MS;
+    const graceMs = params.tournament ? START_GRACE_MS : params.startGraceMs ?? START_GRACE_MS;
 
     const now = Date.now();
     const clockStartedAtMs = now + graceMs;
@@ -108,10 +162,10 @@ export class LexiDuelPvpRuntime {
 
     const session: LexiDuelSession = {
       matchId: params.matchId,
-      seed: params.seed,
+      roundId: randomUUID(),
       locale: pack.locale,
       wordLength: pack.wordLength,
-      maxGuesses: params.maxGuesses ?? LEXIDUEL_MAX_GUESSES,
+      maxGuesses: params.tournament ? LEXIDUEL_MAX_GUESSES : params.maxGuesses ?? LEXIDUEL_MAX_GUESSES,
       durationMs,
       targetWord,
       p1: {
@@ -120,6 +174,7 @@ export class LexiDuelPvpRuntime {
         username: params.p1.username,
         socket: params.p1.socket,
         guesses: [],
+        submissions: new Set(),
         status: "playing",
         solveTimeMs: null,
         letterScore: 0,
@@ -130,6 +185,7 @@ export class LexiDuelPvpRuntime {
         username: params.p2.username,
         socket: params.p2.socket,
         guesses: [],
+        submissions: new Set(),
         status: "playing",
         solveTimeMs: null,
         letterScore: 0,
@@ -179,6 +235,17 @@ export class LexiDuelPvpRuntime {
       return;
     }
 
+    if (now < session.clockStartedAtMs) {
+      this.emitError(socket, session.matchId, "NOT_STARTED", "Wait for the countdown.");
+      return;
+    }
+    if (payload.roundId !== session.roundId || payload.guessIndex !== player.guesses.length ||
+        typeof payload.submissionId !== "string" || !payload.submissionId || payload.submissionId.length > 128 ||
+        player.submissions.has(payload.submissionId)) {
+      socket.emit("lexiduel:state", this.buildStatePayload(session, seat, now));
+      this.emitError(socket, session.matchId, "STALE_GUESS", "Board updated. Check your next guess.");
+      return;
+    }
     const pack = getLexiDuelWordPack(session.locale);
     const normalized = payload.guess.trim().toUpperCase();
     const chars = Array.from(normalized);
@@ -204,12 +271,11 @@ export class LexiDuelPvpRuntime {
       return;
     }
 
-    // If a player submits before the initial countdown grace finishes, anchor clocks now.
-    if (now < session.clockStartedAtMs) {
-      session.clockStartedAtMs = now;
-      session.deadlineMs = now + session.durationMs;
+    if (player.guesses.some(row => row.guess === normalized)) {
+      this.emitError(socket, session.matchId, "REPEATED_WORD", "Already tried. Choose another word.");
+      return;
     }
-
+    player.submissions.add(payload.submissionId);
     const elapsedMs = Math.max(0, now - session.clockStartedAtMs);
     const feedback = evaluateLexiDuelGuess(normalized, session.targetWord);
 
@@ -227,12 +293,7 @@ export class LexiDuelPvpRuntime {
       player.status = "exhausted";
     }
 
-    if (session.p1.status !== "playing" && session.p2.status !== "playing") {
-      this.finishSession(session, "completed", now);
-      return;
-    }
-
-    this.broadcastState(session, now);
+    if (!this.resolveIfDecided(session, now)) this.broadcastState(session, now);
   }
 
   public handleForfeit(socket: MatchmakingSocket, payload: LexiDuelForfeitPayload): void {
@@ -243,28 +304,58 @@ export class LexiDuelPvpRuntime {
     const seat = this.seatForSocket(session, socket);
     if (!seat) return;
 
-    const player = seat === "p1" ? session.p1 : session.p2;
-    player.status = "forfeited";
-    this.finishSession(session, "forfeit", Date.now());
+    if (payload.roundId !== session.roundId) return;
+    this.forfeit(session, session[seat], "forfeit");
   }
 
   public forfeitByDisconnect(matchId: string, userId: string): void {
     const session = this.sessions.get(matchId);
     if (!session || session.ended) return;
+    const player = [session.p1, session.p2].find(p => p.userId === userId);
+    if (player) this.forfeit(session, player, "disconnect");
+  }
 
-    if (session.p1.userId === userId) {
-      session.p1.status = "forfeited";
-      this.finishSession(session, "forfeit", Date.now());
-    } else if (session.p2.userId === userId) {
-      session.p2.status = "forfeited";
-      this.finishSession(session, "forfeit", Date.now());
+  private forfeit(session: LexiDuelSession, player: LexiDuelSeatState, reason: "disconnect" | "forfeit") {
+    const now = Date.now();
+    if (this.resolveIfDecided(session, now) || player.status !== "playing") return;
+    player.status = "forfeited";
+    this.finishSession(session, reason, now);
+  }
+
+  // An equal-attempt solution can still draw in the same server millisecond.
+  private resolveIfDecided(session: LexiDuelSession, now: number): boolean {
+    if (now >= session.deadlineMs) {
+      this.expireSession(session, now);
+      return true;
     }
+    const locked = (a: LexiDuelSeatState, b: LexiDuelSeatState) =>
+      a.status === "solved" && (b.guesses.length >= a.guesses.length ||
+        (b.guesses.length + 1 === a.guesses.length && now - session.clockStartedAtMs > a.solveTimeMs!));
+    if ((session.p1.status !== "playing" && session.p2.status !== "playing") ||
+        locked(session.p1, session.p2) || locked(session.p2, session.p1)) {
+      this.finishSession(session, "completed", now);
+      return true;
+    }
+    return false;
+  }
+
+  public protectCompletedBoard(matchId: string): boolean {
+    const session = this.sessions.get(matchId);
+    if (!session || this.resolveIfDecided(session, Date.now())) return true;
+    const active = [session.p1, session.p2].filter(p => p.status === "playing");
+    if (active.length !== 1) return false;
+    this.forfeit(session, active[0]!, "disconnect");
+    return true;
   }
 
   public handleSync(socket: MatchmakingSocket, payload: LexiDuelSyncPayload): void {
     if (!payload || typeof payload.matchId !== "string") return;
     const session = this.sessions.get(payload.matchId);
-    if (!session) return;
+    if (!session) {
+      const report = this.report(payload.matchId, socket.data.userId);
+      if (report && socket.connected) socket.emit("lexiduel:ended", report.ended);
+      return;
+    }
 
     const seat = this.seatForSocket(session, socket);
     if (!seat) return;
@@ -282,7 +373,10 @@ export class LexiDuelPvpRuntime {
 
   public rebindSocket(matchId: string, userId: string, newSocket: MatchmakingSocket): void {
     const session = this.sessions.get(matchId);
-    if (!session) return;
+    if (!session) {
+      if (newSocket.data.userId === userId) this.handleSync(newSocket, { matchId });
+      return;
+    }
 
     let seat: LexiDuelSeat | null = null;
     if (session.p1.userId === userId) {
@@ -295,6 +389,7 @@ export class LexiDuelPvpRuntime {
 
     if (seat && newSocket.connected) {
       const now = Date.now();
+      if (this.resolveIfDecided(session, now)) return;
       newSocket.emit("lexiduel:state", this.buildStatePayload(session, seat, now));
     }
   }
@@ -308,14 +403,15 @@ export class LexiDuelPvpRuntime {
   }
 
   public close(): void {
+    this.reports.clear();
     for (const matchId of Array.from(this.sessions.keys())) {
       this.cleanupSession(matchId);
     }
   }
 
   private seatForSocket(session: LexiDuelSession, socket: MatchmakingSocket): LexiDuelSeat | null {
-    if (session.p1.socket === socket || session.p1.userId === socket.data.userId) return "p1";
-    if (session.p2.socket === socket || session.p2.userId === socket.data.userId) return "p2";
+    if (session.p1.socket === socket && session.p1.userId === socket.data.userId) return "p1";
+    if (session.p2.socket === socket && session.p2.userId === socket.data.userId) return "p2";
     return null;
   }
 
@@ -330,9 +426,7 @@ export class LexiDuelPvpRuntime {
     if (!session || session.ended) return;
 
     const now = Date.now();
-    if (now >= session.deadlineMs) {
-      this.expireSession(session, now);
-    }
+    this.resolveIfDecided(session, now);
   }
 
   private expireSession(session: LexiDuelSession, now: number): void {
@@ -361,6 +455,8 @@ export class LexiDuelPvpRuntime {
       p1Username: session.p1.username,
       p2Username: session.p2.username,
       remainingMs: this.computeRemainingMs(session, now),
+      startsAtMs: session.clockStartedAtMs,
+      roundId: session.roundId,
       serverTimeMs: now,
       durationMs: session.durationMs,
       yourStatus: self.status,
@@ -448,6 +544,7 @@ export class LexiDuelPvpRuntime {
       winnerSeat,
       reason,
       solutionWord: session.targetWord,
+      solutionDefinition: getWordDefinition(session.targetWord),
       p1: p1Summary,
       p2: p2Summary,
       finalState: p1State,
@@ -458,10 +555,23 @@ export class LexiDuelPvpRuntime {
       winnerSeat,
       reason,
       solutionWord: session.targetWord,
+      solutionDefinition: getWordDefinition(session.targetWord),
       p1: p1Summary,
       p2: p2Summary,
       finalState: p2State,
     };
+
+    for (const [id, item] of this.reports) {
+      if (item.expires > now && this.reports.size < 2048) break;
+      this.reports.delete(id);
+    }
+    this.reports.set(session.matchId, {
+      expires: now + 60_000,
+      players: new Map([
+        [session.p1.userId, { ended: p1Ended }],
+        [session.p2.userId, { ended: p2Ended }],
+      ]),
+    });
 
     if (session.p1.socket?.connected) {
       session.p1.socket.emit("lexiduel:state", p1State);

@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type {
   LexiDuelGuessRow,
   LexiDuelOpponentRow,
@@ -9,16 +8,53 @@ import type {
 import { formatLexiClock, formatSolveSeconds } from './lexiduelFormat'
 import './lexiduel.css'
 
-const KEYBOARD_ROWS: readonly (readonly string[])[] = [
-  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
-  ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
-  ['ENTER', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'BACKSPACE'],
-]
+const KEYBOARD_ROWS = ['QWERTYUIOP'.split(''), 'ASDFGHJKL'.split(''), ['ENTER', ...'ZXCVBNM', 'BACKSPACE']]
 
-const STATUS_PRIORITY: Record<LexiDuelTileState, number> = {
-  absent: 1,
-  present: 2,
-  correct: 3,
+const CLUES: Record<LexiDuelTileState, { strength: number; label: string; mark: string }> = {
+  correct: { strength: 3, label: 'Exact spot', mark: '✓' },
+  present: { strength: 2, label: 'Elsewhere', mark: '●' },
+  absent: { strength: 1, label: 'No match', mark: '−' },
+}
+
+const PREFERENCES_KEY = 'derasarium.lexiduel.feedback'
+
+type FeedbackPreferences = { marks: boolean; sound: boolean; haptics: boolean }
+
+function readPreferences(): FeedbackPreferences {
+  const defaults = { marks: true, sound: false, haptics: false }
+  try {
+    const saved: Partial<FeedbackPreferences> | null = JSON.parse(localStorage.getItem(PREFERENCES_KEY) ?? 'null')
+    return {
+      marks: saved?.marks !== false,
+      sound: saved?.sound === true,
+      haptics: saved?.haptics === true,
+    }
+  } catch {
+    return defaults
+  }
+}
+
+function playFeedback(context: AudioContext | null, solved: boolean) {
+  if (!context || context.state !== 'running') return
+  const tone = context.createOscillator()
+  const gain = context.createGain()
+  const start = context.currentTime
+  const end = start + (solved ? 0.21 : 0.11)
+  tone.frequency.setValueAtTime(solved ? 640 : 440, start)
+  tone.frequency.exponentialRampToValueAtTime(solved ? 980 : 330, end)
+  gain.gain.setValueAtTime(0.001, start)
+  gain.gain.exponentialRampToValueAtTime(0.07, start + 0.015)
+  gain.gain.exponentialRampToValueAtTime(0.001, end)
+  tone.connect(gain).connect(context.destination)
+  tone.start(start)
+  tone.stop(end)
+}
+
+type Player = {
+  username: string
+  status: LexiDuelPlayerStatus
+  solveTimeMs: number | null
+  letterScore?: number
 }
 
 type LexiDuelBoardProps = {
@@ -27,21 +63,94 @@ type LexiDuelBoardProps = {
   guesses: LexiDuelGuessRow[]
   status: LexiDuelPlayerStatus
   solveTimeMs: number | null
-  remainingMs: number
+  remainingMs?: number
+  startsInMs?: number
   ended: boolean
   submitting?: boolean
+  inputLocked?: boolean
   errorNotice?: string | null
   errorNonce?: number
   infoNotice?: string | null
   yourLabel: string
-  opponent?: {
-    username: string
-    status: LexiDuelPlayerStatus
-    rows: LexiDuelOpponentRow[]
-    solveTimeMs: number | null
-  }
+  yourLetterScore?: number
+  opponent?: Player & { rows: LexiDuelOpponentRow[] }
+  modeLabel?: string
+  solutionWord?: string
+  solutionDefinition?: string
   onSubmitGuess: (guess: string) => void
-  footerRight?: React.ReactNode
+  footerRight?: ReactNode
+}
+
+function describePlayer(status: LexiDuelPlayerStatus, count: number, maxGuesses: number) {
+  switch (status) {
+    case 'solved': return `Solved in ${count}`
+    case 'exhausted': return 'Out of guesses'
+    case 'timeout': return 'Time up'
+    case 'forfeited': return 'Forfeited'
+    default: return `${count}/${maxGuesses} guesses`
+  }
+}
+
+function initials(name: string) {
+  const parts = name.trim().split(/[\s_.-]+/u)
+  return parts.slice(0, 2).map((part) => Array.from(part)[0] ?? '').join('').toUpperCase() || '?'
+}
+
+function PlayerPanel({
+  player,
+  rows,
+  wordLength,
+  maxGuesses,
+  opponent = false,
+}: {
+  player: Player
+  rows: LexiDuelOpponentRow[]
+  wordLength: number
+  maxGuesses: number
+  opponent?: boolean
+}) {
+  const progress = describePlayer(player.status, rows.length, maxGuesses)
+  const metric = player.status === 'solved' && player.solveTimeMs != null
+    ? formatSolveSeconds(player.solveTimeMs)
+    : player.letterScore == null ? null : `${player.letterScore} pts`
+
+  return (
+    <section className={`ld-player${opponent ? ' ld-player--opponent' : ''}`} aria-label={opponent ? 'Opponent' : 'Your progress'}>
+      <div className="ld-player__identity">
+        <span className="ld-avatar" aria-hidden="true">{initials(player.username)}</span>
+        <div className="ld-player__name">
+          <span className="ld-player__tag">{opponent ? 'Opponent' : 'You'}</span>
+          <strong title={player.username}>{!opponent && player.username === 'You' ? 'Your board' : player.username}</strong>
+        </div>
+      </div>
+      <div className="ld-player__stats" aria-live={opponent ? 'off' : 'polite'}>
+        <span className={player.status === 'solved' ? 'ld-player__solved' : undefined}>{progress}</span>
+        {metric && <span className="ld-player__metric">{metric}</span>}
+      </div>
+      {opponent ? (
+        <div className="ld-opp-mini" aria-label="Opponent progress">
+          {Array.from({ length: maxGuesses }, (_, rowIndex) => {
+            const row = rows[rowIndex]
+            const feedback = row?.feedback.map((clue) => CLUES[clue].label).join(', ')
+            return (
+              <div className="ld-opp-mini__row" key={rowIndex} role="img" aria-label={`Guess ${rowIndex + 1}: ${feedback ?? 'unused'}`}>
+                {Array.from({ length: wordLength }, (__, colIndex) => {
+                  const clue = row?.feedback[colIndex]
+                  return <span key={colIndex} className={`ld-opp-dot${clue ? ` ld-clue--${clue}` : ''}`} aria-hidden="true" />
+                })}
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        <div className="ld-attempts" aria-hidden="true">
+          {Array.from({ length: maxGuesses }, (_, rowIndex) => (
+            <span className={rowIndex < rows.length ? 'ld-attempts__used' : undefined} key={rowIndex} />
+          ))}
+        </div>
+      )}
+    </section>
+  )
 }
 
 export function LexiDuelBoard({
@@ -51,300 +160,201 @@ export function LexiDuelBoard({
   status,
   solveTimeMs,
   remainingMs,
+  startsInMs = 0,
   ended,
   submitting = false,
+  inputLocked = false,
   errorNotice,
   errorNonce = 0,
   infoNotice,
   yourLabel,
+  yourLetterScore,
   opponent,
+  modeLabel = opponent ? 'Classic duel' : 'Practice',
+  solutionWord,
+  solutionDefinition,
   onSubmitGuess,
   footerRight,
 }: LexiDuelBoardProps) {
-  const { t } = useTranslation()
   const [draft, setDraft] = useState('')
-  const [shaking, setShaking] = useState(false)
-  const [localError, setLocalError] = useState<string | null>(null)
-  const prevGuessCountRef = useRef(guesses.length)
-  const [lastRevealedRow, setLastRevealedRow] = useState<number | null>(null)
+  const [touched, setTouched] = useState(false)
+  const [localError, setLocalError] = useState<{ message: string } | null>(null)
+  const [preferences, setPreferences] = useState(readPreferences)
+  const audioRef = useRef<AudioContext | null>(null)
+  const previousGuessCount = useRef(guesses.length)
+  const [lastRevealedRow, setLastRevealedRow] = useState(-1)
+  const [showShake, setShowShake] = useState(false)
+  const canType = !ended && !inputLocked && !submitting && status === 'playing'
+    && startsInMs <= 0 && (remainingMs == null || remainingMs > 0) && guesses.length < maxGuesses
 
-  const canType = !ended && status === 'playing' && guesses.length < maxGuesses && !submitting
-
-  // Clear draft and trigger row flip animation when server accepts a new guess row
   useEffect(() => {
-    if (guesses.length > prevGuessCountRef.current) {
-      setDraft('')
-      setLocalError(null)
-      setLastRevealedRow(guesses.length - 1)
-    } else if (guesses.length === 0) {
-      setDraft('')
-      setLastRevealedRow(null)
+    try {
+      localStorage.setItem(PREFERENCES_KEY, JSON.stringify(preferences))
+    } catch {
+      // Feedback settings still work when browser storage is unavailable.
     }
-    prevGuessCountRef.current = guesses.length
-  }, [guesses.length])
+  }, [preferences])
 
-  // Trigger shake animation when server rejects a guess
+  useEffect(() => () => {
+    void audioRef.current?.close().catch(() => undefined)
+    audioRef.current = null
+  }, [])
+
+  useLayoutEffect(() => {
+    const previous = previousGuessCount.current
+    previousGuessCount.current = guesses.length
+    if (previous === guesses.length) return
+    setDraft('')
+    setLocalError(null)
+    setTouched(false)
+    setLastRevealedRow(guesses.length > previous ? guesses.length - 1 : -1)
+    if (guesses.length > previous) {
+      if (preferences.sound) playFeedback(audioRef.current, status === 'solved')
+      if (preferences.haptics) navigator.vibrate?.(status === 'solved' ? [16, 45, 22] : 12)
+    }
+  }, [guesses.length, preferences.haptics, preferences.sound, status])
+
   useEffect(() => {
     if (!errorNotice) return
-    setShaking(true)
-    const timer = window.setTimeout(() => setShaking(false), 420)
-    return () => window.clearTimeout(timer)
+    setTouched(false)
   }, [errorNotice, errorNonce])
 
-  // Clear temporary local validation notice
   useEffect(() => {
     if (!localError) return
-    const timer = window.setTimeout(() => setLocalError(null), 2000)
-    return () => window.clearTimeout(timer)
+    const timeout = window.setTimeout(() => setLocalError(null), 2200)
+    return () => window.clearTimeout(timeout)
   }, [localError])
 
-  const keyStates = useMemo(() => {
-    const map = new Map<string, LexiDuelTileState>()
-    for (const row of guesses) {
-      const chars = Array.from(row.guess)
-      for (let i = 0; i < chars.length; i++) {
-        const ch = chars[i]!
-        const nextState = row.feedback[i]!
-        const prev = map.get(ch)
-        if (!prev || STATUS_PRIORITY[nextState] > STATUS_PRIORITY[prev]) {
-          map.set(ch, nextState)
-        }
-      }
+  const displayedError = ended ? null : localError?.message ?? (touched ? null : errorNotice)
+  useEffect(() => {
+    if (!displayedError) return
+    let timer = 0
+    const frame = requestAnimationFrame(() => {
+      setShowShake(true)
+      timer = window.setTimeout(() => setShowShake(false), 320)
+    })
+    setShowShake(false)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.clearTimeout(timer)
     }
-    return map
+  }, [displayedError, errorNonce, localError])
+
+  const keyStates = useMemo(() => {
+    const byLetter = new Map<string, LexiDuelTileState>()
+    for (const row of guesses) {
+      Array.from(row.guess).forEach((letter, column) => {
+        const clue = row.feedback[column]
+        const previous = byLetter.get(letter)
+        if (clue && (!previous || CLUES[clue].strength > CLUES[previous].strength)) byLetter.set(letter, clue)
+      })
+    }
+    return byLetter
   }, [guesses])
 
-  const triggerShake = (msg: string) => {
-    setLocalError(msg)
-    setShaking(false)
-    window.requestAnimationFrame(() => setShaking(true))
-    window.setTimeout(() => setShaking(false), 420)
-  }
-
-  const handleVirtualKey = (key: string) => {
+  const handleKey = useCallback((key: string) => {
     if (!canType) return
-    if (key === 'BACKSPACE') {
-      setDraft((prev) => prev.slice(0, -1))
-      setLocalError(null)
-      return
-    }
     if (key === 'ENTER') {
       if (draft.length < wordLength) {
-        triggerShake(t('lexiduel.notEnoughLetters', { count: wordLength, defaultValue: `Enter ${wordLength} letters` }))
+        setLocalError({ message: `Enter ${wordLength} letters` })
         return
+      }
+      setLocalError(null)
+      setTouched(true)
+      if (preferences.sound && window.AudioContext) {
+        try {
+          audioRef.current ??= new AudioContext()
+          if (audioRef.current.state === 'suspended') void audioRef.current.resume().catch(() => undefined)
+        } catch {
+          // Audio feedback is optional.
+        }
       }
       onSubmitGuess(draft)
       return
     }
-    if (/^[A-Z]$/.test(key)) {
-      setDraft((prev) => (prev.length < wordLength ? prev + key : prev))
-      setLocalError(null)
-    }
-  }
+    setLocalError(null)
+    setTouched(true)
+    setDraft((value) => key === 'BACKSPACE' ? value.slice(0, -1) : (value + key).slice(0, wordLength))
+  }, [canType, draft, onSubmitGuess, preferences.sound, wordLength])
 
-  // Physical keyboard support (A-Z, Backspace, Enter)
   useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if (!canType) return
-      if (e.ctrlKey || e.metaKey || e.altKey) return
-      if (e.target instanceof HTMLElement && e.target.closest('input,textarea,select')) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (!canType || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.target instanceof HTMLElement) {
+        if (event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]')) return
+        if (event.key === 'Enter' && event.target.closest('button, summary, a, [role="button"]')) return
+      }
 
-      if (e.key === 'Backspace') {
-        e.preventDefault()
-        setDraft((prev) => prev.slice(0, -1))
-        setLocalError(null)
-      } else if (e.key === 'Enter') {
-        e.preventDefault()
-        if (draft.length < wordLength) {
-          triggerShake(t('lexiduel.notEnoughLetters', { count: wordLength, defaultValue: `Enter ${wordLength} letters` }))
-          return
-        }
-        onSubmitGuess(draft)
-      } else if (/^[a-zA-Z]$/.test(e.key)) {
-        e.preventDefault()
-        const letter = e.key.toUpperCase()
-        setDraft((prev) => (prev.length < wordLength ? prev + letter : prev))
-        setLocalError(null)
+      if (event.key === 'Enter' || event.key === 'Backspace' || /^[a-zA-Z]$/.test(event.key)) {
+        event.preventDefault()
+        if (!event.repeat || event.key === 'Backspace') handleKey(event.key.toUpperCase())
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canType, draft, wordLength, onSubmitGuess])
+  }, [canType, handleKey])
 
-  const activeRowIndex = guesses.length
-  const urgentClock = !ended && remainingMs <= 15_000
-  const displayedError = localError ?? errorNotice ?? null
-
-  const yourStatusText =
-    status === 'solved'
-      ? t('lexiduel.solvedTag', {
-          guesses: guesses.length,
-          time: formatSolveSeconds(solveTimeMs),
-          defaultValue: `Solved ${guesses.length}/${maxGuesses} · ${formatSolveSeconds(solveTimeMs)}`,
-        })
-      : status === 'exhausted'
-        ? t('lexiduel.outOfGuesses', { defaultValue: 'Out of guesses' })
-        : status === 'timeout'
-          ? t('lexiduel.timeUp', { defaultValue: 'Time up' })
-          : t('lexiduel.guessesProgress', {
-              used: guesses.length,
-              max: maxGuesses,
-              defaultValue: `${guesses.length}/${maxGuesses} guesses`,
-            })
-
-  const oppStatusText = opponent
-    ? opponent.status === 'solved'
-      ? t('lexiduel.opponentSolved', {
-          guesses: opponent.rows.length,
-          defaultValue: `Solved ${opponent.rows.length}/${maxGuesses}`,
-        })
-      : opponent.status === 'exhausted'
-        ? t('lexiduel.opponentDone', { defaultValue: 'Finished' })
-        : opponent.status === 'forfeited'
-          ? t('lexiduel.opponentForfeited', { defaultValue: 'Forfeited' })
-          : t('lexiduel.guessesProgress', {
-              used: opponent.rows.length,
-              max: maxGuesses,
-              defaultValue: `${opponent.rows.length}/${maxGuesses} guesses`,
-            })
-    : null
+  const waitingToStart = !ended && startsInMs > 0
+  const timerUrgent = !ended && !waitingToStart && remainingMs != null && remainingMs <= 15_000
+  const notice = waitingToStart ? 'Guesses open when the countdown ends.' : infoNotice
+  const title = 'LexiDuel'
 
   return (
     <div className="ld-root" data-testid="lexiduel-board">
-      <div className="ld-shell">
-        <div className={`ld-hud${opponent ? '' : ' ld-hud--solo'}`}>
-          <div className="ld-player-pill">
-            <span className="ld-player-name">{yourLabel}</span>
-            <span className={`ld-player-meta${status === 'solved' ? ' ld-player-meta--solved' : ''}`}>
-              {yourStatusText}
-            </span>
+      <div className={`ld-shell${opponent ? ' ld-shell--duel' : ''}${preferences.marks ? ' ld-shell--marks' : ''}`}>
+        <div className="ld-heading">
+          <div className="ld-title">
+            <h2>{title}</h2>
+            <span>{modeLabel}</span>
           </div>
-
-          <div
-            className={`ld-timer${urgentClock ? ' ld-timer--urgent' : ''}`}
-            role="timer"
-            aria-live="off"
-            data-testid="lexiduel-timer"
-          >
-            {formatLexiClock(remainingMs)}
-          </div>
-
-          {opponent ? (
-            <div className="ld-player-pill ld-player-pill--right">
-              <span className="ld-player-name">{opponent.username}</span>
-              <span className={`ld-player-meta${opponent.status === 'solved' ? ' ld-player-meta--solved' : ''}`}>
-                {oppStatusText}
-              </span>
-            </div>
-          ) : (
-            <div className="ld-player-pill ld-player-pill--right">
-              <span className="ld-player-name">{t('lexiduel.soloBadge', { defaultValue: 'Practice' })}</span>
-              <span className="ld-player-meta">{t('lexiduel.fiveLetters', { defaultValue: '5 Letters · 6 Tries' })}</span>
+          {(waitingToStart || remainingMs != null) && (
+            <div className={`ld-timer${timerUrgent ? ' ld-timer--urgent' : ''}`} role="timer" data-testid="lexiduel-timer">
+              <span>{waitingToStart ? 'Starts in' : 'Time left'}</span>
+              <strong>{waitingToStart ? Math.ceil(startsInMs / 1000) : formatLexiClock(remainingMs ?? 0)}</strong>
             </div>
           )}
         </div>
 
-        {opponent && (
-          <div className="ld-opp-mini" aria-label={t('lexiduel.opponentBoardAria', { defaultValue: 'Opponent progress' })}>
-            <span className="ld-opp-mini__label">{opponent.username}</span>
-            <div className="ld-opp-mini__rows">
-              {Array.from({ length: maxGuesses }).map((_, rowIdx) => {
-                const oppRow = opponent.rows[rowIdx]
-                return (
-                  <div key={rowIdx} className="ld-opp-mini__row">
-                    {Array.from({ length: wordLength }).map((__, colIdx) => {
-                      const tileState = oppRow?.feedback[colIdx]
-                      const dotClass = tileState ? `ld-opp-dot ld-opp-dot--${tileState}` : 'ld-opp-dot'
-                      return <span key={colIdx} className={dotClass} />
-                    })}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        <div className="ld-banner-slot" aria-live="polite">
-          {displayedError ? (
-            <div className="ld-toast ld-toast--error" role="alert" data-testid="lexiduel-error">
-              {displayedError}
-            </div>
-          ) : infoNotice ? (
-            <div className="ld-toast ld-toast--info" role="status" data-testid="lexiduel-status">
-              {infoNotice}
-            </div>
-          ) : (
-            <div className="ld-legend">
-              <span className="ld-legend__item">
-                <span className="ld-legend__swatch ld-legend__swatch--correct" />
-                {t('lexiduel.legendExact', { defaultValue: 'Exact spot' })}
-              </span>
-              <span className="ld-legend__item">
-                <span className="ld-legend__swatch ld-legend__swatch--present" />
-                {t('lexiduel.legendMisplaced', { defaultValue: 'In word' })}
-              </span>
-              <span className="ld-legend__item">
-                <span className="ld-legend__swatch ld-legend__swatch--absent" />
-                {t('lexiduel.legendAbsent', { defaultValue: 'Not in word' })}
-              </span>
-            </div>
-          )}
+        <div className="ld-players">
+          <PlayerPanel
+            player={{ username: yourLabel, status, solveTimeMs, letterScore: yourLetterScore }}
+            rows={guesses}
+            wordLength={wordLength}
+            maxGuesses={maxGuesses}
+          />
+          {opponent && <PlayerPanel player={opponent} rows={opponent.rows} wordLength={wordLength} maxGuesses={maxGuesses} opponent />}
         </div>
 
         <div className="ld-board-wrap">
           <div
             className="ld-grid"
             role="grid"
-            aria-label={t('lexiduel.gridAria', { defaultValue: 'LexiDuel guess board' })}
+            aria-label="LexiDuel guess board"
+            style={{ '--ld-cols': wordLength, '--ld-rows': maxGuesses } as CSSProperties}
           >
-            {Array.from({ length: maxGuesses }).map((_, rowIdx) => {
-              const committed = guesses[rowIdx]
-              const isCurrent = rowIdx === activeRowIndex && !ended && status === 'playing'
-              const rowChars = committed ? Array.from(committed.guess) : isCurrent ? Array.from(draft) : []
-              const isSolvedRow = Boolean(committed && committed.feedback.every((f) => f === 'correct'))
-              const isFreshReveal = lastRevealedRow === rowIdx && Boolean(committed)
-
+            {Array.from({ length: maxGuesses }, (_, rowIndex) => {
+              const committed = guesses[rowIndex]
+              const current = rowIndex === guesses.length && !ended && status === 'playing' && !waitingToStart
+              const letters = committed ? Array.from(committed.guess) : current ? Array.from(draft) : []
+              const reveal = lastRevealedRow === rowIndex && Boolean(committed)
+              const win = reveal && status === 'solved'
               return (
-                <div
-                  key={rowIdx}
-                  role="row"
-                  className={`ld-row${isCurrent && shaking ? ' ld-row--shake' : ''}`}
-                  data-row-index={rowIdx}
-                >
-                  {Array.from({ length: wordLength }).map((__, colIdx) => {
-                    const ch = rowChars[colIdx] ?? ''
-                    const state = committed?.feedback[colIdx]
-                    const isActiveCursor = isCurrent && colIdx === draft.length && colIdx < wordLength
-                    const classes = ['ld-tile']
-                    if (state) {
-                      classes.push(`ld-tile--${state}`)
-                      if (isSolvedRow) {
-                        classes.push('ld-tile--win')
-                      } else if (isFreshReveal) {
-                        classes.push('ld-tile--reveal')
-                      }
-                    } else if (ch) {
-                      classes.push('ld-tile--filled')
-                    } else if (isActiveCursor) {
-                      classes.push('ld-tile--active-cursor')
-                    }
-
+                <div key={rowIndex} role="row" className={`ld-row${current && showShake && displayedError ? ' ld-row--shake' : ''}`} data-row-index={rowIndex}>
+                  {Array.from({ length: wordLength }, (__, column) => {
+                    const letter = letters[column]
+                    const clue = committed?.feedback[column]
+                    const cursor = current && column === draft.length
+                    const variant = clue ? ` ld-clue--${clue}` : letter ? ' ld-tile--filled' : cursor ? ' ld-tile--cursor' : ''
                     return (
                       <div
-                        key={colIdx}
+                        key={column}
+                        className={`ld-tile${variant}${reveal ? win ? ' ld-tile--win' : ' ld-tile--reveal' : ''}`}
                         role="gridcell"
-                        aria-label={
-                          ch ? `${ch}${state ? ` ${state}` : ''}` : t('lexiduel.emptyTile', { defaultValue: 'empty' })
-                        }
-                        className={classes.join(' ')}
-                        style={
-                          state && (isFreshReveal || isSolvedRow)
-                            ? { animationDelay: `${colIdx * 75}ms` }
-                            : undefined
-                        }
+                        aria-label={letter ? `${letter}${clue ? `, ${CLUES[clue].label}` : ''}` : 'Empty'}
+                        style={reveal ? { animationDelay: `${column * 45}ms` } : undefined}
                       >
-                        {ch}
+                        {letter}
+                        {clue && <span className="ld-clue-mark" aria-hidden="true">{CLUES[clue].mark}</span>}
                       </div>
                     )
                   })}
@@ -354,38 +364,45 @@ export function LexiDuelBoard({
           </div>
         </div>
 
-        <div
-          className="ld-keyboard"
-          role="group"
-          aria-label={t('lexiduel.keyboardAria', { defaultValue: 'On-screen keyboard' })}
-        >
-          {KEYBOARD_ROWS.map((row, rIdx) => (
-            <div key={rIdx} className={`ld-kb-row ld-kb-row--${rIdx}`}>
+        <div className="ld-feedback">
+          {solutionWord ? (
+            <div className="ld-reveal" role="status" data-testid="lexiduel-status">
+              <span>Word</span> <strong>{solutionWord}</strong>
+              {solutionDefinition && <small>{solutionDefinition}</small>}
+            </div>
+          ) : displayedError ? (
+            <div key={errorNonce} className="ld-toast ld-toast--error" role="alert" data-testid="lexiduel-error">{displayedError}</div>
+          ) : notice ? (
+            <div className="ld-toast" role="status" data-testid="lexiduel-status">{notice}</div>
+          ) : null}
+          {!solutionWord && !displayedError && (
+            <div className="ld-legend" aria-label="Letter clues">
+              {Object.entries(CLUES).map(([clue, { label, mark }]) => (
+                <span key={clue}><i className={`ld-clue--${clue}`} aria-hidden="true">{mark}</i>{label}</span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="ld-keyboard" role="group" aria-label="On-screen keyboard" aria-busy={submitting}>
+          {KEYBOARD_ROWS.map((row, index) => (
+            <div className={`ld-kb-row ld-kb-row--${index}`} key={index}>
               {row.map((key) => {
-                const isWide = key === 'ENTER' || key === 'BACKSPACE'
-                const keyState = !isWide ? keyStates.get(key) : undefined
-                const classes = ['ld-key']
-                if (isWide) classes.push('ld-key--wide')
-                if (key === 'ENTER') classes.push('ld-key--submit')
-                if (keyState) classes.push(`ld-key--${keyState}`)
-
-                const label =
-                  key === 'ENTER'
-                    ? t('lexiduel.enterKey', { defaultValue: 'ENTER' })
-                    : key === 'BACKSPACE'
-                      ? '⌫'
-                      : key
-
+                const submit = key === 'ENTER'
+                const erase = key === 'BACKSPACE'
+                const clue = keyStates.get(key)
                 return (
                   <button
+                    className={`ld-key${submit ? ' ld-key--submit' : ''}${erase ? ' ld-key--erase' : ''}${clue ? ` ld-clue--${clue}` : ''}`}
                     key={key}
                     type="button"
-                    disabled={!canType}
-                    className={classes.join(' ')}
-                    aria-label={key === 'BACKSPACE' ? 'Backspace' : key === 'ENTER' ? 'Submit guess' : key}
-                    onClick={() => handleVirtualKey(key)}
+                    aria-disabled={!canType}
+                    aria-label={erase ? 'Backspace' : submit ? 'Submit guess' : clue ? `${key}, ${CLUES[clue].label}` : key}
+                    onPointerDown={(event) => { if (event.pointerType === 'mouse') event.preventDefault() }}
+                    onClick={() => handleKey(key)}
                   >
-                    {label}
+                    {erase ? '⌫' : submit ? 'Enter' : key}
+                    {clue && <span className="ld-clue-mark" aria-hidden="true">{CLUES[clue].mark}</span>}
                   </button>
                 )
               })}
@@ -393,14 +410,27 @@ export function LexiDuelBoard({
           ))}
         </div>
 
-        {footerRight && (
-          <div className="ld-footer-actions">
-            <span className="ld-footer-hint ac-text-muted">
-              {t('lexiduel.typeHint', { defaultValue: 'Type on keyboard or tap letters' })}
-            </span>
-            <div className="ld-footer-controls">{footerRight}</div>
-          </div>
-        )}
+        <div className="ld-footer">
+          <details className="ld-settings">
+            <summary>Feedback</summary>
+            <div className="ld-settings__panel">
+              <label><input type="checkbox" checked={preferences.marks} onChange={(event) => setPreferences({ ...preferences, marks: event.target.checked })} /> Clue symbols</label>
+              <label><input type="checkbox" checked={preferences.sound} onChange={(event) => setPreferences({ ...preferences, sound: event.target.checked })} /> Sound</label>
+              {typeof navigator.vibrate === 'function' && (
+                <label><input type="checkbox" checked={preferences.haptics} onChange={(event) => setPreferences({ ...preferences, haptics: event.target.checked })} /> Vibration</label>
+              )}
+            </div>
+          </details>
+          <details className="ld-settings ld-rules">
+            <summary>Rules</summary>
+            <div className="ld-settings__panel">
+              <p>Find the {wordLength}-letter word in {maxGuesses} guesses.</p>
+              {opponent && <p>A solve beats any unsolved board. Fewer guesses win when both solve. Equal attempts go to the faster solve. Exact ties are draws.</p>}
+              <p>{opponent ? 'If neither solves, the higher letter score wins. ' : ''}Each unique letter earns 2 points in the exact spot or 1 elsewhere, using its best clue.</p>
+            </div>
+          </details>
+          {footerRight && <div className="ld-footer__actions">{footerRight}</div>}
+        </div>
       </div>
     </div>
   )
