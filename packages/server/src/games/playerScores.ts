@@ -1,0 +1,48 @@
+import {
+  LEXIDUEL_DURATION_MS,
+  LEXIDUEL_GAME_ID,
+  LEXIDUEL_MAX_GUESSES,
+  MEMORY_HEIST_GAME_ID,
+  PENALTY_CLASH_GAME_ID,
+} from "@derasarium/shared";
+import { memoryHeistCorrectAnswers } from "../../../../games/memory-heist/constants";
+import { LEXIDUEL_SOLVE_SCORE_UNIT } from "../lexiduel/engine";
+import { playerPoints } from "../spot/scoring";
+
+type ScoreSource = "history" | "tournament-history" | "receipt";
+
+/** Project a stored score for display after settlement, ranking, and best selection. */
+export function displayGameScore(
+  gameId: string,
+  score: number | null,
+  source: ScoreSource = "history",
+): number | string | null {
+  if (score === null) return null;
+
+  switch (gameId) {
+    case MEMORY_HEIST_GAME_ID: {
+      const correct = memoryHeistCorrectAnswers(score);
+      return correct === null ? null : `${correct} correct`;
+    }
+    case LEXIDUEL_GAME_ID: {
+      const solved = score >= LEXIDUEL_SOLVE_SCORE_UNIT;
+      if (!solved) return `${score} letter ${score === 1 ? "point" : "points"}`;
+
+      // A friend match can set its own attempt limit and clock. Archived
+      // casual scores identify a solve, but those settings were not stored.
+      if (source === "history") return "Solved";
+
+      const guesses = LEXIDUEL_MAX_GUESSES + 1 - Math.floor(score / LEXIDUEL_SOLVE_SCORE_UNIT);
+      const duration = LEXIDUEL_DURATION_MS - (score % LEXIDUEL_SOLVE_SCORE_UNIT);
+      if (guesses < 1 || guesses > LEXIDUEL_MAX_GUESSES || duration < 0) return "Solved";
+      const seconds = Number((duration / 1_000).toFixed(2));
+      return `Solved in ${guesses} ${guesses === 1 ? "guess" : "guesses"} · ${seconds}s`;
+    }
+    case PENALTY_CLASH_GAME_ID:
+      // Saves and perfect shots can carry into the goals digits. A forfeit
+      // can also adjust the winner's rank. The live report has exact goals.
+      return null;
+    default:
+      return source === "receipt" ? playerPoints(gameId, score) : score;
+  }
+}

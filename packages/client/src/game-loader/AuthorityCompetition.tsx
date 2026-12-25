@@ -524,7 +524,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
         return
       }
       commitReveal('terminal')
-      if(p.yourScore!==undefined){renderer.score=p.yourScore;const ctx=canvas.current?.getContext('2d');if(ctx)renderer.render(ctx)}
+      if(typeof p.yourScore==='number'){renderer.score=p.yourScore;const ctx=canvas.current?.getContext('2d');if(ctx)renderer.render(ctx)}
     })
     socket.on('disconnect',()=>{setSocketConnected(false);neutral();setPrismPlaying(false);setActive(false);if(!complete)say('reconnecting')})
     socket.on('connect_error',error=>say(authFailure??(error.message==='unauthorized'?`errors.${resolveCompetitionErrorReason('signIn',currencyRef.current)}`:'connectionError')))

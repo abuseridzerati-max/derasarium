@@ -31,6 +31,7 @@ type PrivateTournamentJoinRow = {
   template_id: string;
   instance_id: string;
   game_id: string;
+  rules_version: string;
   title: string;
   participant_capacity: number;
   entry_fee_coins: number;
@@ -71,6 +72,7 @@ async function buildPrivateTournamentView(
     templateId: row.template_id,
     instanceId: row.instance_id,
     gameId: row.game_id,
+    rulesVersion: row.rules_version,
     title: row.title,
     hostUsername: row.host_username,
     currency: "COINS",
@@ -97,6 +99,7 @@ async function fetchPrivateTournamentRowByCode(code: string): Promise<PrivateTou
        pt.template_id,
        pt.instance_id,
        pt.game_id,
+       ci.rules_version,
        pt.title,
        pt.participant_capacity,
        pt.entry_fee_coins,
@@ -343,6 +346,7 @@ export async function listMyPrivateTournaments(userId: string): Promise<PrivateT
        pt.template_id,
        pt.instance_id,
        pt.game_id,
+       ci.rules_version,
        pt.title,
        pt.participant_capacity,
        pt.entry_fee_coins,

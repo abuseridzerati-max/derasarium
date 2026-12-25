@@ -523,7 +523,7 @@ export default function ProfilePage({
                 <div key={manifest.id} className="ac-pb-card">
                   <span className="ac-pb-card__game">{manifest.title}</span>
                   <strong className="ac-pb-card__score">
-                    {typeof best === 'number' && best > 0 ? best.toLocaleString(currentLang) : '—'}
+                    {best?.toLocaleString(currentLang) ?? '—'}
                   </strong>
                 </div>
               )

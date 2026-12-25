@@ -202,7 +202,7 @@ export default function LeaderboardPanel({
                   </td>
                   <td className="is-player">
                     <span>{entry.username}</span>
-                    {sort === 'rating' && effectiveGame === 'all' && entry.gameId && (
+                    {effectiveGame === 'all' && entry.gameId && (
                       <span className="ac-leaderboard__player-sub">{getGameTitle(entry.gameId)}</span>
                     )}
                   </td>
@@ -222,12 +222,12 @@ export default function LeaderboardPanel({
                       </td>
                       <td className="is-num">{entry.wins.toLocaleString(locale)}</td>
                       <td className="is-num is-score">
-                        {entry.bestScore > 0 ? entry.bestScore.toLocaleString(locale) : '—'}
+                        {entry.bestScore?.toLocaleString(locale) ?? '—'}
                       </td>
                     </>
                   ) : (
                     <>
-                      <td className="is-num is-score">{entry.bestScore.toLocaleString(locale)}</td>
+                      <td className="is-num is-score">{entry.bestScore?.toLocaleString(locale) ?? '—'}</td>
                       {effectiveGame !== 'all' && (
                         <td className="is-num">
                           {typeof entry.rating === 'number' ? (

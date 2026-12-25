@@ -233,12 +233,12 @@ async function main() {
 
   // Recreate a funded bracket frozen by the previous release. Never mutate
   // materialized terms to emulate the upgrade.
-  for (const retiredGame of ['connect-4','peakguess']) {
+  for (const retiredGame of ['connect-4','checkers','blitz-chess','memory-heist','peakguess']) {
     const legacyId = 'inst_' + randomUUID(), slot = randomUUID();
     const oldPlayers = users.slice(0, 2);
     const oldBalances = await Promise.all(oldPlayers.map(coinBalance));
     const legacyTerms = freezeCoinTournamentTerms(2);
-    const oldTemplate = retiredGame==='peakguess' ? 'tmpl_coin_ko_'+randomUUID().replaceAll('-','') : templateFor('connect-4',2);
+    const oldTemplate = retiredGame==='peakguess' ? 'tmpl_coin_ko_'+randomUUID().replaceAll('-','') : templateFor(retiredGame,2);
     await tournamentTx(async c => {
       if (retiredGame==='peakguess') {
         await c.query(`INSERT INTO competition_templates(id,game_id,title,format,participant_capacity,currency,entry_fee_minor,rules_version,skill_assessment_version,jurisdiction,enabled)

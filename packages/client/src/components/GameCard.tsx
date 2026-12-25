@@ -12,7 +12,7 @@ type GameCardProps = {
   engine: GameGenre
   thumbnailKey?: string
   certified?: boolean
-  personalBest?: number
+  personalBest?: number | string
   playerRating?: PlayerGameRatingSummary
   waitingCount?: number
   onOpenCompetitions?: () => void
@@ -46,7 +46,7 @@ export default function GameCard({
   const seconds = manifest?.matchConfig.defaultDurationSec
   const competitionsHref = `/games/${encodeURIComponent(gameId)}/competitions`
   const hasRating = playerRating && playerRating.gamesPlayed > 0
-  const hasBest = typeof personalBest === 'number' && personalBest > 0
+  const hasBest = personalBest !== undefined
   const favoriteAction = favorite ? 'Remove from favorites' : 'Add to favorites'
 
   return (

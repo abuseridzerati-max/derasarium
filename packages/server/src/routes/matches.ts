@@ -4,6 +4,7 @@ import { Router, type Request } from "express";
 import { verifyGuestTicket } from "../auth/jwt";
 import { attachSession, requireAuth } from "../auth/middleware";
 import { db, pool } from "../db/client";
+import { displayGameScore } from "../games/playerScores";
 import { matchesHistory, users } from "../db/schema";
 import { decodeHistoryCursor, encodeHistoryCursor, parseHistoryLimit } from "../utils/cursorPagination";
 import { createRateLimiterMiddleware } from "../utils/rateLimiter";
@@ -195,8 +196,9 @@ matchesRouter.get("/history", attachSession, requireAuth, matchHistoryLimiter, a
   const matches: MatchHistoryItem[] = pageRows.map((m) => {
     const isP1 = m.player1_id === userId;
     const opponentId = isP1 ? m.player2_id : m.player1_id;
-    const userScore = Number(isP1 ? m.score_p1 : m.score_p2);
-    const opponentScore = Number(isP1 ? m.score_p2 : m.score_p1);
+    const scoreSource = m.competition_instance_id ? "tournament-history" : "history";
+    const userScore = displayGameScore(m.game_id, Number(isP1 ? m.score_p1 : m.score_p2), scoreSource);
+    const opponentScore = displayGameScore(m.game_id, Number(isP1 ? m.score_p2 : m.score_p1), scoreSource);
     const stake = Number(m.stake);
 
     let outcome: MatchOutcome = "draw";
@@ -327,10 +329,11 @@ matchesRouter.get("/:id", attachSession, matchLookupLimiter, async (req, res) =>
     } else if (record.winnerId) {
       outcome = "loss";
     }
+    const scoreSource = record.competitionInstanceId ? "tournament-history" : "history";
     result = {
       outcome,
-      yourScore: isP1 ? record.scoreP1 : record.scoreP2,
-      opponentScore: isP1 ? record.scoreP2 : record.scoreP1,
+      yourScore: displayGameScore(record.gameId, isP1 ? record.scoreP1 : record.scoreP2, scoreSource),
+      opponentScore: displayGameScore(record.gameId, isP1 ? record.scoreP2 : record.scoreP1, scoreSource),
       winnerId: record.winnerId ?? null,
       statusReason: record.statusReason ?? null,
     };

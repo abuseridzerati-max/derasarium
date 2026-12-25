@@ -1,13 +1,13 @@
 import { playerPoints } from '../spot/scoring';
 import { logger } from '../utils/safeLogger';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
-import { CONNECT_4_AUTHORITY_VERSION, CHECKERS_AUTHORITY_VERSION, createMoney, type AuthorityOutcome, type TournamentTerms } from '@derasarium/shared';
+import { isCertifiedGame, GAME_COMPETITION_CERTIFICATIONS, createMoney, type AuthorityOutcome, type TournamentTerms } from '@derasarium/shared';
 import { pool } from '../db/client';
 import type { CompetitionAccountingPort } from '../accounting/port';
 import { StagingMockAccountingRouter } from '../accounting/stagingMockRouter';
 import { CoinTournamentAccountingAdapter } from '../accounting/coinTournamentAdapter';
 import { evaluateEligibility } from '../payments/eligibility';
-import { coinTournamentsEnabled, createTournamentInstance, currentTournamentConfig, isCoinTemplate, isPrivateCoinTemplate, knockoutEnabled, readProduct, tournamentLock, tournamentTx, type ProductRow } from './tournamentPersistence';
+import { supportedTournamentRules, coinTournamentsEnabled, createTournamentInstance, currentTournamentConfig, isCoinTemplate, isPrivateCoinTemplate, knockoutEnabled, readProduct, tournamentLock, tournamentTx, type ProductRow } from './tournamentPersistence';
 import { consumeTournamentTicket, recordStandardQualification, replaceTournamentTickets, ticketForJoin } from './tournamentQualification';
 import { seedBracket } from './tournamentRules';
 import { allowedMockUser, isMockTemplate, stagingMockAction } from '../config/stagingMockCommercial';
@@ -16,6 +16,12 @@ import { recordCompletedMatchAnalytics } from '../analytics/productEvents';
 import { accruePartnerCommissionsForSettledTournament } from '../partners/partnerService';
 
 function domainError(code:string){return Object.assign(new Error(code),{code});}
+const retiredVersions = Object.fromEntries(
+  ['connect-4','checkers','blitz-chess','memory-heist','peakguess'].map(game => [game,game+'-rv001-v1']),
+);
+function retiredCoinRules(game:string,version:string){
+  return retiredVersions[game]===version;
+}
 const recoveryWarnings=new Set<string>();
 export class TournamentService {
   constructor(
@@ -28,8 +34,7 @@ export class TournamentService {
       if(product.product!=='STANDARD'||product.cycle_id!==null)throw domainError('COIN_PROMO_DISABLED');
       const template=(await pool.query('SELECT enabled,rules_version FROM competition_templates WHERE id=$1',[product.template_id])).rows[0];
       if(!template?.enabled)throw domainError('TEMPLATE_DISABLED');
-      if(product.game_id==='connect-4'&&template.rules_version!==CONNECT_4_AUTHORITY_VERSION)throw domainError('TEMPLATE_RETIRED');
-      if(product.game_id==='checkers'&&template.rules_version!==CHECKERS_AUTHORITY_VERSION)throw domainError('TEMPLATE_RETIRED');
+      if(!isCertifiedGame(product.game_id,template.rules_version))throw domainError('TEMPLATE_RETIRED');
       const user=(await pool.query('SELECT status FROM users WHERE id=$1',[userId])).rows[0];
       if(user?.status!=='active')throw domainError('ACCOUNT_INACTIVE');
       const risk=await pool.query(`SELECT 1 FROM commercial_risk_cases WHERE user_id=$1 AND status='RESTRICTED' AND enforcement_action IN ('BLOCK_ALL','BLOCK_COMPETITIONS') LIMIT 1`,[userId]);
@@ -74,9 +79,9 @@ export class TournamentService {
       const id=await tournamentTx(async c=>{
         const ticket=product.provenance==='COINS'?null:await ticketForJoin(c,product,userId,now);
         let target=(await c.query(`SELECT ci.id FROM competition_instances ci JOIN competition_tournaments t ON t.instance_id=ci.id
-          WHERE ci.template_id=$1 AND t.state='WAITING' AND ci.current_participants<ci.participant_capacity
+          WHERE ci.template_id=$1 AND ci.rules_version=$3 AND t.state='WAITING' AND ci.current_participants<ci.participant_capacity
           AND (t.cycle_id IS NOT NULL OR t.created_at+(t.terms->'config'->>'waitingMs')::bigint*interval '1 millisecond'>$2)
-          ORDER BY ci.created_at LIMIT 1 FOR UPDATE OF ci`,[templateId,new Date(now)])).rows[0]?.id;
+          ORDER BY ci.created_at LIMIT 1 FOR UPDATE OF ci`,[templateId,new Date(now),GAME_COMPETITION_CERTIFICATIONS[product.game_id]?.authorityVersion])).rows[0]?.id;
         if(!target){
           if(isPrivateCoinTemplate(templateId))throw domainError('CYCLE_FULL');
           if(product.cycle_id&&(await c.query('SELECT 1 FROM competition_tournaments WHERE cycle_id=$1',[product.cycle_id])).rowCount)throw domainError('CYCLE_FULL');
@@ -122,6 +127,11 @@ export class TournamentService {
     const entry=product.terms.entryMinor,isCoins=product.provenance==='COINS';
     if(intent.state==='COMPENSATING'){await this.compensate(id,userId,entry,isCoins);return;}
     try{
+      if(isCoins){
+        const frozen=(await pool.query('SELECT rules_version FROM competition_instances WHERE id=$1',[id])).rows[0];
+        if(retiredCoinRules(product.game_id,frozen.rules_version))throw domainError('TEMPLATE_RETIRED');
+        if(!isCertifiedGame(product.game_id,frozen.rules_version))throw domainError('UNSUPPORTED_RULES');
+      }
       if(entry>0){
         const reserved=isCoins
           ? await this.coinAccounting.reserveEntry({competitionInstanceId:id,userId,amountCoins:entry,idempotencyKey:`tournament-reserve:${id}:${userId}`})
@@ -148,7 +158,7 @@ export class TournamentService {
       const committed=(await pool.query('SELECT state FROM competition_entry_intents WHERE instance_id=$1 AND user_id=$2',[id,userId])).rows[0];
       if(committed?.state==='ACCEPTED')return;
       const reason=(e as Error).message;
-      if(['INSUFFICIENT_FUNDS','INSUFFICIENT_BALANCE','CYCLE_FULL','CYCLE_CLOSED','QUALIFICATION_REQUIRED','QUALIFICATION_INVALIDATED','TICKET_ALREADY_USED','DUPLICATE_ENTRY'].includes(reason))await this.compensate(id,userId,entry,isCoins);
+      if(['TEMPLATE_RETIRED','INSUFFICIENT_FUNDS','INSUFFICIENT_BALANCE','CYCLE_FULL','CYCLE_CLOSED','QUALIFICATION_REQUIRED','QUALIFICATION_INVALIDATED','TICKET_ALREADY_USED','DUPLICATE_ENTRY'].includes(reason))await this.compensate(id,userId,entry,isCoins);
       // Unknown failures leave the intent pending: recovery retries the same reservation key.
       throw e;
     }
@@ -186,14 +196,14 @@ export class TournamentService {
     const terms=root.terms as TournamentTerms,isCoins=root.provenance==='COINS';
     // Retire only the known legacy version. Never refund a newer release's
     // rooms during a rolling deploy, or override a final decision.
-    const retiredRules=(root.game_id==='connect-4' && root.rules_version==='connect-4-rv001-v1') ||
-      (root.game_id==='peakguess' && root.rules_version==='peakguess-rv001-v1');
+    const retiredRules=retiredCoinRules(root.game_id,root.rules_version);
     if(isCoins && retiredRules &&
        ['WAITING','CAPTURING','PLAYING'].includes(root.state)){
       if(!await this.requestVoid(id,'TEMPLATE_RETIRED',root.state)) return;
       root.state='REFUNDING';
       root.void_reason='TEMPLATE_RETIRED';
     }
+    if(isCoins && ['WAITING','CAPTURING','PLAYING'].includes(root.state) && !isCertifiedGame(root.game_id,root.rules_version))return;
     if(root.state==='WAITING'&&(root.cycle_id?now>=new Date(root.cutoff_at).getTime():now-new Date(root.created_at).getTime()>=terms.config.waitingMs)){
       const reason=root.cycle_id?'REGISTRATION_UNFILLED':'WAITING_TIMEOUT';
       if(await this.requestVoid(id,reason,'WAITING')){root.state='REFUNDING';root.void_reason=reason;}
@@ -270,7 +280,12 @@ export class TournamentService {
       const entries=(await pool.query(`SELECT e.* FROM competition_entry_intents e JOIN competition_instances ci ON ci.id=e.instance_id WHERE ci.template_id=$1 AND e.state IN ('PENDING','COMPENSATING')`,[template_id])).rows;
       for(const e of entries)try{await this.finishEntry(e.instance_id,e.user_id,product,now);}catch{/* Durable compensation remains retryable. */}
     },true);
-    const roots=(await pool.query(`SELECT instance_id FROM competition_tournaments WHERE state NOT IN ('SETTLED','VOIDED','CANCELLED') OR completion_processed_at IS NULL ORDER BY created_at LIMIT 100`)).rows;
+    const roots=(await pool.query(`SELECT t.instance_id FROM competition_tournaments t
+      JOIN competition_instances ci ON ci.id=t.instance_id
+      WHERE (t.state NOT IN ('SETTLED','VOIDED','CANCELLED') OR t.completion_processed_at IS NULL)
+        AND (t.provenance<>'COINS' OR t.state NOT IN ('WAITING','CAPTURING','PLAYING')
+          OR ci.rules_version=($1::jsonb ->> ci.game_id) OR ci.rules_version=($2::jsonb ->> ci.game_id))
+      ORDER BY t.created_at LIMIT 100`,[supportedTournamentRules,retiredVersions])).rows;
     for(const root of roots)try{await this.process(root.instance_id,now);recoveryWarnings.delete(root.instance_id);}
       catch{if(!recoveryWarnings.has(root.instance_id)){logger.warn('[tournament] Recovery pending for',root.instance_id);recoveryWarnings.add(root.instance_id);}}
   }

@@ -16,8 +16,8 @@ export interface MatchHistoryItem {
   outcome: MatchOutcome;
   currency: string;
   stake: number;
-  userScore: number;
-  opponentScore: number;
+  userScore: number | string | null;
+  opponentScore: number | string | null;
   seed: number;
   status: string;
   createdAt: string;

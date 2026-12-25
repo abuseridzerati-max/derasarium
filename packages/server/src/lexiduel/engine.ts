@@ -115,6 +115,8 @@ export function resolveLexiDuelWinner(
   return null;
 }
 
+export const LEXIDUEL_SOLVE_SCORE_UNIT = 1_000_000;
+
 /**
  * Encodes a player's LexiDuel performance into a non-negative integer score whose
  * natural numeric ordering strictly agrees with `resolveLexiDuelWinner`:
@@ -133,7 +135,7 @@ export function encodeLexiDuelMatchScore(
   if (input.solved) {
     const guesses = Math.max(1, Math.min(maxGuesses, input.guessesUsed));
     const clampedMs = Math.max(0, Math.min(durationMs, Math.round(input.solveTimeMs ?? durationMs)));
-    return (maxGuesses + 1 - guesses) * 1_000_000 + (durationMs - clampedMs);
+    return (maxGuesses + 1 - guesses) * LEXIDUEL_SOLVE_SCORE_UNIT + (durationMs - clampedMs);
   }
   return Math.max(0, Math.round(input.letterScore));
 }

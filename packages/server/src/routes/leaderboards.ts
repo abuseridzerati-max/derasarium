@@ -10,10 +10,36 @@ import {
   type LeaderboardSort,
 } from "@derasarium/shared";
 import { pool } from "../db/client";
+import { displayGameScore } from "../games/playerScores";
 import { createRateLimiterMiddleware } from "../utils/rateLimiter";
 import { logger } from "../utils/safeLogger";
 
 const MS_PER_DAY = 86_400_000;
+
+const VERIFIED_SCORES_CTE = `
+  verified_scores AS (
+    SELECT player1_id AS user_id, game_id, score_p1 AS score, competition_instance_id IS NOT NULL AS official
+    FROM matches_history
+    WHERE status IN ('COMPLETED', 'DRAW')
+      AND game_id = ANY($1::text[])
+      AND score_p1 > 0
+    UNION ALL
+    SELECT player2_id AS user_id, game_id, score_p2 AS score, competition_instance_id IS NOT NULL AS official
+    FROM matches_history
+    WHERE status IN ('COMPLETED', 'DRAW')
+      AND game_id = ANY($1::text[])
+      AND score_p2 > 0
+    UNION ALL
+    SELECT s.user_id, run.game_id, r.score, TRUE AS official
+    FROM competition_authority_results r
+    JOIN competition_authority_sessions s ON s.id = r.session_id
+    JOIN competition_authority_runs run ON run.id = s.run_id
+    WHERE run.status = 'COMPLETED'
+      AND run.game_id = ANY($1::text[])
+      AND run.game_id <> 'spot-the-difference' -- signed points already in matches_history
+      AND r.score > 0
+  )
+`;
 
 const leaderboardsLimiter = createRateLimiterMiddleware({
   windowMs: 60 * 1000,
@@ -93,35 +119,15 @@ leaderboardsRouter.get("/", async (req, res) => {
         games_played: number;
         wins: number;
         last_match_at: Date | string | null;
-        best_score: number;
+        best_score: number | null;
+        official: boolean | null;
       }>(
         `
-        WITH verified_scores AS (
-          SELECT player1_id AS user_id, game_id, score_p1 AS score
-          FROM matches_history
-          WHERE status IN ('COMPLETED', 'DRAW')
-            AND game_id = ANY($1::text[])
-            AND score_p1 > 0
-          UNION ALL
-          SELECT player2_id AS user_id, game_id, score_p2 AS score
-          FROM matches_history
-          WHERE status IN ('COMPLETED', 'DRAW')
-            AND game_id = ANY($1::text[])
-            AND score_p2 > 0
-          UNION ALL
-          SELECT s.user_id, run.game_id, r.score
-          FROM competition_authority_results r
-          JOIN competition_authority_sessions s ON s.id = r.session_id
-          JOIN competition_authority_runs run ON run.id = s.run_id
-          WHERE run.status = 'COMPLETED'
-            AND run.game_id = ANY($1::text[])
-            AND run.game_id <> 'spot-the-difference' -- signed points already in matches_history
-            AND r.score > 0
-        ),
+        WITH ${VERIFIED_SCORES_CTE},
         best_by_user_game AS (
-          SELECT user_id, game_id, MAX(score)::int AS best_score
+          SELECT DISTINCT ON (user_id, game_id) user_id, game_id, score AS best_score, official
           FROM verified_scores
-          GROUP BY user_id, game_id
+          ORDER BY user_id, game_id, score DESC, official DESC
         )
         SELECT
           u.username,
@@ -131,7 +137,8 @@ leaderboardsRouter.get("/", async (req, res) => {
           pgr.games_played,
           pgr.wins,
           pgr.last_match_at,
-          COALESCE(b.best_score, 0)::int AS best_score
+          b.best_score,
+          b.official
         FROM player_game_ratings pgr
         JOIN users u ON u.id = pgr.user_id
         LEFT JOIN best_by_user_game b ON b.user_id = pgr.user_id AND b.game_id = pgr.game_id
@@ -147,7 +154,7 @@ leaderboardsRouter.get("/", async (req, res) => {
       const entries: LeaderboardEntry[] = rows.map((row, index) => ({
         rank: index + 1,
         username: row.username,
-        bestScore: Number(row.best_score) || 0,
+        bestScore: displayGameScore(row.game_id, row.best_score, row.official ? "tournament-history" : "history"),
         wins: Number(row.wins) || 0,
         ...computeEffectiveFields(row.rating, row.rating_deviation, row.games_played, row.last_match_at, nowMs),
         ...(gameId ? {} : { gameId: row.game_id }),
@@ -160,7 +167,9 @@ leaderboardsRouter.get("/", async (req, res) => {
 
     const { rows } = await pool.query<{
       username: string;
+      game_id: string;
       best_score: number;
+      official: boolean;
       wins: number;
       rating: number | null;
       rating_deviation: number | null;
@@ -168,32 +177,11 @@ leaderboardsRouter.get("/", async (req, res) => {
       last_match_at: Date | string | null;
     }>(
       `
-      WITH verified_scores AS (
-        SELECT player1_id AS user_id, score_p1 AS score
-        FROM matches_history
-        WHERE status IN ('COMPLETED', 'DRAW')
-          AND game_id = ANY($1::text[])
-          AND score_p1 > 0
-        UNION ALL
-        SELECT player2_id AS user_id, score_p2 AS score
-        FROM matches_history
-        WHERE status IN ('COMPLETED', 'DRAW')
-          AND game_id = ANY($1::text[])
-          AND score_p2 > 0
-        UNION ALL
-        SELECT s.user_id, r.score
-        FROM competition_authority_results r
-        JOIN competition_authority_sessions s ON s.id = r.session_id
-        JOIN competition_authority_runs run ON run.id = s.run_id
-        WHERE run.status = 'COMPLETED'
-          AND run.game_id = ANY($1::text[])
-          AND run.game_id <> 'spot-the-difference' -- signed points already in matches_history
-          AND r.score > 0
-      ),
+      WITH ${VERIFIED_SCORES_CTE},
       best_by_user AS (
-        SELECT user_id, MAX(score)::int AS best_score
+        SELECT DISTINCT ON (user_id) user_id, game_id, score AS best_score, official
         FROM verified_scores
-        GROUP BY user_id
+        ORDER BY user_id, score DESC, game_id, official DESC
       ),
       wins_by_user AS (
         SELECT winner_user_id AS user_id, COUNT(*)::int AS wins
@@ -205,7 +193,9 @@ leaderboardsRouter.get("/", async (req, res) => {
       )
       SELECT
         u.username,
+        b.game_id,
         b.best_score,
+        b.official,
         COALESCE(w.wins, 0)::int AS wins,
         pgr.rating,
         pgr.rating_deviation,
@@ -229,9 +219,10 @@ leaderboardsRouter.get("/", async (req, res) => {
     const entries: LeaderboardEntry[] = rows.map((row, index) => ({
       rank: index + 1,
       username: row.username,
-      bestScore: Number(row.best_score) || 0,
+      bestScore: displayGameScore(row.game_id, row.best_score, row.official ? "tournament-history" : "history"),
       wins: Number(row.wins) || 0,
       ...computeEffectiveFields(row.rating, row.rating_deviation, row.rated_games, row.last_match_at, nowMs),
+      ...(gameId ? {} : { gameId: row.game_id }),
     }));
 
     const payload: LeaderboardResponse = { gameId, sort, entries };

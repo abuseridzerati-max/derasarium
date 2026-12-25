@@ -1,4 +1,4 @@
-import { playerPoints } from '../spot/scoring';
+import { displayGameScore } from '../games/playerScores';
 /** Read-only player projections. Queue selection and all financial decisions stay in the domain. */
 import { pool } from '../db/client'
 import { instanceService } from './instanceService'
@@ -6,6 +6,7 @@ import { isMockTemplate } from '../config/stagingMockCommercial'
 import {
   HISTORY_DEFAULT_PAGE_SIZE,
   HISTORY_MAX_PAGE_SIZE,
+  isCertifiedGame,
   type BracketMatchView,
   type CompetitionTemplate,
   type CursorPaginationMeta,
@@ -37,7 +38,7 @@ export async function readTournamentCatalog(templates:CompetitionTemplate[],view
 export async function readCoinTournamentCatalog(templates:CompetitionTemplate[],viewerId?:string) {
   const rows=(await pool.query(`SELECT p.* FROM competition_products p WHERE p.template_id=ANY($1::text[]) AND p.provenance='COINS' AND p.product='STANDARD'`,[templates.map(t=>t.id)])).rows;
   const emptyTrack={progress:0,threshold:0,ticketStatus:null,targetCycleId:null,expiresAt:null};
-  return templates.filter(t=>t.gameId!=='peakguess'&&rows.some(r=>r.template_id===t.id)).map(template=>{
+  return templates.filter(t=>isCertifiedGame(t.gameId,t.rulesVersion)&&rows.some(r=>r.template_id===t.id)).map(template=>{
     const row=rows.find(r=>r.template_id===template.id)!;
     const eligibility:TournamentCardInfo['eligibility']=!viewerId?'SIGN_IN':'AVAILABLE';
     return {...template,participantCapacity:row.terms.capacity,entryFeeMinor:row.terms.entryMinor,currency:'COINS',
@@ -105,7 +106,8 @@ export async function readPlayerInstance(id: string,viewerId?:string) {
     : undefined
   const tournament=instance.format==='TOURNAMENT_BRACKET'?await readTournamentInstance(id,viewerId):undefined;
   return {...instance,...tournament?{tournament}:{},...privateTournament?{privateTournament}:{}, resultKind:tournament?(instance.status==='SETTLED'?'WIN':instance.status==='VOIDED'?'VOID':null):decision.rows[0]?.kind ?? null,
-    participants:instance.participants.map((p:{userId:string}) => ({...p,
+    participants:instance.participants.map((p:{userId:string;score?:number|null}) => ({...p,
+      score:displayGameScore(instance.gameId,p.score??null,'tournament-history'),
       entryReturned:instance.entryFeeMinor===0 || returned.rows.some(r=>r.user_id===p.userId)}))}
 }
 
@@ -416,8 +418,8 @@ export async function readMyCompetitionsPage(
           matches,
           currentMatch: current,
           playerState: state,
-          yourScore: playerPoints(row.game_id, last?.score ?? null),
-          opponentScore: playerPoints(row.game_id, last?.opponent_score ?? null),
+          yourScore: displayGameScore(row.game_id, last?.score ?? null, 'receipt'),
+          opponentScore: displayGameScore(row.game_id, last?.opponent_score ?? null, 'receipt'),
         };
       }
     }
@@ -451,6 +453,7 @@ export async function readMyCompetitionsPage(
         : decisionByInst.get(row.id) ?? null,
       participants: parts.map((p) => ({
         ...p,
+        score: displayGameScore(row.game_id, p.score, 'tournament-history'),
         entryReturned: entryFeeMinor === 0 || Boolean(returnedUsers?.has(p.userId)),
       })),
     };
@@ -485,5 +488,5 @@ async function readTournamentInstance(id:string,userId?:string):Promise<PlayerTo
     JOIN competition_authority_results v ON v.session_id=s.id JOIN competition_authority_sessions other ON other.run_id=r.id AND other.user_id<>s.user_id
     LEFT JOIN competition_authority_results op ON op.session_id=other.id WHERE r.instance_id=$1 ORDER BY r.created_at DESC LIMIT 1`,[id,userId??null])).rows[0];
   const state:PlayerTournamentView['playerState']=['VOIDED','CANCELLED','REFUNDING'].includes(root.state)?'REFUNDED':root.state==='SETTLED'&&root.winner_user_id===userId?'CHAMPION':lost?'ELIMINATED':current?.status==='ACTIVE'?'PLAYING':current?.status==='READY'?'READY':'WAITING';
-  return {product:root.terms.product,cycle:root.cycle?cycleFromRow(root.cycle):null,state:root.state,matches,currentMatch:current,playerState:state,yourScore:playerPoints(last?.game_id,last?.score??null),opponentScore:playerPoints(last?.game_id,last?.opponent_score??null)};
+  return {product:root.terms.product,cycle:root.cycle?cycleFromRow(root.cycle):null,state:root.state,matches,currentMatch:current,playerState:state,yourScore:displayGameScore(last?.game_id,last?.score??null,'receipt'),opponentScore:displayGameScore(last?.game_id,last?.opponent_score??null,'receipt')};
 }

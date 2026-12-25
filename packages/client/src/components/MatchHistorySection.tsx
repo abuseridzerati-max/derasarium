@@ -212,7 +212,7 @@ export default function MatchHistorySection({
                     </div>
                     <div className="match-history-meta">
                       <span className="match-history-mono">
-                        {m.userScore.toLocaleString('en')} – {m.opponentScore.toLocaleString('en')}
+                        {m.userScore?.toLocaleString('en') ?? '—'} – {m.opponentScore?.toLocaleString('en') ?? '—'}
                       </span>
                       <span aria-hidden="true">·</span>
                       <time dateTime={m.createdAt} className="match-history-mono">

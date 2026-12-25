@@ -965,14 +965,22 @@ export function resolveMemoryHeistWinner(
   return null;
 }
 
+const HEIST_SCORE_UNIT = 1_000_000;
+const HEIST_MAX_CORRECT_MS = 500_000;
+
 export function encodeMemoryHeistMatchScore(
   standing: MemoryHeistStandingInput,
   _totalRounds = MEMORY_HEIST_ROUNDS,
 ): number {
   if (standing.forfeited) return 0;
   const correct = clamp(Math.floor(standing.correctCount), 0, MAX_ROUNDS);
-  const correctMs = clamp(Math.round(standing.correctAnswerMs), 0, 500_000);
-  return (correct + 1) * 1_000_000 + 500_000 - correctMs;
+  const correctMs = clamp(Math.round(standing.correctAnswerMs), 0, HEIST_MAX_CORRECT_MS);
+  return (correct + 1) * HEIST_SCORE_UNIT + HEIST_MAX_CORRECT_MS - correctMs;
+}
+
+export function memoryHeistCorrectAnswers(score: number): number | null {
+  const correct = Math.floor(score / HEIST_SCORE_UNIT) - 1;
+  return correct >= 0 && correct <= MAX_ROUNDS ? correct : null;
 }
 
 export function clientPointToHeistCoords(

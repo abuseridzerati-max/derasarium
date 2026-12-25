@@ -5,7 +5,7 @@ export type LeaderboardSort = "rating" | "score";
 export interface LeaderboardEntry {
   rank: number;
   username: string;
-  bestScore: number;
+  bestScore: number | string | null;
   wins: number;
   rating?: number;
   ratingDeviation?: number;
@@ -34,5 +34,5 @@ export interface RecentWinnersResponse {
 }
 
 export interface PersonalBestsResponse {
-  bests: Record<string, number>;
+  bests: Record<string, number | string>;
 }

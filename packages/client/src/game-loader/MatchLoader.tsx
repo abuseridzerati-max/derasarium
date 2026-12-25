@@ -2145,7 +2145,7 @@ function ScoreColumn({ label, result, isWinner }: { label: string; result: Playe
           color: isWinner ? 'var(--color-secondary)' : 'var(--color-text)',
         }}
       >
-        {result.status === 'completed' ? result.score : '—'}
+        {result.status === 'completed' ? result.score ?? '—' : '—'}
       </div>
       {result.status === 'forfeited' && (
         <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-danger)' }}>

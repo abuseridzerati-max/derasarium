@@ -98,6 +98,18 @@ async function run() {
     assert.equal(results.length,8)
     assert.equal((await pool.query("SELECT * FROM coin_tournament_settlements WHERE competition_instance_id=$1 AND outcome='SETTLED'",[instanceId])).rowCount,1)
     console.log('PASS Two finalists advance and the bracket settles once')
+    const zeroGuessFinal = await pool.query(`SELECT h.score_p1,h.score_p2,d.kind,d.winner_user_id,
+        (SELECT max(v.score) FROM competition_authority_sessions s
+         JOIN competition_authority_results v ON v.session_id=s.id WHERE s.run_id=r.id) AS best
+      FROM competition_tournaments t JOIN competition_authority_runs r ON r.id=t.final_run_id
+      JOIN competition_authority_decisions d ON d.run_id=r.id
+      JOIN matches_history h ON h.id=r.match_id
+      WHERE t.instance_id=$1 AND d.winner_user_id=t.winner_user_id`,[instanceId])
+    assert.equal(zeroGuessFinal.rowCount,1)
+    const final = zeroGuessFinal.rows[0]
+    assert.equal(final.kind,'FORFEIT')
+    assert.deepEqual([final.score_p1,final.score_p2,final.best],[0,0,0])
+    console.log('PASS A zero-guess forfeit advances the winner without a synthetic point in history or best scores')
 
     states.clear()
     results.length = 0

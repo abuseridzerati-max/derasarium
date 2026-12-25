@@ -3,6 +3,7 @@ import { GAME_MANIFEST_MAP, type PersonalBestsResponse } from "@derasarium/share
 import { attachSession, requireAuth } from "../auth/middleware";
 import { requireTurnstile } from "../auth/turnstile";
 import { pool } from "../db/client";
+import { displayGameScore } from "../games/playerScores";
 import { getUserGameRatingHistory, getUserRatingsSummary } from "../ratings/ratingService";
 import { attachReferralToUserWithinWindow } from "../partners/partnerService";
 import { createRateLimiterMiddleware } from "../utils/rateLimiter";
@@ -30,22 +31,22 @@ export const usersRouter = Router();
 usersRouter.get("/me/personal-bests", attachSession, requireAuth, personalBestsLimiter, async (req, res) => {
   try {
     const userId = req.userId!;
-    const { rows } = await pool.query<{ game_id: string; best_score: number }>(
+    const { rows } = await pool.query<{ game_id: string; best_score: number; official: boolean }>(
       `
       WITH user_scores AS (
-        SELECT game_id, score_p1 AS score
+        SELECT game_id, score_p1 AS score, competition_instance_id IS NOT NULL AS official
         FROM matches_history
         WHERE status IN ('COMPLETED', 'DRAW')
           AND player1_id = $1
           AND score_p1 > 0
         UNION ALL
-        SELECT game_id, score_p2 AS score
+        SELECT game_id, score_p2 AS score, competition_instance_id IS NOT NULL AS official
         FROM matches_history
         WHERE status IN ('COMPLETED', 'DRAW')
           AND player2_id = $1
           AND score_p2 > 0
         UNION ALL
-        SELECT run.game_id, r.score
+        SELECT run.game_id, r.score, TRUE AS official
         FROM competition_authority_results r
         JOIN competition_authority_sessions s ON s.id = r.session_id
         JOIN competition_authority_runs run ON run.id = s.run_id
@@ -54,17 +55,17 @@ usersRouter.get("/me/personal-bests", attachSession, requireAuth, personalBestsL
           AND run.game_id <> 'spot-the-difference' -- signed points already in matches_history
           AND r.score > 0
       )
-      SELECT game_id, MAX(score)::int AS best_score
+      SELECT DISTINCT ON (game_id) game_id, score AS best_score, official
       FROM user_scores
-      GROUP BY game_id
+      ORDER BY game_id, score DESC, official DESC
       `,
       [userId],
     );
 
-    const bests: Record<string, number> = {};
+    const bests: PersonalBestsResponse["bests"] = {};
     for (const row of rows) {
-      const score = Number(row.best_score) || 0;
-      if (score > 0) {
+      const score = displayGameScore(row.game_id, Number(row.best_score), row.official ? "tournament-history" : "history");
+      if (score !== null) {
         bests[row.game_id] = score;
       }
     }

@@ -168,7 +168,7 @@ export default function CompetitionsPage({
                   showTier
                 />
               )}
-              {typeof personalBest === 'number' && personalBest > 0 && (
+              {personalBest !== undefined && (
                 <span className="ac-pb-badge" title={t('leaderboards.personalBest', { defaultValue: 'Personal Best' })}>
                   {t('leaderboards.pbShort', { defaultValue: 'PB' })} {personalBest.toLocaleString()}
                 </span>

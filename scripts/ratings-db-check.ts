@@ -564,6 +564,24 @@ async function main() {
         guestHistRow?.ratingChange === null,
       `rated=${JSON.stringify(ratedHistRow?.ratingChange)}, friend=${JSON.stringify(friendHistRow?.ratingChange)}, guest=${JSON.stringify(guestHistRow?.ratingChange)}`,
     );
+
+    // 6f. Mixed-game high scores retain the winning score source for each player.
+    await pool.query(
+      `INSERT INTO matches_history (id, game_id, player1_id, player2_id, winner_id, currency, stake, seed, score_p1, score_p2, status, ended_at)
+       VALUES ($1, 'lexiduel', $2, $3, $2, 'COINS', 0, 8009, 5150000, 4180000, 'COMPLETED', now())`,
+      [`m_lexi_${randomUUID()}`, aliceId, bobId],
+    );
+    const lbMixedRes = await fetch(`${base}/api/leaderboards?sort=score&limit=10`);
+    const lbMixedBody = (await lbMixedRes.json()) as LeaderboardResponse;
+    const [first, second] = lbMixedBody.entries ?? [];
+    check(
+      "Mixed-game score leaderboard keeps receipt order and projects each score using its game",
+      lbMixedRes.status === 200 && lbMixedBody.gameId === null &&
+        first?.username === `alice_${suffix}` && first.gameId === "lexiduel" && first.bestScore === "Solved" &&
+        second?.username === `bob_${suffix}` && second.gameId === "lexiduel" && second.bestScore === "Solved" &&
+        lbMixedBody.entries.some(entry => entry.gameId !== "lexiduel" && typeof entry.bestScore === "number"),
+      `status=${lbMixedRes.status}, entries=${JSON.stringify(lbMixedBody.entries)}`,
+    );
   } finally {
     clearAllActiveMatchTimers();
     await new Promise<void>((resolve) => server.close(() => resolve()));

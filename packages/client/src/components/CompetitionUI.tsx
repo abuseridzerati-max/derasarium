@@ -1,6 +1,6 @@
 import React, { useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { CompetitionTemplate } from '@derasarium/shared'
+import { isCertifiedGame, type CompetitionTemplate } from '@derasarium/shared'
 import { competitionResult, moneyLabelForDisplay, type PlayerCompetition } from '../lib/competitionPresentation'
 import { getClientGamePlugin } from '../games/registry'
 import { CloseIcon, UsersIcon } from './icons'
@@ -68,9 +68,7 @@ export function CompetitionRules({ template, defaultOpen = false }: { template: 
   const isCoins = template.currency === 'COINS'
   return <details open={defaultOpen || undefined} className="competition-rules"><summary>{t('competition.rulesDetails')}</summary>
     <dl><div><dt>{t('competition.format')}</dt><dd>{t(`competition.formats.${template.format}`)}</dd></div><div><dt>{t('competition.players')}</dt><dd>{template.participantCapacity}</dd></div></dl>
-    {template.gameId === 'connect-4' && template.format === 'TOURNAMENT_BRACKET' && <p>{t('games.connect4.rules')}</p>}
-    {template.gameId === 'lexiduel' && template.format === 'TOURNAMENT_BRACKET' && <p>{t('games.lexiduel.rules')}</p>}
-    {template.gameId === 'spot-the-difference' && template.format === 'TOURNAMENT_BRACKET' && <p>{t('games.spot.rules')}</p>}
+    {template.format === 'TOURNAMENT_BRACKET' && isCertifiedGame(template.gameId, template.rulesVersion) && <p>{t(`competition.officialRules.${template.gameId}`, { defaultValue: '' })}</p>}
     <p>{t(getClientGamePlugin(template.gameId)?.competitionControlsKey ?? 'competition.prismDropControls')}</p><p>{t(template.format === 'TOURNAMENT_BRACKET' ? 'competition.knockout.rules' : 'competition.gameRules')}</p><p>{t(isCoins ? 'competition.coinsLeaveRule' : template.format === 'TOURNAMENT_BRACKET' ? 'competition.knockout.leaveRule' : 'competition.leaveRule')}</p>
     <div className="competition-policy-links"><a href="/rules" target="_blank" rel="noreferrer">{t('competition.rules')}</a><a href="/entry-fees-prizes" target="_blank" rel="noreferrer">{t('competition.entryPrizeDetails')}</a><a href="/fair-play" target="_blank" rel="noreferrer">{t('competition.fairPlay')}</a><a href="/terms" target="_blank" rel="noreferrer">{t('competition.terms')}</a>{isCoins ? <a href="/coins" target="_blank" rel="noreferrer">{t('competition.coinsDetails')}</a> : <a href="/sandbox-notice" target="_blank" rel="noreferrer">{t('competition.sandboxDetails')}</a>}</div>
   </details>

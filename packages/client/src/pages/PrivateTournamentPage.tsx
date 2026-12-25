@@ -157,7 +157,7 @@ export default function PrivateTournamentPage({
       participantCapacity: tournament.participantCapacity,
       currency: 'COINS',
       entryFeeMinor: tournament.entryFeeCoins,
-      rulesVersion: '1.0',
+      rulesVersion: tournament.rulesVersion,
       skillAssessmentVersion: 'knockout-coins-private-v1',
       jurisdiction: 'GLOBAL',
       enabled: true,
@@ -258,9 +258,9 @@ export default function PrivateTournamentPage({
               </span>
             </div>
             <h1 id="private-tourn-title">{tournament.title}</h1>
-            {tournament.gameId === 'connect-4' && <p>{t('games.connect4.rules')}</p>}
-            {tournament.gameId === 'lexiduel' && <p>{t('games.lexiduel.rules')}</p>}
-            {tournament.gameId === 'spot-the-difference' && <p>{t('games.spot.rules')}</p>}
+            {manifest && manifest.authorityVersion === tournament.rulesVersion && (
+              <p>{t(`competition.officialRules.${tournament.gameId}`)} {t('competition.replayRule')}</p>
+            )}
             <p className="private-tourn-host">
               {t('competition.private.hostedBy', { username: tournament.hostUsername })}
             </p>

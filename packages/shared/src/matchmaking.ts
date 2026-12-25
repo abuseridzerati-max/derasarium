@@ -84,7 +84,7 @@ export type SubmitScorePayload = {
 //    side's action, not this side's inaction. See packages/server/src/
 //    matchmaking/matches.ts's handleDisconnect and PROGRESS.md's session log.
 export type PlayerResult =
-  | { username: string; score: number; reason: string; status: "completed" }
+  | { username: string; score: number | string | null; reason: string; status: "completed" }
   | { username: string; score: null; reason: null; status: "forfeited" }
   | { username: string; score: null; reason: null; status: "opponent_disconnected" };
 
@@ -408,8 +408,8 @@ export type TurnMatchErrorPayload = {
 
 export type MatchLookupResult = {
   outcome: MatchOutcome;
-  yourScore: number | null;
-  opponentScore: number | null;
+  yourScore: number | string | null;
+  opponentScore: number | string | null;
   winnerId: string | null;
   statusReason: string | null;
 };

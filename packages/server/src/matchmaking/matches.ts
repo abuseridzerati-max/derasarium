@@ -32,6 +32,7 @@ import {
 } from "./rematch";
 import { applyMatchRatingInTransaction } from "../ratings/ratingService";
 import { recordCompletedMatchAnalytics } from "../analytics/productEvents";
+import { displayGameScore } from "../games/playerScores";
 
 let historyTableEnsured = false;
 export async function ensureMatchesHistoryTable() {
@@ -275,7 +276,7 @@ function otherPlayer(match: MatchState, socket: MatchmakingSocket): MatchPlayer 
   return match.players[0].socket === socket ? match.players[1] : match.players[0];
 }
 
-function toPlayerResult(player: MatchPlayer, disconnectedPlayer?: MatchPlayer): PlayerResult {
+function toPlayerResult(gameId: string, player: MatchPlayer, disconnectedPlayer?: MatchPlayer): PlayerResult {
   if (!player.result) {
     if (disconnectedPlayer && player.userId !== disconnectedPlayer.userId) {
       return { username: player.username, score: null, reason: null, status: "opponent_disconnected" };
@@ -284,7 +285,7 @@ function toPlayerResult(player: MatchPlayer, disconnectedPlayer?: MatchPlayer): 
   }
   return {
     username: player.username,
-    score: player.result.score,
+    score: displayGameScore(gameId, player.result.score, "history"),
     reason: player.result.reason,
     status: "completed",
   };
@@ -484,8 +485,8 @@ async function emitResolved(
   match.resolutionInFlight = true;
   match.resolutionAttempts++;
   const [p1, p2] = match.players;
-  const r1 = toPlayerResult(p1, disconnectedPlayer);
-  const r2 = toPlayerResult(p2, disconnectedPlayer);
+  const r1 = toPlayerResult(match.gameId, p1, disconnectedPlayer);
+  const r2 = toPlayerResult(match.gameId, p2, disconnectedPlayer);
 
   let outcome;
   if (abortInfo) {
@@ -1172,14 +1173,7 @@ export async function resolveLexiDuelMatch(
   matchId: string,
   completion: LexiDuelMatchCompletion,
 ): Promise<void> {
-  const match = matches.get(matchId);
-  if (!match) return;
-
-  const [p1, p2] = match.players;
-  p1.result = { score: completion.scoreP1, reason: completion.reason };
-  p2.result = { score: completion.scoreP2, reason: completion.reason };
-
-  await emitResolved(match);
+  await resolveDirectScoreMatch(matchId, completion);
 }
 
 export async function resolveSpotMatch(
@@ -1200,14 +1194,25 @@ export async function resolvePenaltyClashMatch(
   matchId: string,
   completion: PenaltyClashMatchCompletion,
 ): Promise<void> {
+  await resolveDirectScoreMatch(matchId, completion);
+}
+
+async function resolveDirectScoreMatch(
+  matchId: string,
+  completion: LexiDuelMatchCompletion | PenaltyClashMatchCompletion,
+): Promise<void> {
   const match = matches.get(matchId);
   if (!match) return;
 
   const [p1, p2] = match.players;
-  p1.result = { score: completion.scoreP1, reason: completion.reason };
-  p2.result = { score: completion.scoreP2, reason: completion.reason };
-
-  await emitResolved(match);
+  const { reason, winnerSeat, scoreP1, scoreP2 } = completion;
+  const isForfeit = reason === "forfeit" || reason === "disconnect";
+  const loser = isForfeit && winnerSeat ? (winnerSeat === "p1" ? p2 : p1) : undefined;
+  // Penalty Clash can end in a draw when both shooters time out.
+  const settlementRank = isForfeit && winnerSeat === null ? 0 : undefined;
+  p1.result = p1 === loser ? null : { score: scoreP1, reason, settlementRank };
+  p2.result = p2 === loser ? null : { score: scoreP2, reason, settlementRank };
+  await emitResolved(match, reason === "disconnect" ? loser : undefined);
 }
 
 export async function resolveMemoryHeistMatch(

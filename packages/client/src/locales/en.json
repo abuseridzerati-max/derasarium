@@ -411,6 +411,21 @@
     "emptyGame": "No {{game}} competitions available right now.",
     "showAll": "Show All",
     "playersUnavailable": "Player count unavailable",
+    "officialRules": {
+      "prism-drop": "Classic · 120 seconds. Both players get the same pieces in the same order. Clear lines for the highest score.",
+      "penalty-clash": "Take five kicks each with 10 seconds to prepare per kick. Most goals wins. Play ends early when the lead is out of reach. If level, take one kick each until a pair decides it.",
+      "stack-tower": "Classic · Single axis. Stack blocks for the highest score. Your run ends on a miss or after 180 seconds.",
+      "2048-blitz": "Classic · 4×4 board. Merge tiles for the highest score in 120 seconds or until you run out of moves.",
+      "neon-snake": "Eat apples for the highest score in 120 seconds. Hitting a wall or your tail ends your run.",
+      "memory-heist": "Play 10 rounds. Study for 8 seconds, answer in 12 and review for 10. The most correct answers win, then least time on correct answers. An exact tie adds one challenge.",
+      "brick-breaker": "Classic · Break bricks for the highest score. Your run ends after 120 seconds or when you lose your last life.",
+      "blitz-chess": "3+0 · Three minutes each, no increment. Colors are assigned automatically. Win by checkmate, resignation or time under chess rules.",
+      "connect-4": "Double Duel · Play two games and start one each. Each player has 60 seconds per game with no increment. Connect four or win on time. Win more games to advance. A tied pair replays both games.",
+      "checkers": "3+1 · Three minutes each plus one second per completed turn. Captures and jump chains are mandatory. Win by taking every piece, blocking all moves or running out your opponent’s clock.",
+      "lexiduel": "Classic · Solve the same five-letter word in six guesses within 180 seconds. Solving beats missing. Fewer guesses win, then faster time. If neither solves, higher letter score wins.",
+      "spot-the-difference": "Play five rounds with five changes per pair. Find them in 45 seconds, then review for 5. Each find earns 100 points and each miss costs 25. Higher score wins, then faster total completion."
+    },
+    "replayRule": "If the result is still tied, replay the match.",
     "knockout": {
       "leaveRule": "Leaving before the tournament fills cancels this room and returns every entry. Your special-event ticket remains used; other players receive a replacement. Once full, entries cannot be canceled.",
       "products": {
@@ -444,7 +459,7 @@
         "SEMIFINAL": "Semifinal",
         "FINAL": "Final"
       },
-      "rules": "All seats must fill. One entry covers every round. Win to advance; a tie means a rematch. Only the final winner receives the displayed prize. Miss the ready deadline and you forfeit; if neither player is ready, the tournament is voided and entries returned."
+      "rules": "All seats must fill. One entry covers every round. Win to advance. A tie means a rematch. Only the final winner receives the displayed prize. Miss the ready deadline and you forfeit; if neither player is ready, the tournament is voided and entries returned."
     },
     "private": {
       "badge": "Private",

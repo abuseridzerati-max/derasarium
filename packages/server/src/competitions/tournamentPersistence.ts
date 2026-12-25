@@ -16,6 +16,11 @@ import {
 import { getAppEnvironment } from '../config/environment';
 import { COMMERCIAL_SWITCHES } from '../config/commercialSafety';
 
+// Filter before scheduler limits. An older process must leave newer rooms
+// for the release that owns them, even during a rolling deployment.
+export const supportedTournamentRules = Object.fromEntries(
+  getCertifiedGameIds().map(game => [game, GAME_COMPETITION_CERTIFICATIONS[game].authorityVersion]),
+);
 export const knockoutEnabled=()=>process.env.ENABLE_KNOCKOUT_TOURNAMENTS==='true'&&process.env.ENABLE_COMPETITION_AUTHORITY==='true'&&['test','development','staging'].includes(getAppEnvironment())&&!Object.values(COMMERCIAL_SWITCHES).some(k=>process.env[k]&&process.env[k]!=='false');
 export { PRIVATE_COIN_TEMPLATE_PREFIX, isPrivateCoinTemplate, isCoinTemplate };
 export const coinTournamentsEnabled=()=>process.env.ENABLE_COMPETITION_AUTHORITY==='true'&&process.env.ENABLE_COIN_TOURNAMENTS!=='false';
@@ -139,17 +144,27 @@ export async function ensureCoinTournamentCatalog() {
       capacities.map(capacity => {
         const terms = freezeCoinTournamentTerms(capacity, COIN_TOURNAMENT_CONFIG_REVISION);
         const version = GAME_COMPETITION_CERTIFICATIONS[game_id].authorityVersion;
-        // A previously materialized template is immutable. Publish the
-        // current Checkers and Double Duel rules under a fresh ID without moving open rooms.
         const identity = [game_id, 'COINS', 'STANDARD', capacity, COIN_TOURNAMENT_CONFIG_REVISION].join(':');
-        const key = (game_id === 'checkers' || game_id === 'connect-4') ? identity + ':' + version : identity;
-        const id = 'tmpl_coin_ko_' + createHash('sha256').update(key).digest('hex').slice(0, 32);
-        return { id, game_id, terms, version };
+        const templateId = (key: string) => 'tmpl_coin_ko_' + createHash('sha256').update(key).digest('hex').slice(0, 32);
+        return { id: templateId(identity + ':' + version), legacyId: templateId(identity), game_id, terms, version };
       }),
     );
+    // Reuse an immutable pre-versioning template only while its frozen rules
+    // still match. This keeps existing waiting rooms reachable across upgrades.
+    const candidates = products.flatMap(p => [p.id, p.legacyId]);
+    const existing = (await c.query(
+      'SELECT t.id,t.game_id,t.rules_version FROM competition_templates t JOIN competition_products p ON p.template_id=t.id WHERE t.id=ANY($1::text[])',
+      [candidates],
+    )).rows;
+    const missing = products.filter(p => {
+      const match = existing.find(row => row.id === p.id) ?? existing.find(row =>
+        row.id === p.legacyId && row.game_id === p.game_id && row.rules_version === p.version);
+      if (!match) return true;
+      if (match.game_id !== p.game_id || match.rules_version !== p.version) throw Error('TEMPLATE_VERSION_CONFLICT');
+      p.id = match.id;
+      return false;
+    });
     const ids = products.map(p => p.id);
-    const existing = (await c.query('SELECT template_id FROM competition_products WHERE template_id=ANY($1::text[])', [ids])).rows;
-    const missing = products.filter(p => !existing.some(row => row.template_id === p.id));
     if (missing.length) {
       const data = JSON.stringify(missing);
       await c.query(

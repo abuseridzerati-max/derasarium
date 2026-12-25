@@ -524,13 +524,15 @@ export class LexiDuelPvpRuntime {
     let scoreP1 = encodeLexiDuelMatchScore(p1Compare, session.maxGuesses, session.durationMs);
     let scoreP2 = encodeLexiDuelMatchScore(p2Compare, session.maxGuesses, session.durationMs);
 
-    // Guarantee numeric score ordering strictly matches `winnerSeat` (e.g. on 0-guess forfeit).
-    if (winnerSeat === "p1" && scoreP1 <= scoreP2) {
-      scoreP1 = Math.max(1, scoreP2 + 1);
-    } else if (winnerSeat === "p2" && scoreP2 <= scoreP1) {
-      scoreP2 = Math.max(1, scoreP1 + 1);
-    } else if (winnerSeat === null && scoreP1 !== scoreP2) {
-      scoreP1 = scoreP2;
+    // Settlement uses the departing seat on a forfeit, even when both scores are zero.
+    if (!p1Compare.forfeited && !p2Compare.forfeited) {
+      if (winnerSeat === "p1" && scoreP1 <= scoreP2) {
+        scoreP1 = scoreP2 + 1;
+      } else if (winnerSeat === "p2" && scoreP2 <= scoreP1) {
+        scoreP2 = scoreP1 + 1;
+      } else if (winnerSeat === null && scoreP1 !== scoreP2) {
+        scoreP1 = scoreP2;
+      }
     }
 
     const p1Summary = this.buildPlayerSummary(session.p1);

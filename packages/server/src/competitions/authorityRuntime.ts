@@ -1,9 +1,10 @@
 import { playerPoints } from '../spot/scoring';
+import { displayGameScore } from '../games/playerScores';
 import { prismRival } from "../matchmaking/prismDuel";
 import { logger } from '../utils/safeLogger';
 import { randomBytes } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
-import { AUTHORITY_CAP_TICKS, FIXED_TIMESTEP_SEC, LEXIDUEL_DURATION_MS, MEMORY_HEIST_OBSERVE_MS, MEMORY_HEIST_QUESTION_MS, MEMORY_HEIST_REVEAL_MS, MEMORY_HEIST_ROUNDS, SPOT_LOAD_MS, SPOT_REVEAL_MS, SPOT_ROUND_MS, SPOT_ROUNDS, type AuthorityBinding, type AuthorityControls, type AuthoritySnapshot, type AuthorityState, type TurnMatchEndReason, type TurnMatchSeat } from '@derasarium/shared';
+import { FIXED_TIMESTEP_SEC, LEXIDUEL_DURATION_MS, MEMORY_HEIST_OBSERVE_MS, MEMORY_HEIST_QUESTION_MS, MEMORY_HEIST_REVEAL_MS, MEMORY_HEIST_ROUNDS, SPOT_LOAD_MS, SPOT_REVEAL_MS, SPOT_ROUND_MS, SPOT_ROUNDS, type AuthorityBinding, type AuthorityControls, type AuthoritySnapshot, type AuthorityState, type TurnMatchEndReason, type TurnMatchSeat } from '@derasarium/shared';
 import { getServerGamePlugin, type ServerGamePlugin } from '../games/registry';
 import type { MatchmakingSocket } from '../matchmaking/socketAuth';
 import { getOnlineSocket } from '../matchmaking/presence';
@@ -12,12 +13,12 @@ import { HEIST_DELIVERY_MS, memoryHeistPvpRuntime, supportsHeist } from '../matc
 import { spotPvpRuntime } from '../matchmaking/spotPvp';
 import { penaltyClashPvpRuntime } from '../matchmaking/penaltyClashPvp';
 import { supportsConnect, supportsCheckers, supportsChess, turnBasedPvpRuntime } from '../matchmaking/turnBasedPvp';
-import { AuthorityStore } from './authorityStore';
+import { AuthorityStore, defaultAuthorityCapTicks } from './authorityStore';
 import { measureAdmission } from './authorityAdmission';
 import { recordAdmission, recordAuthorityError, recordAuthorityReconnect } from './operationsTelemetry';
 import { pool } from '../db/client';
 import { TournamentService } from './tournamentService';
-import { coinTournamentsEnabled, ensureCoinTournamentCatalog, ensureTournamentCatalog, knockoutEnabled } from './tournamentPersistence';
+import { supportedTournamentRules, coinTournamentsEnabled, ensureCoinTournamentCatalog, ensureTournamentCatalog, knockoutEnabled } from './tournamentPersistence';
 
 /** Constructor dependencies only; never populated from socket or HTTP messages. */
 export interface AuthorityOptions { capTicks?: number; countdownMs?: number; readyMs?: number; reconnectMs?: number; seedFactory?: () => number }
@@ -162,7 +163,7 @@ function resolveDirectPvpKind(gameId: string): DirectPvpKind {
 }
 interface Run {
   id:string; instanceId:string; matchId:string; gameId:string; version:string; seed:number; pvpMode:boolean; pvpKind:DirectPvpKind; plugin:ServerGamePlugin<any>; players:Player[]; created:number; createdWallMs:number;
-  bracketMatchId?:string; readyMs:number;
+  bracketMatchId?:string; readyMs:number; capTicks:number;
   startAt:number|null; deadline:number|null; startMono:number|null; ticks:number; snapshot:number;
   stopped:boolean; starting:boolean; leaseConfirmed:number; lastSnapshot:number; lastSnapshotPublished?:number;
   delivery:{generated:number;emitAttempts:number;backpressure:number;bytes:number;maxBytes:number;maxCreationToEmitMs:number;transports:Record<string,number>};
@@ -274,11 +275,12 @@ export class AuthorityRuntime {
     if(this.closed)return;
     const ready=(await pool.query(
       `SELECT b.id,b.instance_id FROM competition_bracket_matches b JOIN competition_tournaments t ON t.instance_id=b.instance_id
+       JOIN competition_instances ci ON ci.id=b.instance_id AND ci.rules_version=($2::jsonb ->> ci.game_id)
        LEFT JOIN competition_special_cycles cy ON cy.id=t.cycle_id
        WHERE b.state='READY' AND t.state='PLAYING' AND ($1::text IS NULL OR b.instance_id=$1)
          AND (cy.id IS NULL OR cy.starts_at<=clock_timestamp())
        ORDER BY b.instance_id,b.round,b.position LIMIT 32`,
-      [instanceId??null],
+      [instanceId??null,supportedTournamentRules],
     )).rows;
     for(const b of ready){
       if(this.closed)return;
@@ -359,7 +361,7 @@ export class AuthorityRuntime {
         r.starting=true;
         try {
           const began=performance.now();
-          const timing=await this.store.start(r.id,this.options.countdownMs??3000,this.options.capTicks??AUTHORITY_CAP_TICKS);
+          const timing=await this.store.start(r.id,this.options.countdownMs??3000,r.capTicks);
           r.metrics.startMs=performance.now()-began;
           if(r.stopped)return;
           Object.assign(r,timing); r.startMono=performance.now()+timing.startAt-Date.now();
@@ -474,6 +476,10 @@ export class AuthorityRuntime {
   }
   private async finishTurnBasedPvp(r:Run,winnerSeat:TurnMatchSeat|null,reason:TurnMatchEndReason) {
     if(r.stopped)return;
+    if(winnerSeat&&(reason==='resignation'||reason==='disconnect')){
+      await this.finishDirectPvpScore(r,winnerSeat,Number(winnerSeat==='p1'),Number(winnerSeat==='p2'),reason);
+      return;
+    }
     const [p1,p2]=r.players;
     p1.pvpScore=winnerSeat==='p1'?1:0;
     p2.pvpScore=winnerSeat==='p2'?1:0;
@@ -489,35 +495,36 @@ export class AuthorityRuntime {
     const [p1,p2]=r.players;
     let s1=Math.max(0,Math.min(2_147_483_647,Math.round(scoreP1)));
     let s2=Math.max(0,Math.min(2_147_483_647,Math.round(scoreP2)));
-    // Spot receipts encode actual points even on concession. The explicit
-    // forfeiter determines settlement independently of the points.
-    if(r.pvpKind!=='spot-the-difference') {
+    const isForfeit=reason==='forfeit'||reason==='disconnect'||reason==='resignation';
+    const forfeiter=isForfeit&&winnerSeat?(winnerSeat==='p1'?p2.userId:p1.userId):undefined;
+    const bothInactive=r.pvpKind==='penalty-clash'&&reason==='forfeit'&&!winnerSeat;
+    // Spot uses encoded ranks. LexiDuel forfeits use the explicit losing seat
+    // even when the surviving player has earned zero letter points.
+    if(r.pvpKind!=='spot-the-difference' && !(r.pvpKind==='lexiduel'&&forfeiter)) {
       if(winnerSeat==='p1'&&s1<=s2) s1=s2+1;
       else if(winnerSeat==='p2'&&s2<=s1) s2=s1+1;
-      else if(winnerSeat===null&&s1!==s2){ s1=0; s2=0; }
+      else if(winnerSeat===null&&(bothInactive||s1!==s2)){ s1=0; s2=0; }
     }
     p1.pvpScore=s1;
     p2.pvpScore=s2;
-    const isForfeit=reason==='forfeit'||reason==='disconnect';
-    const forfeiter=isForfeit&&winnerSeat?(winnerSeat==='p1'?p2.userId:p1.userId):undefined;
     for(const p of r.players){
       const isLoserForfeit=Boolean(forfeiter&&p.userId===forfeiter);
       p.state=isLoserForfeit?'FORFEITED':'COMPLETED';
       const score=p.pvpScore??0;
-      const resultReason=isLoserForfeit?'FORFEIT':r.pvpKind==='spot-the-difference' && isForfeit?'OPPONENT_FORFEIT':reason.toUpperCase();
+      const resultReason=isLoserForfeit?'FORFEIT':forfeiter?'OPPONENT_FORFEIT':bothInactive?'BOTH_INACTIVE':reason.toUpperCase();
       p.pending=p.pending.then(()=>this.store.result(r.id,p.sessionId,score,1,resultReason,playerPoints(r.gameId,score)));
     }
     await this.finish(r,`PVP_${reason.toUpperCase()}`,forfeiter,false);
   }
   async create(instanceId:string,bracketMatchId?:string) {
-    const record=await this.store.create(instanceId,this.options.capTicks??AUTHORITY_CAP_TICKS,this.options.seedFactory?.(),bracketMatchId);
+    const record=await this.store.create(instanceId,this.options.capTicks,this.options.seedFactory?.(),bracketMatchId);
     if(this.closed)throw Error('AUTHORITY_CLOSED'); // The durable lease expires to the next owner.
     const plugin=getServerGamePlugin(record.gameId);
     if(!plugin)throw Error('AUTHORITY_UNSUPPORTED');
     const pvpKind=resolveDirectPvpKind(record.gameId);
     const pvpMode=pvpKind!=='none';
     const now=performance.now();
-    const r:Run={...record,gameId:record.gameId,version:record.version,seed:record.seed,pvpMode,pvpKind,plugin,players:record.sessions.map(s=>{
+    const r:Run={...record,capTicks:record.capTicks??this.options.capTicks??defaultAuthorityCapTicks(record.gameId),gameId:record.gameId,version:record.version,seed:record.seed,pvpMode,pvpKind,plugin,players:record.sessions.map(s=>{
       const sock=this.resolvePlayerSocket(record.instanceId,s.userId);
       return { ...s,username:sock?.data.username??s.userId,state:'CREATED',gameState:pvpMode?null:plugin.createState(record.seed),disconnectedAt:now,snapshots:new Map(),snapshotSeq:0,pending:Promise.resolve() };
     }),created:now,createdWallMs:Date.now(),startAt:null,deadline:null,startMono:null,ticks:0,snapshot:0,stopped:false,starting:false,leaseConfirmed:now,lastSnapshot:now,delivery:{generated:0,emitAttempts:0,backpressure:0,bytes:0,maxBytes:0,maxCreationToEmitMs:0,transports:{}},metrics:{activeLeaseMaxMs:0,waitingLeaseMaxMs:0,finalizingLeaseMaxMs:0,maxSnapshotGapMs:0,controls:0,maxTickMs:0,startMs:0,snapshotMs:0,maxSnapshotMs:0,snapshots:0,bindMaxMs:0,resultWriteMaxMs:0},timer:null!};
@@ -564,7 +571,7 @@ export class AuthorityRuntime {
                 : (SPOT_LOAD_MS+SPOT_ROUND_MS+SPOT_REVEAL_MS)*SPOT_ROUNDS+60_000;
         const timing=typeof (this.store as any).activateDirectRun==='function'
           ? await (this.store as any).activateDirectRun(r.id,durationMs)
-          : await this.store.start(r.id,0,this.options.capTicks??AUTHORITY_CAP_TICKS);
+          : await this.store.start(r.id,0,r.capTicks);
         Object.assign(r,timing);
         r.startMono=performance.now();
         r.players.forEach(a=>{a.state='ACTIVE';});
@@ -690,7 +697,7 @@ export class AuthorityRuntime {
     } else if(now>=r.startMono) {
       const target=Math.floor((now-r.startMono)/(FIXED_TIMESTEP_SEC*1000));
       if(now-r.startMono-r.ticks*FIXED_TIMESTEP_SEC*1000>250) { void this.finish(r,'SERVER_TICK_LAG',undefined,true); return; }
-      const capTicks=this.options.capTicks??AUTHORITY_CAP_TICKS;
+      const capTicks=r.capTicks;
       while(r.ticks<target&&!r.stopped) {
         const began=performance.now(); r.ticks++;
         for(const p of r.players) if(p.state==='ACTIVE') {
@@ -753,7 +760,7 @@ export class AuthorityRuntime {
       resolvedOutcomeStatus=outcome.status;
       decisionAndApplyMs=performance.now()-decisionStarted;
       const notificationStarted=performance.now();
-      r.players.forEach(p=>p.socket?.emit('authority:outcome',{...outcome,matchId:r.matchId,yourScore:r.pvpMode?(p.pvpScore===undefined?undefined:playerPoints(r.gameId,p.pvpScore)):r.plugin.getScore(p.gameState)}));
+      r.players.forEach(p=>p.socket?.emit('authority:outcome',{...outcome,matchId:r.matchId,yourScore:r.pvpMode?(displayGameScore(r.gameId,p.pvpScore??null,'receipt')??undefined):r.plugin.getScore(p.gameState)}));
       notificationEmitMs=performance.now()-notificationStarted;
     } catch (err) {
       logger.error('[authority] Failed to finalize run',JSON.stringify({instanceId:r.instanceId,matchId:r.matchId,reason,error:err instanceof Error?err.message:String(err)}));

@@ -5,7 +5,7 @@ import { apiFetch } from './api'
 
 export function usePersonalBests() {
   const { user } = useAuth()
-  const [bests, setBests] = useState<Record<string, number>>({})
+  const [bests, setBests] = useState<PersonalBestsResponse['bests']>({})
   const [loading, setLoading] = useState(false)
 
   const refresh = useCallback(() => {

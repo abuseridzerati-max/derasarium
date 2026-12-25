@@ -59,6 +59,10 @@ export function validatePrivateTournamentInput(raw: unknown): PrivateTournamentV
     };
   }
 
+  if (Object.keys(input).some(key => !['gameId', 'participantCapacity', 'entryFeeCoins', 'title', 'currency'].includes(key))) {
+    return { valid: false, code: 'INVALID_PAYLOAD', error: 'Tournaments use the official game rules.' };
+  }
+
   const gameId = typeof input.gameId === 'string' ? input.gameId.trim() : '';
   if (!gameId || !isCertifiedGame(gameId)) {
     return {
@@ -139,6 +143,7 @@ export interface PrivateTournamentParticipantView {
 }
 
 export interface PrivateTournamentView {
+  rulesVersion: string;
   id: string;
   inviteCode: string;
   templateId: string;
@@ -240,6 +245,6 @@ export interface PlayerTournamentView {
   matches: BracketMatchView[];
   currentMatch: BracketMatchView | null;
   playerState: 'WAITING' | 'READY' | 'PLAYING' | 'ELIMINATED' | 'CHAMPION' | 'REFUNDED';
-  yourScore: number | null;
-  opponentScore: number | null;
+  yourScore: number | string | null;
+  opponentScore: number | string | null;
 }

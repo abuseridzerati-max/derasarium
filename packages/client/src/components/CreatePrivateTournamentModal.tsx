@@ -136,6 +136,7 @@ export default function CreatePrivateTournamentModal({
               </option>
             ))}
           </select>
+          <p className="private-tourn-subtitle">{t(`competition.officialRules.${gameId}`)} {t('competition.replayRule')}</p>
         </div>
 
         <div className="private-tourn-field">

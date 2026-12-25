@@ -1,9 +1,9 @@
-import { playerPoints } from '../spot/scoring';
+import { displayGameScore } from '../games/playerScores';
 import { logger } from '../utils/safeLogger';
 import { randomInt, randomUUID, createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { Pool, type PoolClient } from 'pg';
-import { AUTHORITY_CAP_TICKS, createMoney, type ISO4217Currency, type AuthorityOutcome } from '@derasarium/shared';
+import { AUTHORITY_CAP_TICKS, FIXED_TIMESTEP_SEC, createMoney, getGameManifest, type ISO4217Currency, type AuthorityOutcome } from '@derasarium/shared';
 import { getServerGamePlugin } from '../games/registry';
 import { pool } from '../db/client';
 import { StagingMockAccountingRouter } from '../accounting/stagingMockRouter';
@@ -11,6 +11,51 @@ import type { CompetitionAccountingPort } from '../accounting/port';
 import { TournamentService } from './tournamentService';
 
 export const nonceHash = (nonce: string) => createHash('sha256').update(nonce).digest('hex');
+
+const engineTimedGames = new Set(['prism-drop', '2048-blitz', 'brick-breaker', 'neon-snake']);
+
+export function defaultAuthorityCapTicks(gameId: string): number {
+  if (!engineTimedGames.has(gameId)) return AUTHORITY_CAP_TICKS;
+  const durationSec = getGameManifest(gameId)?.matchConfig.defaultDurationSec;
+  return durationSec === undefined ? AUTHORITY_CAP_TICKS : Math.round(durationSec / FIXED_TIMESTEP_SEC);
+}
+
+interface SessionResult {
+  user_id: string;
+  result_id: string | null;
+  reason: string | null;
+  score: number | null;
+  ticks: number | null;
+}
+
+function recoverResult(gameId: string, sessions: SessionResult[]): { reason: string; systemVoid: boolean; forfeitUser?: string } {
+  const voidResult = { reason: 'OWNER_STATE_LOST', systemVoid: true };
+  if (sessions.length !== 2 || sessions.some(s => !s.result_id || !s.reason)) return voidResult;
+
+  const forfeits = sessions.filter(s => s.reason === 'FORFEIT');
+  const forfeiter = forfeits[0];
+  if (forfeits.length === 1) {
+    const opponent = sessions.find(s => s !== forfeiter)!;
+    // An arcade opponent may already have a natural terminal receipt. Older
+    // direct PvP disconnects wrote DISCONNECT for the surviving player.
+    if (['OPPONENT_FORFEIT', 'OPPONENT_NO_SHOW', 'COLLISION', 'CAP_REACHED', 'DISCONNECT'].includes(opponent.reason!)) {
+      return {
+        reason: opponent.reason === 'OPPONENT_NO_SHOW' ? 'READY_NO_SHOW' : 'SERVER_RESULTS',
+        systemVoid: false,
+        forfeitUser: forfeiter.user_id,
+      };
+    }
+    return voidResult;
+  }
+  if (forfeits.length > 1 || sessions.some(s => s.reason === 'OPPONENT_FORFEIT' || s.reason === 'OPPONENT_NO_SHOW')) return voidResult;
+  if (sessions.some(s => s.reason === 'BOTH_INACTIVE')) {
+    return gameId === 'penalty-clash' && sessions.every(s => s.reason === 'BOTH_INACTIVE' && s.score === 0)
+      ? { reason: 'PVP_FORFEIT', systemVoid: false }
+      : voidResult;
+  }
+  return { reason: 'SERVER_RESULTS', systemVoid: false };
+}
+
 export class AuthorityStore {
   // A warm, bounded channel keeps lease heartbeats independent of accounting pool traffic.
   private leasePool=new Pool({...pool.options,max:1,connectionTimeoutMillis:5000,statement_timeout:1000});
@@ -27,7 +72,7 @@ export class AuthorityStore {
     if (!r || (requireLease && (r.owner_id !== this.ownerId || !r.healthy || r.terminal_at))) throw Error('AUTHORITY_FENCED');
     return r;
   }
-  async create(instanceId: string, capTicks=AUTHORITY_CAP_TICKS, seed=randomInt(1,2147483647), bracketMatchId?:string) {
+  async create(instanceId: string, capTicks: number | undefined = undefined, seed=randomInt(1,2147483647), bracketMatchId?:string) {
     if(!Number.isSafeInteger(seed)||seed<1||seed>=2147483647)throw Error('INVALID_SERVER_SEED');
     await this.leasePool.query('SELECT 1');
     return this.transaction(async c => {
@@ -42,11 +87,11 @@ export class AuthorityStore {
       if (bracket && inst?.game_id === 'peakguess') throw Error('TEMPLATE_RETIRED');
       const plugin = inst ? getServerGamePlugin(inst.game_id) : undefined;
       if (!inst || !['LOCKED',...(bracket?['ACTIVE']:[])].includes(inst.status) || !plugin || (!bracket&&inst.participant_capacity !== 2)) throw Error('AUTHORITY_UNSUPPORTED');
-      // The instance freezes the rules at entry. Recovered and later slots
-      // must never reinterpret a single-game entry as a Double Duel.
-      if (bracket && inst.game_id === 'connect-4' && inst.rules_version !== plugin.authorityVersion) {
+      // Recovered and later slots must use the authority version frozen at entry.
+      if (bracket && inst.rules_version !== plugin.authorityVersion) {
         throw Error('TEMPLATE_RETIRED');
       }
+      const runCapTicks = capTicks ?? defaultAuthorityCapTicks(inst.game_id);
       const players = bracket?[{user_id:bracket.player1_id},{user_id:bracket.player2_id}]:(await c.query('SELECT user_id FROM competition_participants WHERE instance_id=$1 ORDER BY seat_index', [instanceId])).rows;
       if (players.length !== 2) throw Error('AUTHORITY_CAPACITY');
       const id = randomUUID(), matchId = `comp_match_${randomUUID()}`;
@@ -54,7 +99,7 @@ export class AuthorityStore {
       await c.query(`INSERT INTO matches_history(id,game_id,player1_id,player2_id,competition_instance_id,currency,stake,seed,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'ACTIVE')`, [matchId,inst.game_id,players[0].user_id,players[1].user_id,instanceId,inst.currency,inst.entry_fee_minor,seed]);
       if(!bracket)await c.query('UPDATE competition_instances SET match_id=$2 WHERE id=$1', [instanceId,matchId]);
       else await c.query("UPDATE competition_bracket_matches SET state='ACTIVE',attempt=attempt+1,ready_deadline=clock_timestamp()+$2*interval '1 millisecond' WHERE id=$1",[bracketMatchId,readyMs]);
-      await c.query(`INSERT INTO competition_authority_runs(id,instance_id,match_id,game_id,version,seed,owner_id,lease_until,cap_ticks,bracket_match_id,bracket_attempt) VALUES($1,$2,$3,$4,$5,$6,$7,clock_timestamp()+interval '2 seconds',$8,$9,$10)`, [id,instanceId,matchId,inst.game_id,version,seed,this.ownerId,capTicks,bracketMatchId??null,bracket?bracket.attempt+1:null]);
+      await c.query(`INSERT INTO competition_authority_runs(id,instance_id,match_id,game_id,version,seed,owner_id,lease_until,cap_ticks,bracket_match_id,bracket_attempt) VALUES($1,$2,$3,$4,$5,$6,$7,clock_timestamp()+interval '2 seconds',$8,$9,$10)`, [id,instanceId,matchId,inst.game_id,version,seed,this.ownerId,runCapTicks,bracketMatchId??null,bracket?bracket.attempt+1:null]);
       // Immutable bracket and history slots identify participants. Only
       // the live session order assigns Red. Ignore voided recovery attempts.
       if (bracket && inst.game_id === 'checkers' && bracket.attempt > 0) {
@@ -70,7 +115,7 @@ export class AuthorityStore {
         sessions.push({ sessionId, userId: p.user_id as string });
       }
       await c.query(`UPDATE competition_authority_runs SET lease_until=clock_timestamp()+interval '2 seconds' WHERE id=$1`, [id]);
-      return { id, instanceId, matchId, gameId: inst.game_id as string, version, seed, sessions, bracketMatchId, readyMs,
+      return { id, instanceId, matchId, gameId: inst.game_id as string, version, seed, sessions, bracketMatchId, readyMs, capTicks: runCapTicks,
         replayPair: inst.game_id === 'connect-4' && Number(bracket?.attempt) > 0 };
     });
   }
@@ -169,12 +214,15 @@ export class AuthorityStore {
       const r = await this.lock(c,id,false);
       if ((await c.query('SELECT 1 FROM competition_authority_decisions WHERE run_id=$1', [id])).rowCount) return;
       if (!(administrativeVoid && systemVoid) && (recovery ? r.healthy : (r.owner_id !== this.ownerId || !r.healthy))) throw Error('AUTHORITY_FENCED');
-      const s = (await c.query(`SELECT s.*,v.id AS result_id,v.score,v.ticks FROM competition_authority_sessions s LEFT JOIN competition_authority_results v ON v.session_id=s.id WHERE run_id=$1 ORDER BY s.id`, [id])).rows;
+      const s = (await c.query<SessionResult>(`SELECT s.user_id,v.id AS result_id,v.score,v.ticks,v.reason FROM competition_authority_sessions s LEFT JOIN competition_authority_results v ON v.session_id=s.id WHERE run_id=$1 ORDER BY s.id`, [id])).rows;
+      const recovered = recovery ? recoverResult(r.game_id, s) : undefined;
+      const terminalReason = recovered ? recovered.reason : reason;
+      const loser = recovered ? recovered.forfeitUser : forfeitUser;
       let kind = 'VOID', winner: string | null = null;
-      if (!systemVoid) {
-        if (forfeitUser) {
-          if (s.length !== 2 || !s.some(p => p.user_id === forfeitUser) || s.some(p=>!p.result_id)) throw Error('INVALID_FORFEITER');
-          kind='FORFEIT'; winner=s.find(p=>p.user_id!==forfeitUser).user_id;
+      if (!(recovered?.systemVoid ?? systemVoid)) {
+        if (loser) {
+          if (s.length !== 2 || !s.some(p => p.user_id === loser && p.reason === 'FORFEIT') || s.some(p=>!p.result_id || (p.user_id!==loser && p.reason==='FORFEIT'))) throw Error('INVALID_FORFEITER');
+          kind='FORFEIT'; winner=s.find(p=>p.user_id!==loser)!.user_id;
         } else {
           if (s.length !== 2 || s.some(p=>!p.result_id)) throw Error('RESULTS_PENDING');
           if (s[0].score === s[1].score) {
@@ -187,13 +235,13 @@ export class AuthorityStore {
             winner = tieWinner;
           } else {
             kind = 'WIN';
-            winner = (s[0].score > s[1].score ? s[0] : s[1]).user_id;
+            winner = (Number(s[0].score) > Number(s[1].score) ? s[0] : s[1]).user_id;
           }
         }
       }
-      await c.query(`INSERT INTO competition_authority_decisions(run_id,kind,winner_user_id,reason,result_ids) VALUES($1,$2,$3,$4,$5)`, [id,kind,winner,reason,JSON.stringify(s.map(p=>p.result_id).filter(Boolean))]);
+      await c.query(`INSERT INTO competition_authority_decisions(run_id,kind,winner_user_id,reason,result_ids) VALUES($1,$2,$3,$4,$5)`, [id,kind,winner,terminalReason,JSON.stringify(s.map(p=>p.result_id).filter(Boolean))]);
       await c.query(`UPDATE competition_authority_runs SET status=$2,terminal_at=clock_timestamp(),fence=fence+1 WHERE id=$1`, [id,kind==='VOID'?'VOIDED':'COMPLETED']);
-      await c.query(`UPDATE competition_authority_sessions SET status=CASE WHEN $3='READY_EXPIRED' THEN 'EXPIRED' WHEN user_id=$2 THEN 'FORFEITED' ELSE 'VOIDED' END,terminal_at=clock_timestamp() WHERE run_id=$1 AND status NOT IN ('COMPLETED','FORFEITED','VOIDED','EXPIRED')`, [id,forfeitUser??null,reason]);
+      await c.query(`UPDATE competition_authority_sessions SET status=CASE WHEN $3='READY_EXPIRED' THEN 'EXPIRED' WHEN user_id=$2 THEN 'FORFEITED' ELSE 'VOIDED' END,terminal_at=clock_timestamp() WHERE run_id=$1 AND status NOT IN ('COMPLETED','FORFEITED','VOIDED','EXPIRED')`, [id,loser??null,terminalReason]);
     },'terminal_decision');
     logger.info('[authority] terminal persistence metrics',JSON.stringify({terminalWriteMs:performance.now()-began}));
     return this.apply(id);
@@ -236,15 +284,11 @@ export class AuthorityStore {
     const runs = (await pool.query(`SELECT r.id,d.run_id AS decision FROM competition_authority_runs r LEFT JOIN competition_authority_decisions d ON d.run_id=r.id WHERE (d.run_id IS NOT NULL AND d.applied_at IS NULL) OR (r.terminal_at IS NULL AND r.lease_until<=clock_timestamp())`)).rows;
     for (const r of runs) {
       if (r.decision) await this.apply(r.id);
-      else {
-        const receipts=(await pool.query('SELECT v.reason,s.user_id FROM competition_authority_results v JOIN competition_authority_sessions s ON s.id=v.session_id WHERE s.run_id=$1',[r.id])).rows;
-        const forfeiter=receipts.find(p=>p.reason==='FORFEIT')?.user_id;
-        await this.decide(r.id,receipts.length===2?'SERVER_RESULTS':'OWNER_STATE_LOST',forfeiter,receipts.length!==2,true);
-      }
+      else await this.decide(r.id,'OWNER_STATE_LOST',undefined,false,true);
     }
   }
   async resumeOutcome(instanceId:string,userId:string) {
     const r=(await pool.query(`SELECT r.id,r.match_id,r.game_id,v.score FROM competition_authority_runs r JOIN competition_authority_sessions s ON s.run_id=r.id JOIN competition_authority_decisions d ON d.run_id=r.id LEFT JOIN competition_authority_results v ON v.session_id=s.id WHERE r.instance_id=$1 AND s.user_id=$2 ORDER BY r.created_at DESC LIMIT 1`,[instanceId,userId])).rows[0];
-    return r?{...await this.apply(r.id),matchId:r.match_id,yourScore:playerPoints(r.game_id,r.score)??undefined}:null;
+    return r?{...await this.apply(r.id),matchId:r.match_id,yourScore:displayGameScore(r.game_id,r.score,'receipt')??undefined}:null;
   }
 }

@@ -198,4 +198,4 @@ export interface AuthoritySnapshot {
   pdBannerText?: string;
   pdBannerTicks?: number;
 }
-export interface AuthorityOutcome { instanceId: string; matchId?:string; status: string; reason: string; winnerUserId: string | null; yourScore?: number }
+export interface AuthorityOutcome { instanceId: string; matchId?:string; status: string; reason: string; winnerUserId: string | null; yourScore?: number | string }

@@ -52,6 +52,63 @@ async function modelWin(id:string,match:any){
     await c.query("INSERT INTO competition_authority_decisions(run_id,kind,winner_user_id,reason) VALUES($1,'WIN',$2,'TEST_RECOVERY_FIXTURE')",[run.id,run.sessions[0].userId]);
   });return run;
 }
+async function forfeitCrashChecks(templateId: string) {
+  const expire = (runId: string) => pool.query(
+    "UPDATE competition_authority_runs SET lease_until=clock_timestamp()-interval '1 second' WHERE id=$1",
+    [runId],
+  );
+  for (const losingSeat of [0, 1]) {
+    const id = await fill(templateId);
+    await service.process(id);
+    const [match] = await brackets(id);
+    const run = await authority.create(id, undefined, 127, match.id);
+    await authority.activateDirectRun(run.id, 120_000);
+    const loser = run.sessions[losingSeat], winner = run.sessions[1 - losingSeat];
+    const writeLoss = () => authority.result(run.id, loser.sessionId, 100, 60, 'FORFEIT');
+    const writeWin = () => authority.result(run.id, winner.sessionId, 10, 60, 'OPPONENT_FORFEIT');
+    for (const write of losingSeat === 0 ? [writeLoss, writeWin] : [writeWin, writeLoss]) await write();
+    const before = (await adapter.getUserBalance(winner.userId)).availableMinor;
+    await expire(run.id);
+    check('both receipts survive without a decision for seat ' + losingSeat,
+      (await pool.query('SELECT 1 FROM competition_authority_decisions WHERE run_id=$1', [run.id])).rowCount === 0);
+    await authority.recover();
+    await Promise.all([authority.apply(run.id), authority.apply(run.id)]);
+    await authority.recover();
+    const [final] = await brackets(id);
+    const tournament = await root(id);
+    const decisions = (await pool.query('SELECT * FROM competition_authority_decisions WHERE run_id=$1', [run.id])).rows;
+    const settlements = (await pool.query('SELECT * FROM sandbox_settlements WHERE competition_instance_id=$1', [id])).rows;
+    check('recovered forfeit advances only the surviving seat ' + losingSeat,
+      final.state === 'COMPLETE' && final.attempt === 1 && final.winner_user_id === winner.userId &&
+      decisions.length === 1 && decisions[0].kind === 'FORFEIT' && decisions[0].winner_user_id === winner.userId);
+    check('recovered forfeit pays the surviving seat once ' + losingSeat,
+      tournament.state === 'SETTLED' && settlements.length === 1 && settlements[0].status === 'SETTLED' &&
+      (await adapter.getUserBalance(winner.userId)).availableMinor === before + tournament.terms.prizeMinor);
+  }
+
+  const id = await fill(templateId);
+  await service.process(id);
+  const { terms } = await root(id);
+  for (let attempt = 0; attempt <= terms.config.recoveryAttempts; attempt++) {
+    const [match] = await brackets(id);
+    const run = await authority.create(id, undefined, 128, match.id);
+    await authority.activateDirectRun(run.id, 120_000);
+    await authority.result(run.id, run.sessions[0].sessionId, 100, 60, 'FORFEIT');
+    if (attempt > 0) await authority.result(run.id, run.sessions[1].sessionId, 10, 60, 'FORFEIT');
+    await expire(run.id);
+    await authority.recover();
+    const [decision] = (await pool.query('SELECT * FROM competition_authority_decisions WHERE run_id=$1', [run.id])).rows;
+    check('interrupted receipt attempt ' + attempt + ' awards no winner',
+      decision.kind === 'VOID' && decision.winner_user_id === null);
+  }
+  await authority.recover();
+  await service.process(id);
+  const settlements = (await pool.query('SELECT * FROM sandbox_settlements WHERE competition_instance_id=$1', [id])).rows;
+  const reservations = (await pool.query('SELECT status FROM sandbox_entry_reservations WHERE competition_instance_id=$1', [id])).rows;
+  check('exhausted incomplete and ambiguous receipts refund both entries once',
+    (await root(id)).state === 'VOIDED' && settlements.length === 1 && settlements[0].total_prizes_awarded_minor === 0 &&
+    reservations.length === 2 && reservations.every(r => r.status === 'REFUNDED'));
+}
 async function main(){
   cleanup=await tournamentTestDatabase();authority=new AuthorityStore(undefined,adapter);
   check('dormant GEL catalog stays empty', (await ensureTournamentCatalog()).length===0);
@@ -165,6 +222,7 @@ async function main(){
   const refunded=(await pool.query('SELECT status FROM sandbox_entry_reservations WHERE competition_instance_id=$1',[id])).rows;
   check('both absent refunds both captured entries without a prize',refunded.length===2&&refunded.every(r=>r.status==='REFUNDED')&&
     (await pool.query("SELECT 1 FROM sandbox_settlements WHERE competition_instance_id=$1 AND total_prizes_awarded_minor>0",[id])).rowCount===0);
+  await forfeitCrashChecks(standard.template_id);
   // Unsafe edits and flag transitions stay outside the admitted game path.
   await pool.query("UPDATE users SET status='suspended' WHERE id=$1",[users[3]]);
   await rejects('inactive account cannot enter',()=>service.join(standard.template_id,users[3]));
