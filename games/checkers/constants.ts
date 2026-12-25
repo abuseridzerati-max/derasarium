@@ -13,10 +13,10 @@ export const BOARD_Y = 64;
 export const PANEL_X = 730;
 export const PANEL_W = 454;
 
-export const BLITZ_CLOCK_SEC = 180; // 3+0 Blitz
+export const BLITZ_CLOCK_SEC = 180; // 3+1 Blitz
 export const BLITZ_CLOCK_TICKS = BLITZ_CLOCK_SEC * 60; // 10800 ticks at 60Hz
 export const AI_RESPONSE_DELAY_TICKS = 22; // ~0.37s deterministic AI cadence
-export const DRAW_QUIET_HALF_MOVES = 40;
+export const DRAW_QUIET_HALF_MOVES = 80;
 
 export const CAPTURE_POINTS = 80;
 export const KING_PROMOTION_POINTS = 150;

@@ -138,8 +138,13 @@ export async function ensureCoinTournamentCatalog() {
     const products = games.flatMap(game_id =>
       capacities.map(capacity => {
         const terms = freezeCoinTournamentTerms(capacity, COIN_TOURNAMENT_CONFIG_REVISION);
-        const id = `tmpl_coin_ko_${createHash('sha256').update(`${game_id}:COINS:STANDARD:${capacity}:${COIN_TOURNAMENT_CONFIG_REVISION}`).digest('hex').slice(0, 32)}`;
-        return { id, game_id, terms, version: GAME_COMPETITION_CERTIFICATIONS[game_id].authorityVersion };
+        const version = GAME_COMPETITION_CERTIFICATIONS[game_id].authorityVersion;
+        // A previously materialized 3+0 template is immutable. Publish the
+        // current Checkers rules under a fresh ID without moving open rooms.
+        const identity = [game_id, 'COINS', 'STANDARD', capacity, COIN_TOURNAMENT_CONFIG_REVISION].join(':');
+        const key = game_id === 'checkers' ? identity + ':' + version : identity;
+        const id = 'tmpl_coin_ko_' + createHash('sha256').update(key).digest('hex').slice(0, 32);
+        return { id, game_id, terms, version };
       }),
     );
     const ids = products.map(p => p.id);

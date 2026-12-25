@@ -63,6 +63,7 @@ export default function PrivateTournamentPage({
   const [copied, setCopied] = useState(false)
   const [authModalMode, setAuthModalMode] = useState<'login' | 'signup' | null>(null)
   const [liveSessionActive, setLiveSessionActive] = useState(false)
+  const [playedCheckers, setPlayedCheckers] = useState<{ instanceId: string; userId: string } | null>(null)
   const [cancelling, setCancelling] = useState(false)
   const [terminalInstance, setTerminalInstance] = useState<PlayerCompetition | null>(null)
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -101,6 +102,7 @@ export default function PrivateTournamentPage({
 
   useEffect(() => {
     setLiveSessionActive(false)
+    setPlayedCheckers(null)
     setTerminalInstance(null)
     void loadTournament(false)
   }, [loadTournament, user?.id])
@@ -216,8 +218,12 @@ export default function PrivateTournamentPage({
 
   const isTerminal = Boolean(tournament && ['SETTLED', 'VOIDED', 'CANCELLED'].includes(tournament.status))
   const isNonTerminal = Boolean(tournament && !isTerminal)
+  // A settlement refresh must keep the mounted player's move history until exit.
+  // A fresh visit to a settled invitation must never start a socket session.
+  const keepCheckersResult = tournament?.gameId === 'checkers' && tournament.status === 'SETTLED' &&
+    playedCheckers?.instanceId === tournament.instanceId && playedCheckers.userId === user?.id
   const shouldConnectAuthority = Boolean(
-    user && tournament && isNonTerminal && (tournament.viewerJoined || liveSessionActive),
+    user && tournament && (keepCheckersResult || (isNonTerminal && (tournament.viewerJoined || liveSessionActive))),
   )
 
   const manifest = tournament ? getGameManifest(tournament.gameId) : undefined
@@ -492,11 +498,16 @@ export default function PrivateTournamentPage({
           </section>
         ) : tournament && shouldConnectAuthority ? (
           <AuthorityCompetition
+            key={tournament.instanceId + ':' + user?.id}
+            onCheckersMatched={(instanceId) => {
+              if (user && instanceId === tournament.instanceId) setPlayedCheckers({ instanceId, userId: user.id })
+            }}
             gameId={tournament.gameId}
             templateId={tournament.templateId}
             template={templateObj}
             inviteCode={tournament.inviteCode}
             onExit={() => {
+              setPlayedCheckers(null)
               setLiveSessionActive(false)
               void loadTournament(true)
             }}
@@ -504,6 +515,7 @@ export default function PrivateTournamentPage({
               void Promise.all([refreshUser(), loadTournament(true)])
             }}
             onCancelled={() => {
+              setPlayedCheckers(null)
               setLiveSessionActive(false)
               void Promise.all([refreshUser(), loadTournament(true)])
             }}

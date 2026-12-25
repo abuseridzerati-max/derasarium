@@ -48,6 +48,14 @@ export class AuthorityStore {
       if(!bracket)await c.query('UPDATE competition_instances SET match_id=$2 WHERE id=$1', [instanceId,matchId]);
       else await c.query("UPDATE competition_bracket_matches SET state='ACTIVE',attempt=attempt+1,ready_deadline=clock_timestamp()+$2*interval '1 millisecond' WHERE id=$1",[bracketMatchId,readyMs]);
       await c.query(`INSERT INTO competition_authority_runs(id,instance_id,match_id,game_id,version,seed,owner_id,lease_until,cap_ticks,bracket_match_id,bracket_attempt) VALUES($1,$2,$3,$4,$5,$6,$7,clock_timestamp()+interval '2 seconds',$8,$9,$10)`, [id,instanceId,matchId,inst.game_id,version,seed,this.ownerId,capTicks,bracketMatchId??null,bracket?bracket.attempt+1:null]);
+      // Immutable bracket and history slots identify participants. Only
+      // the live session order assigns Red. Ignore voided recovery attempts.
+      if (bracket && inst.game_id === 'checkers' && bracket.attempt > 0) {
+        const draws = await c.query(`SELECT count(*)::int AS n FROM competition_authority_runs r
+          JOIN competition_authority_decisions d ON d.run_id=r.id
+          WHERE r.bracket_match_id=$1 AND d.kind='DRAW' AND d.applied_at IS NOT NULL`, [bracket.id]);
+        if (draws.rows[0].n % 2 === 1) players.reverse();
+      }
       const sessions = [];
       for (const p of players) {
         const sessionId = randomUUID();

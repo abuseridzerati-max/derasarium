@@ -135,9 +135,9 @@ export function getFriendMatchRuleConfig(gameId: string): FriendMatchRuleConfig 
         category,
         fields: [
           { key: "timeControlSec", label: "Time Control", options: TURN_BOARD_TIME_OPTIONS },
-          { key: "incrementSec", label: "Move Increment", options: INCREMENT_OPTIONS },
+          { key: "incrementSec", label: "Move Increment", options: gameId === "checkers" ? [...INCREMENT_OPTIONS, { value: 1, label: "+1s" }].sort((a,b) => a.value-b.value) : INCREMENT_OPTIONS },
         ],
-        defaults: { timeControlSec: 180, incrementSec: 0, allowRematch: true },
+        defaults: { timeControlSec: 180, incrementSec: gameId === "checkers" ? 1 : 0, allowRematch: true },
       };
     case "connect-4":
       return {

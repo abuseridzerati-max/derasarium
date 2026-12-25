@@ -633,7 +633,7 @@
       "brick-breaker": "Left / Right Arrows, A / D, or drag paddle · Chain brick combos & clear waves",
       "blitz-chess": "Click / Tap a piece, then a highlighted square · 3+0 Blitz live PvP or AI",
       "connect-4": "Click / Tap a column, keys 1–7, or Arrows + Space · Connect 4 in a row to win",
-      "checkers": "Click / Drag a piece to move or jump · Mandatory captures & multi-jumps · 3+0 Blitz",
+      "checkers": "Click / Drag a piece to move or jump · Mandatory captures & multi-jumps · 3+1 Blitz",
       "lexiduel": "Type or tap five letters, then press Enter. You have 3 minutes.",
       "peakguess": "Slide, step, or type your numeric estimate · 5 rounds × 15s · Closest accuracy climbs to the summit"
     },
@@ -791,7 +791,7 @@
       "title": "Checkers",
       "description": "Jump rival pieces and reach the far side to crown your kings.",
       "controls": "Click or drag a piece to a highlighted diagonal square. Captures and multi-jump chains are mandatory.",
-      "rules": "Play official 8x8 Checkers (3+0 Blitz clocks) live 1v1 against human opponents or against a seeded tactical AI. Reach the back rank to crown a King (+150 pts), capture pieces (+80 pts), and win (+1,000 + clock bonus)."
+      "rules": "English Checkers on an 8×8 board. Red moves first. Take any available capture and continue with the same piece until finished or crowned. Kings can move and jump backward. Win by capturing or blocking every opponent piece. Tournament games use three minutes plus one second per completed turn."
     },
     "lexiduel": {
       "title": "LexiDuel",

@@ -1,0 +1,13 @@
+.ck-review select {
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border-strong);
+  border-radius: .5rem;
+  padding: .5rem;
+  max-width: 10rem;
+}
+.ck-review .ch-controls table { width: 100%; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.ck-review .ch-controls th:first-child { text-align: left; }
+.ck-review .ch-controls td, .ck-review .ch-controls th { padding: .22rem; }
+.ck-review .ch-controls tr:nth-child(even) { background: #b88c6014; }
+.ck-review .ch-controls { margin-bottom: .75rem; }

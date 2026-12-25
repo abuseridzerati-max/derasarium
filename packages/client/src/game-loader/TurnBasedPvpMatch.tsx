@@ -1,3 +1,4 @@
+import { CheckersLive } from './CheckersLive'
 import { ChessLive } from './ChessLive'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -31,6 +32,7 @@ function msToTicks(ms: number): number {
 }
 
 export function TurnBasedPvpMatch(props: TurnBasedPvpMatchProps) {
+  if (props.match.gameId === 'checkers') return <CheckersLive key={props.match.matchId} {...props} />
   if (props.match.gameId === 'blitz-chess') return <ChessLive key={props.match.matchId} {...props} />
   return <LegacyTurnBasedPvpMatch {...props} />
 }

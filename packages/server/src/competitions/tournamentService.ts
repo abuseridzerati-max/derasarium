@@ -1,6 +1,6 @@
 import { logger } from '../utils/safeLogger';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
-import { createMoney, type AuthorityOutcome, type TournamentTerms } from '@derasarium/shared';
+import { CHECKERS_AUTHORITY_VERSION, createMoney, type AuthorityOutcome, type TournamentTerms } from '@derasarium/shared';
 import { pool } from '../db/client';
 import type { CompetitionAccountingPort } from '../accounting/port';
 import { StagingMockAccountingRouter } from '../accounting/stagingMockRouter';
@@ -24,8 +24,9 @@ export class TournamentService {
   private async eligible(userId:string,product:ProductRow){
     if(product.provenance==='COINS'){
       if(product.product!=='STANDARD'||product.cycle_id!==null)throw domainError('COIN_PROMO_DISABLED');
-      const template=(await pool.query('SELECT enabled FROM competition_templates WHERE id=$1',[product.template_id])).rows[0];
+      const template=(await pool.query('SELECT enabled,rules_version FROM competition_templates WHERE id=$1',[product.template_id])).rows[0];
       if(!template?.enabled)throw domainError('TEMPLATE_DISABLED');
+      if(product.game_id==='checkers'&&template.rules_version!==CHECKERS_AUTHORITY_VERSION)throw domainError('TEMPLATE_RETIRED');
       const user=(await pool.query('SELECT status FROM users WHERE id=$1',[userId])).rows[0];
       if(user?.status!=='active')throw domainError('ACCOUNT_INACTIVE');
       const risk=await pool.query(`SELECT 1 FROM commercial_risk_cases WHERE user_id=$1 AND status='RESTRICTED' AND enforcement_action IN ('BLOCK_ALL','BLOCK_COMPETITIONS') LIMIT 1`,[userId]);

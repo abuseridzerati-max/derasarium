@@ -1,4 +1,4 @@
-import { BLITZ_CHESS_AUTHORITY_VERSION as chessVersion } from '@derasarium/shared'
+import { BLITZ_CHESS_AUTHORITY_VERSION as chessVersion, CHECKERS_AUTHORITY_VERSION as checkersVersion } from '@derasarium/shared'
 import { heistVersion } from '../lib/heistTransport'
 import { BLITZ_DUEL_VERSION, SNAKE_DUEL_VERSION, type SnakeDirection, type BlitzDir,STACK_DUEL_VERSION, PRISM_DUEL_VERSION, type AuthoritySnapshot } from '@derasarium/shared'
 import type { PrismDropInput } from '@derasarium/games/prism-drop/engine'
@@ -782,7 +782,7 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     void getGuestProof()
       .then((guestTicket) => {
         if (socketRef.current !== socket || intentionalDisconnectRef.current) return
-        socket.auth = { ...(socket.auth as Record<string, unknown>), guestTicket, readyAck: true, chessVersion, heistVersion }
+        socket.auth = { ...(socket.auth as Record<string, unknown>), guestTicket, readyAck: true, chessVersion, checkersVersion, heistVersion }
         socket.connect()
       })
       .catch(() => {

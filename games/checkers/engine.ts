@@ -313,6 +313,53 @@ export function evaluateCheckersTerminal(
   return { ended: false };
 }
 
+export type CheckersPosition = {
+  board: number[];
+  active: 1 | 2;
+  chain: number | null;
+  paths: number[][];
+  quiet: number;
+  repetitions: Record<string, number>;
+};
+
+function positionKey(board: number[], side: 1 | 2) {
+  return side + ":" + board.join("");
+}
+
+export function newCheckersPosition(): CheckersPosition {
+  const board = createInitialCheckersBoard();
+  return { board, active: 1, chain: null, paths: [], quiet: 0, repetitions: { [positionKey(board, 1)]: 1 } };
+}
+
+// A chain has several independently validated hops but only one turn,
+// clock credit, history entry and opportunity for a repeated position.
+export function stepCheckers(position: CheckersPosition, from: number, to: number) {
+  const { board, active, chain, paths } = position;
+  const man = !isKingPiece(board[from]);
+  const result = applyCheckersMovePure(board, active, chain, from, to);
+  if (result.ok === false) return result;
+  if (chain === null || !paths.length) paths.push([from, to]);
+  else paths[paths.length - 1].push(to);
+  position.chain = result.nextChainFromIdx;
+  position.active = result.nextPlayer;
+  if (man || result.captured) {
+    position.quiet = 0;
+    position.repetitions = {};
+  } else position.quiet++;
+
+  let ended: { winner: 1 | 2 | null; reason: "capture" | "blocked" | "repetition" | "no progress" } | undefined;
+  if (position.chain === null) {
+    const key = positionKey(board, position.active);
+    const seen = position.repetitions[key] = (position.repetitions[key] ?? 0) + 1;
+    const terminal = evaluateCheckersTerminal(board, position.active, null, position.quiet);
+    if (terminal.ended) {
+      const remains = board.some(piece => ownerOfPiece(piece) === position.active);
+      ended = { winner: terminal.winner, reason: terminal.winner === null ? "no progress" : remains ? "blocked" : "capture" };
+    } else if (seen >= 3) ended = { winner: null, reason: "repetition" };
+  }
+  return { ...result, ended };
+}
+
 export class CheckersEngine implements TurnBasedEngine<number[], CheckersMovePayload> {
   public board: number[] = createInitialCheckersBoard();
   public activePlayer: 1 | 2 = 1;
@@ -342,6 +389,7 @@ export class CheckersEngine implements TurnBasedEngine<number[], CheckersMovePay
   private animState: CheckersAnimation | null = null;
   private lastAnimatedTurn = 0;
   private soundPlayedEnd = false;
+  private history = newCheckersPosition();
   private aiDelayTicks = 0;
   private rng!: RandomFn;
   private width = VIRTUAL_WIDTH;
@@ -360,7 +408,8 @@ export class CheckersEngine implements TurnBasedEngine<number[], CheckersMovePay
   }
 
   public reset(): void {
-    this.board = createInitialCheckersBoard();
+    this.history = newCheckersPosition();
+    this.board = this.history.board;
     this.activePlayer = 1;
     this.chainFromIdx = null;
     this.quietHalfMoves = 0;
@@ -514,15 +563,20 @@ export class CheckersEngine implements TurnBasedEngine<number[], CheckersMovePay
   public applyMove(payload: CheckersMovePayload): boolean {
     if (this.gameOver) return false;
     const mover = this.activePlayer;
-    const res = applyCheckersMovePure(this.board, mover, this.chainFromIdx, payload.from, payload.to);
+    Object.assign(this.history, { board: this.board, active: mover, chain: this.chainFromIdx, quiet: this.quietHalfMoves });
+    const res = stepCheckers(this.history, payload.from, payload.to);
     if (!res.ok) return false;
 
-    this.turnNumber++;
+    this.turnNumber = this.history.paths.length;
     this.lastMoveFrom = payload.from;
     this.lastMoveTo = payload.to;
     this.lastMoveNotation = `${indexToAlgebraic(payload.from)}${res.captured ? "×" : "→"}${indexToAlgebraic(payload.to)}`;
     this.lastAnimatedTurn = this.turnNumber;
-    this.quietHalfMoves = res.captured || res.crowned ? 0 : this.quietHalfMoves + 1;
+    this.quietHalfMoves = this.history.quiet;
+    if (res.nextChainFromIdx === null && !res.ended) {
+      if (mover === 1) this.p1ClockTicks += 60;
+      else this.p2ClockTicks += 60;
+    }
 
     if (!this.skipNextAnimation) {
       this.animState = {
@@ -555,8 +609,8 @@ export class CheckersEngine implements TurnBasedEngine<number[], CheckersMovePay
       this.aiDelayTicks = AI_RESPONSE_DELAY_TICKS;
     }
 
-    const terminal = evaluateCheckersTerminal(this.board, this.activePlayer, this.chainFromIdx, this.quietHalfMoves);
-    if (terminal.ended) {
+    const terminal = res.ended;
+    if (terminal) {
       this.gameOver = true;
       if (terminal.winner === 1) {
         this.outcome = "player_win";
@@ -979,7 +1033,7 @@ export class CheckersEngine implements TurnBasedEngine<number[], CheckersMovePay
     ctx.textAlign = "left";
     ctx.fillStyle = CHECKERS_COLORS.textMuted;
     ctx.font = "bold 12px monospace";
-    ctx.fillText(this.pvpMode ? "LIVE 1v1 CHECKERS · 3+0" : "TOURNAMENT SCORE · 3+0", PANEL_X + 20, 224);
+    ctx.fillText(this.pvpMode ? "LIVE 1v1 CHECKERS · 3+1" : "PRACTICE · 3+1", PANEL_X + 20, 224);
 
     ctx.fillStyle = CHECKERS_COLORS.accentGold;
     ctx.font = "bold 36px monospace";
@@ -989,7 +1043,7 @@ export class CheckersEngine implements TurnBasedEngine<number[], CheckersMovePay
       ? this.outcome === "player_win" || this.outcome === "opponent_flag"
         ? "VICTORY!"
         : this.outcome === "draw"
-          ? "DRAW (40-MOVE RULE)"
+          ? "DRAW"
           : "MATCH ENDED"
       : isMyTurn
         ? this.chainFromIdx !== null

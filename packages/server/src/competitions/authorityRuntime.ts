@@ -10,7 +10,7 @@ import { lexiduelPvpRuntime } from '../matchmaking/lexiduelPvp';
 import { HEIST_DELIVERY_MS, memoryHeistPvpRuntime, supportsHeist } from '../matchmaking/memoryHeistPvp';
 import { peakguessPvpRuntime } from '../matchmaking/peakguessPvp';
 import { penaltyClashPvpRuntime } from '../matchmaking/penaltyClashPvp';
-import { supportsChess, turnBasedPvpRuntime } from '../matchmaking/turnBasedPvp';
+import { supportsCheckers, supportsChess, turnBasedPvpRuntime } from '../matchmaking/turnBasedPvp';
 import { AuthorityStore } from './authorityStore';
 import { measureAdmission } from './authorityAdmission';
 import { recordAdmission, recordAuthorityError, recordAuthorityReconnect } from './operationsTelemetry';
@@ -446,6 +446,7 @@ export class AuthorityRuntime {
   }
   private bindPvp(r:Run,p:Player,socket:MatchmakingSocket) {
     if(r.stopped)return;
+    if(r.gameId==='checkers'&&!supportsCheckers(socket))throw Error('GAMEPLAY_BLOCKED');
     if(r.gameId==='blitz-chess'&&!supportsChess(socket))throw Error('GAMEPLAY_BLOCKED');
     if(r.pvpKind==='memory-heist'&&!supportsHeist(socket))throw Error('GAMEPLAY_BLOCKED');
     if(p.socket&&p.socket.id!==socket.id&&p.socket.connected) {
@@ -519,6 +520,10 @@ export class AuthorityRuntime {
       for(const p of r.players){
         const socket=this.resolvePlayerSocket(r.instanceId,p.userId);
         if(socket?.connected){
+          if(record.gameId==='checkers'&&!supportsCheckers(socket)){
+            await this.finish(r,'CHECKERS_INCOMPATIBLE',undefined,true);
+            return r;
+          }
           if(record.gameId==='blitz-chess'&&!supportsChess(socket)){
             await this.finish(r,'CHESS_INCOMPATIBLE',undefined,true);
             return r;

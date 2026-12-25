@@ -1,6 +1,6 @@
 // Comprehensive Coins Knockout Tournament verification on isolated disposable schema.
 import { tournamentTestDatabase } from './tournament-test-database';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import i18next from 'i18next';
@@ -8,13 +8,13 @@ import { I18nextProvider } from 'react-i18next';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import { createServer } from 'node:http';
-import { getCertifiedGameIds, PRISM_DROP_AUTHORITY_VERSION, TOURNAMENT_CAPACITIES } from '@derasarium/shared';
+import { CHECKERS_AUTHORITY_VERSION, getCertifiedGameIds, PRISM_DROP_AUTHORITY_VERSION, TOURNAMENT_CAPACITIES } from '@derasarium/shared';
 import { pool } from '../packages/server/src/db/client';
 import { TournamentService } from '../packages/server/src/competitions/tournamentService';
 import { AuthorityStore } from '../packages/server/src/competitions/authorityStore';
 import { CoinTournamentAccountingAdapter } from '../packages/server/src/accounting/coinTournamentAdapter';
 import { ensureCoinTournamentCatalog, ensureTournamentCatalog, tournamentTx } from '../packages/server/src/competitions/tournamentPersistence';
-import { COIN_TOURNAMENT_ENTRY_COINS, freezeCoinTournamentTerms } from '../packages/server/src/competitions/tournamentRules';
+import { COIN_TOURNAMENT_CONFIG_REVISION, COIN_TOURNAMENT_ENTRY_COINS, freezeCoinTournamentTerms } from '../packages/server/src/competitions/tournamentRules';
 import { qualificationView } from '../packages/server/src/competitions/tournamentQualification';
 import { readPlayerInstance } from '../packages/server/src/competitions/playerReadModel';
 import { competitionsRouter } from '../packages/server/src/routes/competitions';
@@ -87,6 +87,11 @@ async function main() {
   const expectedProducts = certifiedGames.length * TOURNAMENT_CAPACITIES.length;
   const [ids1, ids2] = await Promise.all([ensureCoinTournamentCatalog(), ensureCoinTournamentCatalog()]);
   const coinProducts = (await pool.query("SELECT * FROM competition_products WHERE provenance='COINS'")).rows;
+  const current = (await pool.query("SELECT id,rules_version FROM competition_templates WHERE game_id='checkers' AND id=ANY($1::text[])", [ids1])).rows;
+  const old = TOURNAMENT_CAPACITIES.map(size => 'tmpl_coin_ko_' + createHash('sha256')
+    .update(['checkers','COINS','STANDARD',size,COIN_TOURNAMENT_CONFIG_REVISION].join(':')).digest('hex').slice(0,32));
+  check('Only current 3+1 Checkers templates are advertised across all bracket sizes',
+    current.length === TOURNAMENT_CAPACITIES.length && current.every(t => !old.includes(t.id) && t.rules_version === CHECKERS_AUTHORITY_VERSION));
   const cycles = (await pool.query('SELECT count(*)::int AS n FROM competition_special_cycles')).rows[0].n;
   check('coin catalog creates one STANDARD template per certified game and supported capacity',
     ids1.length === expectedProducts && ids2.length === expectedProducts && coinProducts.length === expectedProducts &&
@@ -141,7 +146,7 @@ async function main() {
     const entrants = users.slice(0, capacity);
     const beforeBalances = await Promise.all(entrants.map(coinBalance));
     const beforeSum = beforeBalances.reduce((a, b) => a + b, 0);
-    const game = capacity === 4 ? secondaryGame : primaryGame;
+    const game = capacity === 4 ? secondaryGame : capacity === 8 ? "checkers" : primaryGame;
     const tid = templateFor(game, capacity);
 
     const [first, duplicate, ...remaining] = await Promise.all([
@@ -172,6 +177,23 @@ async function main() {
       idempotencyKey: `premature:${instId}`,
     });
     check(`${capacity}p cannot settle Coin tournament before Final`, !premature.success);
+
+    if (game === "checkers") {
+      const match = initial[0];
+      const draw = await receiptFixture(instId, match, 'DRAW');
+      await store.apply(draw.id);
+      const replay = (await brackets(instId)).find(b => b.id === match.id);
+      const history = (await pool.query('SELECT * FROM matches_history WHERE id=$1', [draw.matchId])).rows[0];
+      check('Checkers draw keeps bracket slots and history and advances neither player',
+        replay.state === 'READY' && !replay.winner_user_id &&
+        replay.player1_id === match.player1_id && replay.player2_id === match.player2_id &&
+        history.status === 'DRAW' && history.player1_id === match.player1_id && history.player2_id === match.player2_id);
+      const next = await receiptFixture(instId, replay);
+      const played = (await pool.query('SELECT * FROM matches_history WHERE id=$1', [next.matchId])).rows[0];
+      check('Checkers replay swaps live colors exactly once and scores the right bracket player',
+        next.sessions[0].userId === match.player2_id && next.sessions[1].userId === match.player1_id &&
+        played.winner_id === match.player2_id && played.score_p1 === 10 && played.score_p2 === 25);
+    }
 
     // Test draw rematch on 4p
     if (capacity === 4) {

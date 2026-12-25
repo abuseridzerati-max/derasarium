@@ -324,6 +324,17 @@ export type TurnMatchEndReason =
   | "win";
 
 export type TurnMatchStatePayload = {
+  checkers?: {
+    paths: number[][];
+    revision: number;
+    initialMs: number;
+    incrementMs: number;
+    graceMs: number;
+    drawOffer: TurnMatchSeat | null;
+    offeredThisTurn: boolean;
+    tournament: boolean;
+    detail?: string;
+  };
   /** Chess snapshots include the server-selected rules and remaining start grace. */
   chess?: {
     moves: string[];

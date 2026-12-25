@@ -198,7 +198,7 @@ export const GAME_MANIFESTS: readonly GameManifest[] = [
   {
     id: "checkers",
     title: "Checkers",
-    tagline: "Classic 8x8 draughts with mandatory captures, multi-jumps & live PvP",
+    tagline: "English Checkers · 3+1 blitz, tactical puzzles and five bot levels",
     genre: "turn-based-board",
     certified: true,
     modes: ["practice", "casual", "tournament"],

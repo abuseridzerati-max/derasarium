@@ -20,6 +20,7 @@
     "heist-progress-check.ts",
     "heist-loading-check.ts",
     "chess-check.ts", "chess-training-check.ts",
+    "checkers-check.ts", "checkers-training-check.ts",
     "prism-engine-check.ts",
     "prism-input-check.ts",
     "proxy-rate-limit-check.ts",

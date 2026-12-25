@@ -1,4 +1,4 @@
-import { BLITZ_CHESS_AUTHORITY_VERSION } from "@derasarium/shared";
+import { BLITZ_CHESS_AUTHORITY_VERSION, CHECKERS_AUTHORITY_VERSION } from "@derasarium/shared";
 import type {
   TurnMatchEndReason,
   TurnMatchEndedPayload,
@@ -11,9 +11,7 @@ import { Chess, hasMatingMaterial } from "@derasarium/games/blitz-chess/engine";
 import { findDropRow, findWinningCells, isBoardFull } from "@derasarium/games/connect-4/engine";
 import { BOARD_CELLS, COLS } from "@derasarium/games/connect-4/constants";
 import {
-  applyCheckersMovePure,
-  createInitialCheckersBoard,
-  evaluateCheckersTerminal,
+  newCheckersPosition, stepCheckers, type CheckersPosition,
 } from "@derasarium/games/checkers/engine";
 import type { MatchmakingSocket } from "./socketAuth";
 import { logger } from "../utils/safeLogger";
@@ -36,6 +34,10 @@ export interface TurnBasedPvpAdapter<TState = unknown, TMove = Record<string, un
     lastMove: Record<string, unknown> | null;
     inCheck?: boolean;
   };
+}
+
+export function supportsCheckers(socket: MatchmakingSocket) {
+  return socket.handshake?.auth?.checkersVersion === CHECKERS_AUTHORITY_VERSION;
 }
 
 export function supportsChess(socket: MatchmakingSocket) {
@@ -225,84 +227,42 @@ export const connect4PvpAdapter: TurnBasedPvpAdapter<Connect4PvpState, Record<st
   },
 };
 
-type CheckersPvpState = {
-  board: number[];
-  activePlayer: 1 | 2;
-  chainFromIdx: number | null;
-  quietHalfMoves: number;
-  turnNumber: number;
-  lastMoveFrom: number | null;
-  lastMoveTo: number | null;
-};
+type CheckersPvpState = CheckersPosition & { revision: number; detail?: string };
 
 export const checkersPvpAdapter: TurnBasedPvpAdapter<CheckersPvpState, Record<string, unknown>> = {
   gameId: "checkers",
-  initialClockMs: 180_000, // 3+0 Blitz per player
-  createInitialState(): CheckersPvpState {
-    return {
-      board: createInitialCheckersBoard(),
-      activePlayer: 1,
-      chainFromIdx: null,
-      quietHalfMoves: 0,
-      turnNumber: 0,
-      lastMoveFrom: null,
-      lastMoveTo: null,
-    };
-  },
-  getActiveTurn(state): TurnMatchSeat {
-    return state.activePlayer === 1 ? "p1" : "p2";
-  },
-  getTurnNumber(state): number {
-    return state.turnNumber;
-  },
+  initialClockMs: 180_000,
+  createInitialState: () => ({ ...newCheckersPosition(), revision: 0 }),
+  getActiveTurn: state => state.active === 1 ? "p1" : "p2",
+  getTurnNumber: state => state.paths.length - Number(state.chain !== null),
   applyMove(state, seat, rawMove) {
-    const expectedPlayer: 1 | 2 = seat === "p1" ? 1 : 2;
-    if (state.activePlayer !== expectedPlayer) {
+    if (state.active !== (seat === "p1" ? 1 : 2)) {
       return { ok: false, code: "NOT_YOUR_TURN", message: "Wait for your opponent to move." };
     }
-
-    const from = typeof rawMove.from === "number" ? rawMove.from : Number.NaN;
-    const to = typeof rawMove.to === "number" ? rawMove.to : Number.NaN;
-    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || from >= 64 || to < 0 || to >= 64) {
+    const { from, to } = rawMove;
+    if (typeof from !== "number" || typeof to !== "number" ||
+        !Number.isInteger(from) || !Number.isInteger(to) || from < 0 || from >= 64 || to < 0 || to >= 64) {
       return { ok: false, code: "INVALID_MOVE", message: "Move requires valid board indices." };
     }
-
-    const res = applyCheckersMovePure(state.board, expectedPlayer, state.chainFromIdx, from, to);
-    if (!res.ok) return res;
-
-    state.turnNumber += 1;
-    state.lastMoveFrom = from;
-    state.lastMoveTo = to;
-    state.quietHalfMoves = res.captured || res.crowned ? 0 : state.quietHalfMoves + 1;
-    state.activePlayer = res.nextPlayer;
-    state.chainFromIdx = res.nextChainFromIdx;
-
-    const terminal = evaluateCheckersTerminal(
-      state.board,
-      state.activePlayer,
-      state.chainFromIdx,
-      state.quietHalfMoves,
-    );
-    if (terminal.ended) {
-      const winnerSeat: TurnMatchSeat | null =
-        terminal.winner === 1 ? "p1" : terminal.winner === 2 ? "p2" : null;
-      return { ok: true, state, ended: { winnerSeat, reason: terminal.reason } };
-    }
-
-    return { ok: true, state };
+    const result = stepCheckers(state, from, to);
+    if (!result.ok) return result;
+    state.revision++;
+    if (!result.ended) return { ok: true, state };
+    state.detail = result.ended.reason;
+    const winner = result.ended.winner;
+    return { ok: true, state, ended: {
+      winnerSeat: winner === 1 ? "p1" : winner === 2 ? "p2" : null,
+      reason: winner ? "win" : "draw",
+    } };
   },
   serializeState(state) {
+    const path = state.paths.at(-1);
     return {
       boardState: {
-        board: [...state.board],
-        activePlayer: state.activePlayer,
-        chainFromIdx: state.chainFromIdx,
-        quietHalfMoves: state.quietHalfMoves,
+        board: [...state.board], activePlayer: state.active,
+        chainFromIdx: state.chain, quietHalfMoves: state.quiet,
       },
-      lastMove:
-        state.lastMoveFrom !== null && state.lastMoveTo !== null
-          ? { from: state.lastMoveFrom, to: state.lastMoveTo }
-          : null,
+      lastMove: path ? { from: path.at(-2), to: path.at(-1) } : null,
     };
   },
 };
@@ -397,9 +357,12 @@ export class TurnBasedPvpRuntime {
       (tickInterval as { unref: () => void }).unref();
     }
 
-    // Server-assigned sides and exactly 3+0 in every competitive chess session.
-    const fixedChess = params.gameId === "blitz-chess" && (params.mode !== "Friend" || !!params.instanceId);
-    const initialMs = fixedChess ? 180_000 : params.initialClockMs ?? adapter.initialClockMs;
+    // Overrides belong exclusively to friend games. An authority instance
+    // always uses the competitive preset even if passed inconsistent metadata.
+    const competitive = params.mode !== "Friend" || !!params.instanceId;
+    const fixedChess = params.gameId === "blitz-chess" && competitive;
+    const fixedCheckers = params.gameId === "checkers" && competitive;
+    const initialMs = fixedChess || fixedCheckers ? 180_000 : params.initialClockMs ?? adapter.initialClockMs;
     const session: TurnBasedPvpSession = {
       matchId: params.matchId,
       gameId: params.gameId,
@@ -414,7 +377,7 @@ export class TurnBasedPvpRuntime {
       initialMs,
       drawOffer: null,
       offerPly: -1,
-      incrementMs: fixedChess ? 0 : params.incrementMs ?? 0,
+      incrementMs: fixedCheckers ? 1000 : fixedChess ? 0 : params.incrementMs ?? (params.gameId === "checkers" ? 1000 : 0),
       clockStartedAtMs: now + START_GRACE_MS,
       lastClockUpdateMs: now + START_GRACE_MS,
       ended: false,
@@ -451,8 +414,10 @@ export class TurnBasedPvpRuntime {
     const now = Date.now();
     if (this.expire(session, now)) return;
     const activeTurn = session.adapter.getActiveTurn(session.state);
-    if (session.gameId === "blitz-chess") {
-      const ply = session.adapter.getTurnNumber(session.state);
+    if (session.gameId === "blitz-chess" || session.gameId === "checkers") {
+      const draughts = session.gameId === "checkers" ? session.state as CheckersPvpState : null;
+      const completed = session.adapter.getTurnNumber(session.state);
+      const ply = draughts?.revision ?? completed;
       if (payload.move.ply !== ply) {
         socket.emit("turn_match:error", { matchId: session.matchId, code: "INVALID_MOVE", message: "Position changed. Check the board." });
         this.sendCurrent(session, seat, now);
@@ -460,9 +425,9 @@ export class TurnBasedPvpRuntime {
       }
       const action = payload.move.draw;
       if (action !== undefined) {
-        if (action === "offer" && ply > 0 && activeTurn !== seat && session.offerPly !== ply) {
+        if (action === "offer" && draughts?.chain == null && completed > 0 && activeTurn !== seat && session.offerPly !== completed) {
           session.drawOffer = seat;
-          session.offerPly = ply;
+          session.offerPly = completed;
         } else if (session.drawOffer && session.drawOffer !== seat && action === "accept") {
           this.finishSession(session, null, "draw", now);
           return;
@@ -472,6 +437,7 @@ export class TurnBasedPvpRuntime {
           socket.emit("turn_match:error", { matchId: session.matchId, code: "INVALID_MOVE", message: "Draw offer unavailable." });
           return;
         }
+        if (draughts) draughts.revision++;
         this.broadcastState(session, now);
         return;
       }
@@ -500,12 +466,10 @@ export class TurnBasedPvpRuntime {
     session.clockStartedAtMs = Math.min(session.clockStartedAtMs, now);
     session.lastClockUpdateMs = now;
 
-    if (result.ended) {
-      this.finishSession(session, result.ended.winnerSeat, result.ended.reason, now);
-      return;
-    }
-
-    if (session.incrementMs > 0) {
+    const credit = session.gameId === "checkers"
+      ? session.adapter.getActiveTurn(session.state) !== seat
+      : !result.ended;
+    if (credit && session.incrementMs > 0) {
       if (seat === "p1") {
         session.p1ClockMs += session.incrementMs;
       } else {
@@ -513,6 +477,10 @@ export class TurnBasedPvpRuntime {
       }
     }
 
+    if (result.ended) {
+      this.finishSession(session, result.ended.winnerSeat, result.ended.reason, now);
+      return;
+    }
     this.broadcastState(session, now);
   }
 
@@ -577,6 +545,7 @@ export class TurnBasedPvpRuntime {
       p2ClockMs: Math.round(p2ClockMs),
       serverTimeMs: now,
       chess: this.chessSnapshot(session, now),
+      checkers: this.checkersSnapshot(session, now),
       boardState: serialized.boardState,
       lastMove: serialized.lastMove,
       inCheck: serialized.inCheck,
@@ -686,6 +655,17 @@ export class TurnBasedPvpRuntime {
     session[seat].socket?.emit("turn_match:state", this.buildStatePayload(session, seat, now));
   }
 
+  private checkersSnapshot(session: TurnBasedPvpSession, now: number) {
+    if (session.gameId !== "checkers") return undefined;
+    const { paths, revision, detail } = session.state as CheckersPvpState;
+    return {
+      paths: paths.map(path => [...path]), revision, detail,
+      initialMs: session.initialMs, incrementMs: session.incrementMs,
+      graceMs: Math.max(0, session.clockStartedAtMs - now), drawOffer: session.drawOffer,
+      offeredThisTurn: session.offerPly === session.adapter.getTurnNumber(session.state), tournament: session.mode === "Tournament",
+    };
+  }
+
   private chessSnapshot(session: TurnBasedPvpSession, now: number) {
     if (session.gameId !== "blitz-chess") return undefined;
     const { moves } = session.state as BlitzChessPvpState;
@@ -715,6 +695,7 @@ export class TurnBasedPvpRuntime {
       p2ClockMs: Math.round(session.p2ClockMs),
       serverTimeMs: now,
       chess: this.chessSnapshot(session, now),
+      checkers: this.checkersSnapshot(session, now),
       boardState: serialized.boardState,
       lastMove: serialized.lastMove,
       inCheck: serialized.inCheck,

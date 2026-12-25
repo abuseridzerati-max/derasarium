@@ -16,7 +16,7 @@
 import "./require-disposable-test-database.ts";
 
 import {TowerDuel} from "../packages/server/src/matchmaking/towerDuel.ts";
-import {BLITZ_CHESS_AUTHORITY_VERSION,type TurnMatchEndedPayload,type TurnMatchStatePayload,MEMORY_HEIST_AUTHORITY_VERSION,STACK_DUEL_VERSION,type AuthoritySnapshot} from "@derasarium/shared";
+import {CHECKERS_AUTHORITY_VERSION,BLITZ_CHESS_AUTHORITY_VERSION,type TurnMatchEndedPayload,type TurnMatchStatePayload,MEMORY_HEIST_AUTHORITY_VERSION,STACK_DUEL_VERSION,type AuthoritySnapshot} from "@derasarium/shared";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
@@ -158,9 +158,9 @@ async function main() {
 
   async function connectUser(
     user: { userId: string; username: string; token: string },
-    opts: { readyAck?: boolean; heistVersion?: string; legacyChess?: boolean } = {},
+    opts: { readyAck?: boolean; heistVersion?: string; legacyChess?: boolean; legacyCheckers?: boolean } = {},
   ): Promise<TrackedClient> {
-    const auth: Record<string, unknown> = { token: user.token, chessVersion: opts.legacyChess ? undefined : BLITZ_CHESS_AUTHORITY_VERSION, heistVersion: opts.heistVersion };
+    const auth: Record<string, unknown> = { token: user.token, checkersVersion: opts.legacyCheckers ? undefined : CHECKERS_AUTHORITY_VERSION, chessVersion: opts.legacyChess ? undefined : BLITZ_CHESS_AUTHORITY_VERSION, heistVersion: opts.heistVersion };
     if (opts.readyAck !== undefined) auth.readyAck = opts.readyAck;
     const socket = ioClient(baseUrl, {
       transports: ["websocket"],
@@ -469,15 +469,22 @@ async function main() {
 
     // The winner drops transport just before the opponent resigns. The
     // disconnect grace expires between the failed write and its retry.
-    {
+    for (const game of ['blitz-chess', 'checkers']) {
       configureTimers?.({ noShowAbortMs: 5000, arcadeWatchdogMs: null, reconnectGraceMs: 450 });
-      const a = await createUser("chessRetryA", 100);
-      const b = await createUser("chessRetryB", 100);
+      const a = await createUser(game + "RetryA", 100);
+      if (game === "checkers") {
+        const old = await connectUser(a, { legacyCheckers: true });
+        old.socket.emit("joinQueue", { gameId: game, currency: "COINS", stake: 20 });
+        check("Outdated Checkers client rejected before escrow", await waitUntil(() => old.queueErrors.length > 0) &&
+          !old.matched.length && (await getBalances(a.userId)).coins === 100);
+        old.socket.disconnect();
+      }
+      const b = await createUser(game + "RetryB", 100);
       const left = await connectUser(a, { readyAck: true });
       const right = await connectUser(b, { readyAck: true });
       const states: TurnMatchStatePayload[] = [];
       left.socket.on("turn_match:state", frame => states.push(frame));
-      const id = await pairViaQueue(left, right, "blitz-chess", 20);
+      const id = await pairViaQueue(left, right, game, 20);
       await waitUntil(() => states.length > 0);
       const [white, black] = states[0]?.yourSeat === "p1" ? [left, right] : [right, left];
       const ends: TurnMatchEndedPayload[] = [];
@@ -500,7 +507,7 @@ async function main() {
         await waitUntil(() => black.resolved.length > 0);
         const row = await db.query.matchesHistory.findFirst({ where: eq(matchesHistory.id, id) });
         const ledger = await db.select().from(matchSettlements).where(eq(matchSettlements.matchId, id));
-        check("Chess settlement retry preserves resignation through a pending disconnect",
+        check(game + " settlement retry preserves resignation through a pending disconnect",
           ready && attempts.length === 2 && attempts[1] - attempts[0] >= 900 &&
           ends.length === 1 && ends[0].winnerSeat === "p1" && ends[0].reason === "resignation" &&
           black.resolved.length === 1 && black.resolved[0].outcome === "loss" &&

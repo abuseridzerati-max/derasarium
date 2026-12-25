@@ -1,3 +1,4 @@
+import { CHECKERS_AUTHORITY_VERSION } from '@derasarium/shared';
 // Disposable local PostgreSQL integration suite for Friend Match custom rules & Coins stakes.
 // Run: TEST_DATABASE_URL="postgresql://postgres@127.0.0.1:54329/derasarium_local_test" npx tsx scripts/friend-match-db-check.ts
 import "./require-disposable-test-database.ts";
@@ -49,6 +50,7 @@ function fakeSocket(userId: string, username: string, isGuest = false): FakeSock
   const emitted: Emitted[] = [];
   const socket = {
     connected: true,
+    handshake: { auth: { checkersVersion: CHECKERS_AUTHORITY_VERSION } },
     get volatile() { return this },
     data: { userId, username, isGuest } as MatchmakingSocketData,
     emit(event: string, payload: unknown) {
