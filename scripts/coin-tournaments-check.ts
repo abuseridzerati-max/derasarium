@@ -13,10 +13,10 @@ import { pool } from '../packages/server/src/db/client';
 import { TournamentService } from '../packages/server/src/competitions/tournamentService';
 import { AuthorityStore } from '../packages/server/src/competitions/authorityStore';
 import { CoinTournamentAccountingAdapter } from '../packages/server/src/accounting/coinTournamentAdapter';
-import { ensureCoinTournamentCatalog, ensureTournamentCatalog, tournamentTx } from '../packages/server/src/competitions/tournamentPersistence';
+import { ensureCoinTournamentCatalog, ensureTournamentCatalog, tournamentLock, tournamentTx } from '../packages/server/src/competitions/tournamentPersistence';
 import { COIN_TOURNAMENT_CONFIG_REVISION, COIN_TOURNAMENT_ENTRY_COINS, freezeCoinTournamentTerms } from '../packages/server/src/competitions/tournamentRules';
 import { qualificationView } from '../packages/server/src/competitions/tournamentQualification';
-import { readPlayerInstance } from '../packages/server/src/competitions/playerReadModel';
+import { readMyCompetitions, readPlayerInstance } from '../packages/server/src/competitions/playerReadModel';
 import { competitionsRouter } from '../packages/server/src/routes/competitions';
 import { moneyLabel } from '../packages/client/src/lib/competitionPresentation';
 import { CompetitionQualification, CompetitionResult, CompetitionRules, CompetitionTerms } from '../packages/client/src/components/CompetitionUI';
@@ -58,7 +58,21 @@ async function receiptFixture(id: string, match: any, kind: 'WIN' | 'DRAW' = 'WI
     await c.query("UPDATE competition_authority_runs SET status='COMPLETED',terminal_at=now() WHERE id=$1", [run.id]);
     await c.query("INSERT INTO competition_authority_decisions(run_id,kind,winner_user_id,reason,result_ids) VALUES($1,$2,$3,'COIN_TEST_DECISION','[]')", [run.id, kind, kind === 'WIN' ? run.sessions[0].userId : null]);
   });
-  await store.apply(run.id);
+  if (match.round === 1 && kind === 'WIN' && (await brackets(id)).length === 1) {
+    // Simulate a concurrent recovery sweep holding the instance lock as the final lands.
+    let pending!: ReturnType<AuthorityStore['apply']>;
+    await tournamentLock('tournament:' + id, async () => {
+      pending = store.apply(run.id);
+      for (let i = 0; i < 200 && (await root(id)).state !== 'FINALIZING'; i++)
+        await new Promise(resolve => setTimeout(resolve, 10));
+      check('contended final reaches the payout boundary', (await root(id)).state === 'FINALIZING');
+      await new Promise(resolve => setTimeout(resolve, 100));
+    });
+    const outcome = await pending;
+    check('contended final returns the committed winner instead of an intermediate round',
+      outcome.status === 'SETTLED' && outcome.winnerUserId === run.sessions[0].userId);
+    await service.process(id);
+  } else await store.apply(run.id);
   return run;
 }
 
@@ -230,6 +244,31 @@ async function main() {
   const voidAfter = await Promise.all(voidEntrants.map(coinBalance));
   check('active Coin tournament void refunds 100% of captured Coins to every player',
     (await root(voidJoins[0].instanceId)).state === 'VOIDED' && voidAfter[0] === voidBefore[0] && voidAfter[1] === voidBefore[1]);
+  check('unrelated refund reasons stay private',
+    !(await readPlayerInstance(voidJoins[0].instanceId, voidEntrants[0]))?.tournament?.refundReason);
+
+  const latencyJoins = await Promise.all(voidEntrants.map(u => service.join(templateFor(primaryGame, 2), u)));
+  const latencyId = latencyJoins[0].instanceId;
+  await service.process(latencyId);
+  const retries = (await root(latencyId)).terms.config.recoveryAttempts;
+  for (let i = 0; i <= retries; i++) {
+    const run = await store.create(latencyId, 120, 127, (await brackets(latencyId))[0].id);
+    const outcome = await store.decide(run.id, 'LATENCY_ADMISSION_FAILED', undefined, true);
+    const polled = await readPlayerInstance(latencyId, voidEntrants[0]);
+    if (i < retries) {
+      check('admission retry ' + (i + 1) + ' stays open without a refund notice',
+        outcome.status === 'ROUND_COMPLETE' && !polled?.tournament?.refundReason);
+    } else {
+      check('terminal admission refund survives a missed socket outcome',
+        outcome.status === 'VOIDED' && outcome.reason === 'LATENCY_ADMISSION_FAILED' &&
+        polled?.status === 'VOIDED' && polled.tournament?.refundReason === outcome.reason);
+    }
+  }
+  const history = await readMyCompetitions(voidEntrants[1]);
+  check('opponent history retains the admission refund notice',
+    history.find(row => row.id === latencyId)?.tournament?.refundReason === 'LATENCY_ADMISSION_FAILED');
+  check('nonparticipants receive no refund details',
+    !(await readPlayerInstance(latencyId, users[17]))?.tournament?.refundReason);
 
   // Recreate a funded bracket frozen by the previous release. Never mutate
   // materialized terms to emulate the upgrade.

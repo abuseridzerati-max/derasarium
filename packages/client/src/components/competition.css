@@ -301,3 +301,8 @@
   .competition-dialog[open],.competition-dialog::backdrop{animation:none}
   .competition-status.is-live::after,.competition-status.is-filling::after,.competition-status.is-waiting::after{animation:none;display:none}
 }
+.competition-result .competition-terms dd {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}

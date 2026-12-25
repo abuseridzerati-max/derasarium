@@ -79,6 +79,15 @@ function sealFrame(image: string) {
   return { image: sealed.toString("base64"), key: key.toString("base64") };
 }
 
+type FrameDelivery = {
+  frame: ReturnType<typeof sealFrame>;
+  id: string;
+  retryAt?: number;
+  retryIds: Map<MemoryHeistSeat, string>;
+  until: number;
+  ready: Set<MemoryHeistSeat>;
+};
+
 type MemoryHeistSession = {
   matchId: string;
   rounds: MemoryHeistRoundSecret[];
@@ -86,7 +95,7 @@ type MemoryHeistSession = {
   preparing: Promise<void>;
   frames?: HeistFrames;
   visible: boolean;
-  delivery?: { frame: ReturnType<typeof sealFrame>; id: string; until: number; ready: Set<MemoryHeistSeat> };
+  delivery?: FrameDelivery;
   onRenderFailure?: () => Promise<void> | void;
   totalRounds: number;
   observeDurationMs: number;
@@ -113,7 +122,10 @@ type MemoryHeistSession = {
 
 const START_GRACE_MS = 2_400; // Matches MatchLoader's 3 * 800ms countdown
 const TICK_INTERVAL_MS = 40;
-export const HEIST_DELIVERY_MS = 8_000;
+const HEIST_INITIAL_DELIVERY_MS = 8_000;
+const HEIST_COLD_DELIVERY_MS = 25_000;
+const HEIST_DELIVERY_RECOVERY_MS = 4_000;
+export const HEIST_DELIVERY_MS = HEIST_INITIAL_DELIVERY_MS + HEIST_DELIVERY_RECOVERY_MS;
 
 export class MemoryHeistPvpRuntime {
   private readonly sessions = new Map<string, MemoryHeistSession>();
@@ -354,16 +366,20 @@ export class MemoryHeistPvpRuntime {
     }
 
     if (seatState.socket !== socket) return;
-    this.tickSession(session.matchId);
-    if (session.ended) return;
     if (payload.received !== undefined) {
       const delivery = session.delivery;
-      if (!delivery || delivery.id !== payload.received) return;
+      if (!delivery) return;
+      const now = session.nowFn();
+      if (now >= delivery.until) {
+        this.tickSession(session.matchId);
+        return;
+      }
+      if (delivery.id !== payload.received && delivery.retryIds.get(seatState.seat) !== payload.received) return;
       delivery.ready.add(seatState.seat);
       if (delivery.ready.size === 2) {
         session.delivery = undefined;
         const elapsed = session.sceneVariant === "after" ? session.diffSplitMs : 0;
-        session.observeStartedAtMs = session.nowFn() - elapsed;
+        session.observeStartedAtMs = now - elapsed;
         session.observeDeadlineMs = session.observeStartedAtMs + session.observeDurationMs;
         // Start both clocks without sending another large image.
         this.sendStateToSeat(session, session.p1, delivery.frame.key);
@@ -371,7 +387,8 @@ export class MemoryHeistPvpRuntime {
       }
       return;
     }
-    this.sendStateToSeat(session, seatState);
+    this.tickSession(session.matchId, seatState);
+    if (!session.ended) this.sendStateToSeat(session, seatState);
   }
 
   public rebindSocket(matchId: string, userId: string, socket: MatchmakingSocket): void {
@@ -381,7 +398,7 @@ export class MemoryHeistPvpRuntime {
     if (!seatState) return;
     if (seatState.socket !== socket) session.delivery?.ready.delete(seatState.seat);
     seatState.socket = socket;
-    this.tickSession(session.matchId);
+    this.tickSession(session.matchId, seatState);
     if (!session.ended) this.sendStateToSeat(session, seatState);
   }
 
@@ -415,11 +432,19 @@ export class MemoryHeistPvpRuntime {
     // The first image may queue behind the game bundle on a cold phone.
     const cold = session.roundIndex === 0 && session.sceneVariant !== "after";
     const image = session.sceneVariant === "after" ? session.frames!.second! : session.frames!.first;
-    session.delivery = { frame: sealFrame(image), id: randomUUID(), until: now + (cold ? 25_000 : HEIST_DELIVERY_MS), ready: new Set() };
+    const retryAt = now + (cold ? HEIST_COLD_DELIVERY_MS : HEIST_INITIAL_DELIVERY_MS);
+    session.delivery = {
+      frame: sealFrame(image),
+      id: randomUUID(),
+      retryAt,
+      retryIds: new Map(),
+      until: retryAt + HEIST_DELIVERY_RECOVERY_MS,
+      ready: new Set(),
+    };
     this.broadcastState(session);
   }
 
-  private tickSession(matchId: string): void {
+  private tickSession(matchId: string, resyncSeat?: MemoryHeistSeatState): void {
     const session = this.sessions.get(matchId);
     if (!session || session.ended) return;
 
@@ -431,7 +456,19 @@ export class MemoryHeistPvpRuntime {
       if (!session.frames || now < session.observeStartedAtMs) return;
       const delivery = session.delivery;
       if (delivery) {
-        if (now < delivery.until) return;
+        if (now < delivery.until) {
+          if (delivery.retryAt !== undefined && now >= delivery.retryAt) {
+            delivery.retryAt = undefined;
+            for (const seat of [session.p1, session.p2]) {
+              if (delivery.ready.has(seat.seat) || !seat.socket?.connected) continue;
+              // A new receipt ID lets an already mounted scene acknowledge again.
+              // Keep the original ID valid for receipts already in flight.
+              delivery.retryIds.set(seat.seat, randomUUID());
+              if (seat !== resyncSeat) this.sendStateToSeat(session, seat);
+            }
+          }
+          return;
+        }
         if (delivery.ready.size === 1) {
           // Withholding a receipt cannot force a draw or void a losing game.
           this.forfeitByDisconnect(matchId, delivery.ready.has("p1") ? session.p2.userId : session.p1.userId);
@@ -701,6 +738,7 @@ export class MemoryHeistPvpRuntime {
     }
 
     if (session.phase === "observe" && !session.visible) return;
+    const deliveryId = session.delivery?.retryIds.get(seatState.seat) ?? session.delivery?.id;
     const observationImage = session.phase === "observe"
       ? session.delivery?.frame.image ?? (session.sceneVariant === "after" ? session.frames?.second : session.frames?.first)
       : undefined;
@@ -727,7 +765,7 @@ export class MemoryHeistPvpRuntime {
       serverTimeMs: now,
       ...(session.phase === "observe" ? { sceneVariant: session.sceneVariant } : {}),
       scene: null,
-      ...(observationImage ? { ...(frameKey ? { frameStarted: true, frameKey } : { observationImage, deliveryId: session.delivery?.id }), photoFrame: round?.sceneBefore.locale.startsWith("case-") } : {}),
+      ...(observationImage ? { ...(frameKey ? { frameStarted: true, frameKey } : { observationImage, deliveryId }), photoFrame: round?.sceneBefore.locale.startsWith("case-") } : {}),
       blueprint,
       question,
       yourSubmitted: seatState.currentSubmission !== null,

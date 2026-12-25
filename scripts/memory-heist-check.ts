@@ -324,7 +324,28 @@ async function run(): Promise<void> {
       check("Slow delivery holds both clocks and stale receipts are ignored", !!first.deliveryId &&
         state(p2).deliveryId === first.deliveryId && state(p2).remainingMs === 8000);
     }
-    ready();
+    if (i === 1) {
+      const p1Events = p1.events.length;
+      const p2Events = p2.events.length;
+      runtime.handleSync(p1.socket,{matchId,received:first.deliveryId});
+      runtime.handleSync(p1.socket,{matchId,received:first.deliveryId});
+      advance(7_999);
+      check("A duplicate receipt cannot start observation or trigger early replay",
+        p1.events.length === p1Events && p2.events.length === p2Events && runtime.hasSession(matchId));
+      advance(1);
+      const retry = state(p2);
+      check("Warm delivery retries only the late seat with the same sealed frame and a fresh receipt ID",
+        p1.events.length === p1Events && p2.events.length === p2Events + 1 &&
+        !!retry.deliveryId && retry.deliveryId !== first.deliveryId &&
+        retry.observationImage === first.observationImage && retry.remainingMs === 8_000 &&
+        !retry.frameKey && !retry.scene && !retry.question && !retry.blueprint);
+      advance(3_999);
+      check("Recovery sends once and holds both clocks until the late receipt",
+        p1.events.length === p1Events && p2.events.length === p2Events + 1 && runtime.hasSession(matchId));
+      runtime.handleSync(p2.socket,{matchId,received:retry.deliveryId});
+    } else {
+      ready();
+    }
     check("Start signal preserves full study time without resending pixels " + i,
       !!state().frameStarted && state().remainingMs === 8000 && !state().observationImage && !!state(p2).frameStarted);
     const opened = await openHeistFrame(first.observationImage!, state().frameKey!);
@@ -343,8 +364,20 @@ async function run(): Promise<void> {
         state().observationImage === state(p2).observationImage && !state().scene);
       const second = state();
       const locked = await openHeistFrame(second.observationImage!, previousKey).then(()=>false,()=>true);
-      advance(1400);
-      ready();
+      if (i === rounds.findIndex(candidate => candidate.sceneAfter)) {
+        runtime.handleSync(p1.socket,{matchId,received:second.deliveryId});
+        advance(8_000);
+        check("Change shutter recovery keeps its sealed pixels and four-second timer",
+          state(p2).deliveryId !== second.deliveryId && state(p2).observationImage === second.observationImage &&
+          state(p2).remainingMs === 4_000 && !state(p2).frameKey);
+        runtime.handleSync(p2.socket,{matchId,received:second.deliveryId});
+        check("Original ACK in flight during retry starts the shared change clock",
+          state().frameStarted && state(p2).frameStarted && state().remainingMs === 4_000 &&
+          state(p2).remainingMs === 4_000 && state().frameKey === state(p2).frameKey);
+      } else {
+        advance(1400);
+        ready();
+      }
       check("Change shutter has a fresh key " + i, locked && !second.frameKey &&
         (await openHeistFrame(second.observationImage!, state().frameKey!)).startsWith("data:image/jpeg;base64,/9j/"));
     }
@@ -430,17 +463,40 @@ async function run(): Promise<void> {
   let aborted = 0;
   tied.startSession({...players,matchId,seed,startGraceMs:0,onRenderFailure:()=>{aborted++;}});
   await tied.whenPrepared(matchId);
-  fakeNow += 25000;
+  const bothMissing = state().deliveryId;
+  fakeNow += 25_000;
   tied.tickNow(matchId);
-  check("Both deliveries missing cancels without scoring", aborted===1 && !tied.hasSession(matchId));
-  aborted = 0;
+  const bothRetried = state().deliveryId;
+  check("A cold frame gives both connected seats one retry when both are missing",
+    !!bothRetried && !!state(p2).deliveryId && bothRetried !== bothMissing &&
+    state(p2).deliveryId !== bothMissing && aborted === 0 && tied.hasSession(matchId));
+  const completedBeforeMissing = completions.length;
+  fakeNow += 4_000;
+  tied.tickNow(matchId);
+  check("Both deliveries missing at the hard limit cancels without scoring",
+    aborted === 1 && !tied.hasSession(matchId) && completions.length === completedBeforeMissing);
   tied.startSession({...players,matchId,seed,startGraceMs:0});
   await tied.whenPrepared(matchId);
-  tied.handleSync(p1.socket,{matchId,received:state().deliveryId});
-  fakeNow += 25000;
+  const pending = state().deliveryId;
+  tied.handleSync(p1.socket,{matchId,received:pending});
+  const p2Events = p2.events.length;
+  p2.socket.connected = false;
+  fakeNow += 25_000;
   tied.tickNow(matchId);
-  check("One withheld receipt cannot stall or void the match", !tied.hasSession(matchId) &&
-    completions.at(-1)?.reason==="disconnect" && completions.at(-1)?.winnerSeat==="p1");
+  check("Automatic recovery skips a disconnected socket", p2.events.length === p2Events);
+  const p2Replacement = createFakeSocket("mh_u2", "AgentTwo");
+  tied.rebindSocket(matchId,"mh_u2",p2Replacement.socket);
+  p2.socket.connected = true;
+  tied.handleSync(p2.socket,{matchId,received:pending});
+  check("Replacement receives pending ciphertext and the old socket cannot ACK it",
+    !!state(p2Replacement).deliveryId && state(p2Replacement).observationImage === state().observationImage &&
+    !state().frameKey && !state(p2Replacement).frameKey && tied.hasSession(matchId));
+  fakeNow += 4_000;
+  tied.handleSync(p2Replacement.socket,{matchId,received:state(p2Replacement).deliveryId});
+  tied.tickNow(matchId);
+  check("Receipt at the hard limit cannot stall or void the match despite reconnect", !tied.hasSession(matchId) &&
+    completions.at(-1)?.reason === "disconnect" && completions.at(-1)?.winnerSeat === "p1");
+  aborted = 0;
   const completedBeforeRenderError = completions.length;
   const broken = new MemoryHeistPvpRuntime(async () => { throw Error("Missing asset"); });
   broken.startSession({...players,matchId,seed,onRenderFailure:()=>{aborted++;}});

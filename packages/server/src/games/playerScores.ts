@@ -11,6 +11,18 @@ import { playerPoints } from "../spot/scoring";
 
 type ScoreSource = "history" | "tournament-history" | "receipt";
 
+// Old ranks mixed goals, saves and shot quality. Keep new tournament scores
+// in a separate integer range so even a scoreless player has an exact receipt.
+// Within this range only goals order the two sides, including sudden death.
+export const PENALTY_GOALS_BASE = 1_000_000_000;
+
+export function penaltyTournamentScore(goals: number): number {
+  if (!Number.isSafeInteger(goals) || goals < 0 || goals >= PENALTY_GOALS_BASE) {
+    throw new RangeError("Invalid Penalty Clash goal count");
+  }
+  return PENALTY_GOALS_BASE + goals;
+}
+
 /** Project a stored score for display after settlement, ranking, and best selection. */
 export function displayGameScore(
   gameId: string,
@@ -39,9 +51,9 @@ export function displayGameScore(
       return `Solved in ${guesses} ${guesses === 1 ? "guess" : "guesses"} · ${seconds}s`;
     }
     case PENALTY_CLASH_GAME_ID:
-      // Saves and perfect shots can carry into the goals digits. A forfeit
-      // can also adjust the winner's rank. The live report has exact goals.
-      return null;
+      return source !== "history" && score >= PENALTY_GOALS_BASE && score < 2 * PENALTY_GOALS_BASE
+        ? score - PENALTY_GOALS_BASE
+        : null;
     default:
       return source === "receipt" ? playerPoints(gameId, score) : score;
   }

@@ -69,6 +69,13 @@ async function main(){
   for(const lang of ['en']){
     await i18n.changeLanguage(lang)
     const render=(element:React.ReactNode)=>renderToStaticMarkup(React.createElement(I18nextProvider,{i18n},element))
+    const polled:PlayerCompetition={...draw,resultKind:'VOID',tournament:{
+      product:'STANDARD',cycle:null,state:'VOIDED',matches:[],currentMatch:null,playerState:'REFUNDED',
+      yourScore:null,opponentScore:null,refundReason:'LATENCY_ADMISSION_FAILED',
+    }}
+    const refunded=render(React.createElement(CompetitionResult,{instance:polled,userId:'alice'}))
+    check('polled terminal receipt explains failed latency admission without a socket event',
+      refunded.includes(i18n.t('competition.latencyVoid')))
     const terms=render(React.createElement(CompetitionTerms,{entryMinor:0,prizeMinor:2000}))
     check(`${lang} free and fixed prize render`,terms.includes(i18n.t('competition.free'))&&terms.includes('20.00 GEL'))
     const slots=render(React.createElement(CompetitionPlayerSlots,{joined:3,capacity:4}))

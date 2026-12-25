@@ -1,5 +1,5 @@
 import { playerPoints } from '../spot/scoring';
-import { displayGameScore } from '../games/playerScores';
+import { displayGameScore, penaltyTournamentScore } from '../games/playerScores';
 import { prismRival } from "../matchmaking/prismDuel";
 import { logger } from '../utils/safeLogger';
 import { randomBytes } from 'node:crypto';
@@ -351,6 +351,9 @@ export class AuthorityRuntime {
       const admission=await measureAdmission(socket);
       recordAdmission(r.instanceId,r.gameId,admission);
       logger.info('[authority] admission metrics',JSON.stringify({instanceId:r.instanceId,...admission}));
+      // The peer's concurrent probe may already have ended this exact run.
+      // Its terminal outcome is authoritative; there is no ready action left.
+      if(r.stopped)return;
       // Reauthenticate after the asynchronous measurement so a replaced controller
       // cannot void or ready its successor's run.
       this.authenticate(socket,p);
@@ -498,12 +501,15 @@ export class AuthorityRuntime {
     const isForfeit=reason==='forfeit'||reason==='disconnect'||reason==='resignation';
     const forfeiter=isForfeit&&winnerSeat?(winnerSeat==='p1'?p2.userId:p1.userId):undefined;
     const bothInactive=r.pvpKind==='penalty-clash'&&reason==='forfeit'&&!winnerSeat;
-    // Spot uses encoded ranks. LexiDuel forfeits use the explicit losing seat
-    // even when the surviving player has earned zero letter points.
-    if(r.pvpKind!=='spot-the-difference' && !(r.pvpKind==='lexiduel'&&forfeiter)) {
+    // A departing seat determines a forfeit even if the survivor was behind.
+    // Preserve the actual goals and letter points in both players' receipts.
+    const explicitForfeit=forfeiter && (r.pvpKind==='lexiduel'||r.pvpKind==='penalty-clash');
+    if(bothInactive) {
+      s1=s2=penaltyTournamentScore(0);
+    } else if(r.pvpKind!=='spot-the-difference' && !explicitForfeit) {
       if(winnerSeat==='p1'&&s1<=s2) s1=s2+1;
       else if(winnerSeat==='p2'&&s2<=s1) s2=s1+1;
-      else if(winnerSeat===null&&(bothInactive||s1!==s2)){ s1=0; s2=0; }
+      else if(winnerSeat===null&&s1!==s2){ s1=0; s2=0; }
     }
     p1.pvpScore=s1;
     p2.pvpScore=s2;
@@ -621,7 +627,9 @@ export class AuthorityRuntime {
           startGraceMs:0,
           p1:{userId:p1.userId,username:p1.username,socket:p1.socket},
           p2:{userId:p2.userId,username:p2.username,socket:p2.socket},
-          onComplete:(completion)=>this.finishDirectPvpScore(r,completion.winnerSeat,completion.scoreP1,completion.scoreP2,completion.reason),
+          onComplete:({winnerSeat,goalsP1,goalsP2,reason})=>this.finishDirectPvpScore(
+            r,winnerSeat,penaltyTournamentScore(goalsP1),penaltyTournamentScore(goalsP2),reason,
+          ),
         });
       }else if(pvpKind==='memory-heist'){
         memoryHeistPvpRuntime.startSession({

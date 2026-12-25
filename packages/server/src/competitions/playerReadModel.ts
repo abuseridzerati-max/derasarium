@@ -71,6 +71,12 @@ export async function readCatalogRooms(templateIds: string[], viewerId?: string)
     viewerJoined:Boolean(viewerId&&instance!.participants.some((p:{userId:string})=>p.userId===viewerId)) }))
 }
 
+function refundNotice(root: { state: string; void_reason: string | null }, hasMatch: boolean): Pick<PlayerTournamentView, 'refundReason'> {
+  return hasMatch && root.state === 'VOIDED' && root.void_reason === 'LATENCY_ADMISSION_FAILED'
+    ? { refundReason: 'LATENCY_ADMISSION_FAILED' }
+    : {};
+}
+
 export async function readPlayerInstance(id: string,viewerId?:string) {
   const instance = await instanceService.getPublicInstanceSummary(id)
   if (!instance) return null
@@ -278,14 +284,14 @@ export async function readMyCompetitionsPage(
       [instanceIds],
     ),
     bracketIds.length
-      ? pool.query<{ instance_id: string; state: string; terms: any; winner_user_id: string | null; cycle: any }>(
-          `SELECT t.instance_id, t.state, t.terms, t.winner_user_id, row_to_json(cy) AS cycle
+      ? pool.query<{ instance_id: string; state: string; void_reason: string | null; terms: any; winner_user_id: string | null; cycle: any }>(
+          `SELECT t.instance_id, t.state, t.void_reason, t.terms, t.winner_user_id, row_to_json(cy) AS cycle
            FROM competition_tournaments t
            LEFT JOIN competition_special_cycles cy ON cy.id = t.cycle_id
            WHERE t.instance_id = ANY($1::text[])`,
           [bracketIds],
         )
-      : Promise.resolve({ rows: [] as Array<{ instance_id: string; state: string; terms: any; winner_user_id: string | null; cycle: any }> }),
+      : Promise.resolve({ rows: [] as Array<{ instance_id: string; state: string; void_reason: string | null; terms: any; winner_user_id: string | null; cycle: any }> }),
     bracketIds.length
       ? pool.query<any>(
           `SELECT b.*, u1.username AS name1, u2.username AS name2
@@ -412,6 +418,7 @@ export async function readMyCompetitionsPage(
                   ? 'READY'
                   : 'WAITING';
         tournament = {
+          ...refundNotice(root, own.length > 0),
           product: root.terms.product,
           cycle: root.cycle ? cycleFromRow(root.cycle) : null,
           state: root.state as PlayerTournamentView['state'],
@@ -478,7 +485,7 @@ export async function readMyCompetitions(userId: string) {
 }
 
 async function readTournamentInstance(id:string,userId?:string):Promise<PlayerTournamentView|undefined>{
-  const root=(await pool.query('SELECT t.state,t.terms,t.winner_user_id,row_to_json(cy) AS cycle FROM competition_tournaments t LEFT JOIN competition_special_cycles cy ON cy.id=t.cycle_id WHERE instance_id=$1',[id])).rows[0];if(!root)return;
+  const root=(await pool.query('SELECT t.state,t.void_reason,t.terms,t.winner_user_id,row_to_json(cy) AS cycle FROM competition_tournaments t LEFT JOIN competition_special_cycles cy ON cy.id=t.cycle_id WHERE instance_id=$1',[id])).rows[0];if(!root)return;
   const rows=(await pool.query(`SELECT b.*,u1.username AS name1,u2.username AS name2 FROM competition_bracket_matches b LEFT JOIN users u1 ON u1.id=b.player1_id LEFT JOIN users u2 ON u2.id=b.player2_id WHERE b.instance_id=$1 ORDER BY round,position`,[id])).rows;
   const matches:BracketMatchView[]=rows.map(b=>({id:b.id,round:b.round,roundName:roundName(root.terms.capacity as TournamentCapacity,b.round),position:b.position,players:[b.player1_id,b.player2_id],playerNames:[b.name1,b.name2],winnerUserId:b.winner_user_id,status:b.state,attempt:b.attempt}));
   const own=matches.filter(m=>userId&&m.players.includes(userId));
@@ -488,5 +495,5 @@ async function readTournamentInstance(id:string,userId?:string):Promise<PlayerTo
     JOIN competition_authority_results v ON v.session_id=s.id JOIN competition_authority_sessions other ON other.run_id=r.id AND other.user_id<>s.user_id
     LEFT JOIN competition_authority_results op ON op.session_id=other.id WHERE r.instance_id=$1 ORDER BY r.created_at DESC LIMIT 1`,[id,userId??null])).rows[0];
   const state:PlayerTournamentView['playerState']=['VOIDED','CANCELLED','REFUNDING'].includes(root.state)?'REFUNDED':root.state==='SETTLED'&&root.winner_user_id===userId?'CHAMPION':lost?'ELIMINATED':current?.status==='ACTIVE'?'PLAYING':current?.status==='READY'?'READY':'WAITING';
-  return {product:root.terms.product,cycle:root.cycle?cycleFromRow(root.cycle):null,state:root.state,matches,currentMatch:current,playerState:state,yourScore:displayGameScore(last?.game_id,last?.score??null,'receipt'),opponentScore:displayGameScore(last?.game_id,last?.opponent_score??null,'receipt')};
+  return {...refundNotice(root,own.length>0),product:root.terms.product,cycle:root.cycle?cycleFromRow(root.cycle):null,state:root.state,matches,currentMatch:current,playerState:state,yourScore:displayGameScore(last?.game_id,last?.score??null,'receipt'),opponentScore:displayGameScore(last?.game_id,last?.opponent_score??null,'receipt')};
 }

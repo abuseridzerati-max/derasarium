@@ -346,7 +346,10 @@ export class TournamentService {
         isRematch:false,
       });
     }
-    await this.process(instanceId);
+    // Background sweeps may skip a busy instance. The live decision owns the
+    // socket receipt, so it must wait for any concurrent sweep and finish the
+    // idempotent settlement before choosing between a round and a final.
+    await tournamentLock(`tournament:${instanceId}`, () => this.processUnlocked(instanceId));
     const root=(await pool.query('SELECT state,winner_user_id,void_reason FROM competition_tournaments WHERE instance_id=$1',[instanceId])).rows[0];
     const terminal=['SETTLED','VOIDED','CANCELLED'].includes(root.state);
     return {instanceId,status:terminal?root.state:'ROUND_COMPLETE',reason:root.void_reason??'BRACKET_PROGRESS',winnerUserId:terminal?root.winner_user_id:null};

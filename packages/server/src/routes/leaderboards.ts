@@ -10,14 +10,14 @@ import {
   type LeaderboardSort,
 } from "@derasarium/shared";
 import { pool } from "../db/client";
-import { displayGameScore } from "../games/playerScores";
+import { displayGameScore, PENALTY_GOALS_BASE } from "../games/playerScores";
 import { createRateLimiterMiddleware } from "../utils/rateLimiter";
 import { logger } from "../utils/safeLogger";
 
 const MS_PER_DAY = 86_400_000;
 
 const VERIFIED_SCORES_CTE = `
-  verified_scores AS (
+  raw_scores AS (
     SELECT player1_id AS user_id, game_id, score_p1 AS score, competition_instance_id IS NOT NULL AS official
     FROM matches_history
     WHERE status IN ('COMPLETED', 'DRAW')
@@ -38,6 +38,14 @@ const VERIFIED_SCORES_CTE = `
       AND run.game_id = ANY($1::text[])
       AND run.game_id <> 'spot-the-difference' -- signed points already in matches_history
       AND r.score > 0
+  ),
+  verified_scores AS (
+    -- Only exact, positive goals qualify. Never rank a storage marker as points.
+    SELECT *, CASE WHEN game_id = 'penalty-clash'
+      THEN score - ${PENALTY_GOALS_BASE} ELSE score END AS sort_score
+    FROM raw_scores
+    WHERE game_id <> 'penalty-clash' OR
+      (official AND score > ${PENALTY_GOALS_BASE} AND score < ${2 * PENALTY_GOALS_BASE})
   )
 `;
 
@@ -127,7 +135,7 @@ leaderboardsRouter.get("/", async (req, res) => {
         best_by_user_game AS (
           SELECT DISTINCT ON (user_id, game_id) user_id, game_id, score AS best_score, official
           FROM verified_scores
-          ORDER BY user_id, game_id, score DESC, official DESC
+          ORDER BY user_id, game_id, sort_score DESC, official DESC
         )
         SELECT
           u.username,
@@ -179,9 +187,9 @@ leaderboardsRouter.get("/", async (req, res) => {
       `
       WITH ${VERIFIED_SCORES_CTE},
       best_by_user AS (
-        SELECT DISTINCT ON (user_id) user_id, game_id, score AS best_score, official
+        SELECT DISTINCT ON (user_id) user_id, game_id, score AS best_score, official, sort_score
         FROM verified_scores
-        ORDER BY user_id, score DESC, game_id, official DESC
+        ORDER BY user_id, sort_score DESC, game_id, official DESC
       ),
       wins_by_user AS (
         SELECT winner_user_id AS user_id, COUNT(*)::int AS wins
@@ -210,7 +218,7 @@ leaderboardsRouter.get("/", async (req, res) => {
         AND pgr.game_id = $3
         AND pgr.games_played >= 1
       WHERE u.status = 'active'
-      ORDER BY b.best_score DESC, COALESCE(w.wins, 0) DESC, u.username ASC
+      ORDER BY b.sort_score DESC, COALESCE(w.wins, 0) DESC, u.username ASC
       LIMIT $2
       `,
       [targetGameIds, limit, gameId],

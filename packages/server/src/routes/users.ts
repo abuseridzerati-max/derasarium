@@ -65,7 +65,7 @@ usersRouter.get("/me/personal-bests", attachSession, requireAuth, personalBestsL
     const bests: PersonalBestsResponse["bests"] = {};
     for (const row of rows) {
       const score = displayGameScore(row.game_id, Number(row.best_score), row.official ? "tournament-history" : "history");
-      if (score !== null) {
+      if (score !== null && !(row.game_id === "penalty-clash" && score === 0)) {
         bests[row.game_id] = score;
       }
     }

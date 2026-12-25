@@ -320,6 +320,7 @@
     "reconnecting": "Connection interrupted. Reconnecting…",
     "connectionError": "Unable to connect. Retrying…",
     "connectionDelayed": "Connection delayed. Waiting for an update…",
+    "latencyVoid": "The connection was too slow or unstable to start a fair match. Try again on a steadier connection.",
     "penaltyClashControls": "Aim with arrows or tap the goal. Hold Space for power, release, then press again at gold. In goal, use arrows to position and QWE, ASD, ZXC or swipe to dive.",
     "hopperControls": "Use arrow keys, WASD, or touch buttons to hop. Avoid the hovercars.",
     "prismDropControls": "Use Left / Right arrows or A / D to move, Up / W / Z to rotate, Down / S to soft drop, Space to hard drop, and C / Shift to hold.",

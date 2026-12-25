@@ -29,19 +29,22 @@ class DelayedStore {
  async resumeOutcome(){return null}
  async close(){}
 }
-async function stress(count:number){
+async function stress(count:number, highLatency=false){
  const store=new DelayedStore(),runtime=new AuthorityRuntime(store as unknown as AuthorityStore);
  const http=createServer(),server=new Server(http),clients:Socket[]=[],serverSockets=new Map<string,any>();
  server.on('connection',s=>{const userId=String(s.handshake.auth.fixtureUser);s.data.userId=userId;s.data.isGuest=false;serverSockets.set(userId,s);runtime.register(s as any)});
  await new Promise<void>(r=>http.listen(0,'127.0.0.1',r));
  const url=`http://127.0.0.1:${(http.address() as any).port}`,runs:any[]=[];
  const observations=new Map<string,{active:number,lastTick:number}>();
+ const errors:string[]=[],outcomes:string[]=[];
  const heartbeat=setInterval(()=>{},1000);
  try{
   for(let i=0;i<count;i++)for(let j=0;j<2;j++){
    const userId=`latency_${count}_${i}_user_${j}`;
    const s=io(url,{transports:['websocket'],auth:{fixtureUser:userId},reconnection:false});clients.push(s);
-   s.on('authority:probe',ack=>ack());
+   s.on('authority:probe',ack=>highLatency?setTimeout(ack,130+j*40):ack());
+   s.on('authority:error',e=>errors.push(e.code));
+   s.on('authority:outcome',o=>outcomes.push(o.reason));
    let binding:any,seq=0;
    s.on('authority:session',b=>{binding=b;s.emit('authority:ready',b)});
    observations.set(userId,{active:0,lastTick:0});
@@ -51,6 +54,12 @@ async function stress(count:number){
   for(let i=0;i<count;i++){
    const id=`latency_${count}_${i}`;await runtime.create(id);const r=runtime.runs.get(id)!;runs.push(r);
    for(const p of r.players)await runtime.bind(r,p,serverSockets.get(p.userId));
+  }
+  if(highLatency){
+   await until(()=>outcomes.length===2);
+   check('overlapping rejected admissions void only once and notify both seats',store.decisions.length===1&&outcomes.every(reason=>reason==='LATENCY_ADMISSION_FAILED'));
+   check('the second completed probe does not misreport lost ownership',errors.length===0);
+   return;
   }
   await until(()=>runs.every(r=>r.startMono!==null&&r.ticks>0));
   check(`${count} sessions: admission accepts real socket RTT while DB renewals take 800ms`,runs.every(r=>!r.stopped));
@@ -87,6 +96,7 @@ async function main(){
  check('missing samples cannot pass admission',!admissionSummary(Array(19).fill(1)).accepted);
  check('invalid timing cannot pass admission',!admissionSummary([...Array(19).fill(1),NaN]).accepted);
  check('nearest-rank p95 uses second-largest of 20',admissionSummary([...Array(19).fill(20),1000]).p95RttMs===20);
+ await stress(1,true);
  for(const sessions of [1,10,20])await stress(sessions);
  console.log(`AUTHORITY LATENCY CHECK: ${passed} passed, ${failed} failed`);
 }

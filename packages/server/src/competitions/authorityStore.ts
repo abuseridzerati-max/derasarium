@@ -1,4 +1,4 @@
-import { displayGameScore } from '../games/playerScores';
+import { displayGameScore, penaltyTournamentScore } from '../games/playerScores';
 import { logger } from '../utils/safeLogger';
 import { randomInt, randomUUID, createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
@@ -49,7 +49,10 @@ function recoverResult(gameId: string, sessions: SessionResult[]): { reason: str
   }
   if (forfeits.length > 1 || sessions.some(s => s.reason === 'OPPONENT_FORFEIT' || s.reason === 'OPPONENT_NO_SHOW')) return voidResult;
   if (sessions.some(s => s.reason === 'BOTH_INACTIVE')) {
-    return gameId === 'penalty-clash' && sessions.every(s => s.reason === 'BOTH_INACTIVE' && s.score === 0)
+    // Recover only a matching pair of legacy or exact scoreless receipts.
+    const zero = sessions[0].score;
+    return gameId === 'penalty-clash' && (zero === 0 || zero === penaltyTournamentScore(0)) &&
+      sessions.every(s => s.reason === 'BOTH_INACTIVE' && s.score === zero)
       ? { reason: 'PVP_FORFEIT', systemVoid: false }
       : voidResult;
   }

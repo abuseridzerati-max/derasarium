@@ -22,6 +22,7 @@ import { corsOptions } from "../packages/server/src/config/cors";
 import { httpSecurity } from "../packages/server/src/config/httpSecurity";
 import { usersRouter } from "../packages/server/src/routes/users";
 import { leaderboardsRouter } from "../packages/server/src/routes/leaderboards";
+import { penaltyTournamentScore } from "../packages/server/src/games/playerScores";
 import { matchesRouter } from "../packages/server/src/routes/matches";
 import { applyMatchRatingInTransaction } from "../packages/server/src/ratings/ratingService";
 import {
@@ -571,6 +572,16 @@ async function main() {
        VALUES ($1, 'lexiduel', $2, $3, $2, 'COINS', 0, 8009, 5150000, 4180000, 'COMPLETED', now())`,
       [`m_lexi_${randomUUID()}`, aliceId, bobId],
     );
+    await pool.query(
+      `INSERT INTO matches_history (id, game_id, player1_id, player2_id, winner_id, currency, stake, seed, score_p1, score_p2, status, ended_at, competition_instance_id)
+       VALUES ($1, 'penalty-clash', $2, $3, $2, 'COINS', 1, 8010, $4, $5, 'COMPLETED', now(), $6)`,
+      [`m_penalty_${randomUUID()}`, aliceId, bobId, penaltyTournamentScore(3), penaltyTournamentScore(0), instId],
+    );
+    const penaltyScores = await (await fetch(`${base}/api/leaderboards?gameId=penalty-clash&sort=score`)).json() as LeaderboardResponse;
+    check("Penalty Clash uses actual goals and excludes zero from high scores",
+      penaltyScores.entries.some(e => e.username === `alice_${suffix}` && e.bestScore === 3) &&
+      !penaltyScores.entries.some(e => e.username === `bob_${suffix}`),
+      JSON.stringify(penaltyScores.entries));
     const lbMixedRes = await fetch(`${base}/api/leaderboards?sort=score&limit=10`);
     const lbMixedBody = (await lbMixedRes.json()) as LeaderboardResponse;
     const [first, second] = lbMixedBody.entries ?? [];

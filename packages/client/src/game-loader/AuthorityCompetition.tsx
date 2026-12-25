@@ -114,6 +114,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
   const refreshInstance=useRef<(()=>void)|null>(null)
   const [active,setActive] = useState(false)
   const [terminal,setTerminal] = useState(false)
+  const [latencyVoid, setLatencyVoid] = useState(false)
   const [canCancel,setCanCancel] = useState(false)
   const [pvpMatch, setPvpMatch] = useState<CompetitionMatchedPayload | null>(null)
   const [pvpState, setPvpState] = useState<TurnMatchStatePayload | null>(null)
@@ -499,6 +500,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
     socket.on('authority:outcome',p=>{
       const expectedMatchId=binding.current?.matchId??pvpMatchIdRef.current
       if(p.matchId&&expectedMatchId&&p.matchId!==expectedMatchId)return
+      setLatencyVoid(p.status==='VOIDED' && p.reason==='LATENCY_ADMISSION_FAILED')
       const skipHold=['CANCELLED','VOIDED','ABANDONED'].includes(p.status??'')
       if (prismAudio && !skipHold && !document.hidden) {
         prismAudio.finish(!p.winnerUserId ? 'draw' : p.winnerUserId===userId.current ? 'win' : 'loss')
@@ -1147,7 +1149,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
           <div className="competition-play__result-view">
             <div className="competition-play__result-card">
               {penaltyEnded&&penaltyState&&penaltyEnded.matchId===penaltyState.matchId&&<LiveReport ended={penaltyEnded} seat={penaltyState.yourSeat}/>}
-              <CompetitionResult instance={instance} userId={user?.id} onRetry={() => refreshInstance.current?.()} />
+              <CompetitionResult instance={instance} userId={user?.id} latencyVoid={latencyVoid} onRetry={() => refreshInstance.current?.()} />
             </div>
             {boardReports}
             {spotHistory.map(game => <SpotReport key={game.matchId} ended={game}/>)}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import type { PoolClient } from 'pg';
 import { LEXIDUEL_PROTOCOL, type AuthorityOutcome, type LexiDuelStatePayload, type MatchResolvedPayload } from '@derasarium/shared';
 import type { MatchmakingSocket } from '../packages/server/src/matchmaking/socketAuth';
+import { displayGameScore, penaltyTournamentScore } from '../packages/server/src/games/playerScores';
 
 process.env.DATABASE_URL = 'postgresql://test:test@127.0.0.1:1/tournament_forfeit_fixture';
 
@@ -129,6 +130,12 @@ async function main() {
     }
 
     gameId = 'penalty-clash';
+    await capture('p1', 'disconnect', penaltyTournamentScore(0), penaltyTournamentScore(3));
+    decision = undefined;
+    await store.recover();
+    check('Penalty Clash recovers a forfeit without inventing goals for the winner', [
+      receipts.map(r => displayGameScore(gameId, r.score, 'receipt')), resultKindAndWinner(),
+    ], [[0, 3], ['FORFEIT', player1]]);
     for (const reasons of [['FORFEIT'], ['FORFEIT', 'FORFEIT'], ['OPPONENT_FORFEIT', 'OPPONENT_FORFEIT']]) {
       receipts = reasons.map((reason, index) => ({
         result_id: String(index), reason, user_id: [player1, player2][index], score: index + 1, ticks: 1,
@@ -138,9 +145,25 @@ async function main() {
       check('fails safe with ' + reasons.join(' and '), resultKindAndWinner(), ['VOID', null]);
     }
     decision = undefined;
-    await capture(null, 'forfeit');
+    await capture(null, 'forfeit', penaltyTournamentScore(0), penaltyTournamentScore(0));
     await store.recover();
     check('Penalty Clash double inactivity recovers a draw', resultKindAndWinner(), ['DRAW', null]);
+    for (const source of ['receipt', 'tournament-history'] as const) {
+      check('Penalty Clash double inactivity preserves 0-0 in ' + source,
+        receipts.map(r => displayGameScore(gameId, r.score, source)), [0, 0]);
+    }
+    decision = undefined;
+    receipts = receipts.map(r => ({ ...r, score: 0 }));
+    await store.recover();
+    check('Legacy inactive zero pair still recovers a draw', resultKindAndWinner(), ['DRAW', null]);
+    decision = undefined;
+    receipts[1]!.score = penaltyTournamentScore(0);
+    await store.recover();
+    check('Mixed inactive receipt formats fail closed', resultKindAndWinner(), ['VOID', null]);
+    decision = undefined;
+    receipts = receipts.map(r => ({ ...r, score: penaltyTournamentScore(1) }));
+    await store.recover();
+    check('Nonzero inactive receipt pair fails closed', resultKindAndWinner(), ['VOID', null]);
 
     for (const game of ['2048-blitz', 'prism-drop', 'brick-breaker', 'neon-snake', 'stack-tower']) {
       check(game + ' authority cap matches the tournament timer', defaultAuthorityCapTicks(game),
@@ -234,7 +257,7 @@ async function main() {
               receipts.map(receipt => receipt.score), resultKindAndWinner(),
             ], [[0, 0], ['FORFEIT', winner.socket.data.userId]]);
           } else {
-            await resolvePenaltyClashMatch(id, { reason, winnerSeat, scoreP1: 25, scoreP2: 10 });
+            await resolvePenaltyClashMatch(id, { reason, winnerSeat, scoreP1: 25, scoreP2: 10, goalsP1: 0, goalsP2: 0 });
           }
           check(game + ' casual ' + reason + ' ' + winnerSeat, [
             savedMatch?.status, savedMatch?.winnerId, winner.result()?.outcome, winner.result()?.opponent.status,
@@ -246,7 +269,7 @@ async function main() {
     const entries = [a, b].map(p => ({ socket: p.socket, ...p.socket.data, currency: 'COINS' as const, stake: 0 }));
     const idleId = await createMatch('penalty-clash', entries[0], entries[1], 127);
     assert.ok(idleId, 'idle match created');
-    await resolvePenaltyClashMatch(idleId, { reason: 'forfeit', winnerSeat: null, scoreP1: 0, scoreP2: 1 });
+    await resolvePenaltyClashMatch(idleId, { reason: 'forfeit', winnerSeat: null, scoreP1: 0, scoreP2: 1, goalsP1: 0, goalsP2: 0 });
     check('Penalty Clash casual double inactivity retains no winner', [
       savedMatch?.status, savedMatch?.winnerId, a.result()?.outcome, b.result()?.outcome,
     ], ['DRAW', null, 'draw', 'draw']);

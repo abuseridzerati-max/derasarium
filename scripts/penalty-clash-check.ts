@@ -297,7 +297,7 @@ async function main() {
   try {
     const p1 = { userId: "u_p1", username: "StrikerOne", socket: s1 as any };
     const p2 = { userId: "u_p2", username: "KeeperTwo", socket: s2 as any };
-    const completions: Array<{ winnerSeat: string | null; reason: string }> = [];
+    const completions: Array<{ winnerSeat: string | null; reason: string; goalsP1?: number; goalsP2?: number }> = [];
     const startMatch = (matchId: string, regulationKicks: number) => runtime.startSession({
       matchId, seed: 9001, regulationKicks, prepDurationMs: 10_000, replayDurationMs: 400,
       intermissionMs: 50, startGraceMs: 0, p1, p2,
@@ -402,6 +402,8 @@ async function main() {
       state(s2)?.you.perfectShots === 0 && state(s2)?.opponent.saves === 0);
     runtime.handleForfeit(s1Rebound as any, { matchId });
     const ended = s2.events.findLast((e) => e.event === "penalty:ended")?.payload as PenaltyClashEndedPayload | undefined;
+    check("Tournament completion retains the exact goals including the scoreless seat",
+      completions.at(-1)?.goalsP1 === 1 && completions.at(-1)?.goalsP2 === 0);
     check("A decisive kick survives winner forfeit and disconnect and settles once", ended?.winnerSeat === "p1" &&
       completions.at(-1)?.reason === "regulation_win" && !runtime.forfeitByDisconnect(matchId, "u_p1") &&
       completions.length === 1 && !runtime.hasSession(matchId));

@@ -239,6 +239,7 @@ export interface BracketMatchView {
   attempt: number;
 }
 export interface PlayerTournamentView {
+  refundReason?: 'LATENCY_ADMISSION_FAILED';
   product: CompetitionProduct;
   cycle: SpecialCycle | null;
   state: string;

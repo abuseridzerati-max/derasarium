@@ -57,6 +57,8 @@ export type PenaltyClashMatchCompletion = {
   winnerSeat: PenaltyClashSeat | null;
   scoreP1: number;
   scoreP2: number;
+  goalsP1: number;
+  goalsP2: number;
   reason: PenaltyClashEndReason;
 };
 
@@ -760,7 +762,9 @@ export class PenaltyClashPvpRuntime {
     session.p2.socket?.emit("penalty:ended", endedPayload);
 
     logger.info(`[penalty-pvp] Ended session match=${session.matchId} winner=${winnerSeat ?? "draw"} reason=${reason} score=${session.p1.goals}-${session.p2.goals}`);
-    void Promise.resolve(session.onComplete({ winnerSeat, scoreP1, scoreP2, reason })).catch((err) => {
+    void Promise.resolve(session.onComplete({
+      winnerSeat, scoreP1, scoreP2, reason, goalsP1: session.p1.goals, goalsP2: session.p2.goals,
+    })).catch((err) => {
       logger.error(`[penalty-pvp] onComplete error match=${session.matchId}:`, err);
     });
   }
