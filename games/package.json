@@ -80,9 +80,9 @@
       "import": "./lexiduel/index.ts",
       "default": "./lexiduel/index.ts"
     },
-    "./peakguess": {
-      "import": "./peakguess/index.ts",
-      "default": "./peakguess/index.ts"
+    "./spot-the-difference": {
+      "import": "./spot-the-difference/index.ts",
+      "default": "./spot-the-difference/index.ts"
     }
   },
   "dependencies": {

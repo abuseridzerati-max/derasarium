@@ -127,7 +127,7 @@ const GAME_DESCRIPTIONS: Readonly<Record<string, string>> = {
   'connect-4': 'Drop pieces and connect four before your opponent does.',
   checkers: 'Plan your jumps and captures on a classic checkers board.',
   lexiduel: 'Solve a five-letter word puzzle in a three-minute duel.',
-  peakguess: 'Estimate answers to five trivia questions and aim for the closest guess.',
+  'spot-the-difference': 'Find five changes in each illustrated scene before time runs out.',
 }
 
 function publicGamePath(gameId: string): string {

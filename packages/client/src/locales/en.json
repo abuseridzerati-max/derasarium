@@ -333,7 +333,7 @@
     "connect4Controls": "Click or tap any column (or press 1–7 / Arrows + Space) to drop a disc and connect 4 in a row.",
     "checkersControls": "Click or drag a piece to move diagonally or jump opponent pieces. Captures and multi-jumps are mandatory.",
     "lexiduelControls": "Type on your keyboard or tap the on-screen letters, then press Enter to submit each 5-letter guess within 3 minutes.",
-    "peakguessControls": "Drag the altitude slider, use quick-step buttons, or type your numeric estimate before each 15-second round locks.",
+    "spotControls": "Find five differences. Tap either picture to mark a change.",
     "liveCanvas": "Live {{game}} competition",
     "leaveCompetition": "Leave Competition",
     "forfeit": "Forfeit competition",
@@ -635,7 +635,7 @@
       "connect-4": "Click / Tap a column, keys 1–7, or Arrows + Space · Connect 4 in a row to win",
       "checkers": "Click / Drag a piece to move or jump · Mandatory captures & multi-jumps · 3+1 Blitz",
       "lexiduel": "Type or tap five letters, then press Enter. You have 3 minutes.",
-      "peakguess": "Slide, step, or type your numeric estimate · 5 rounds × 15s · Closest accuracy climbs to the summit"
+      "spot-the-difference": "Tap either picture · 5 differences · 45 seconds per round"
     },
     "practiceTitle": "PRACTICE",
     "practiceDesc": "Play solo rush. No opponent or funds needed.",
@@ -799,11 +799,11 @@
       "controls": "Type on your keyboard or tap the on-screen letters, then press Enter to submit each 5-letter guess.",
       "rules": "LexiDuel Classic · One shared five-letter English word, six tries and three minutes. Fewer attempts win, then faster solve time. If nobody solves, each distinct letter earns 2 points in the right spot or 1 elsewhere. Knockout draws replay with a fresh word."
     },
-    "peakguess": {
-      "title": "PeakGuess",
-      "description": "Estimate the answers to five trivia questions. The closer your guess, the more you score.",
-      "controls": "Drag the slider, tap quick-step buttons, or type your numeric estimate before the 15-second round clock runs out.",
-      "rules": "Both players answer the exact same 5 server-seeded global numeric prompts across World Cities, Mountains, Rivers, and World History. Each round scores 0–1,000 points based on closeness accuracy. Highest total score wins; ties break by fastest cumulative response time."
+    "spot": {
+      "title": "Spot the Difference",
+      "description": "Race to find five changes in each pair of illustrated scenes.",
+      "controls": "Tap a difference on either picture. Marked details count only once.",
+      "rules": "Five rounds, five differences and 45 seconds per round. Earn 100 points for a find and lose 25 for a miss. Each solution appears for five seconds. Tied scores favor the faster total completion time. Unfinished rounds count as 45 seconds."
     }
   },
   "lexiduel": {
@@ -839,39 +839,6 @@
     "letterScoreSummary": "Letter Score: {{score}}",
     "targetWordLabel": "Hidden Word",
     "playAgainBtn": "Play Another Word",
-    "find1v1Btn": "Find 1v1 Opponent"
-  },
-  "peakguess": {
-    "practiceRoundTimedOut": "Time ran out · Answer {{answer}}",
-    "practiceScoring": "Closer guesses earn more points. A round with no answer earns zero.",
-    "youLabel": "You",
-    "soloBadge": "Practice",
-    "ptsShort": "pts",
-    "altShort": "alt",
-    "roundProgress": "Round {{current}} / {{total}}",
-    "revealTag": "REVEAL",
-    "summitMeterAria": "Summit altitude meter",
-    "summitMeterTitle": "Summit Altitude Meter",
-    "campBase": "Base",
-    "campRidge": "Ridge",
-    "campAlpine": "Alpine",
-    "campSummit": "Summit",
-    "trueValueLabel": "Verified Answer",
-    "nextRoundBtn": "Next Round →",
-    "lockedWaiting": "Estimate locked at {{value}} — waiting for {{opponent}}…",
-    "estimateInputAria": "Numeric estimate",
-    "logSliderAria": "Logarithmic population estimate slider",
-    "sliderAria": "Estimate slider",
-    "lockEstimateBtn": "Lock Estimate ({{value}})",
-    "logScaleHint": "Logarithmic slider scale · Type exact value anytime",
-    "inputHint": "Drag slider, tap steppers, or type directly",
-    "syncingMatch": "Syncing summit duel with server…",
-    "forfeitBtn": "Forfeit",
-    "confirmForfeit": "Confirm Forfeit?",
-    "newRunBtn": "New Climb",
-    "climbComplete": "CLIMB COMPLETE",
-    "altitudeReached": "altitude",
-    "playAgainBtn": "Climb Again",
     "find1v1Btn": "Find 1v1 Opponent"
   },
   "penaltyClash": {

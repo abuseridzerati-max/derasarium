@@ -155,11 +155,11 @@ async function main() {
   const revealBannerSrc = readUtf8("packages/client/src/game-loader/FinalRevealBanner.tsx");
   const turnMatchCall = authoritySrc.match(/<TurnBasedPvpMatch[\s\S]*?\/>/);
   const lexiMatchCall = authoritySrc.match(/<LexiDuelMatch[\s\S]*?\/>/);
-  const peakMatchCall = authoritySrc.match(/<PeakGuessMatch[\s\S]*?\/>/);
+  const peakMatchCall = authoritySrc.match(/<SpotMatch[\s\S]*?\/>/);
   const penaltyMatchCall = authoritySrc.match(/<PenaltyClashMatch[\s\S]*?\/>/);
   const heistMatchCall = authoritySrc.match(/<MemoryHeistMatch[\s\S]*?\/>/);
   check(
-    "Static [F2]: AuthorityCompetition passes locked={Boolean(pendingReveal)} to TurnBasedPvpMatch, LexiDuelMatch, PeakGuessMatch, PenaltyClashMatch, and MemoryHeistMatch",
+    "Static [F2]: AuthorityCompetition passes locked={Boolean(pendingReveal)} to TurnBasedPvpMatch, LexiDuelMatch, SpotMatch, PenaltyClashMatch, and MemoryHeistMatch",
     Boolean(turnMatchCall && turnMatchCall[0].includes("locked={Boolean(pendingReveal)}")) &&
       Boolean(lexiMatchCall && lexiMatchCall[0].includes("locked={Boolean(pendingReveal)}")) &&
       Boolean(peakMatchCall && peakMatchCall[0].includes("locked={Boolean(pendingReveal)}")) &&
@@ -287,7 +287,7 @@ async function main() {
   const isCritical = (competitionPres as Record<string, unknown>).isCriticalCompetitionStatus as
     | ((s: string) => boolean)
     | undefined;
-  const peakguessCss = readUtf8("packages/client/src/game-loader/peakguess.css");
+  const spotCss = readUtf8("packages/client/src/game-loader/spot.css");
   const tokensCss = readUtf8("packages/client/src/styles/tokens.css");
   const themeCss = readUtf8("packages/theme/src/theme.css");
   const competitionCss = readUtf8("packages/client/src/components/competition.css");
@@ -306,8 +306,8 @@ async function main() {
       isCritical("countdown") === false,
   );
   check(
-    "Static [F8]: peakguess.css, tokens.css, theme.css, and competition.css guard animations under prefers-reduced-motion, keep .is-critical visible <=600px, and enforce 44px mobile HUD tap targets",
-    peakguessCss.includes("prefers-reduced-motion: reduce") &&
+    "Static [F8]: spot.css, tokens.css, theme.css, and competition.css guard animations under prefers-reduced-motion, keep .is-critical visible <=600px, and enforce 44px mobile HUD tap targets",
+    spotCss.includes("prefers-reduced-motion: reduce") &&
       /prefers-reduced-motion:\s*reduce[\s\S]*ac-reveal-banner__bar/.test(tokensCss) &&
       themeCss.includes("prefers-reduced-motion: reduce") &&
       competitionCss.includes(".competition-play__status-inline:not(.is-critical)") &&

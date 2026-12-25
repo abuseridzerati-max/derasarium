@@ -48,7 +48,7 @@ async function main() {
     "connect-4",
     "checkers",
     "lexiduel",
-    "peakguess",
+    "spot-the-difference",
   ];
 
   const clientSource = (path: string) => readFileSync("packages/client/src/" + path, "utf8");
@@ -111,8 +111,8 @@ async function main() {
   );
 
   check(
-    "All 12 registered games (including lexiduel, peakguess, penalty-clash, and memory-heist) are Tournament Certified",
-    getCertifiedGameIds().sort().join(",") === "2048-blitz,blitz-chess,brick-breaker,checkers,connect-4,lexiduel,memory-heist,neon-snake,peakguess,penalty-clash,prism-drop,stack-tower",
+    "All 12 registered games (including lexiduel, spot, penalty-clash, and memory-heist) are Tournament Certified",
+    getCertifiedGameIds().sort().join(",") === "2048-blitz,blitz-chess,brick-breaker,checkers,connect-4,lexiduel,memory-heist,neon-snake,penalty-clash,prism-drop,spot-the-difference,stack-tower",
   );
 
   check(
@@ -174,7 +174,7 @@ async function main() {
     const snapshotTimes = new Map<number, number>([[1, 1000]]);
 
     const controls: AuthorityControls =
-      gameId === "lexiduel" || gameId === "peakguess" || gameId === "penalty-clash" || gameId === "memory-heist"
+      gameId === "lexiduel" || gameId === "spot-the-difference" || gameId === "penalty-clash" || gameId === "memory-heist"
         ? {
             sessionId: "s1",
             instanceId: "i1",
@@ -333,7 +333,7 @@ async function main() {
     const snap = plugin.serializeSnapshot(stateA, baseSnapshot);
     check(
       `ServerGamePlugin '${gameId}' serializeSnapshot populates game-specific fields`,
-      gameId === "lexiduel" || gameId === "peakguess" || gameId === "penalty-clash" || gameId === "memory-heist"
+      gameId === "lexiduel" || gameId === "spot-the-difference" || gameId === "penalty-clash" || gameId === "memory-heist"
         ? typeof snap.ticksRemaining === "number" &&
             !("targetWord" in snap) &&
             !("solutionWord" in snap) &&

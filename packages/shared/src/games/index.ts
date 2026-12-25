@@ -50,37 +50,7 @@ export type {
   LexiDuelSyncPayload,
   LexiDuelTileState,
 } from "./lexiduel";
-export {
-  PEAKGUESS_DEFAULT_LOCALE,
-  PEAKGUESS_GAME_ID,
-  PEAKGUESS_MAGNITUDE_MAX_PCT_ERROR,
-  PEAKGUESS_MAX_ROUND_POINTS,
-  PEAKGUESS_REVEAL_MS,
-  PEAKGUESS_ROUND_MS,
-  PEAKGUESS_ROUNDS,
-  PEAKGUESS_YEAR_MAX_ERROR_YEARS,
-} from "./peakguess";
-export type {
-  PeakGuessCategory,
-  PeakGuessEndReason,
-  PeakGuessEndedPayload,
-  PeakGuessErrorCode,
-  PeakGuessErrorPayload,
-  PeakGuessForfeitPayload,
-  PeakGuessGuessPayload,
-  PeakGuessPhase,
-  PeakGuessPlayerRoundDetail,
-  PeakGuessPlayerSummary,
-  PeakGuessPracticeRoundResult,
-  PeakGuessPracticeState,
-  PeakGuessPromptPublic,
-  PeakGuessRoundResultPayload,
-  PeakGuessRoundReveal,
-  PeakGuessScoringMode,
-  PeakGuessSeat,
-  PeakGuessStatePayload,
-  PeakGuessSyncPayload,
-} from "./peakguess";
+export * from "./spot";
 export {
   PENALTY_CLASH_CHARGE_MS,
   PENALTY_CLASH_DIVE_GRACE_MS,

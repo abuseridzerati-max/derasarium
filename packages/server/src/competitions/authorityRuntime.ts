@@ -1,14 +1,15 @@
+import { playerPoints } from '../spot/scoring';
 import { prismRival } from "../matchmaking/prismDuel";
 import { logger } from '../utils/safeLogger';
 import { randomBytes } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
-import { AUTHORITY_CAP_TICKS, FIXED_TIMESTEP_SEC, LEXIDUEL_DURATION_MS, MEMORY_HEIST_OBSERVE_MS, MEMORY_HEIST_QUESTION_MS, MEMORY_HEIST_REVEAL_MS, MEMORY_HEIST_ROUNDS, PEAKGUESS_REVEAL_MS, PEAKGUESS_ROUND_MS, PEAKGUESS_ROUNDS, type AuthorityBinding, type AuthorityControls, type AuthoritySnapshot, type AuthorityState, type TurnMatchEndReason, type TurnMatchSeat } from '@derasarium/shared';
+import { AUTHORITY_CAP_TICKS, FIXED_TIMESTEP_SEC, LEXIDUEL_DURATION_MS, MEMORY_HEIST_OBSERVE_MS, MEMORY_HEIST_QUESTION_MS, MEMORY_HEIST_REVEAL_MS, MEMORY_HEIST_ROUNDS, SPOT_LOAD_MS, SPOT_REVEAL_MS, SPOT_ROUND_MS, SPOT_ROUNDS, type AuthorityBinding, type AuthorityControls, type AuthoritySnapshot, type AuthorityState, type TurnMatchEndReason, type TurnMatchSeat } from '@derasarium/shared';
 import { getServerGamePlugin, type ServerGamePlugin } from '../games/registry';
 import type { MatchmakingSocket } from '../matchmaking/socketAuth';
 import { getOnlineSocket } from '../matchmaking/presence';
 import { lexiduelPvpRuntime, supportsLexi } from '../matchmaking/lexiduelPvp';
 import { HEIST_DELIVERY_MS, memoryHeistPvpRuntime, supportsHeist } from '../matchmaking/memoryHeistPvp';
-import { peakguessPvpRuntime } from '../matchmaking/peakguessPvp';
+import { spotPvpRuntime } from '../matchmaking/spotPvp';
 import { penaltyClashPvpRuntime } from '../matchmaking/penaltyClashPvp';
 import { supportsConnect, supportsCheckers, supportsChess, turnBasedPvpRuntime } from '../matchmaking/turnBasedPvp';
 import { AuthorityStore } from './authorityStore';
@@ -150,11 +151,11 @@ interface Player {
   state:AuthorityState; gameState:unknown; pvpScore?:number;
   disconnectedAt:number|null; snapshots:Map<number,number>; snapshotSeq:number; pending:Promise<void>; readyPendingEpoch?:number;
 }
-type DirectPvpKind = 'none' | 'turn-based' | 'lexiduel' | 'peakguess' | 'penalty-clash' | 'memory-heist';
+type DirectPvpKind = 'none' | 'turn-based' | 'lexiduel' | 'spot-the-difference' | 'penalty-clash' | 'memory-heist';
 function resolveDirectPvpKind(gameId: string): DirectPvpKind {
   if (turnBasedPvpRuntime.isSupported(gameId)) return 'turn-based';
   if (lexiduelPvpRuntime.isSupported(gameId)) return 'lexiduel';
-  if (peakguessPvpRuntime.isSupported(gameId)) return 'peakguess';
+  if (spotPvpRuntime.isSupported(gameId)) return 'spot-the-difference';
   if (penaltyClashPvpRuntime.isSupported(gameId)) return 'penalty-clash';
   if (memoryHeistPvpRuntime.isSupported(gameId)) return 'memory-heist';
   return 'none';
@@ -433,14 +434,14 @@ export class AuthorityRuntime {
   private cleanupDirectPvp(r:Run) {
     if(r.pvpKind==='turn-based') turnBasedPvpRuntime.cleanupSession(r.matchId);
     else if(r.pvpKind==='lexiduel') lexiduelPvpRuntime.cleanupSession(r.matchId);
-    else if(r.pvpKind==='peakguess') peakguessPvpRuntime.cleanupSession(r.matchId);
+    else if(r.pvpKind==='spot-the-difference') spotPvpRuntime.cleanupSession(r.matchId);
     else if(r.pvpKind==='penalty-clash') penaltyClashPvpRuntime.cleanupSession(r.matchId);
     else if(r.pvpKind==='memory-heist') memoryHeistPvpRuntime.cleanupSession(r.matchId);
   }
   private forfeitDirectPvpByDisconnect(r:Run,userId:string) {
     if(r.pvpKind==='turn-based') turnBasedPvpRuntime.forfeitByDisconnect(r.matchId,userId);
     else if(r.pvpKind==='lexiduel') lexiduelPvpRuntime.forfeitByDisconnect(r.matchId,userId);
-    else if(r.pvpKind==='peakguess') peakguessPvpRuntime.forfeitByDisconnect(r.matchId,userId);
+    else if(r.pvpKind==='spot-the-difference') spotPvpRuntime.forfeitByDisconnect(r.matchId,userId);
     else if(r.pvpKind==='penalty-clash') penaltyClashPvpRuntime.forfeitByDisconnect(r.matchId,userId);
     else if(r.pvpKind==='memory-heist') memoryHeistPvpRuntime.forfeitByDisconnect(r.matchId,userId);
   }
@@ -467,7 +468,7 @@ export class AuthorityRuntime {
     });
     if(r.pvpKind==='turn-based') turnBasedPvpRuntime.rebindSocket(r.matchId,p.userId,socket);
     else if(r.pvpKind==='lexiduel') lexiduelPvpRuntime.rebindSocket(r.matchId,p.userId,socket);
-    else if(r.pvpKind==='peakguess') peakguessPvpRuntime.rebindSocket(r.matchId,p.userId,socket);
+    else if(r.pvpKind==='spot-the-difference') spotPvpRuntime.rebindSocket(r.matchId,p.userId,socket);
     else if(r.pvpKind==='penalty-clash') penaltyClashPvpRuntime.rebindSocket(r.matchId,p.userId,socket);
     else if(r.pvpKind==='memory-heist') memoryHeistPvpRuntime.rebindSocket(r.matchId,p.userId,socket);
   }
@@ -488,9 +489,13 @@ export class AuthorityRuntime {
     const [p1,p2]=r.players;
     let s1=Math.max(0,Math.min(2_147_483_647,Math.round(scoreP1)));
     let s2=Math.max(0,Math.min(2_147_483_647,Math.round(scoreP2)));
-    if(winnerSeat==='p1'&&s1<=s2) s1=s2+1;
-    else if(winnerSeat==='p2'&&s2<=s1) s2=s1+1;
-    else if(winnerSeat===null&&s1!==s2){ s1=0; s2=0; }
+    // Spot receipts encode actual points even on concession. The explicit
+    // forfeiter determines settlement independently of the points.
+    if(r.pvpKind!=='spot-the-difference') {
+      if(winnerSeat==='p1'&&s1<=s2) s1=s2+1;
+      else if(winnerSeat==='p2'&&s2<=s1) s2=s1+1;
+      else if(winnerSeat===null&&s1!==s2){ s1=0; s2=0; }
+    }
     p1.pvpScore=s1;
     p2.pvpScore=s2;
     const isForfeit=reason==='forfeit'||reason==='disconnect';
@@ -499,8 +504,8 @@ export class AuthorityRuntime {
       const isLoserForfeit=Boolean(forfeiter&&p.userId===forfeiter);
       p.state=isLoserForfeit?'FORFEITED':'COMPLETED';
       const score=p.pvpScore??0;
-      const resultReason=isLoserForfeit?'FORFEIT':reason.toUpperCase();
-      p.pending=p.pending.then(()=>this.store.result(r.id,p.sessionId,score,1,resultReason));
+      const resultReason=isLoserForfeit?'FORFEIT':r.pvpKind==='spot-the-difference' && isForfeit?'OPPONENT_FORFEIT':reason.toUpperCase();
+      p.pending=p.pending.then(()=>this.store.result(r.id,p.sessionId,score,1,resultReason,playerPoints(r.gameId,score)));
     }
     await this.finish(r,`PVP_${reason.toUpperCase()}`,forfeiter,false);
   }
@@ -556,7 +561,7 @@ export class AuthorityRuntime {
               ? 360_000
               : pvpKind==='memory-heist'
                 ? (MEMORY_HEIST_OBSERVE_MS+MEMORY_HEIST_QUESTION_MS+MEMORY_HEIST_REVEAL_MS+2*HEIST_DELIVERY_MS)*(MEMORY_HEIST_ROUNDS+Number(Boolean(bracketMatchId)))+60_000
-                : (PEAKGUESS_ROUND_MS+PEAKGUESS_REVEAL_MS)*PEAKGUESS_ROUNDS+60_000;
+                : (SPOT_LOAD_MS+SPOT_ROUND_MS+SPOT_REVEAL_MS)*SPOT_ROUNDS+60_000;
         const timing=typeof (this.store as any).activateDirectRun==='function'
           ? await (this.store as any).activateDirectRun(r.id,durationMs)
           : await this.store.start(r.id,0,this.options.capTicks??AUTHORITY_CAP_TICKS);
@@ -595,14 +600,12 @@ export class AuthorityRuntime {
           p2:{userId:p2.userId,username:p2.username,socket:p2.socket},
           onComplete:(completion)=>this.finishDirectPvpScore(r,completion.winnerSeat,completion.scoreP1,completion.scoreP2,completion.reason),
         });
-      }else if(pvpKind==='peakguess'){
-        peakguessPvpRuntime.startSession({
+      }else if(pvpKind==='spot-the-difference'){
+        spotPvpRuntime.startSession({
           matchId:r.matchId,
-          seed:record.seed,
-          startGraceMs:0,
           p1:{userId:p1.userId,username:p1.username,socket:p1.socket},
           p2:{userId:p2.userId,username:p2.username,socket:p2.socket},
-          onComplete:(completion)=>this.finishDirectPvpScore(r,completion.winnerSeat,completion.scoreP1,completion.scoreP2,completion.reason),
+          onComplete:(completion)=>this.finishDirectPvpScore(r,completion.winnerSeat,completion.rankP1,completion.rankP2,completion.reason),
         });
       }else if(pvpKind==='penalty-clash'){
         penaltyClashPvpRuntime.startSession({
@@ -666,6 +669,7 @@ export class AuthorityRuntime {
       const disconnected=r.players.filter(p=>!p.socket?.connected);
       if(disconnected.length===2&&disconnected.every(p=>p.disconnectedAt!==null&&now-p.disconnectedAt>graceMs)){
         if(r.pvpKind==='lexiduel' && lexiduelPvpRuntime.protectCompletedBoard(r.matchId))return;
+        if(r.pvpKind==='spot-the-difference' && spotPvpRuntime.protectCompletedBoard(r.matchId))return;
         this.cleanupDirectPvp(r);
         void this.finish(r,'BOTH_DISCONNECTED',undefined,true);
         return;
@@ -749,7 +753,7 @@ export class AuthorityRuntime {
       resolvedOutcomeStatus=outcome.status;
       decisionAndApplyMs=performance.now()-decisionStarted;
       const notificationStarted=performance.now();
-      r.players.forEach(p=>p.socket?.emit('authority:outcome',{...outcome,matchId:r.matchId,yourScore:r.pvpMode?p.pvpScore:r.plugin.getScore(p.gameState)}));
+      r.players.forEach(p=>p.socket?.emit('authority:outcome',{...outcome,matchId:r.matchId,yourScore:r.pvpMode?(p.pvpScore===undefined?undefined:playerPoints(r.gameId,p.pvpScore)):r.plugin.getScore(p.gameState)}));
       notificationEmitMs=performance.now()-notificationStarted;
     } catch (err) {
       logger.error('[authority] Failed to finalize run',JSON.stringify({instanceId:r.instanceId,matchId:r.matchId,reason,error:err instanceof Error?err.message:String(err)}));

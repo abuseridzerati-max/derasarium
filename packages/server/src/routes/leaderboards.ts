@@ -115,6 +115,7 @@ leaderboardsRouter.get("/", async (req, res) => {
           JOIN competition_authority_runs run ON run.id = s.run_id
           WHERE run.status = 'COMPLETED'
             AND run.game_id = ANY($1::text[])
+            AND run.game_id <> 'spot-the-difference' -- signed points already in matches_history
             AND r.score > 0
         ),
         best_by_user_game AS (
@@ -186,6 +187,7 @@ leaderboardsRouter.get("/", async (req, res) => {
         JOIN competition_authority_runs run ON run.id = s.run_id
         WHERE run.status = 'COMPLETED'
           AND run.game_id = ANY($1::text[])
+          AND run.game_id <> 'spot-the-difference' -- signed points already in matches_history
           AND r.score > 0
       ),
       best_by_user AS (

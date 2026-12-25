@@ -43,7 +43,7 @@ const editorialOrder: readonly LibraryEntry[] = [
   { id: 'connect-4', aliases: 'connect four four in a row 4 in a row board game' },
   { id: 'memory-heist', category: 'memory-trivia', aliases: 'memory game observation recall' },
   { id: 'stack-tower', aliases: 'tower stack stacking timing' },
-  { id: 'peakguess', category: 'memory-trivia', aliases: 'peak guess general knowledge trivia estimation' },
+  { id: 'spot-the-difference', category: 'memory-trivia', aliases: 'spot the difference find differences picture puzzle observation' },
   { id: 'checkers', aliases: 'draughts board game' },
 ]
 

@@ -20,7 +20,7 @@ export const BLITZ_CHESS_AUTHORITY_VERSION = 'blitz-chess-rv002-v2';
 export const CONNECT_4_AUTHORITY_VERSION = 'connect-4-double-duel-v2';
 export const CHECKERS_AUTHORITY_VERSION = 'checkers-rv002-v2';
 export const LEXIDUEL_AUTHORITY_VERSION = 'lexiduel-rv001-v1';
-export const PEAKGUESS_AUTHORITY_VERSION = 'peakguess-rv001-v1';
+export const SPOT_AUTHORITY_VERSION = 'spot-difference-v1';
 export const AUTHORITY_CAP_TICKS = 180 * 60;
 export type AuthorityState = 'CREATED' | 'READY' | 'ACTIVE' | 'COMPLETED' | 'FORFEITED' | 'VOIDED' | 'EXPIRED';
 export interface AuthorityBinding {

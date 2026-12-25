@@ -11,13 +11,13 @@ import { ProgressReceipt } from '../components/ProgressActivity'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   LEXIDUEL_GAME_ID,
-  PEAKGUESS_GAME_ID,
+  SPOT_GAME_ID,
   type GameModule,
   type GameModuleFactory,
   type GameOverPayload,
 } from '@derasarium/shared'
 import { LexiDuelPractice } from './LexiDuelPractice'
-import { PeakGuessPractice } from './PeakGuessPractice'
+import { SpotPractice } from './SpotPractice'
 import { LinkIcon } from '../components/icons'
 import { trackActivity } from '../lib/activity'
 import { usePracticeActivity } from './usePracticeActivity'
@@ -66,8 +66,8 @@ function OtherPractice({ identity=null, createModule, gameTitle, gameId, onExit,
   const owner=useRef(identity)
   useEffect(()=>{ owner.current=identity },[identity])
   const isLexiDuel = gameId === LEXIDUEL_GAME_ID
-  const isPeakGuess = gameId === PEAKGUESS_GAME_ID
-  const isCustomPractice = isLexiDuel || isPeakGuess
+  const isSpot = gameId === SPOT_GAME_ID
+  const isCustomPractice = isLexiDuel || isSpot
   const containerRef = useRef<HTMLDivElement | null>(null)
   const moduleRef = useRef<GameModule | null>(null)
   const [result, setResult] = useState<GameOverPayload | null>(null)
@@ -186,7 +186,7 @@ function OtherPractice({ identity=null, createModule, gameTitle, gameId, onExit,
         {penalty&&!training&&<PenaltyMenu identity={identity} play={(m,d)=>train({mode:m,d})}/>}
         {prism && !mode && identity && <PrismAcademy play={setMode} best={prismValue(identity,'blitz')}/>}
         {isLexiDuel && <LexiDuelPractice onExit={onExit} onPlayWithFriend={onPlayWithFriend} />}
-        {isPeakGuess && <PeakGuessPractice onExit={onExit} onPlayWithFriend={onPlayWithFriend} />}
+        {isSpot && <SpotPractice onExit={onExit} onPlayWithFriend={onPlayWithFriend} />}
       </div>
 
       {towerMode&&result?.practiceOutcome?.game==='stack-tower'&&result.practiceOutcome.stats?(

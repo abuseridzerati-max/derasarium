@@ -20,7 +20,7 @@ import {
 import type { MatchmakingSocket } from "./socketAuth";
 import { generateSeed, removeFromQueue, type QueueEntry } from "./queue";
 import { supportsLexi, lexiduelPvpRuntime, type LexiDuelMatchCompletion } from "./lexiduelPvp";
-import { peakguessPvpRuntime, type PeakGuessMatchCompletion } from "./peakguessPvp";
+import { spotPvpRuntime, type SpotMatchCompletion } from "./spotPvp";
 import { penaltyClashPvpRuntime, type PenaltyClashMatchCompletion } from "./penaltyClashPvp";
 import { supportsHeist, memoryHeistPvpRuntime, type MemoryHeistMatchCompletion } from "./memoryHeistPvp";
 import { supportsConnect, supportsCheckers, supportsChess, turnBasedPvpRuntime } from "./turnBasedPvp";
@@ -137,6 +137,7 @@ type AbortResolutionInfo = {
 };
 
 type SubmittedResult = {
+  settlementRank?: number;
   score: number;
   reason: string;
 };
@@ -291,7 +292,7 @@ function toPlayerResult(player: MatchPlayer, disconnectedPlayer?: MatchPlayer): 
 
 function toSidedSubmission(player: MatchPlayer): SidedSubmission {
   if (!player.result) return null;
-  return { score: player.result.score };
+  return { score: player.result.settlementRank ?? player.result.score };
 }
 
 function usesBoardSettlement(gameId: string): boolean {
@@ -340,7 +341,7 @@ function endMatch(matchId: string): MatchState | undefined {
   for (const player of match.players) socketToMatch.delete(player.socket);
   turnBasedPvpRuntime.cleanupSession(matchId);
   lexiduelPvpRuntime.cleanupSession(matchId);
-  peakguessPvpRuntime.cleanupSession(matchId);
+  spotPvpRuntime.cleanupSession(matchId);
   penaltyClashPvpRuntime.cleanupSession(matchId);
   memoryHeistPvpRuntime.cleanupSession(matchId);
   return match;
@@ -417,7 +418,7 @@ export async function triggerWatchdogAbort(matchId: string): Promise<void> {
   if (
     turnBasedPvpRuntime.isSupported(match.gameId) ||
     lexiduelPvpRuntime.isSupported(match.gameId) ||
-    peakguessPvpRuntime.isSupported(match.gameId) ||
+    spotPvpRuntime.isSupported(match.gameId) ||
     penaltyClashPvpRuntime.isSupported(match.gameId) ||
     memoryHeistPvpRuntime.isSupported(match.gameId)
   ) return;
@@ -647,6 +648,7 @@ async function emitResolved(
     const canRematch = Boolean(openedRematch);
     const deliverResult = (player: MatchPlayer, payload: MatchResolvedPayload) => {
       if (match.gameId === "lexiduel") lexiduelPvpRuntime.rememberResolution(player.userId, payload);
+      if (match.gameId === "spot-the-difference") spotPvpRuntime.rememberResolution(player.userId, payload);
       if (player.socket.connected) player.socket.emit("matchResolved", payload);
     };
     deliverResult(p1, {
@@ -910,7 +912,7 @@ async function createMatchInternal(
 
     const isTurnBased = turnBasedPvpRuntime.isSupported(gameId);
     const isLexiDuel = lexiduelPvpRuntime.isSupported(gameId);
-    const isPeakGuess = peakguessPvpRuntime.isSupported(gameId);
+    const isSpot = spotPvpRuntime.isSupported(gameId);
     const isPenaltyClash = penaltyClashPvpRuntime.isSupported(gameId);
     const isMemoryHeist = memoryHeistPvpRuntime.isSupported(gameId);
     if (gameId === "prism-drop" || gameId === "stack-tower" || gameId === "2048-blitz" || gameId === "neon-snake") {
@@ -992,19 +994,12 @@ async function createMatchInternal(
         p2: { userId: b.userId, username: b.username, socket: b.socket },
         onComplete: (completion) => resolveLexiDuelMatch(matchId, completion),
       });
-    } else if (isPeakGuess) {
-      peakguessPvpRuntime.startSession({
+    } else if (isSpot) {
+      spotPvpRuntime.startSession({
         matchId,
-        seed,
-        ...(typeof match.customRules?.rounds === "number"
-          ? { totalRounds: match.customRules.rounds }
-          : {}),
-        ...(typeof match.customRules?.roundDurationSec === "number"
-          ? { roundDurationMs: match.customRules.roundDurationSec * 1000 }
-          : {}),
         p1: { userId: a.userId, username: a.username, socket: a.socket },
         p2: { userId: b.userId, username: b.username, socket: b.socket },
-        onComplete: (completion) => resolvePeakGuessMatch(matchId, completion),
+        onComplete: (completion) => resolveSpotMatch(matchId, completion),
       });
     } else if (isPenaltyClash) {
       penaltyClashPvpRuntime.startSession({
@@ -1049,7 +1044,7 @@ async function createMatchInternal(
       unrefTimer(match.noShowTimer);
     }
 
-    if (!match.prism && !isTurnBased && !isLexiDuel && !isPeakGuess && !isPenaltyClash && !isMemoryHeist) {
+    if (!match.prism && !isTurnBased && !isLexiDuel && !isSpot && !isPenaltyClash && !isMemoryHeist) {
       const watchdogMs = effectiveArcadeWatchdogMs();
       match.watchdogTimer = setTimeout(() => {
         match.watchdogTimer = null;
@@ -1187,18 +1182,18 @@ export async function resolveLexiDuelMatch(
   await emitResolved(match);
 }
 
-export async function resolvePeakGuessMatch(
+export async function resolveSpotMatch(
   matchId: string,
-  completion: PeakGuessMatchCompletion,
+  completion: SpotMatchCompletion,
 ): Promise<void> {
   const match = matches.get(matchId);
   if (!match) return;
 
   const [p1, p2] = match.players;
-  p1.result = { score: completion.scoreP1, reason: completion.reason };
-  p2.result = { score: completion.scoreP2, reason: completion.reason };
-
-  await emitResolved(match);
+  const lost = completion.reason === "completed" ? undefined : completion.winnerSeat === "p1" ? p2 : p1;
+  if (lost !== p1) p1.result = { score: completion.scoreP1, settlementRank: completion.rankP1, reason: completion.reason };
+  if (lost !== p2) p2.result = { score: completion.scoreP2, settlementRank: completion.rankP2, reason: completion.reason };
+  await emitResolved(match, completion.reason === "disconnect" ? lost : undefined);
 }
 
 export async function resolvePenaltyClashMatch(
@@ -1256,10 +1251,10 @@ export async function submitScore(socket: MatchmakingSocket, payload: SubmitScor
   if (!match) return;
 
   if (match.prism || turnBasedPvpRuntime.isSupported(match.gameId)) return;
-  // LexiDuel, PeakGuess, Penalty Clash, and Memory Heist are 100% server-authoritative — never accept client-reported scores.
+  // LexiDuel, Spot, Penalty Clash, and Memory Heist are 100% server-authoritative — never accept client-reported scores.
   if (
     lexiduelPvpRuntime.isSupported(match.gameId) ||
-    peakguessPvpRuntime.isSupported(match.gameId) ||
+    spotPvpRuntime.isSupported(match.gameId) ||
     penaltyClashPvpRuntime.isSupported(match.gameId) ||
     memoryHeistPvpRuntime.isSupported(match.gameId)
   ) return;
@@ -1306,6 +1301,10 @@ async function executeDisconnectForfeit(match: MatchState, disconnected: MatchPl
       reason: "Match cancelled — opponent disconnected before joining. Your stake has been refunded.",
       statusReason: "Aborted: unready player disconnected before joining",
     });
+    return;
+  }
+  if (spotPvpRuntime.isSupported(match.gameId)) {
+    spotPvpRuntime.forfeitByDisconnect(match.id, disconnected.userId);
     return;
   }
   if (lexiduelPvpRuntime.isSupported(match.gameId)) {
@@ -1410,7 +1409,7 @@ export function handleReconnect(userId: string, newSocket: MatchmakingSocket): b
       });
       turnBasedPvpRuntime.rebindSocket(matchId, userId, newSocket);
       lexiduelPvpRuntime.rebindSocket(matchId, userId, newSocket);
-      peakguessPvpRuntime.rebindSocket(matchId, userId, newSocket);
+      spotPvpRuntime.rebindSocket(matchId, userId, newSocket);
       penaltyClashPvpRuntime.rebindSocket(matchId, userId, newSocket);
       memoryHeistPvpRuntime.rebindSocket(matchId, userId, newSocket);
       return true;
@@ -1461,6 +1460,7 @@ export function handleMatchJoin(socket: MatchmakingSocket, payload: { matchId?: 
   const match = matches.get(matchId);
   const player = match ? playerForUserId(match, socket.data.userId) : null;
   if (!match && supportsLexi(socket) && lexiduelPvpRuntime.restoreResolvedMatch(socket, matchId)) return true;
+  if (!match && spotPvpRuntime.restoreResolvedMatch(socket, matchId)) return true;
   if (!match || !player) {
     socket.emit("match:error", {
       matchId,
@@ -1518,7 +1518,7 @@ export function handleMatchJoin(socket: MatchmakingSocket, payload: { matchId?: 
   }
   turnBasedPvpRuntime.rebindSocket(matchId, player.userId, socket);
   lexiduelPvpRuntime.rebindSocket(matchId, player.userId, socket);
-  peakguessPvpRuntime.rebindSocket(matchId, player.userId, socket);
+  spotPvpRuntime.rebindSocket(matchId, player.userId, socket);
   penaltyClashPvpRuntime.rebindSocket(matchId, player.userId, socket);
   memoryHeistPvpRuntime.rebindSocket(matchId, player.userId, socket);
   return true;

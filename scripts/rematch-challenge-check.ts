@@ -329,7 +329,7 @@ async function main() {
     const p4 = fakeSocket("u4", "Dan");
     mgr.openWindow({
       matchId: "m-spam-2",
-      gameId: "peakguess",
+      gameId: "spot-the-difference",
       mode: "PvP",
       currency: "COINS",
       stake: 0,
@@ -746,7 +746,7 @@ async function main() {
         shouldHoldFinalReveal({ prevPhaseKind: "playing", gameId: "connect-4", resolution: completedRes }) &&
         shouldHoldFinalReveal({ prevPhaseKind: "playing", gameId: "checkers", resolution: completedRes }) &&
         shouldHoldFinalReveal({ prevPhaseKind: "playing", gameId: "lexiduel", resolution: completedRes }) &&
-        shouldHoldFinalReveal({ prevPhaseKind: "playing", gameId: "peakguess", resolution: completedRes }) &&
+        shouldHoldFinalReveal({ prevPhaseKind: "playing", gameId: "spot-the-difference", resolution: completedRes }) &&
         shouldHoldFinalReveal({ prevPhaseKind: "playing", gameId: "penalty-clash", resolution: completedRes }) &&
         shouldHoldFinalReveal({ prevPhaseKind: "playing", gameId: "memory-heist", resolution: completedRes }) &&
         !shouldHoldFinalReveal({ prevPhaseKind: "playing", gameId: "blitz-chess", resolution: voidRes }) &&

@@ -1,3 +1,4 @@
+import { playerPoints } from '../spot/scoring';
 import { logger } from '../utils/safeLogger';
 import { randomInt, randomUUID, createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
@@ -38,6 +39,7 @@ export class AuthorityStore {
         if(!root||root.state!=='PLAYING'||!bracket||bracket.state!=='READY'||!bracket.player1_id||!bracket.player2_id||root.starts_at&&Date.now()<new Date(root.starts_at).getTime())throw Error('BRACKET_NOT_READY');
         readyMs=root.terms.config.readyMs;
       }else if((await c.query('SELECT 1 FROM competition_authority_runs WHERE instance_id=$1',[instanceId])).rowCount)throw Error('AUTHORITY_ALREADY_EXISTS');
+      if (bracket && inst?.game_id === 'peakguess') throw Error('TEMPLATE_RETIRED');
       const plugin = inst ? getServerGamePlugin(inst.game_id) : undefined;
       if (!inst || !['LOCKED',...(bracket?['ACTIVE']:[])].includes(inst.status) || !plugin || (!bracket&&inst.participant_capacity !== 2)) throw Error('AUTHORITY_UNSUPPORTED');
       // The instance freezes the rules at entry. Recovered and later slots
@@ -140,12 +142,12 @@ export class AuthorityStore {
     if (!t) throw Error('ILLEGAL_START');
     return { startAt: new Date(t.start_at).getTime(), deadline: new Date(t.deadline).getTime() };
   }
-  async result(id: string, sessionId: string, score: number, ticks: number, reason: string) {
+  async result(id: string, sessionId: string, score: number, ticks: number, reason: string, points = score) {
       const result = await pool.query(`WITH leased AS (SELECT id,instance_id,bracket_match_id FROM competition_authority_runs WHERE id=$2 AND owner_id=$7 AND lease_until>clock_timestamp() AND terminal_at IS NULL FOR UPDATE), session AS (
         UPDATE competition_authority_sessions SET status=CASE WHEN $6='FORFEIT' THEN 'FORFEITED' ELSE 'COMPLETED' END,terminal_at=clock_timestamp() WHERE id=$1 AND run_id IN (SELECT id FROM leased) AND status='ACTIVE' RETURNING id,user_id
       ), receipt AS (INSERT INTO competition_authority_results(id,session_id,score,ticks,reason) SELECT $3,id,$4,$5,$6 FROM session RETURNING id),
-      participant AS (UPDATE competition_participants SET status=CASE WHEN $6='FORFEIT' THEN 'FORFEITED' ELSE 'SUBMITTED' END,score=$4 WHERE instance_id=(SELECT instance_id FROM leased) AND user_id=(SELECT user_id FROM session)),
-      instance AS (UPDATE competition_instances SET status='VERIFYING' WHERE id=(SELECT instance_id FROM leased WHERE bracket_match_id IS NULL) AND status='ACTIVE') SELECT id FROM receipt`, [sessionId,id,randomUUID(),score,ticks,reason,this.ownerId]);
+      participant AS (UPDATE competition_participants SET status=CASE WHEN $6='FORFEIT' THEN 'FORFEITED' ELSE 'SUBMITTED' END,score=$8 WHERE instance_id=(SELECT instance_id FROM leased) AND user_id=(SELECT user_id FROM session)),
+      instance AS (UPDATE competition_instances SET status='VERIFYING' WHERE id=(SELECT instance_id FROM leased WHERE bracket_match_id IS NULL) AND status='ACTIVE') SELECT id FROM receipt`, [sessionId,id,randomUUID(),score,ticks,reason,this.ownerId,points]);
       if(!result.rowCount)throw Error('ILLEGAL_RESULT');
   }
   /** A ready deadline is server evidence, never a submitted player score. Zero ticks cannot qualify. */
@@ -242,7 +244,7 @@ export class AuthorityStore {
     }
   }
   async resumeOutcome(instanceId:string,userId:string) {
-    const r=(await pool.query(`SELECT r.id,r.match_id,v.score FROM competition_authority_runs r JOIN competition_authority_sessions s ON s.run_id=r.id JOIN competition_authority_decisions d ON d.run_id=r.id LEFT JOIN competition_authority_results v ON v.session_id=s.id WHERE r.instance_id=$1 AND s.user_id=$2 ORDER BY r.created_at DESC LIMIT 1`,[instanceId,userId])).rows[0];
-    return r?{...await this.apply(r.id),matchId:r.match_id,yourScore:r.score??undefined}:null;
+    const r=(await pool.query(`SELECT r.id,r.match_id,r.game_id,v.score FROM competition_authority_runs r JOIN competition_authority_sessions s ON s.run_id=r.id JOIN competition_authority_decisions d ON d.run_id=r.id LEFT JOIN competition_authority_results v ON v.session_id=s.id WHERE r.instance_id=$1 AND s.user_id=$2 ORDER BY r.created_at DESC LIMIT 1`,[instanceId,userId])).rows[0];
+    return r?{...await this.apply(r.id),matchId:r.match_id,yourScore:playerPoints(r.game_id,r.score)??undefined}:null;
   }
 }

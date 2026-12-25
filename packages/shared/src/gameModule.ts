@@ -68,6 +68,7 @@ export const GAME_REGISTRY: GameRegistryItem[] = GAME_MANIFESTS.map((manifest) =
 }));
 
 export function getGameTitle(gameId: string): string {
+  if (gameId === "peakguess") return "PeakGuess (retired)";
   return GAME_MANIFEST_MAP[gameId]?.title ?? gameId;
 }
 

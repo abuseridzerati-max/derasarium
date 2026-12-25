@@ -57,8 +57,8 @@ export const CLIENT_GAME_PLUGINS: Readonly<Record<string, ClientGamePlugin>> = {
   "lexiduel": defineModulePlugin("lexiduel", () => import("@derasarium/games/lexiduel"), {
     competitionControlsKey: "competition.lexiduelControls",
   }),
-  "peakguess": defineModulePlugin("peakguess", () => import("@derasarium/games/peakguess"), {
-    competitionControlsKey: "competition.peakguessControls",
+  "spot-the-difference": defineModulePlugin("spot-the-difference", () => import("@derasarium/games/spot-the-difference"), {
+    competitionControlsKey: "competition.spotControls",
   }),
 };
 

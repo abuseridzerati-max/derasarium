@@ -40,9 +40,12 @@ import type {
   MemoryHeistEndedPayload,
   MemoryHeistErrorPayload,
   MemoryHeistStatePayload,
-  PeakGuessEndedPayload,
-  PeakGuessErrorPayload,
-  PeakGuessStatePayload,
+  SpotTapPayload,
+  SpotReadyPayload,
+  SpotForfeitPayload,
+  SpotEndedPayload,
+  SpotErrorPayload,
+  SpotStatePayload,
   PenaltyClashEndedPayload,
   PenaltyClashErrorPayload,
   PenaltyClashStatePayload,
@@ -70,7 +73,8 @@ import { FINAL_REVEAL_HOLD_MS, FinalRevealBanner } from './FinalRevealBanner'
 import { LexiDuelReport } from './LexiDuelReport'
 import { LexiDuelMatch } from './LexiDuelMatch'
 import { MemoryHeistMatch, MemoryHeistMatchReport } from './MemoryHeistMatch'
-import { PeakGuessMatch } from './PeakGuessMatch'
+import { SpotReport } from './SpotReport'
+import { SpotMatch } from './SpotMatch'
 import { PenaltyClashMatch } from './PenaltyClashMatch'
 import { TurnBasedPvpMatch } from './TurnBasedPvpMatch'
 
@@ -117,14 +121,16 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
   const [boardHistory, setBoardHistory] = useState<TurnMatchEndedPayload[]>([])
   const [pvpError, setPvpError] = useState<TurnMatchErrorPayload | null>(null)
   const [lexiHistory, setLexiHistory] = useState<LexiDuelEndedPayload[]>([])
-  const [lexiConnected, setLexiConnected] = useState(false)
+  const [socketConnected, setSocketConnected] = useState(false)
   const [lexiState, setLexiState] = useState<LexiDuelStatePayload | null>(null)
   const [lexiEnded, setLexiEnded] = useState<LexiDuelEndedPayload | null>(null)
   const [lexiError, setLexiError] = useState<LexiDuelErrorPayload | null>(null)
   const [lexiErrorNonce, setLexiErrorNonce] = useState(0)
-  const [peakState, setPeakState] = useState<PeakGuessStatePayload | null>(null)
-  const [peakEnded, setPeakEnded] = useState<PeakGuessEndedPayload | null>(null)
-  const [peakError, setPeakError] = useState<PeakGuessErrorPayload | null>(null)
+  const [spotHistory, setSpotHistory] = useState<SpotEndedPayload[]>([])
+  const [spotErrorNonce,setSpotErrorNonce] = useState(0)
+  const [spotState, setSpotState] = useState<SpotStatePayload | null>(null)
+  const [spotEnded, setSpotEnded] = useState<SpotEndedPayload | null>(null)
+  const [spotError, setSpotError] = useState<SpotErrorPayload | null>(null)
   const [penaltyState, setPenaltyState] = useState<PenaltyClashStatePayload | null>(null)
   const [penaltyEnded, setPenaltyEnded] = useState<PenaltyClashEndedPayload | null>(null)
   const [penaltyError, setPenaltyError] = useState<PenaltyClashErrorPayload | null>(null)
@@ -152,7 +158,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
   const currencyRef=useRef<CompetitionTemplate['currency'] | undefined>(template?.currency)
   currencyRef.current=instance?.currency??template?.currency
   const triggerSend = useRef<(()=>void)|null>(null)
-  const gameTitle = gameId === 'penalty-clash' ? 'Penalty Clash' : gameId === 'stack-tower' ? 'Stack Tower' : gameId === '2048-blitz' ? '2048 Blitz' : gameId === 'neon-snake' ? 'Neon Snake' : gameId === 'memory-heist' ? 'Memory Heist' : gameId === 'brick-breaker' ? 'Brick Breaker' : gameId === 'blitz-chess' ? 'Blitz Chess' : gameId === 'connect-4' ? 'Connect 4' : gameId === 'checkers' ? 'Checkers' : gameId === 'lexiduel' ? 'LexiDuel Classic' : gameId === 'peakguess' ? 'PeakGuess' : 'Prism Drop'
+  const gameTitle = gameId === 'penalty-clash' ? 'Penalty Clash' : gameId === 'stack-tower' ? 'Stack Tower' : gameId === '2048-blitz' ? '2048 Blitz' : gameId === 'neon-snake' ? 'Neon Snake' : gameId === 'memory-heist' ? 'Memory Heist' : gameId === 'brick-breaker' ? 'Brick Breaker' : gameId === 'blitz-chess' ? 'Blitz Chess' : gameId === 'connect-4' ? 'Connect 4' : gameId === 'checkers' ? 'Checkers' : gameId === 'lexiduel' ? 'LexiDuel Classic' : gameId === 'spot-the-difference' ? 'Spot the Difference' : 'Prism Drop'
   const syncBlasterControls = () => {
     let pLeft = false, pRight = false, pUp = false, pDown = false, pFire = false
     for (const c of activePointers.current.values()) {
@@ -239,6 +245,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
     const storageKey=`authority:${templateId}`
     // A result may arrive while this page is offline, even as the next round starts.
     const pendingLexiReports = new Set<string>()
+    const pendingSpotReports = new Set<string>()
     let towerFrame:AuthoritySnapshot|null=null
     let instanceId:string|null=sessionStorage.getItem(storageKey), seq=0, snapshot:AuthoritySnapshot|null=null, complete=false, pendingRecovery=false
     activeInstanceIdRef.current=instanceId
@@ -291,8 +298,9 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
     connection.current=socket
     socket.on('authority:probe',ack=>ack())
     socket.on('connect',()=>{
-      setLexiConnected(true)
+      setSocketConnected(true)
       for (const matchId of pendingLexiReports) socket.emit('lexiduel:sync',{matchId})
+      for (const matchId of pendingSpotReports) socket.emit('spot:sync',{matchId})
       if(complete)return
       if(instanceId) socket.emit('authority:resume',{instanceId})
       else if(inviteCodeRef.current) socket.emit('competition:join',{templateId,inviteCode:inviteCodeRef.current})
@@ -315,7 +323,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
     const commitReveal=(kind:'round-complete'|'terminal')=>{
       clearRevealHold()
       if(kind==='round-complete'){
-        binding.current=null;pvpActiveRef.current=false;pvpMatchIdRef.current=null;setPvpMatch(null);setPvpState(null);setPvpEnded(null);setPvpError(null);setLexiState(null);setLexiEnded(null);setLexiError(null);setPeakState(null);setPeakEnded(null);setPeakError(null);setPenaltyState(null);setPenaltyEnded(null);setPenaltyError(null);setMemoryHeistError(null);snapshot=null;presentation=new AuthorityPresentation();setHasSession(false);setActive(false);neutral();pendingRecovery=true;say('knockout.nextRound');void readInstance();return
+        binding.current=null;pvpActiveRef.current=false;pvpMatchIdRef.current=null;setPvpMatch(null);setPvpState(null);setPvpEnded(null);setPvpError(null);setLexiState(null);setLexiEnded(null);setLexiError(null);setSpotState(null);setSpotEnded(null);setSpotError(null);setPenaltyState(null);setPenaltyEnded(null);setPenaltyError(null);setMemoryHeistError(null);snapshot=null;presentation=new AuthorityPresentation();setHasSession(false);setActive(false);neutral();pendingRecovery=true;say('knockout.nextRound');void readInstance();return
       }
       complete=true;pvpActiveRef.current=false;pvpMatchIdRef.current=null;setPvpMatch(null);sessionStorage.removeItem(storageKey);setTerminal(true);setActive(false);setCanCancel(false);neutral()
       reportComplete()
@@ -328,6 +336,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       pvpActiveRef.current=true
       pvpMatchIdRef.current=p.matchId
       if (p.gameId === 'lexiduel') pendingLexiReports.add(p.matchId)
+      if (p.gameId === 'spot-the-difference') pendingSpotReports.add(p.matchId)
       binding.current=null
       pendingRecovery=false
       waitingInstance.current=null
@@ -338,23 +347,23 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       setHasSession(true)
       setEnteredPlay(true)
       setActive(true)
-      if (p.gameId === 'checkers' || p.gameId === 'connect-4' || p.gameId === 'lexiduel') boardMatched.current?.(p.instanceId)
+      if (p.gameId === 'checkers' || p.gameId === 'connect-4' || p.gameId === 'lexiduel' || p.gameId === 'spot-the-difference') boardMatched.current?.(p.instanceId)
       setPvpMatch(p)
       setPvpEnded(null)
       setPvpError(null)
       setLexiState(previous => previous?.matchId === p.matchId ? previous : null)
       setLexiEnded(null)
       setLexiError(null)
-      setPeakState(null)
-      setPeakEnded(null)
-      setPeakError(null)
+      setSpotState(null)
+      setSpotEnded(null)
+      setSpotError(null)
       setPenaltyState(null)
       setPenaltyEnded(null)
       setPenaltyError(null)
       setMemoryHeistState(null)
       setMemoryHeistEnded(null)
       setMemoryHeistError(null)
-      say(p.gameId==='connect-4'?'connect4Controls':p.gameId==='checkers'?'checkersControls':p.gameId==='lexiduel'?'lexiduelControls':p.gameId==='peakguess'?'peakguessControls':p.gameId==='penalty-clash'?'penaltyClashControls':p.gameId==='memory-heist'?'memoryHeistControls':'blitzChessControls')
+      say(p.gameId==='connect-4'?'connect4Controls':p.gameId==='checkers'?'checkersControls':p.gameId==='lexiduel'?'lexiduelControls':p.gameId==='spot-the-difference'?'spotControls':p.gameId==='penalty-clash'?'penaltyClashControls':p.gameId==='memory-heist'?'memoryHeistControls':'blitzChessControls')
       void readInstance()
     })
     socket.on('turn_match:state',p=>{
@@ -396,21 +405,24 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       setLexiError(p)
       setLexiErrorNonce(n=>n+1)
     })
-    socket.on('peakguess:state',p=>{
+    socket.on('spot:state',p=>{
       if(complete)return
       if(pvpMatchIdRef.current&&p.matchId!==pvpMatchIdRef.current)return
-      setPeakError(null)
-      setPeakState(p)
+      setSpotError(null)
+      setSpotState(p)
     })
-    socket.on('peakguess:ended',p=>{
+    socket.on('spot:ended',p=>{
+      if (p.finalState.matchId !== p.matchId || !pendingSpotReports.delete(p.matchId)) return
+      setSpotHistory(games => [p, ...games])
       if(pvpMatchIdRef.current&&p.matchId!==pvpMatchIdRef.current)return
-      setPeakEnded(p)
-      setPeakState(p.finalState)
+      setSpotEnded(p)
+      setSpotState(p.finalState)
       setActive(false)
     })
-    socket.on('peakguess:error',p=>{
+    socket.on('spot:error',p=>{
       if(pvpMatchIdRef.current&&p.matchId!==pvpMatchIdRef.current)return
-      setPeakError(p)
+      setSpotErrorNonce(n => n + 1)
+      setSpotError(p)
     })
     socket.on('penalty:state',p=>{
       if(complete)return
@@ -514,7 +526,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       commitReveal('terminal')
       if(p.yourScore!==undefined){renderer.score=p.yourScore;const ctx=canvas.current?.getContext('2d');if(ctx)renderer.render(ctx)}
     })
-    socket.on('disconnect',()=>{setLexiConnected(false);neutral();setPrismPlaying(false);setActive(false);if(!complete)say('reconnecting')})
+    socket.on('disconnect',()=>{setSocketConnected(false);neutral();setPrismPlaying(false);setActive(false);if(!complete)say('reconnecting')})
     socket.on('connect_error',error=>say(authFailure??(error.message==='unauthorized'?`errors.${resolveCompetitionErrorReason('signIn',currencyRef.current)}`:'connectionError')))
     const sendControls = () => {
       if(prismRenderer) prismControls.advance(Math.floor(performance.now() * 0.06))
@@ -785,14 +797,17 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
   const syncLexiDuel = useCallback((matchId: string) => {
     connection.current?.emit('lexiduel:sync', { matchId })
   }, [])
-  const submitPeakGuess = useCallback((matchId: string, roundIndex: number, guess: number) => {
-    connection.current?.emit('peakguess:guess', { matchId, roundIndex, guess })
+  const submitSpot = useCallback((payload: SpotTapPayload) => {
+    connection.current?.emit('spot:tap', payload)
   }, [])
-  const forfeitPeakGuess = useCallback((matchId: string) => {
-    connection.current?.emit('peakguess:forfeit', { matchId })
+  const readySpot = useCallback((payload: SpotReadyPayload) => {
+    connection.current?.emit('spot:ready', payload)
   }, [])
-  const syncPeakGuess = useCallback((matchId: string) => {
-    connection.current?.emit('peakguess:sync', { matchId })
+  const forfeitSpot = useCallback((payload: SpotForfeitPayload) => {
+    connection.current?.emit('spot:forfeit', payload)
+  }, [])
+  const syncSpot = useCallback((matchId: string) => {
+    connection.current?.emit('spot:sync', { matchId })
   }, [])
   const sendPenaltyStance = useCallback((matchId: string, kickIndex: number, keeperX: number) => {
     connection.current?.emit('penalty:stance', { matchId, kickIndex, keeperX })
@@ -999,7 +1014,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       {isLivePvp&&pvpMatch&&(
         pvpMatch.gameId === 'lexiduel' ? (
           <LexiDuelMatch
-            connected={lexiConnected}
+            connected={socketConnected}
             match={pvpMatch}
             state={lexiState}
             ended={lexiEnded}
@@ -1010,16 +1025,19 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
             onForfeit={forfeitLexiDuel}
             onSync={syncLexiDuel}
           />
-        ) : pvpMatch.gameId === 'peakguess' ? (
-          <PeakGuessMatch
+        ) : pvpMatch.gameId === 'spot-the-difference' ? (
+          <SpotMatch
             match={pvpMatch}
-            state={peakState}
-            ended={peakEnded}
-            error={peakError}
+            state={spotState}
+            ended={spotEnded}
+            error={spotError}
             locked={Boolean(pendingReveal)}
-            onSubmitGuess={submitPeakGuess}
-            onForfeit={forfeitPeakGuess}
-            onSync={syncPeakGuess}
+            connected={socketConnected}
+            errorNonce={spotErrorNonce}
+            onReady={readySpot}
+            onTap={submitSpot}
+            onForfeit={forfeitSpot}
+            onSync={syncSpot}
           />
         ) : pvpMatch.gameId === 'penalty-clash' ? (
           <PenaltyClashMatch
@@ -1112,6 +1130,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
               )}
             </div>
             {boardReports}
+            {spotHistory.map(game => <SpotReport key={game.matchId} ended={game}/>)}
             {lexiHistory.map(game => <LexiDuelReport key={game.finalState.roundId} ended={game} replay={Boolean(instance?.tournament)}/>)}
             {pvpEnded?.gameId==='blitz-chess'&&pvpEnded.matchId===pvpState?.matchId&&<ChessReport ended={pvpEnded}/>}
             {memoryHeistEnded&&memoryHeistState&&memoryHeistEnded.matchId===memoryHeistState.matchId&&<MemoryHeistMatchReport ended={memoryHeistEnded} seat={memoryHeistState.yourSeat} tournament={Boolean(instance?.tournament)}/>}
@@ -1131,6 +1150,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
               <CompetitionResult instance={instance} userId={user?.id} onRetry={() => refreshInstance.current?.()} />
             </div>
             {boardReports}
+            {spotHistory.map(game => <SpotReport key={game.matchId} ended={game}/>)}
             {lexiHistory.map(game => <LexiDuelReport key={game.finalState.roundId} ended={game} replay={Boolean(instance?.tournament)}/>)}
             {pvpEnded?.gameId==='blitz-chess'&&pvpEnded.matchId===pvpState?.matchId&&<ChessReport ended={pvpEnded}/>}
             {memoryHeistEnded&&memoryHeistState&&memoryHeistEnded.matchId===memoryHeistState.matchId&&<MemoryHeistMatchReport ended={memoryHeistEnded} seat={memoryHeistState.yourSeat} tournament={Boolean(instance?.tournament)}/>}

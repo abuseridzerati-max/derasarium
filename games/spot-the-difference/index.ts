@@ -1,12 +1,12 @@
 import type { GameMode, GameModule, GameModuleFactory } from "@derasarium/shared";
 
 /**
- * Minimal GameModule bridge for PeakGuess.
- * PeakGuess is 100% server-authoritative (no answer dataset ever ships to the browser):
- * - 1v1 matches are hosted by `PeakGuessMatch.tsx` over Socket.IO (`peakguess:*`).
- * - Solo Practice is hosted by `PeakGuessPractice.tsx` over `/api/peakguess/practice/*`.
+ * Minimal GameModule bridge for Spot the Difference.
+ * Spot is 100% server-authoritative (no answer dataset ever ships to the browser):
+ * - 1v1 matches are hosted by `SpotMatch.tsx` over Socket.IO (`spot:*`).
+ * - Solo Practice is hosted by `SpotPractice.tsx` over `/api/spot-the-difference/practice/*`.
  */
-export class PeakGuessModule extends EventTarget implements GameModule {
+export class SpotModule extends EventTarget implements GameModule {
   private root: HTMLDivElement | null = null;
 
   init(container: HTMLElement, _mode: GameMode, _opponentSocket: WebSocket | null, _seed: number): void {
@@ -18,7 +18,7 @@ export class PeakGuessModule extends EventTarget implements GameModule {
   }
 
   start(): void {
-    // Hosted directly by PeakGuessMatch / PeakGuessPractice React components.
+    // Hosted directly by SpotMatch / SpotPractice React components.
   }
 
   pause(): void {
@@ -31,6 +31,6 @@ export class PeakGuessModule extends EventTarget implements GameModule {
   }
 }
 
-export const createPeakGuessModule: GameModuleFactory = () => new PeakGuessModule();
+export const createSpotModule: GameModuleFactory = () => new SpotModule();
 
-export default createPeakGuessModule;
+export default createSpotModule;

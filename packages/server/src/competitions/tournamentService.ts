@@ -1,3 +1,4 @@
+import { playerPoints } from '../spot/scoring';
 import { logger } from '../utils/safeLogger';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { CONNECT_4_AUTHORITY_VERSION, CHECKERS_AUTHORITY_VERSION, createMoney, type AuthorityOutcome, type TournamentTerms } from '@derasarium/shared';
@@ -22,6 +23,7 @@ export class TournamentService {
     readonly coinAccounting:CoinTournamentAccountingAdapter=new CoinTournamentAccountingAdapter(),
   ){}
   private async eligible(userId:string,product:ProductRow){
+    if(product.game_id==='peakguess')throw domainError('TEMPLATE_RETIRED');
     if(product.provenance==='COINS'){
       if(product.product!=='STANDARD'||product.cycle_id!==null)throw domainError('COIN_PROMO_DISABLED');
       const template=(await pool.query('SELECT enabled,rules_version FROM competition_templates WHERE id=$1',[product.template_id])).rows[0];
@@ -184,7 +186,9 @@ export class TournamentService {
     const terms=root.terms as TournamentTerms,isCoins=root.provenance==='COINS';
     // Retire only the known legacy version. Never refund a newer release's
     // rooms during a rolling deploy, or override a final decision.
-    if(isCoins && root.game_id==='connect-4' && root.rules_version==='connect-4-rv001-v1' &&
+    const retiredRules=(root.game_id==='connect-4' && root.rules_version==='connect-4-rv001-v1') ||
+      (root.game_id==='peakguess' && root.rules_version==='peakguess-rv001-v1');
+    if(isCoins && retiredRules &&
        ['WAITING','CAPTURING','PLAYING'].includes(root.state)){
       if(!await this.requestVoid(id,'TEMPLATE_RETIRED',root.state)) return;
       root.state='REFUNDING';
@@ -282,7 +286,7 @@ export class TournamentService {
       }
       const results=(await c.query(`SELECT s.user_id,v.score FROM competition_authority_sessions s LEFT JOIN competition_authority_results v ON v.session_id=s.id WHERE s.run_id=$1`,[runId])).rows;
       await c.query(`UPDATE matches_history SET status=$2,winner_id=$3,status_reason=$4,ended_at=now(),score_p1=$5,score_p2=$6 WHERE id=$1`,
-        [d.match_id,d.winner_user_id?'COMPLETED':d.kind==='DRAW'?'DRAW':'VOIDED',d.winner_user_id,d.reason,results.find(r=>r.user_id===match.player1_id)?.score??0,results.find(r=>r.user_id===match.player2_id)?.score??0]);
+        [d.match_id,d.winner_user_id?'COMPLETED':d.kind==='DRAW'?'DRAW':'VOIDED',d.winner_user_id,d.reason,playerPoints(d.game_id,results.find(r=>r.user_id===match.player1_id)?.score??0),playerPoints(d.game_id,results.find(r=>r.user_id===match.player2_id)?.score??0)]);
       if(d.kind==='DRAW')await c.query("UPDATE competition_bracket_matches SET state='READY',ready_deadline=NULL WHERE id=$1",[match.id]);
       else if(d.kind==='VOID'){
         const recoverable=!['READY_EXPIRED','BOTH_DISCONNECTED','ADMINISTRATIVE_VOID','NETWORK_UNCERTAIN'].includes(d.reason)&&match.failures<root.terms.config.recoveryAttempts;

@@ -1,7 +1,7 @@
 import {
   LEXIDUEL_GAME_ID,
   MEMORY_HEIST_GAME_ID,
-  PEAKGUESS_GAME_ID,
+  SPOT_GAME_ID,
   PENALTY_CLASH_GAME_ID,
   REMATCH_OFFER_TTL_MS,
   REMATCH_POST_MATCH_WINDOW_MS,
@@ -124,7 +124,7 @@ export function isPvpRevealGame(gameId: string): boolean {
   return (
     TURN_BASED_PVP_SET.has(gameId) ||
     gameId === LEXIDUEL_GAME_ID ||
-    gameId === PEAKGUESS_GAME_ID ||
+    gameId === SPOT_GAME_ID ||
     gameId === PENALTY_CLASH_GAME_ID ||
     gameId === MEMORY_HEIST_GAME_ID
   )

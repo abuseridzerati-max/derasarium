@@ -233,46 +233,61 @@ async function main() {
 
   // Recreate a funded bracket frozen by the previous release. Never mutate
   // materialized terms to emulate the upgrade.
-  const legacyId = 'inst_' + randomUUID(), slot = randomUUID();
-  const oldPlayers = users.slice(0, 2);
-  const oldBalances = await Promise.all(oldPlayers.map(coinBalance));
-  const legacyTerms = freezeCoinTournamentTerms(2);
-  await tournamentTx(async c => {
-    await c.query(`INSERT INTO competition_instances(id,template_id,game_id,format,participant_capacity,currency,entry_fee_minor,rules_version,skill_assessment_version,jurisdiction)
-      SELECT $1,id,game_id,format,participant_capacity,currency,entry_fee_minor,'connect-4-rv001-v1',skill_assessment_version,jurisdiction
-      FROM competition_templates WHERE id=$2`, [legacyId,templateFor('connect-4',2)]);
-    await c.query("INSERT INTO competition_instance_prizes(id,instance_id,placement,amount_minor,currency) VALUES($1,$2,1,$3,'COINS')",
-      [randomUUID(),legacyId,legacyTerms.prizeMinor]);
-    await c.query("INSERT INTO competition_tournaments(instance_id,terms,provenance) VALUES($1,$2,'COINS')",[legacyId,legacyTerms]);
-  });
-  for (const [seat,userId] of oldPlayers.entries()) {
-    const entry = {competitionInstanceId:legacyId,userId};
-    const reserved = await coinAccounting.reserveEntry({...entry,amountCoins:legacyTerms.entryMinor,idempotencyKey:`tournament-reserve:${legacyId}:${userId}`});
-    if(!reserved.success) throw Error('Legacy fixture reserve failed');
-    await pool.query("INSERT INTO competition_participants(id,instance_id,user_id,seat_index,entry_fee_minor,status) VALUES($1,$2,$3,$4,$5,'REGISTERED')",
-      [randomUUID(),legacyId,userId,seat,legacyTerms.entryMinor]);
-    const captured = await coinAccounting.captureEntry({...entry,idempotencyKey:`tournament-capture:${legacyId}:${userId}`});
-    if(!captured.success) throw Error('Legacy fixture capture failed');
+  for (const retiredGame of ['connect-4','peakguess']) {
+    const legacyId = 'inst_' + randomUUID(), slot = randomUUID();
+    const oldPlayers = users.slice(0, 2);
+    const oldBalances = await Promise.all(oldPlayers.map(coinBalance));
+    const legacyTerms = freezeCoinTournamentTerms(2);
+    const oldTemplate = retiredGame==='peakguess' ? 'tmpl_coin_ko_'+randomUUID().replaceAll('-','') : templateFor('connect-4',2);
+    await tournamentTx(async c => {
+      if (retiredGame==='peakguess') {
+        await c.query(`INSERT INTO competition_templates(id,game_id,title,format,participant_capacity,currency,entry_fee_minor,rules_version,skill_assessment_version,jurisdiction,enabled)
+          VALUES($1,'peakguess','STANDARD','TOURNAMENT_BRACKET',2,'COINS',$2,'peakguess-rv001-v1','knockout-coins-v1','GLOBAL',true)`,[oldTemplate,legacyTerms.entryMinor]);
+        await c.query(`INSERT INTO competition_products(template_id,game_id,product,terms,cycle_id,provenance)
+          VALUES($1,'peakguess','STANDARD',$2,NULL,'COINS')`,[oldTemplate,legacyTerms]);
+      }
+      await c.query(`INSERT INTO competition_instances(id,template_id,game_id,format,participant_capacity,currency,entry_fee_minor,rules_version,skill_assessment_version,jurisdiction)
+        SELECT $1,id,game_id,format,participant_capacity,currency,entry_fee_minor,$3,skill_assessment_version,jurisdiction
+        FROM competition_templates WHERE id=$2`, [legacyId,oldTemplate,retiredGame+'-rv001-v1']);
+      await c.query("INSERT INTO competition_instance_prizes(id,instance_id,placement,amount_minor,currency) VALUES($1,$2,1,$3,'COINS')",
+        [randomUUID(),legacyId,legacyTerms.prizeMinor]);
+      await c.query("INSERT INTO competition_tournaments(instance_id,terms,provenance) VALUES($1,$2,'COINS')",[legacyId,legacyTerms]);
+    });
+    if (retiredGame==='peakguess') {
+      let blocked=false;
+      try { await service.join(oldTemplate,oldPlayers[0]!); } catch(e) { blocked=e instanceof Error && e.message==='TEMPLATE_RETIRED'; }
+      check('Old PeakGuess invitations cannot reserve coins',blocked);
+    }
+    for (const [seat,userId] of oldPlayers.entries()) {
+      const entry = {competitionInstanceId:legacyId,userId};
+      const reserved = await coinAccounting.reserveEntry({...entry,amountCoins:legacyTerms.entryMinor,idempotencyKey:`tournament-reserve:${legacyId}:${userId}`});
+      if(!reserved.success) throw Error('Legacy fixture reserve failed');
+      await pool.query("INSERT INTO competition_participants(id,instance_id,user_id,seat_index,entry_fee_minor,status) VALUES($1,$2,$3,$4,$5,'REGISTERED')",
+        [randomUUID(),legacyId,userId,seat,legacyTerms.entryMinor]);
+      const captured = await coinAccounting.captureEntry({...entry,idempotencyKey:`tournament-capture:${legacyId}:${userId}`});
+      if(!captured.success) throw Error('Legacy fixture capture failed');
+    }
+    await pool.query("UPDATE competition_instances SET status='LOCKED',locked_at=now(),current_participants=2 WHERE id=$1",[legacyId]);
+    await pool.query("UPDATE competition_tournaments SET state='CAPTURING' WHERE instance_id=$1",[legacyId]);
+    await pool.query("UPDATE competition_tournaments SET state='PLAYING',seed=42,seeded_order=$2,seed_commitment=$3,captured_at=now() WHERE instance_id=$1",
+      [legacyId,JSON.stringify(oldPlayers),createHash('sha256').update(JSON.stringify(oldPlayers)).digest('hex')]);
+    await pool.query("INSERT INTO competition_bracket_matches(id,instance_id,round,position,player1_id,player2_id,state) VALUES($1,$2,1,0,$3,$4,'READY')",
+      [slot,legacyId,...oldPlayers]);
+    let refused=false;
+    try { await store.create(legacyId,120,127,slot); }
+    catch(error) { refused = error instanceof Error && error.message==='TEMPLATE_RETIRED'; }
+    check(retiredGame+' cannot restart a retired v1 bracket',refused &&
+      !(await pool.query('SELECT 1 FROM competition_authority_runs WHERE instance_id=$1',[legacyId])).rowCount);
+    await service.recover();
+    await service.process(legacyId);
+    const retired = await root(legacyId);
+    const refunds = (await pool.query('SELECT outcome,total_awarded_coins FROM coin_tournament_settlements WHERE competition_instance_id=$1',[legacyId])).rows;
+    check(retiredGame+' recovery refunds both captured v1 entries exactly once without awarding a prize',
+      retired.state==='VOIDED' && retired.void_reason==='TEMPLATE_RETIRED' && !retired.winner_user_id &&
+      refunds.length===1 && refunds[0].outcome==='REFUNDED' && Number(refunds[0].total_awarded_coins)===0 &&
+      (await Promise.all(oldPlayers.map(coinBalance))).every((balance,i)=>balance===oldBalances[i]));
+
   }
-  await pool.query("UPDATE competition_instances SET status='LOCKED',locked_at=now(),current_participants=2 WHERE id=$1",[legacyId]);
-  await pool.query("UPDATE competition_tournaments SET state='CAPTURING' WHERE instance_id=$1",[legacyId]);
-  await pool.query("UPDATE competition_tournaments SET state='PLAYING',seed=42,seeded_order=$2,seed_commitment=$3,captured_at=now() WHERE instance_id=$1",
-    [legacyId,JSON.stringify(oldPlayers),createHash('sha256').update(JSON.stringify(oldPlayers)).digest('hex')]);
-  await pool.query("INSERT INTO competition_bracket_matches(id,instance_id,round,position,player1_id,player2_id,state) VALUES($1,$2,1,0,$3,$4,'READY')",
-    [slot,legacyId,...oldPlayers]);
-  let refused=false;
-  try { await store.create(legacyId,120,127,slot); }
-  catch(error) { refused = error instanceof Error && error.message==='TEMPLATE_RETIRED'; }
-  check('Double Duel cannot start in a previously funded v1 bracket',refused &&
-    !(await pool.query('SELECT 1 FROM competition_authority_runs WHERE instance_id=$1',[legacyId])).rowCount);
-  await service.recover();
-  await service.process(legacyId);
-  const retired = await root(legacyId);
-  const refunds = (await pool.query('SELECT outcome,total_awarded_coins FROM coin_tournament_settlements WHERE competition_instance_id=$1',[legacyId])).rows;
-  check('Recovery refunds both captured v1 entries exactly once without awarding a prize',
-    retired.state==='VOIDED' && retired.void_reason==='TEMPLATE_RETIRED' && !retired.winner_user_id &&
-    refunds.length===1 && refunds[0].outcome==='REFUNDED' && Number(refunds[0].total_awarded_coins)===0 &&
-    (await Promise.all(oldPlayers.map(coinBalance))).every((balance,i)=>balance===oldBalances[i]));
 
   // 7. Zero spillover into GEL tables
   check('entire Coin tournament suite wrote zero rows to sandbox_ledger_entries or commercial_postings',

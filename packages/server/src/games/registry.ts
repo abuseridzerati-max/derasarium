@@ -17,7 +17,7 @@ import {
   LEXIDUEL_AUTHORITY_VERSION,
   MEMORY_HEIST_AUTHORITY_VERSION,
   NEON_SNAKE_AUTHORITY_VERSION,
-  PEAKGUESS_AUTHORITY_VERSION,
+  SPOT_AUTHORITY_VERSION,
   PENALTY_CLASH_AUTHORITY_VERSION,
   PRISM_DROP_AUTHORITY_VERSION,
   STACK_TOWER_AUTHORITY_VERSION,
@@ -144,8 +144,8 @@ interface CheckersServerState {
 
 /**
  * Lightweight deterministic authority plugin state for server-private PvP word/quiz
- * games (LexiDuel, PeakGuess). Live tournament play runs through their dedicated
- * server-authoritative PvP runtimes (`lexiduelPvpRuntime`, `peakguessPvpRuntime`),
+ * games (LexiDuel, Spot). Live tournament play runs through their dedicated
+ * server-authoritative PvP runtimes (`lexiduelPvpRuntime`, `spotPvpRuntime`),
  * and snapshots never include target answers or prompts.
  */
 interface DirectPvpAuthorityState {
@@ -980,7 +980,7 @@ function createDirectPvpServerPlugin(
 }
 
 const lexiduelServerPlugin = createDirectPvpServerPlugin("lexiduel", LEXIDUEL_AUTHORITY_VERSION, 180 * 60);
-const peakguessServerPlugin = createDirectPvpServerPlugin("peakguess", PEAKGUESS_AUTHORITY_VERSION, 90 * 60);
+const spotServerPlugin = createDirectPvpServerPlugin("spot-the-difference", SPOT_AUTHORITY_VERSION, 300 * 60);
 const penaltyClashServerPlugin = createDirectPvpServerPlugin("penalty-clash", PENALTY_CLASH_AUTHORITY_VERSION, 180 * 60);
 const memoryHeistServerPlugin = createDirectPvpServerPlugin("memory-heist", MEMORY_HEIST_AUTHORITY_VERSION, 300 * 60);
 
@@ -1000,7 +1000,7 @@ export const SERVER_GAME_PLUGINS: Readonly<Record<string, ServerGamePlugin<any>>
   "connect-4": connect4ServerPlugin,
   "checkers": checkersServerPlugin,
   "lexiduel": lexiduelServerPlugin,
-  "peakguess": peakguessServerPlugin,
+  "spot-the-difference": spotServerPlugin,
 };
 
 export function getServerGamePlugin(gameId: string): ServerGamePlugin<any> | undefined {

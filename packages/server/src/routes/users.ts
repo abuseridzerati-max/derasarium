@@ -51,6 +51,7 @@ usersRouter.get("/me/personal-bests", attachSession, requireAuth, personalBestsL
         JOIN competition_authority_runs run ON run.id = s.run_id
         WHERE run.status = 'COMPLETED'
           AND s.user_id = $1
+          AND run.game_id <> 'spot-the-difference' -- signed points already in matches_history
           AND r.score > 0
       )
       SELECT game_id, MAX(score)::int AS best_score

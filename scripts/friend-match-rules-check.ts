@@ -83,8 +83,8 @@ async function run(): Promise<void> {
   const c4Custom = validateFriendMatchRules("connect-4", { timeControlSec: 30, incrementSec: 5, allowRematch: true });
   const lexiCustom = validateFriendMatchRules("lexiduel", { durationSec: 90, maxGuesses: 5, allowRematch: true });
   const lexiBad = validateFriendMatchRules("lexiduel", { maxGuesses: 99 });
-  const peakCustom = validateFriendMatchRules("peakguess", { rounds: 7, roundDurationSec: 25, allowRematch: false });
-  const peakBad = validateFriendMatchRules("peakguess", { rounds: 2 });
+  const spotCustom = validateFriendMatchRules("spot-the-difference", { allowRematch: false });
+  const spotBad = validateFriendMatchRules("spot-the-difference", { rounds: 2 });
   const penaltyCustom = validateFriendMatchRules("penalty-clash", { rounds: 7, roundDurationSec: 15, allowRematch: true });
   const penaltyBad = validateFriendMatchRules("penalty-clash", { rounds: 9 });
   const heistCustom = validateFriendMatchRules("memory-heist", { rounds: 20, roundDurationSec: 18, allowRematch: true });
@@ -107,10 +107,9 @@ async function run(): Promise<void> {
       lexiCustom.rules.durationSec === 90 &&
       lexiCustom.rules.maxGuesses === 5 &&
       !lexiBad.ok &&
-      peakCustom.ok &&
-      peakCustom.rules.rounds === 7 &&
-      peakCustom.rules.roundDurationSec === 25 &&
-      !peakBad.ok &&
+      spotCustom.ok &&
+      spotCustom.rules.allowRematch === false &&
+      !spotBad.ok &&
       penaltyCustom.ok &&
       penaltyCustom.rules.rounds === 7 &&
       penaltyCustom.rules.roundDurationSec === 15 &&
@@ -130,9 +129,7 @@ async function run(): Promise<void> {
     incrementSec: 2,
     allowRematch: true,
   });
-  const summaryPeak = formatFriendMatchRulesSummary("peakguess", {
-    rounds: 7,
-    roundDurationSec: 25,
+  const summarySpot = formatFriendMatchRulesSummary("spot-the-difference", {
     allowRematch: true,
   });
   const summaryLexi = formatFriendMatchRulesSummary("lexiduel", {
@@ -159,8 +156,8 @@ async function run(): Promise<void> {
     "formatFriendMatchRulesSummary emits concise human-readable rule badges across all game types",
     summaryCheckers.includes("5+2") &&
       summaryCheckers.includes("Rematch On") &&
-      summaryPeak.includes("7 Rounds") &&
-      summaryPeak.includes("25s / Round") &&
+      summarySpot.includes("5 Rounds") &&
+      summarySpot.includes("45s / Round") &&
       summaryLexi.includes("3 min") &&
       summaryLexi.includes("8 Guesses") &&
       summaryPenalty.includes("5 Kicks") &&
@@ -169,7 +166,7 @@ async function run(): Promise<void> {
       summaryHeist.includes("12s / Answer") &&
       summaryArcade.includes("60s Finish Limit") &&
       summaryArcade.includes("Single Match"),
-    `checkers=${JSON.stringify(summaryCheckers)} peak=${JSON.stringify(summaryPeak)} lexi=${JSON.stringify(summaryLexi)} penalty=${JSON.stringify(summaryPenalty)} heist=${JSON.stringify(summaryHeist)} arcade=${JSON.stringify(summaryArcade)}`,
+    `checkers=${JSON.stringify(summaryCheckers)} spot=${JSON.stringify(summarySpot)} lexi=${JSON.stringify(summaryLexi)} penalty=${JSON.stringify(summaryPenalty)} heist=${JSON.stringify(summaryHeist)} arcade=${JSON.stringify(summaryArcade)}`,
   );
 
   const guestFree = validateFriendMatchStake(0, { isGuest: true });
@@ -202,7 +199,6 @@ async function run(): Promise<void> {
 
   const { TurnBasedPvpRuntime } = await import("../packages/server/src/matchmaking/turnBasedPvp");
   const { LexiDuelPvpRuntime } = await import("../packages/server/src/matchmaking/lexiduelPvp");
-  const { PeakGuessPvpRuntime } = await import("../packages/server/src/matchmaking/peakguessPvp");
 
   const tbRuntime = new TurnBasedPvpRuntime();
   const tbP1 = createMockSocket("tb_p1", "Alice");
@@ -288,51 +284,7 @@ async function run(): Promise<void> {
     lexiRuntime.close();
   }
 
-  const peakRuntime = new PeakGuessPvpRuntime();
-  const pkP1 = createMockSocket("pk_p1", "Alice");
-  const pkP2 = createMockSocket("pk_p2", "Bob");
-  let peakCompleted = false;
-  try {
-    peakRuntime.startSession({
-      matchId: "pk_custom_1",
-      seed: 444,
-      totalRounds: 3,
-      roundDurationMs: 10_000,
-      revealDurationMs: 10,
-      startGraceMs: 0,
-      p1: { userId: "pk_p1", username: "Alice", socket: pkP1.socket },
-      p2: { userId: "pk_p2", username: "Bob", socket: pkP2.socket },
-      onComplete: () => {
-        peakCompleted = true;
-      },
-    } as any);
-
-    const latestPeakState = () => [...pkP1.events].reverse().find((e) => e.event === "peakguess:state")?.payload;
-    const initPeak = latestPeakState();
-    for (let r = 0; r < 3; r++) {
-      const state = latestPeakState();
-      const min = typeof state?.currentPrompt?.min === "number" ? state.currentPrompt.min : 100;
-      const max = typeof state?.currentPrompt?.max === "number" ? state.currentPrompt.max : 200;
-      const g1 = Math.round((min + max) / 2);
-      const g2 = Math.min(max, g1 + 1);
-      peakRuntime.handleGuess(pkP1.socket, { matchId: "pk_custom_1", roundIndex: r, guess: g1 });
-      peakRuntime.handleGuess(pkP2.socket, { matchId: "pk_custom_1", roundIndex: r, guess: g2 });
-      const deadline = Date.now() + 1_000;
-      while (Date.now() < deadline) {
-        if (peakCompleted) break;
-        const nextState = latestPeakState();
-        if (r < 2 && nextState?.phase === "guessing" && nextState?.roundIndex === r + 1) break;
-        await new Promise((res) => setTimeout(res, 25));
-      }
-    }
-    check(
-      "PeakGuessPvpRuntime enforces custom totalRounds (3) and roundDurationMs (10s) and completes after 3 rounds",
-      initPeak?.totalRounds === 3 && initPeak?.roundDurationMs === 10_000 && peakCompleted,
-      `rounds=${initPeak?.totalRounds}, roundMs=${initPeak?.roundDurationMs}, completed=${peakCompleted}`,
-    );
-  } finally {
-    peakRuntime.close();
-  }
+  check("Spot matches always use fixed rules", !validateFriendMatchRules("spot-the-difference", {roundDurationSec: 15}).ok);
 
   // ---------------------------------------------------------------------------
   // 3. Behavioral: invites.ts + GET /api/matches/guest-link/:code + RematchManager
@@ -514,7 +466,7 @@ async function run(): Promise<void> {
   const launchModal = read("packages/client/src/components/LaunchModal.tsx");
   const gameLoader = read("packages/client/src/game-loader/GameLoader.tsx");
   const lexiPractice = read("packages/client/src/game-loader/LexiDuelPractice.tsx");
-  const peakPractice = read("packages/client/src/game-loader/PeakGuessPractice.tsx");
+  const spotPractice = read("packages/client/src/game-loader/SpotPractice.tsx");
   const matchLoader = read("packages/client/src/game-loader/MatchLoader.tsx");
   const inviteLanding = read("packages/client/src/invites/InviteLanding.tsx");
   const notFoundPage = read("packages/client/src/pages/NotFoundPage.tsx");
@@ -545,13 +497,13 @@ async function run(): Promise<void> {
   );
 
   check(
-    "[Static Guard] Practice loaders (GameLoader, LexiDuelPractice, PeakGuessPractice) remove Find 1v1 Opponent and wire onPlayWithFriend",
+    "[Static Guard] Practice loaders (GameLoader, LexiDuelPractice, SpotPractice) remove Find 1v1 Opponent and wire onPlayWithFriend",
     !gameLoader.includes("Find 1v1 Opponent") &&
       !lexiPractice.includes("Find 1v1 Opponent") &&
-      !peakPractice.includes("Find 1v1 Opponent") &&
+      !spotPractice.includes("Find 1v1 Opponent") &&
       gameLoader.includes("onPlayWithFriend") &&
       lexiPractice.includes("onPlayWithFriend") &&
-      peakPractice.includes("onPlayWithFriend"),
+      spotPractice.includes("onPlayWithFriend"),
   );
 
   check(
@@ -562,7 +514,7 @@ async function run(): Promise<void> {
   );
 
   const forbiddenPurple = /(#7c3aed|#6d28d9|#8b5cf6|#ec4899|rgba\(\s*124\s*,\s*58\s*,\s*237)/i;
-  const touchedUi = [compPage, homePage, launchModal, gameLoader, lexiPractice, peakPractice, matchLoader, inviteLanding, notFoundPage];
+  const touchedUi = [compPage, homePage, launchModal, gameLoader, lexiPractice, spotPractice, matchLoader, inviteLanding, notFoundPage];
   check(
     "[Static Guard] Zero forbidden purple/pink colors across all touched UI files",
     touchedUi.every((src) => !forbiddenPurple.test(src)),

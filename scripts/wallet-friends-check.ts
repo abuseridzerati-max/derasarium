@@ -172,7 +172,7 @@ async function run() {
   check("getGameTitle resolves 'connect-4'", getGameTitle("connect-4") === "Connect 4");
   check("getGameTitle resolves 'checkers'", getGameTitle("checkers") === "Checkers");
   check("getGameTitle resolves 'lexiduel'", getGameTitle("lexiduel") === "LexiDuel");
-  check("getGameTitle resolves 'peakguess'", getGameTitle("peakguess") === "PeakGuess");
+  check("getGameTitle resolves 'spot-the-difference'", getGameTitle("spot-the-difference") === "Spot the Difference");
   check("getGameTitle falls back to gameId for unknown id", getGameTitle("unknown-game") === "unknown-game");
 
   // 9. Wallet Transaction History Label Mapping & Isolation

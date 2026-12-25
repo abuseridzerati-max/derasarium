@@ -43,7 +43,7 @@ const DEFAULT_CONTROLS_HINT: Record<string, string> = {
   'connect-4': 'Click / Tap a column, keys 1–7, or Arrows + Space · Connect 4 in a row to win',
   'checkers': 'Click / Drag a piece to move or jump · Mandatory captures & multi-jumps',
   'lexiduel': 'LexiDuel Classic · One shared word · Six tries · Three minutes',
-  'peakguess': 'Slide, step, or type your numeric estimate · Closest accuracy climbs to the summit',
+  'spot-the-difference': 'Find five changes · Tap either picture · Five rounds of 45 seconds',
 }
 
 export default function LaunchModal({

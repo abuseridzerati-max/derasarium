@@ -21,9 +21,12 @@ import type {
   MemoryHeistEndedPayload,
   MemoryHeistErrorPayload,
   MemoryHeistStatePayload,
-  PeakGuessEndedPayload,
-  PeakGuessErrorPayload,
-  PeakGuessStatePayload,
+  SpotTapPayload,
+  SpotReadyPayload,
+  SpotForfeitPayload,
+  SpotEndedPayload,
+  SpotErrorPayload,
+  SpotStatePayload,
   PenaltyClashEndedPayload,
   PenaltyClashErrorPayload,
   PenaltyClashStatePayload,
@@ -108,9 +111,9 @@ export type UseMatchSocketResult = {
   lexiduelEnded: LexiDuelEndedPayload | null
   lexiduelError: LexiDuelErrorPayload | null
   lexiduelErrorNonce: number
-  peakguessState: PeakGuessStatePayload | null
-  peakguessEnded: PeakGuessEndedPayload | null
-  peakguessError: PeakGuessErrorPayload | null
+  spotState: SpotStatePayload | null
+  spotEnded: SpotEndedPayload | null
+  spotError: SpotErrorPayload | null
   penaltyState: PenaltyClashStatePayload | null
   penaltyEnded: PenaltyClashEndedPayload | null
   penaltyError: PenaltyClashErrorPayload | null
@@ -125,9 +128,11 @@ export type UseMatchSocketResult = {
   sendLexiDuelGuess: (payload: LexiDuelGuessPayload) => void
   forfeitLexiDuel: (payload: LexiDuelForfeitPayload) => void
   syncLexiDuel: (matchId: string) => void
-  sendPeakGuess: (matchId: string, roundIndex: number, guess: number) => void
-  forfeitPeakGuess: (matchId: string) => void
-  syncPeakGuess: (matchId: string) => void
+  spotErrorNonce: number
+  readySpot: (payload: SpotReadyPayload) => void
+  sendSpot: (payload: SpotTapPayload) => void
+  forfeitSpot: (payload: SpotForfeitPayload) => void
+  syncSpot: (matchId: string) => void
   sendPenaltyStance: (matchId: string, kickIndex: number, keeperX: number) => void
   sendPenaltyShoot: (matchId: string, kickIndex: number, aimX: number, aimY: number, action: 'charge'|'release'|'strike') => void
   sendPenaltyDive: (matchId: string, kickIndex: number, diveX: number, diveY: number) => void
@@ -196,9 +201,10 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
   const [lexiduelEnded, setLexiduelEnded] = useState<LexiDuelEndedPayload | null>(null)
   const [lexiduelError, setLexiduelError] = useState<LexiDuelErrorPayload | null>(null)
   const [lexiduelErrorNonce, setLexiduelErrorNonce] = useState(0)
-  const [peakguessState, setPeakguessState] = useState<PeakGuessStatePayload | null>(null)
-  const [peakguessEnded, setPeakguessEnded] = useState<PeakGuessEndedPayload | null>(null)
-  const [peakguessError, setPeakguessError] = useState<PeakGuessErrorPayload | null>(null)
+  const [spotErrorNonce,setSpotErrorNonce] = useState(0)
+  const [spotState, setSpotState] = useState<SpotStatePayload | null>(null)
+  const [spotEnded, setSpotEnded] = useState<SpotEndedPayload | null>(null)
+  const [spotError, setSpotError] = useState<SpotErrorPayload | null>(null)
   const [penaltyState, setPenaltyState] = useState<PenaltyClashStatePayload | null>(null)
   const [penaltyEnded, setPenaltyEnded] = useState<PenaltyClashEndedPayload | null>(null)
   const [penaltyError, setPenaltyError] = useState<PenaltyClashErrorPayload | null>(null)
@@ -333,9 +339,9 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
       setLexiduelState(null)
       setLexiduelEnded(null)
       setLexiduelError(null)
-      setPeakguessState(null)
-      setPeakguessEnded(null)
-      setPeakguessError(null)
+      setSpotState(null)
+      setSpotEnded(null)
+      setSpotError(null)
       setPenaltyState(null)
       setPenaltyEnded(null)
       setPenaltyError(null)
@@ -566,21 +572,22 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
       setLexiduelErrorNonce((n) => n + 1)
     })
 
-    socket.on('peakguess:state', (payload) => {
+    socket.on('spot:state', (payload) => {
       if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
-      setPeakguessError(null)
-      setPeakguessState(payload)
+      setSpotError(null)
+      setSpotState(payload)
     })
 
-    socket.on('peakguess:ended', (payload) => {
+    socket.on('spot:ended', (payload) => {
       if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
-      setPeakguessEnded(payload)
-      setPeakguessState(payload.finalState)
+      setSpotEnded(payload)
+      setSpotState(payload.finalState)
     })
 
-    socket.on('peakguess:error', (payload) => {
+    socket.on('spot:error', (payload) => {
       if (currentMatchIdRef.current && payload.matchId !== currentMatchIdRef.current) return
-      setPeakguessError(payload)
+      setSpotErrorNonce(n => n + 1)
+      setSpotError(payload)
     })
 
     socket.on('penalty:state', (payload) => {
@@ -870,16 +877,17 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     socketRef.current?.emit('lexiduel:sync', { matchId })
   }, [])
 
-  const sendPeakGuess = useCallback((matchId: string, roundIndex: number, guess: number) => {
-    socketRef.current?.emit('peakguess:guess', { matchId, roundIndex, guess })
+  const sendSpot = useCallback((payload: SpotTapPayload) => {
+    socketRef.current?.emit('spot:tap', payload)
   }, [])
-
-  const forfeitPeakGuess = useCallback((matchId: string) => {
-    socketRef.current?.emit('peakguess:forfeit', { matchId })
+  const readySpot = useCallback((payload: SpotReadyPayload) => {
+    socketRef.current?.emit('spot:ready', payload)
   }, [])
-
-  const syncPeakGuess = useCallback((matchId: string) => {
-    socketRef.current?.emit('peakguess:sync', { matchId })
+  const forfeitSpot = useCallback((payload: SpotForfeitPayload) => {
+    socketRef.current?.emit('spot:forfeit', payload)
+  }, [])
+  const syncSpot = useCallback((matchId: string) => {
+    socketRef.current?.emit('spot:sync', { matchId })
   }, [])
 
   const sendPenaltyStance = useCallback((matchId: string, kickIndex: number, keeperX: number) => {
@@ -1028,9 +1036,9 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     lexiduelEnded,
     lexiduelError,
     lexiduelErrorNonce,
-    peakguessState,
-    peakguessEnded,
-    peakguessError,
+    spotState,
+    spotEnded,
+    spotError,
     penaltyState,
     penaltyEnded,
     penaltyError,
@@ -1046,9 +1054,11 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     sendLexiDuelGuess,
     forfeitLexiDuel,
     syncLexiDuel,
-    sendPeakGuess,
-    forfeitPeakGuess,
-    syncPeakGuess,
+    spotErrorNonce,
+    readySpot,
+    sendSpot,
+    forfeitSpot,
+    syncSpot,
     sendPenaltyStance,
     sendPenaltyShoot,
     sendPenaltyDive,

@@ -11,14 +11,14 @@ import type {
   LexiDuelSyncPayload,
 } from './games/lexiduel';
 import type {
-  PeakGuessEndedPayload,
-  PeakGuessErrorPayload,
-  PeakGuessForfeitPayload,
-  PeakGuessGuessPayload,
-  PeakGuessRoundResultPayload,
-  PeakGuessStatePayload,
-  PeakGuessSyncPayload,
-} from './games/peakguess';
+  SpotEndedPayload,
+  SpotErrorPayload,
+  SpotForfeitPayload,
+  SpotTapPayload,
+  SpotReadyPayload,
+  SpotStatePayload,
+  SpotSyncPayload,
+} from './games/spot';
 import type {
   PenaltyClashDivePayload,
   PenaltyClashEndedPayload,
@@ -477,9 +477,10 @@ export interface ClientToServerEvents {
   "lexiduel:guess": (payload: LexiDuelGuessPayload) => void;
   "lexiduel:sync": (payload: LexiDuelSyncPayload) => void;
   "lexiduel:forfeit": (payload: LexiDuelForfeitPayload) => void;
-  "peakguess:guess": (payload: PeakGuessGuessPayload) => void;
-  "peakguess:sync": (payload: PeakGuessSyncPayload) => void;
-  "peakguess:forfeit": (payload: PeakGuessForfeitPayload) => void;
+  "spot:ready": (payload: SpotReadyPayload) => void;
+  "spot:tap": (payload: SpotTapPayload) => void;
+  "spot:sync": (payload: SpotSyncPayload) => void;
+  "spot:forfeit": (payload: SpotForfeitPayload) => void;
   "penalty:stance": (payload: PenaltyClashStancePayload) => void;
   "penalty:shoot": (payload: PenaltyClashShootPayload) => void;
   "penalty:dive": (payload: PenaltyClashDivePayload) => void;
@@ -536,10 +537,9 @@ export interface ServerToClientEvents {
   "lexiduel:state": (payload: LexiDuelStatePayload) => void;
   "lexiduel:ended": (payload: LexiDuelEndedPayload) => void;
   "lexiduel:error": (payload: LexiDuelErrorPayload) => void;
-  "peakguess:state": (payload: PeakGuessStatePayload) => void;
-  "peakguess:round_result": (payload: PeakGuessRoundResultPayload) => void;
-  "peakguess:ended": (payload: PeakGuessEndedPayload) => void;
-  "peakguess:error": (payload: PeakGuessErrorPayload) => void;
+  "spot:state": (payload: SpotStatePayload) => void;
+  "spot:ended": (payload: SpotEndedPayload) => void;
+  "spot:error": (payload: SpotErrorPayload) => void;
   "penalty:state": (payload: PenaltyClashStatePayload) => void;
   "penalty:ended": (payload: PenaltyClashEndedPayload) => void;
   "penalty:error": (payload: PenaltyClashErrorPayload) => void;

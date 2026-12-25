@@ -88,7 +88,7 @@ check(
   JSON.stringify(customOk),
 );
 
-const maxOk = validatePrivateTournamentInput({ gameId: "peakguess", participantCapacity: 16, entryFeeCoins: 10_000 });
+const maxOk = validatePrivateTournamentInput({ gameId: "spot-the-difference", participantCapacity: 16, entryFeeCoins: 10_000 });
 check(
   "validatePrivateTournamentInput accepts max boundary 10,000 Coins across 16 seats (160,000 pot)",
   maxOk.valid === true && maxOk.value.prizePoolCoins === 160_000,

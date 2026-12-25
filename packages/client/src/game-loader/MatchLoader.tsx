@@ -22,7 +22,7 @@ import {
   isCertifiedGame,
   LEXIDUEL_GAME_ID,
   MEMORY_HEIST_GAME_ID,
-  PEAKGUESS_GAME_ID,
+  SPOT_GAME_ID,
   PENALTY_CLASH_GAME_ID,
   TURN_BASED_PVP_GAME_IDS,
   type GameModule,
@@ -32,7 +32,7 @@ import {
   type MatchedPayload,
   type MatchResolvedPayload,
   type MemoryHeistEndedPayload,
-  type PeakGuessEndedPayload,
+  type SpotEndedPayload,
   type PlayerResult,
 } from '@derasarium/shared'
 import { useAuth } from '../auth/AuthContext'
@@ -64,9 +64,9 @@ import { AuthorityCompetition } from './AuthorityCompetition'
 import { LexiDuelReport } from './LexiDuelReport'
 import { FINAL_REVEAL_HOLD_MS, FinalRevealBanner } from './FinalRevealBanner'
 import { LexiDuelMatch } from './LexiDuelMatch'
-import { formatTotalSeconds } from './peakguessFormat'
+import { SpotReport } from './SpotReport'
 import { MemoryHeistMatch, MemoryHeistMatchReport } from './MemoryHeistMatch'
-import { PeakGuessMatch } from './PeakGuessMatch'
+import { SpotMatch } from './SpotMatch'
 import { PenaltyClashMatch } from './PenaltyClashMatch'
 import { TurnBasedPvpMatch } from './TurnBasedPvpMatch'
 import { RatingBadge, RatingDeltaBadge } from '../components/RatingBadge'
@@ -168,9 +168,9 @@ function LegacyMatchLoader({
     lexiduelEnded,
     lexiduelError,
     lexiduelErrorNonce,
-    peakguessState,
-    peakguessEnded,
-    peakguessError,
+    spotState,
+    spotEnded,
+    spotError,
     penaltyState,
     penaltyEnded,
     penaltyError,
@@ -186,9 +186,11 @@ function LegacyMatchLoader({
     sendLexiDuelGuess,
     forfeitLexiDuel,
     syncLexiDuel,
-    sendPeakGuess,
-    forfeitPeakGuess,
-    syncPeakGuess,
+    spotErrorNonce,
+    readySpot,
+    sendSpot,
+    forfeitSpot,
+    syncSpot,
     sendPenaltyStance,
     sendPenaltyShoot,
     sendPenaltyDive,
@@ -294,7 +296,7 @@ function LegacyMatchLoader({
         destroyModule()
         return { kind: 'awaiting-opponent', match, yourScore: submittedScore }
       }
-      if (canStart && match.gameId === LEXIDUEL_GAME_ID) return { kind: 'playing', match }
+      if (canStart && (match.gameId === LEXIDUEL_GAME_ID || match.gameId === SPOT_GAME_ID)) return { kind: 'playing', match }
       return canStart ? { kind: 'countdown', match, count: COUNTDOWN_START } : prev
     })
   }, [match, onMatched])
@@ -346,7 +348,7 @@ function LegacyMatchLoader({
       if (
         TURN_BASED_PVP_GAMES.has(gameId) ||
         gameId === LEXIDUEL_GAME_ID ||
-        gameId === PEAKGUESS_GAME_ID ||
+        gameId === SPOT_GAME_ID ||
         gameId === PENALTY_CLASH_GAME_ID ||
         gameId === MEMORY_HEIST_GAME_ID
       ) {
@@ -687,16 +689,19 @@ function LegacyMatchLoader({
           />
         )}
 
-        {(phase.kind === 'playing' || phase.kind === 'revealing') && gameId === PEAKGUESS_GAME_ID && (
-          <PeakGuessMatch
+        {(phase.kind === 'playing' || phase.kind === 'revealing') && gameId === SPOT_GAME_ID && (
+          <SpotMatch
             match={phase.match}
-            state={peakguessState}
-            ended={peakguessEnded}
-            error={peakguessError}
+            state={spotState}
+            ended={spotEnded}
+            error={spotError}
             locked={phase.kind === 'revealing'}
-            onSubmitGuess={sendPeakGuess}
-            onForfeit={forfeitPeakGuess}
-            onSync={syncPeakGuess}
+            connected={connectionState === 'matched'}
+            errorNonce={spotErrorNonce}
+            onReady={readySpot}
+            onTap={sendSpot}
+            onForfeit={forfeitSpot}
+            onSync={syncSpot}
           />
         )}
 
@@ -1158,7 +1163,7 @@ function LegacyMatchLoader({
             gameId={gameId}
             gameTitle={gameTitle}
             lexiduelEnded={gameId === LEXIDUEL_GAME_ID ? lexiduelEnded : null}
-            peakguessEnded={gameId === PEAKGUESS_GAME_ID ? peakguessEnded : null}
+            spotEnded={gameId === SPOT_GAME_ID ? spotEnded : null}
             memoryHeistEnded={gameId === MEMORY_HEIST_GAME_ID ? memoryHeistEnded : null}
             memoryHeistSeat={memoryHeistState?.yourSeat}
             onOfferRematch={offerRematch}
@@ -1296,7 +1301,7 @@ function ResolvedPanel({
   gameId,
   gameTitle,
   lexiduelEnded,
-  peakguessEnded,
+  spotEnded,
   memoryHeistEnded,
   memoryHeistSeat,
   onOfferRematch,
@@ -1315,7 +1320,7 @@ function ResolvedPanel({
   gameId: string
   gameTitle?: string
   lexiduelEnded?: LexiDuelEndedPayload | null
-  peakguessEnded?: PeakGuessEndedPayload | null
+  spotEnded?: SpotEndedPayload | null
   memoryHeistEnded?: MemoryHeistEndedPayload | null
   memoryHeistSeat?: 'p1' | 'p2'
   onOfferRematch: () => void
@@ -1487,48 +1492,8 @@ function ResolvedPanel({
 
         {lexiduelEnded ? (
           <LexiDuelReport ended={lexiduelEnded}/>
-        ) : peakguessEnded ? (
-          <div style={{ marginBottom: 'var(--space-5)' }} data-testid="peakguess-match-summary">
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: 'var(--space-3)',
-                background: 'var(--color-surface-raised)',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-md)',
-                padding: 'var(--space-4)',
-              }}
-            >
-              {(() => {
-                const yourSeat = peakguessEnded.finalState.yourSeat
-                const yourSummary = yourSeat === 'p1' ? peakguessEnded.p1 : peakguessEnded.p2
-                const oppSummary = yourSeat === 'p1' ? peakguessEnded.p2 : peakguessEnded.p1
-                return (
-                  <>
-                    <div>
-                      <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)' }}>You</div>
-                      <div style={{ fontWeight: 700, fontSize: 'var(--font-size-xl)', fontFamily: 'var(--font-mono)', color: outcome === 'win' ? '#34d399' : undefined }}>
-                        {yourSummary.totalScore.toLocaleString()} pts
-                      </div>
-                      <div className="ac-text-muted" style={{ fontSize: '12px', fontFamily: 'var(--font-mono)' }}>
-                        ▲ {yourSummary.altitudeMeters.toLocaleString()}m · {formatTotalSeconds(yourSummary.totalResponseMs)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="ac-text-muted" style={{ fontSize: 'var(--font-size-xs)' }}>{oppSummary.username}</div>
-                      <div style={{ fontWeight: 700, fontSize: 'var(--font-size-xl)', fontFamily: 'var(--font-mono)', color: outcome === 'loss' ? '#34d399' : undefined }}>
-                        {oppSummary.totalScore.toLocaleString()} pts
-                      </div>
-                      <div className="ac-text-muted" style={{ fontSize: '12px', fontFamily: 'var(--font-mono)' }}>
-                        ▲ {oppSummary.altitudeMeters.toLocaleString()}m · {formatTotalSeconds(oppSummary.totalResponseMs)}
-                      </div>
-                    </div>
-                  </>
-                )
-              })()}
-            </div>
-          </div>
+        ) : spotEnded ? (
+          <SpotReport ended={spotEnded}/>
         ) : memoryHeistEnded ? (
           <MemoryHeistMatchReport ended={memoryHeistEnded} seat={memoryHeistSeat ?? (memoryHeistEnded.p1.username === you.username ? 'p1' : 'p2')} />
         ) : gameReport ? gameReport : (

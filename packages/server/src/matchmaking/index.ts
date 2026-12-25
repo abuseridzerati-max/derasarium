@@ -47,7 +47,7 @@ import {
 import { emitLobbyCountsSnapshot } from "./lobbyCounts";
 import { socketAuthMiddleware, guardSocketSession, type MatchmakingSocket, type MatchmakingSocketData } from "./socketAuth";
 import { lexiduelPvpRuntime, supportsLexi } from "./lexiduelPvp";
-import { peakguessPvpRuntime } from "./peakguessPvp";
+import { spotPvpRuntime } from "./spotPvp";
 import { penaltyClashPvpRuntime } from "./penaltyClashPvp";
 import { memoryHeistPvpRuntime, supportsHeist } from "./memoryHeistPvp";
 import { supportsConnect, supportsCheckers, supportsChess, turnBasedPvpRuntime } from "./turnBasedPvp";
@@ -93,7 +93,7 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
     authority.close();
     turnBasedPvpRuntime.close();
     lexiduelPvpRuntime.close();
-    peakguessPvpRuntime.close();
+    spotPvpRuntime.close();
     penaltyClashPvpRuntime.close();
     memoryHeistPvpRuntime.close();
     clearAllSeeks();
@@ -104,7 +104,7 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
     authority.close();
     turnBasedPvpRuntime.close();
     lexiduelPvpRuntime.close();
-    peakguessPvpRuntime.close();
+    spotPvpRuntime.close();
     penaltyClashPvpRuntime.close();
     memoryHeistPvpRuntime.close();
     clearAllActiveMatchTimers();
@@ -113,7 +113,7 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
     authority.close();
     turnBasedPvpRuntime.close();
     lexiduelPvpRuntime.close();
-    peakguessPvpRuntime.close();
+    spotPvpRuntime.close();
     penaltyClashPvpRuntime.close();
     clearAllActiveMatchTimers();
   });
@@ -141,11 +141,12 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
     // Game runtimes can identify a seat by user ID. Only its current
     // transport may operate that seat, including sync and forfeit actions.
     socket.use(([event, payload], next) => {
-      if (event === "match:ready" || /^(turn_match|lexiduel|peakguess|penalty|memory_heist):/.test(event)) {
+      if (event === "match:ready" || /^(turn_match|lexiduel|spot|penalty|memory_heist):/.test(event)) {
         if (typeof payload?.matchId !== "string") return;
         // A completed report outlives its controller. Only the authenticated
         // participant can request it, and no live input is authorized here.
-        if (event === "lexiduel:sync" && lexiduelPvpRuntime.hasCompletedReport(payload.matchId, socket.data.userId)) {
+        if ((event === "lexiduel:sync" && lexiduelPvpRuntime.hasCompletedReport(payload.matchId, socket.data.userId)) ||
+            (event === "spot:sync" && spotPvpRuntime.hasCompletedReport(payload.matchId, socket.data.userId))) {
           next();
           return;
         }
@@ -480,22 +481,26 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
       lexiduelPvpRuntime.handleSync(socket, payload);
     });
 
-    socket.on("peakguess:guess", (payload) => {
-      if (!checkSocketRateLimit(socket.id, "peakguess:guess", 20, 5_000)) return;
+    socket.on("spot:ready", (payload) => {
+      if (checkSocketRateLimit(socket.id, "spot:ready", 10, 10_000)) spotPvpRuntime.handleReady(socket, payload);
+    });
+
+    socket.on("spot:tap", (payload) => {
+      if (!checkSocketRateLimit(socket.id, "spot:tap", 35, 5_000)) return;
       if (payload && typeof payload.matchId === "string") {
         markMatchPlayerPresent(payload.matchId, socket.data.userId);
       }
-      peakguessPvpRuntime.handleGuess(socket, payload);
+      spotPvpRuntime.handleTap(socket, payload);
     });
 
-    socket.on("peakguess:forfeit", (payload) => {
-      if (!checkSocketRateLimit(socket.id, "peakguess:forfeit", 4, 10_000)) return;
-      peakguessPvpRuntime.handleForfeit(socket, payload);
+    socket.on("spot:forfeit", (payload) => {
+      if (!checkSocketRateLimit(socket.id, "spot:forfeit", 4, 10_000)) return;
+      spotPvpRuntime.handleForfeit(socket, payload);
     });
 
-    socket.on("peakguess:sync", (payload) => {
-      if (!checkSocketRateLimit(socket.id, "peakguess:sync", 10, 10_000)) return;
-      peakguessPvpRuntime.handleSync(socket, payload);
+    socket.on("spot:sync", (payload) => {
+      if (!checkSocketRateLimit(socket.id, "spot:sync", 10, 10_000)) return;
+      spotPvpRuntime.handleSync(socket, payload);
     });
 
     socket.on("penalty:stance", (payload) => {

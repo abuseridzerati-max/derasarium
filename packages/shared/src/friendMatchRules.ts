@@ -32,7 +32,7 @@ export type FriendMatchRuleCategory =
   | "turn-board"
   | "connect-4"
   | "lexiduel"
-  | "peakguess"
+  | "spot-the-difference"
   | "penalty-clash"
   | "memory-heist"
   | "arcade";
@@ -76,18 +76,6 @@ const LEXIDUEL_GUESSES_OPTIONS = [
   { value: 8, label: "8 Guesses" },
 ];
 
-const PEAKGUESS_ROUNDS_OPTIONS = [
-  { value: 3, label: "3 Rounds" },
-  { value: 5, label: "5 Rounds" },
-  { value: 7, label: "7 Rounds" },
-];
-
-const PEAKGUESS_ROUND_TIME_OPTIONS = [
-  { value: 10, label: "10s / Round" },
-  { value: 15, label: "15s / Round" },
-  { value: 25, label: "25s / Round" },
-];
-
 const PENALTY_CLASH_ROUNDS_OPTIONS = [
   { value: 3, label: "3 Kicks" },
   { value: 5, label: "5 Kicks" },
@@ -120,7 +108,7 @@ function resolveCategory(gameId: string): FriendMatchRuleCategory {
   if (gameId === "blitz-chess" || gameId === "checkers") return "turn-board";
   if (gameId === "connect-4") return "connect-4";
   if (gameId === "lexiduel") return "lexiduel";
-  if (gameId === "peakguess") return "peakguess";
+  if (gameId === "spot-the-difference") return "spot-the-difference";
   if (gameId === "penalty-clash") return "penalty-clash";
   if (gameId === "memory-heist") return "memory-heist";
   return "arcade";
@@ -159,16 +147,8 @@ export function getFriendMatchRuleConfig(gameId: string): FriendMatchRuleConfig 
         ],
         defaults: { durationSec: 180, maxGuesses: 6, allowRematch: true },
       };
-    case "peakguess":
-      return {
-        gameId,
-        category,
-        fields: [
-          { key: "rounds", label: "Rounds", options: PEAKGUESS_ROUNDS_OPTIONS },
-          { key: "roundDurationSec", label: "Round Timer", options: PEAKGUESS_ROUND_TIME_OPTIONS },
-        ],
-        defaults: { rounds: 5, roundDurationSec: 15, allowRematch: true },
-      };
+    case "spot-the-difference":
+      return { gameId, category, fields: [], defaults: { allowRematch: true } };
     case "penalty-clash":
       return {
         gameId,
@@ -231,6 +211,9 @@ export function validateFriendMatchRules(
   }
 
   const input = raw as Record<string, unknown>;
+  if (gameId === "spot-the-difference" && Object.keys(input).some(k => k !== "allowRematch")) {
+    return { ok:false, error:"Spot the Difference uses fixed rules." };
+  }
   const normalized: FriendMatchRules = { ...config.defaults };
 
   if (input.allowRematch !== undefined) {
@@ -313,11 +296,8 @@ export function formatFriendMatchRulesSummary(gameId: string, rules: FriendMatch
     const guesses = merged.maxGuesses ?? config.defaults.maxGuesses ?? 6;
     badges.push(dur >= 60 && dur % 60 === 0 ? `${dur / 60} min` : `${dur}s`);
     badges.push(`${guesses} Guesses`);
-  } else if (config.category === "peakguess") {
-    const rounds = merged.rounds ?? config.defaults.rounds ?? 5;
-    const roundSec = merged.roundDurationSec ?? config.defaults.roundDurationSec ?? 15;
-    badges.push(`${rounds} Rounds`);
-    badges.push(`${roundSec}s / Round`);
+  } else if (config.category === "spot-the-difference") {
+    badges.push("5 Rounds", "45s / Round");
   } else if (config.category === "penalty-clash") {
     const kicks = merged.rounds ?? config.defaults.rounds ?? 5;
     const prepSec = merged.roundDurationSec ?? config.defaults.roundDurationSec ?? 10;

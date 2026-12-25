@@ -2,7 +2,7 @@
 // Verifies Impeccable bolder + colorize + typeset + polish + detect invariants across @derasarium/client:
 //   1. Zero CSS font-size < 12px / < 0.75rem across packages/client/src/**/*.css
 //   2. Zero inline TSX fontSize < 12px / < 0.75rem in public/player/admin TSX views
-//   3. Zero low-contrast #64748b / #4d5d77 text colors in peakguess.css, lexiduel.css, adminConsole.css, competition.css, and TSX views
+//   3. Zero low-contrast #64748b / #4d5d77 text colors in spot.css, lexiduel.css, adminConsole.css, competition.css, and TSX views
 //   4. Zero side-tab border-left 2px/3px stripes in adminConsole.css
 //   5. Flattened .ac-winner-chip inside .ac-winners-feed (zero nested card border box)
 //   6. Zero bounce keyframes/animations in lexiduel.css (exponential ease-out deceleration)
@@ -150,7 +150,7 @@ const checkedTsxPaths = [
   "packages/client/src/pages/PartnerPortalPage.tsx",
   "packages/client/src/pages/WalletPage.tsx",
   "packages/client/src/game-loader/MatchLoader.tsx",
-  "packages/client/src/game-loader/PeakGuessBoard.tsx",
+  "packages/client/src/game-loader/SpotBoard.tsx",
   "packages/client/src/game-loader/AuthorityCompetition.tsx",
   "packages/client/src/components/LaunchModal.tsx",
   "packages/client/src/admin/AdminConsolePage.tsx",
@@ -177,7 +177,7 @@ check(
 
 // 3. Zero low-contrast #64748b / #4d5d77 text colors in HUD, admin, competition CSS, and admin TSX
 const contrastFiles = [
-  "packages/client/src/game-loader/peakguess.css",
+  "packages/client/src/game-loader/spot.css",
   "packages/client/src/game-loader/lexiduel.css",
   "packages/client/src/admin/adminConsole.css",
   "packages/client/src/components/competition.css",
@@ -190,7 +190,7 @@ for (const rel of contrastFiles) {
   }
 }
 check(
-  "Contrast [REQ-4]: zero #64748b or #4d5d77 low-contrast text colors in peakguess.css, lexiduel.css, adminConsole.css, and competition.css",
+  "Contrast [REQ-4]: zero #64748b or #4d5d77 low-contrast text colors in spot.css, lexiduel.css, adminConsole.css, and competition.css",
   contrastViolations.length === 0,
   contrastViolations.join(", "),
 );
@@ -245,7 +245,7 @@ const animatedCssFiles = [
   "packages/client/src/components/competition.css",
   "packages/client/src/pages/partner.css",
   "packages/client/src/admin/adminConsole.css",
-  "packages/client/src/game-loader/peakguess.css",
+  "packages/client/src/game-loader/spot.css",
   "packages/client/src/game-loader/lexiduel.css",
   "packages/client/src/support/supportChat.css",
   "packages/theme/src/theme.css",
