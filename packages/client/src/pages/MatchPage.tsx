@@ -228,6 +228,7 @@ export default function MatchPage({
   if (viewState.kind !== 'finished') return null
   const match = viewState.match
   const title = getGameTitle(match.gameId)
+  const modes = getClientGamePlugin(match.gameId)?.manifest.modes
   const { headline, headlineColor, note } = selectFinishedMatchCopy(match, t)
 
   return (
@@ -280,20 +281,24 @@ export default function MatchPage({
         )}
 
         <div style={{ display: 'flex', gap: 'var(--space-3)', justifyContent: 'center', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="ac-btn ac-btn--primary"
-            onClick={() => onInviteFriend(match.gameId, title)}
-          >
-            {t('friendMatch.playWithFriendShort', { defaultValue: 'Play with a Friend' })}
-          </button>
-          <button
-            type="button"
-            className="ac-btn ac-btn--secondary"
-            onClick={() => onPlayPractice(match.gameId, title)}
-          >
-            {t('gameHub.practiceMatchCta', { defaultValue: 'Practice Match' })}
-          </button>
+          {modes?.includes('casual') && (
+            <button
+              type="button"
+              className="ac-btn ac-btn--primary"
+              onClick={() => onInviteFriend(match.gameId, title)}
+            >
+              {t('friendMatch.playWithFriendShort', { defaultValue: 'Play with a Friend' })}
+            </button>
+          )}
+          {modes?.includes('practice') && (
+            <button
+              type="button"
+              className="ac-btn ac-btn--secondary"
+              onClick={() => onPlayPractice(match.gameId, title)}
+            >
+              {t('gameHub.practiceMatchCta', { defaultValue: 'Practice Match' })}
+            </button>
+          )}
           <button type="button" className="ac-btn ac-btn--ghost" onClick={onNavigateHome}>
             Back to Lobby
           </button>
