@@ -1,6 +1,6 @@
 import { logger } from '../utils/safeLogger';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
-import { CHECKERS_AUTHORITY_VERSION, createMoney, type AuthorityOutcome, type TournamentTerms } from '@derasarium/shared';
+import { CONNECT_4_AUTHORITY_VERSION, CHECKERS_AUTHORITY_VERSION, createMoney, type AuthorityOutcome, type TournamentTerms } from '@derasarium/shared';
 import { pool } from '../db/client';
 import type { CompetitionAccountingPort } from '../accounting/port';
 import { StagingMockAccountingRouter } from '../accounting/stagingMockRouter';
@@ -26,6 +26,7 @@ export class TournamentService {
       if(product.product!=='STANDARD'||product.cycle_id!==null)throw domainError('COIN_PROMO_DISABLED');
       const template=(await pool.query('SELECT enabled,rules_version FROM competition_templates WHERE id=$1',[product.template_id])).rows[0];
       if(!template?.enabled)throw domainError('TEMPLATE_DISABLED');
+      if(product.game_id==='connect-4'&&template.rules_version!==CONNECT_4_AUTHORITY_VERSION)throw domainError('TEMPLATE_RETIRED');
       if(product.game_id==='checkers'&&template.rules_version!==CHECKERS_AUTHORITY_VERSION)throw domainError('TEMPLATE_RETIRED');
       const user=(await pool.query('SELECT status FROM users WHERE id=$1',[userId])).rows[0];
       if(user?.status!=='active')throw domainError('ACCOUNT_INACTIVE');
@@ -167,16 +168,28 @@ export class TournamentService {
     return tournamentTx(async c=>{
       const t=(await c.query('SELECT * FROM competition_tournaments WHERE instance_id=$1 FOR UPDATE',[id])).rows[0];
       if(!t||['SETTLED','FINALIZING','VOIDED','CANCELLED'].includes(t.state)||expectedState&&t.state!==expectedState)return false;
+      // Let pre-cutover games finish or lease recovery apply their durable
+      // decisions first. Slot creation also locks this tournament row.
+      if(reason==='TEMPLATE_RETIRED' && t.state==='PLAYING' &&
+        (await c.query("SELECT 1 FROM competition_bracket_matches WHERE instance_id=$1 AND state='ACTIVE' LIMIT 1",[id])).rowCount) return false;
       await c.query("UPDATE competition_tournaments SET state='REFUNDING',void_reason=$2 WHERE instance_id=$1",[id,reason]);
       return true;
     });
   }
   async process(id:string,now=Date.now()){return tournamentLock(`tournament:${id}`,()=>this.processUnlocked(id,now),true);}
   private async processUnlocked(id:string,now=Date.now()){
-    let root=(await pool.query(`SELECT t.*,ci.status,ci.current_participants,ci.game_id,cy.starts_at,cy.cutoff_at FROM competition_tournaments t
+    let root=(await pool.query(`SELECT t.*,ci.status,ci.current_participants,ci.game_id,ci.rules_version,cy.starts_at,cy.cutoff_at FROM competition_tournaments t
       JOIN competition_instances ci ON ci.id=t.instance_id LEFT JOIN competition_special_cycles cy ON cy.id=t.cycle_id WHERE instance_id=$1`,[id])).rows[0];
     if(!root)return;
     const terms=root.terms as TournamentTerms,isCoins=root.provenance==='COINS';
+    // Retire only the known legacy version. Never refund a newer release's
+    // rooms during a rolling deploy, or override a final decision.
+    if(isCoins && root.game_id==='connect-4' && root.rules_version==='connect-4-rv001-v1' &&
+       ['WAITING','CAPTURING','PLAYING'].includes(root.state)){
+      if(!await this.requestVoid(id,'TEMPLATE_RETIRED',root.state)) return;
+      root.state='REFUNDING';
+      root.void_reason='TEMPLATE_RETIRED';
+    }
     if(root.state==='WAITING'&&(root.cycle_id?now>=new Date(root.cutoff_at).getTime():now-new Date(root.created_at).getTime()>=terms.config.waitingMs)){
       const reason=root.cycle_id?'REGISTRATION_UNFILLED':'WAITING_TIMEOUT';
       if(await this.requestVoid(id,reason,'WAITING')){root.state='REFUNDING';root.void_reason=reason;}

@@ -258,6 +258,9 @@ export default function CompetitionCatalog({ gameId, currency = 'GEL', onClose, 
                           <span className="competition-badge">{t(view.isFree ? 'competition.free' : 'competition.promo')}</span>
                         )}
 
+                        {template.gameId === 'connect-4' && template.format === 'TOURNAMENT_BRACKET' && (
+                          <strong>Double Duel · 2 games · 60s each</strong>
+                        )}
                         <dl className="competition-tier-terms">
                           <div>
                             <dt>{t('competition.entry')}</dt>

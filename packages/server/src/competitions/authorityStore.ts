@@ -40,6 +40,11 @@ export class AuthorityStore {
       }else if((await c.query('SELECT 1 FROM competition_authority_runs WHERE instance_id=$1',[instanceId])).rowCount)throw Error('AUTHORITY_ALREADY_EXISTS');
       const plugin = inst ? getServerGamePlugin(inst.game_id) : undefined;
       if (!inst || !['LOCKED',...(bracket?['ACTIVE']:[])].includes(inst.status) || !plugin || (!bracket&&inst.participant_capacity !== 2)) throw Error('AUTHORITY_UNSUPPORTED');
+      // The instance freezes the rules at entry. Recovered and later slots
+      // must never reinterpret a single-game entry as a Double Duel.
+      if (bracket && inst.game_id === 'connect-4' && inst.rules_version !== plugin.authorityVersion) {
+        throw Error('TEMPLATE_RETIRED');
+      }
       const players = bracket?[{user_id:bracket.player1_id},{user_id:bracket.player2_id}]:(await c.query('SELECT user_id FROM competition_participants WHERE instance_id=$1 ORDER BY seat_index', [instanceId])).rows;
       if (players.length !== 2) throw Error('AUTHORITY_CAPACITY');
       const id = randomUUID(), matchId = `comp_match_${randomUUID()}`;
@@ -63,7 +68,8 @@ export class AuthorityStore {
         sessions.push({ sessionId, userId: p.user_id as string });
       }
       await c.query(`UPDATE competition_authority_runs SET lease_until=clock_timestamp()+interval '2 seconds' WHERE id=$1`, [id]);
-      return { id, instanceId, matchId, gameId: inst.game_id as string, version, seed, sessions, bracketMatchId, readyMs };
+      return { id, instanceId, matchId, gameId: inst.game_id as string, version, seed, sessions, bracketMatchId, readyMs,
+        replayPair: inst.game_id === 'connect-4' && Number(bracket?.attempt) > 0 };
     });
   }
   async renew(ids: string[]) {

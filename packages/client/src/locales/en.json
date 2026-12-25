@@ -785,7 +785,7 @@
       "title": "Connect 4",
       "description": "Drop your discs and connect four in a row before your rival does.",
       "controls": "Click or tap any column, press keys 1–7, or use Left/Right Arrows + Space/Enter to drop a disc.",
-      "rules": "Drop discs into the 7x6 grid to connect 4 in a row horizontally, vertically, or diagonally. Play live 1v1 with 60-second Blitz clocks or score points in tournaments (+40 per 3-in-a-row threat, +1,000 + clock bonus for victory, +250 for draw)."
+      "rules": "Connect four horizontally, vertically or diagonally. Double Duel tournaments give each player 60 seconds per game, with no increment. Each player starts once. A win earns 1 point and a draw earns ½. A tied pair starts another pair. Resigning forfeits the duel."
     },
     "checkers": {
       "title": "Checkers",

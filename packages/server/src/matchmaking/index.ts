@@ -50,7 +50,7 @@ import { lexiduelPvpRuntime } from "./lexiduelPvp";
 import { peakguessPvpRuntime } from "./peakguessPvp";
 import { penaltyClashPvpRuntime } from "./penaltyClashPvp";
 import { memoryHeistPvpRuntime, supportsHeist } from "./memoryHeistPvp";
-import { supportsCheckers, supportsChess, turnBasedPvpRuntime } from "./turnBasedPvp";
+import { supportsConnect, supportsCheckers, supportsChess, turnBasedPvpRuntime } from "./turnBasedPvp";
 import { rematchManager } from "./rematch";
 import { getUserGameRatingForQueue } from "../ratings/ratingService";
 
@@ -156,6 +156,10 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
         return;
       }
 
+      if (payload?.gameId === "connect-4" && !supportsConnect(socket)) {
+        socket.emit("queueError", { message: "Refresh Connect 4 before joining the queue." });
+        return;
+      }
       if (payload?.gameId === "checkers" && !supportsCheckers(socket)) {
         socket.emit("queueError", { message: "Refresh Checkers before joining the queue." });
         return;
@@ -239,6 +243,9 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
           !validMockAuthorization((socket.handshake.auth as {stagingMockAuthorization?:unknown})?.stagingMockAuthorization)))
           throw new Error('Staging mock competition authorization required.');
         const template = await templateService.getTemplate(templateId);
+        if (template?.gameId === "connect-4" && !supportsConnect(socket)) {
+          throw Object.assign(new Error("Refresh Connect 4 before joining."), {code:"GAMEPLAY_BLOCKED"});
+        }
         if (template?.gameId === "checkers" && !supportsCheckers(socket)) {
           throw Object.assign(new Error("Refresh Checkers before joining."), {code:"GAMEPLAY_BLOCKED"});
         }

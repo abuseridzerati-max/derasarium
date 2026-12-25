@@ -1,4 +1,4 @@
-import { BLITZ_CHESS_AUTHORITY_VERSION, CHECKERS_AUTHORITY_VERSION } from "@derasarium/shared";
+import { CONNECT_4_AUTHORITY_VERSION, BLITZ_CHESS_AUTHORITY_VERSION, CHECKERS_AUTHORITY_VERSION } from "@derasarium/shared";
 import type {
   TurnMatchEndReason,
   TurnMatchEndedPayload,
@@ -34,6 +34,10 @@ export interface TurnBasedPvpAdapter<TState = unknown, TMove = Record<string, un
     lastMove: Record<string, unknown> | null;
     inCheck?: boolean;
   };
+}
+
+export function supportsConnect(socket: MatchmakingSocket) {
+  return socket.handshake?.auth?.connectVersion === CONNECT_4_AUTHORITY_VERSION;
 }
 
 export function supportsCheckers(socket: MatchmakingSocket) {
@@ -286,6 +290,7 @@ type TurnBasedPvpSession = {
   p2ClockMs: number;
   incrementMs: number;
   initialMs: number;
+  connect?: NonNullable<TurnMatchStatePayload["connect"]> & { transitionUntil: number; turnStarted: number };
   drawOffer: TurnMatchSeat | null;
   offerPly: number;
   clockStartedAtMs: number;
@@ -338,6 +343,7 @@ export class TurnBasedPvpRuntime {
     p2: PvpSeatPlayer;
     mode?: "PvP" | "Friend" | "Tournament";
     instanceId?: string;
+    replayPair?: boolean;
     initialClockMs?: number;
     incrementMs?: number;
     onComplete: (winnerSeat: TurnMatchSeat | null, reason: TurnMatchEndReason) => void | Promise<void>;
@@ -362,7 +368,8 @@ export class TurnBasedPvpRuntime {
     const competitive = params.mode !== "Friend" || !!params.instanceId;
     const fixedChess = params.gameId === "blitz-chess" && competitive;
     const fixedCheckers = params.gameId === "checkers" && competitive;
-    const initialMs = fixedChess || fixedCheckers ? 180_000 : params.initialClockMs ?? adapter.initialClockMs;
+    const fixedConnect = params.gameId === "connect-4" && competitive;
+    const initialMs = fixedConnect ? 60_000 : fixedChess || fixedCheckers ? 180_000 : params.initialClockMs ?? adapter.initialClockMs;
     const session: TurnBasedPvpSession = {
       matchId: params.matchId,
       gameId: params.gameId,
@@ -377,7 +384,7 @@ export class TurnBasedPvpRuntime {
       initialMs,
       drawOffer: null,
       offerPly: -1,
-      incrementMs: fixedCheckers ? 1000 : fixedChess ? 0 : params.incrementMs ?? (params.gameId === "checkers" ? 1000 : 0),
+      incrementMs: fixedConnect ? 0 : fixedCheckers ? 1000 : fixedChess ? 0 : params.incrementMs ?? (params.gameId === "checkers" ? 1000 : 0),
       clockStartedAtMs: now + START_GRACE_MS,
       lastClockUpdateMs: now + START_GRACE_MS,
       ended: false,
@@ -385,6 +392,16 @@ export class TurnBasedPvpRuntime {
       onComplete: params.onComplete,
     };
 
+    if (params.gameId === "connect-4") {
+      const replay = params.mode === "Tournament" && params.replayPair;
+      if (replay) session.clockStartedAtMs = session.lastClockUpdateMs = now + 5000;
+      session.connect = {
+        tournament: params.mode === "Tournament" || (!!params.instanceId && params.mode !== "PvP"),
+        initialMs, incrementMs: session.incrementMs, graceMs: 0, transitionMs: 0,
+        revision: 0, starter: "p1", moves: [], times: [], games: [],
+        transitionUntil: replay ? session.clockStartedAtMs : 0, turnStarted: session.clockStartedAtMs,
+      };
+    }
     this.sessions.set(params.matchId, session);
     this.broadcastState(session, now);
     logger.info(
@@ -413,6 +430,12 @@ export class TurnBasedPvpRuntime {
 
     const now = Date.now();
     if (this.expire(session, now)) return;
+    const duel = session.connect;
+    if (duel && (now < duel.transitionUntil || payload.move.ply !== duel.revision)) {
+      socket.emit("turn_match:error", { matchId: session.matchId, code: "INVALID_MOVE", message: "Wait for the current board." });
+      this.sendCurrent(session, seat, now);
+      return;
+    }
     const activeTurn = session.adapter.getActiveTurn(session.state);
     if (session.gameId === "blitz-chess" || session.gameId === "checkers") {
       const draughts = session.gameId === "checkers" ? session.state as CheckersPvpState : null;
@@ -461,6 +484,12 @@ export class TurnBasedPvpRuntime {
       return;
     }
 
+    if (duel) {
+      duel.moves.push(payload.move.col as number);
+      duel.times.push(Math.max(0, now - duel.turnStarted));
+      duel.turnStarted = now;
+      duel.revision++;
+    }
     session.state = result.state;
     session.drawOffer = null;
     session.clockStartedAtMs = Math.min(session.clockStartedAtMs, now);
@@ -468,7 +497,7 @@ export class TurnBasedPvpRuntime {
 
     const credit = session.gameId === "checkers"
       ? session.adapter.getActiveTurn(session.state) !== seat
-      : !result.ended;
+      : !!duel || !result.ended;
     if (credit && session.incrementMs > 0) {
       if (seat === "p1") {
         session.p1ClockMs += session.incrementMs;
@@ -545,6 +574,7 @@ export class TurnBasedPvpRuntime {
       p2ClockMs: Math.round(p2ClockMs),
       serverTimeMs: now,
       chess: this.chessSnapshot(session, now),
+      connect: this.connectSnapshot(session, now),
       checkers: this.checkersSnapshot(session, now),
       boardState: serialized.boardState,
       lastMove: serialized.lastMove,
@@ -584,7 +614,7 @@ export class TurnBasedPvpRuntime {
           : null;
     if (!winnerSeat) return false;
     const now = Date.now();
-    if (this.expire(session, now)) return true;
+    if (this.expire(session, now) && session.ended) return true;
     this.finishSession(session, winnerSeat, "disconnect", now);
     return true;
   }
@@ -655,6 +685,18 @@ export class TurnBasedPvpRuntime {
     session[seat].socket?.emit("turn_match:state", this.buildStatePayload(session, seat, now));
   }
 
+  private connectSnapshot(session: TurnBasedPvpSession, now: number): TurnMatchStatePayload["connect"] {
+    const d = session.connect;
+    if (!d) return undefined;
+    return {
+      tournament: d.tournament, initialMs: d.initialMs, incrementMs: d.incrementMs,
+      graceMs: Math.max(0, session.clockStartedAtMs - now),
+      transitionMs: Math.max(0, d.transitionUntil - now),
+      revision: d.revision, starter: d.starter, moves: [...d.moves], times: [...d.times],
+      games: d.games.map(g => ({ ...g, moves: [...g.moves], times: [...g.times] })),
+    };
+  }
+
   private checkersSnapshot(session: TurnBasedPvpSession, now: number) {
     if (session.gameId !== "checkers") return undefined;
     const { paths, revision, detail } = session.state as CheckersPvpState;
@@ -695,6 +737,7 @@ export class TurnBasedPvpRuntime {
       p2ClockMs: Math.round(session.p2ClockMs),
       serverTimeMs: now,
       chess: this.chessSnapshot(session, now),
+      connect: this.connectSnapshot(session, now),
       checkers: this.checkersSnapshot(session, now),
       boardState: serialized.boardState,
       lastMove: serialized.lastMove,
@@ -719,6 +762,38 @@ export class TurnBasedPvpRuntime {
     now: number,
   ): void {
     if (session.ended) return;
+    const d = session.connect;
+    if (d) {
+      const forfeit = reason === "disconnect" || reason === "resignation";
+      if (!forfeit || !d.games.length || now >= d.transitionUntil) {
+        d.games.push({
+          starter: d.starter, moves: d.moves, times: d.times, winner: winnerSeat, reason,
+          p1Ms: session.p1ClockMs, p2Ms: session.p2ClockMs,
+        });
+      }
+      // Seats identify accounts throughout. Gold in game one becomes Red in game two.
+      // A resignation or disconnect forfeits the matchup, even during the break.
+      if (d.tournament && !forfeit) {
+        if (d.games.length === 1) {
+          d.starter = "p2";
+          d.moves = [];
+          d.times = [];
+          d.revision++;
+          d.transitionUntil = now + 5_000;
+          d.turnStarted = d.transitionUntil;
+          session.clockStartedAtMs = session.lastClockUpdateMs = d.transitionUntil;
+          session.p1ClockMs = session.p2ClockMs = session.initialMs;
+          session.state = { ...connect4PvpAdapter.createInitialState(0), activePlayer: 2 };
+          this.broadcastState(session, now);
+          return;
+        }
+        // A tied pair resolves as a bracket draw. The existing locked bracket
+        // starts another complete pair with a fresh match ID and no new entry.
+        const margin = d.games.reduce((sum, g) => sum + (g.winner === "p1" ? 1 : g.winner === "p2" ? -1 : 0), 0);
+        winnerSeat = margin === 0 ? null : margin > 0 ? "p1" : "p2";
+        reason = winnerSeat ? "win" : "draw";
+      }
+    }
     session.ended = true;
     clearInterval(session.tickInterval);
     this.sessions.delete(session.matchId);

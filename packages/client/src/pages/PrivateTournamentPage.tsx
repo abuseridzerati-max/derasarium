@@ -63,7 +63,7 @@ export default function PrivateTournamentPage({
   const [copied, setCopied] = useState(false)
   const [authModalMode, setAuthModalMode] = useState<'login' | 'signup' | null>(null)
   const [liveSessionActive, setLiveSessionActive] = useState(false)
-  const [playedCheckers, setPlayedCheckers] = useState<{ instanceId: string; userId: string } | null>(null)
+  const [playedBoard, setPlayedBoard] = useState<{ instanceId: string; userId: string } | null>(null)
   const [cancelling, setCancelling] = useState(false)
   const [terminalInstance, setTerminalInstance] = useState<PlayerCompetition | null>(null)
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -102,7 +102,7 @@ export default function PrivateTournamentPage({
 
   useEffect(() => {
     setLiveSessionActive(false)
-    setPlayedCheckers(null)
+    setPlayedBoard(null)
     setTerminalInstance(null)
     void loadTournament(false)
   }, [loadTournament, user?.id])
@@ -220,10 +220,10 @@ export default function PrivateTournamentPage({
   const isNonTerminal = Boolean(tournament && !isTerminal)
   // A settlement refresh must keep the mounted player's move history until exit.
   // A fresh visit to a settled invitation must never start a socket session.
-  const keepCheckersResult = tournament?.gameId === 'checkers' && tournament.status === 'SETTLED' &&
-    playedCheckers?.instanceId === tournament.instanceId && playedCheckers.userId === user?.id
+  const keepBoardResult = (tournament?.gameId === 'checkers' || tournament?.gameId === 'connect-4') && tournament.status === 'SETTLED' &&
+    playedBoard?.instanceId === tournament.instanceId && playedBoard.userId === user?.id
   const shouldConnectAuthority = Boolean(
-    user && tournament && (keepCheckersResult || (isNonTerminal && (tournament.viewerJoined || liveSessionActive))),
+    user && tournament && (keepBoardResult || (isNonTerminal && (tournament.viewerJoined || liveSessionActive))),
   )
 
   const manifest = tournament ? getGameManifest(tournament.gameId) : undefined
@@ -258,6 +258,7 @@ export default function PrivateTournamentPage({
               </span>
             </div>
             <h1 id="private-tourn-title">{tournament.title}</h1>
+            {tournament.gameId === 'connect-4' && <p>{t('games.connect4.rules')}</p>}
             <p className="private-tourn-host">
               {t('competition.private.hostedBy', { username: tournament.hostUsername })}
             </p>
@@ -499,15 +500,15 @@ export default function PrivateTournamentPage({
         ) : tournament && shouldConnectAuthority ? (
           <AuthorityCompetition
             key={tournament.instanceId + ':' + user?.id}
-            onCheckersMatched={(instanceId) => {
-              if (user && instanceId === tournament.instanceId) setPlayedCheckers({ instanceId, userId: user.id })
+            onBoardMatched={(instanceId) => {
+              if (user && instanceId === tournament.instanceId) setPlayedBoard({ instanceId, userId: user.id })
             }}
             gameId={tournament.gameId}
             templateId={tournament.templateId}
             template={templateObj}
             inviteCode={tournament.inviteCode}
             onExit={() => {
-              setPlayedCheckers(null)
+              setPlayedBoard(null)
               setLiveSessionActive(false)
               void loadTournament(true)
             }}
@@ -515,7 +516,7 @@ export default function PrivateTournamentPage({
               void Promise.all([refreshUser(), loadTournament(true)])
             }}
             onCancelled={() => {
-              setPlayedCheckers(null)
+              setPlayedBoard(null)
               setLiveSessionActive(false)
               void Promise.all([refreshUser(), loadTournament(true)])
             }}

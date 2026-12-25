@@ -1,0 +1,35 @@
+.c4-live, .c4-dialog {
+  color: var(--color-text);
+  background: radial-gradient(ellipse at top, #273446, #111319 74%);
+  padding: clamp(5px, 1.4vw, 18px);
+  overflow: auto;
+  box-sizing: border-box;
+  width: 100%;
+}
+.c4-live { position:absolute; inset:0; }
+.c4-dialog { margin:auto; border:1px solid #696256; border-radius:18px; max-width:74rem; max-height:98dvh; }
+.c4-dialog::backdrop { background:#070910dc; }
+.c4-panel {
+  display:grid; gap:.65rem; min-width:0; align-content:center;
+  color:var(--color-text); font-size:.91rem; line-height:1.4;
+  padding:.9rem; border-radius:16px; text-align:center;
+  background:rgba(18,20,27,.9); border:1px solid #fff2;
+  overflow-wrap:anywhere;
+}
+.c4-panel strong { font-size:1rem; color:#f8e7c4; }
+.c4-panel > span { color:#d8dbe2; }
+.c4-panel button, .c4-panel a, .c4-dialog > button {
+  background:#292d38; color:#fff4de; font:inherit;
+  border:1px solid #ffffff26; padding:.55rem .8rem; border-radius:10px;
+  min-height:42px; cursor:pointer;
+}
+.c4-panel button:hover, .c4-panel [aria-current=step], .c4-dialog > button:hover { border-color:#ffa853; background:#493525; }
+.c4-panel button:disabled { opacity:.6; cursor:default; }
+.c4-row,.c4-log { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:.35rem; }
+.c4-log { max-height:8rem; overflow:auto; font-variant-numeric:tabular-nums; }
+.c4-log:empty { display:none; }
+.c4-log span { padding:.2rem .35rem; border-radius:.3rem; background:#ffffff0a; }
+.c4-log :nth-child(odd) { color:#ffa7a3; }
+.c4-log :nth-child(even) { color:#ffda81; }
+.c4-dialog > button { display:block; margin:0 auto .5rem; }
+@media (max-width:720px) { .c4-dialog { padding:5px 0; max-width:100%; } .c4-panel { padding:.6rem; } }

@@ -179,7 +179,7 @@ export const GAME_MANIFESTS: readonly GameManifest[] = [
   {
     id: "connect-4",
     title: "Connect 4",
-    tagline: "Classic 7x6 tabletop Connect 4 — live 1v1 PvP or seeded AI",
+    tagline: "Double Duel · Two games, alternating starters, 60 seconds each",
     genre: "turn-based-board",
     certified: true,
     modes: ["practice", "casual", "tournament"],
@@ -189,7 +189,7 @@ export const GAME_MANIFESTS: readonly GameManifest[] = [
     authorityVersion: CONNECT_4_AUTHORITY_VERSION,
     certificationScope: "LEVEL_3_CERTIFIED",
     matchConfig: {
-      defaultDurationSec: 120,
+      defaultDurationSec: 250,
       tieBreaker: "draw",
       minPlayers: 2,
       maxPlayers: 2,

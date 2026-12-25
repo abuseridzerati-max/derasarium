@@ -10,7 +10,7 @@ import { lexiduelPvpRuntime } from '../matchmaking/lexiduelPvp';
 import { HEIST_DELIVERY_MS, memoryHeistPvpRuntime, supportsHeist } from '../matchmaking/memoryHeistPvp';
 import { peakguessPvpRuntime } from '../matchmaking/peakguessPvp';
 import { penaltyClashPvpRuntime } from '../matchmaking/penaltyClashPvp';
-import { supportsCheckers, supportsChess, turnBasedPvpRuntime } from '../matchmaking/turnBasedPvp';
+import { supportsConnect, supportsCheckers, supportsChess, turnBasedPvpRuntime } from '../matchmaking/turnBasedPvp';
 import { AuthorityStore } from './authorityStore';
 import { measureAdmission } from './authorityAdmission';
 import { recordAdmission, recordAuthorityError, recordAuthorityReconnect } from './operationsTelemetry';
@@ -446,6 +446,7 @@ export class AuthorityRuntime {
   }
   private bindPvp(r:Run,p:Player,socket:MatchmakingSocket) {
     if(r.stopped)return;
+    if(r.gameId==='connect-4'&&!supportsConnect(socket))throw Error('GAMEPLAY_BLOCKED');
     if(r.gameId==='checkers'&&!supportsCheckers(socket))throw Error('GAMEPLAY_BLOCKED');
     if(r.gameId==='blitz-chess'&&!supportsChess(socket))throw Error('GAMEPLAY_BLOCKED');
     if(r.pvpKind==='memory-heist'&&!supportsHeist(socket))throw Error('GAMEPLAY_BLOCKED');
@@ -520,6 +521,10 @@ export class AuthorityRuntime {
       for(const p of r.players){
         const socket=this.resolvePlayerSocket(r.instanceId,p.userId);
         if(socket?.connected){
+          if(record.gameId==='connect-4'&&!supportsConnect(socket)){
+            await this.finish(r,'CONNECT_INCOMPATIBLE',undefined,true);
+            return r;
+          }
           if(record.gameId==='checkers'&&!supportsCheckers(socket)){
             await this.finish(r,'CHECKERS_INCOMPATIBLE',undefined,true);
             return r;
@@ -538,7 +543,7 @@ export class AuthorityRuntime {
         }
       }
       try {
-        const durationMs=pvpKind==='turn-based'
+        const durationMs=record.gameId==='connect-4' && bracketMatchId ? 300_000 : pvpKind==='turn-based'
           ? turnBasedPvpRuntime.getInitialClockMs(record.gameId)*2+60_000
           : pvpKind==='lexiduel'
             ? LEXIDUEL_DURATION_MS+60_000
@@ -571,6 +576,7 @@ export class AuthorityRuntime {
           gameId:r.gameId,
           seed:record.seed,
           mode:r.bracketMatchId?'Tournament':'PvP',
+          replayPair:record.replayPair,
           instanceId:r.instanceId,
           p1:{userId:p1.userId,username:p1.username,socket:p1.socket},
           p2:{userId:p2.userId,username:p2.username,socket:p2.socket},

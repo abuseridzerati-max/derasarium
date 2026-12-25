@@ -49,6 +49,7 @@ export type {
   RespondInvitePayload,
   ServerToClientEvents,
   SubmitScorePayload,
+  ConnectGame,
   TurnMatchEndedPayload,
   TurnMatchEndReason,
   TurnMatchErrorPayload,

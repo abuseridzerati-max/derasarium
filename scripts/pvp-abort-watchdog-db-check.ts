@@ -16,7 +16,7 @@
 import "./require-disposable-test-database.ts";
 
 import {TowerDuel} from "../packages/server/src/matchmaking/towerDuel.ts";
-import {CHECKERS_AUTHORITY_VERSION,BLITZ_CHESS_AUTHORITY_VERSION,type TurnMatchEndedPayload,type TurnMatchStatePayload,MEMORY_HEIST_AUTHORITY_VERSION,STACK_DUEL_VERSION,type AuthoritySnapshot} from "@derasarium/shared";
+import {CONNECT_4_AUTHORITY_VERSION,CHECKERS_AUTHORITY_VERSION,BLITZ_CHESS_AUTHORITY_VERSION,type TurnMatchEndedPayload,type TurnMatchStatePayload,MEMORY_HEIST_AUTHORITY_VERSION,STACK_DUEL_VERSION,type AuthoritySnapshot} from "@derasarium/shared";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
@@ -158,9 +158,9 @@ async function main() {
 
   async function connectUser(
     user: { userId: string; username: string; token: string },
-    opts: { readyAck?: boolean; heistVersion?: string; legacyChess?: boolean; legacyCheckers?: boolean } = {},
+    opts: { readyAck?: boolean; heistVersion?: string; legacyChess?: boolean; legacyCheckers?: boolean; legacyConnect?: boolean } = {},
   ): Promise<TrackedClient> {
-    const auth: Record<string, unknown> = { token: user.token, checkersVersion: opts.legacyCheckers ? undefined : CHECKERS_AUTHORITY_VERSION, chessVersion: opts.legacyChess ? undefined : BLITZ_CHESS_AUTHORITY_VERSION, heistVersion: opts.heistVersion };
+    const auth: Record<string, unknown> = { token: user.token, connectVersion: opts.legacyConnect ? undefined : CONNECT_4_AUTHORITY_VERSION, checkersVersion: opts.legacyCheckers ? undefined : CHECKERS_AUTHORITY_VERSION, chessVersion: opts.legacyChess ? undefined : BLITZ_CHESS_AUTHORITY_VERSION, heistVersion: opts.heistVersion };
     if (opts.readyAck !== undefined) auth.readyAck = opts.readyAck;
     const socket = ioClient(baseUrl, {
       transports: ["websocket"],
@@ -469,13 +469,13 @@ async function main() {
 
     // The winner drops transport just before the opponent resigns. The
     // disconnect grace expires between the failed write and its retry.
-    for (const game of ['blitz-chess', 'checkers']) {
+    for (const game of ['blitz-chess', 'checkers', 'connect-4']) {
       configureTimers?.({ noShowAbortMs: 5000, arcadeWatchdogMs: null, reconnectGraceMs: 450 });
       const a = await createUser(game + "RetryA", 100);
-      if (game === "checkers") {
-        const old = await connectUser(a, { legacyCheckers: true });
+      if (game === "checkers" || game === "connect-4") {
+        const old = await connectUser(a, { legacyCheckers: true, legacyConnect: true });
         old.socket.emit("joinQueue", { gameId: game, currency: "COINS", stake: 20 });
-        check("Outdated Checkers client rejected before escrow", await waitUntil(() => old.queueErrors.length > 0) &&
+        check(game + " outdated client rejected before escrow", await waitUntil(() => old.queueErrors.length > 0) &&
           !old.matched.length && (await getBalances(a.userId)).coins === 100);
         old.socket.disconnect();
       }

@@ -17,6 +17,7 @@ const readOnlyChecks = new Set([
   'match-history-pagination-check.ts', 'matchmaking-liquidity-check.ts', 'memory-heist-check.ts', 'heist-scenes-check.ts', 'heist-progress-check.ts', 'heist-loading-check.ts',
     'chess-check.ts', 'chess-training-check.ts',
     'checkers-check.ts', 'checkers-training-check.ts',
+    'connect-duel-check.ts', 'connect-training-check.ts',
   'password-policy-check.ts', 'password-security-check.ts', 'partner-referrals-check.ts', 'penalty-clash-check.ts', 'phase2-visual-invariants-check.ts', 'private-tournaments-check.ts', 'proxy-rate-limit-check.ts',
   'prism-engine-check.ts', 'prism-input-check.ts',
   'rate-limit-check.ts', 'ratings-check.ts', 'registration-verification-check.ts', 'regression-runner-check.ts',

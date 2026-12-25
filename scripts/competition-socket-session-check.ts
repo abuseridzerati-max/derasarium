@@ -1,3 +1,4 @@
+import { CONNECT_4_AUTHORITY_VERSION } from '@derasarium/shared'
 // Real HTTP/Socket.IO auth boundary with an in-memory account lookup. No SQL,
 // competition entry, wallet action, hosted credential, or database connection.
 import { createServer } from 'node:http'
@@ -423,7 +424,7 @@ async function main(){
       const openC4 = (userId: string, username: string, kind: 'competition' | 'invite') => {
         const client = connect(c4Url, {
           transports: ['websocket'],
-          auth: { userId, username, kind },
+          auth: { userId, username, kind, connectVersion: CONNECT_4_AUTHORITY_VERSION },
           reconnection: false,
         })
         c4Clients.push(client)
@@ -495,10 +496,10 @@ async function main(){
       // Exchange 6 alternating moves (Alice drops col 0, Bob drops col 1)
       for (let round = 0; round < 3; round++) {
         const expectedAfterAlice = round * 2 + 1
-        aliceSock.emit('turn_match:move', { matchId, move: { col: 0 } })
+        aliceSock.emit('turn_match:move', { matchId, move: { col: 0, ply: aliceState.connect.revision } })
         await waitUntil(() => bobState?.turnNumber === expectedAfterAlice)
         const expectedAfterBob = round * 2 + 2
-        bobSock.emit('turn_match:move', { matchId, move: { col: 1 } })
+        bobSock.emit('turn_match:move', { matchId, move: { col: 1, ply: bobState.connect.revision } })
         await waitUntil(() => aliceState?.turnNumber === expectedAfterBob)
       }
 
@@ -519,7 +520,16 @@ async function main(){
       )
 
       // Alice drops winning 4th disc in col 0
-      aliceSock.emit('turn_match:move', { matchId, move: { col: 0 } })
+      aliceSock.emit('turn_match:move', { matchId, move: { col: 0, ply: aliceState.connect.revision } })
+      const halftime = await waitUntil(() => aliceState?.connect?.starter === 'p2' && bobResumedState?.connect?.starter === 'p2')
+      check('Connect 4 game one retains both users without any settlement', halftime && !aliceEnded && !bobEnded && c4Results.size===0)
+      await new Promise(resolve=>setTimeout(resolve,5100))
+      for (const col of [1,0,1,0,1,0,2,0]) {
+        const mover = aliceState.activeTurn==='p1' ? aliceSock : bobResumed
+        const ply = aliceState.connect.revision
+        mover.emit('turn_match:move',{matchId,move:{col,ply}})
+        if(!await waitUntil(()=>aliceState.connect.revision===ply+1))throw Error('Double Duel second board stalled')
+      }
       const settled = await waitUntil(() => Boolean(aliceEnded && bobEnded && aliceOutcome && bobOutcome))
       check(
         'Winning Connect 4 PvP move ends match, settles tournament winner, notifies both players, and cleans up session',

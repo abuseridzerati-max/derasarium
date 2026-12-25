@@ -1,6 +1,7 @@
+import { ConnectReport } from './ConnectReview'
 import { CheckersReport } from './CheckersReview'
 import { ChessReport } from './ChessReview'
-import { BLITZ_CHESS_AUTHORITY_VERSION as chessVersion, CHECKERS_AUTHORITY_VERSION as checkersVersion } from '@derasarium/shared'
+import { CONNECT_4_AUTHORITY_VERSION as connectVersion, BLITZ_CHESS_AUTHORITY_VERSION as chessVersion, CHECKERS_AUTHORITY_VERSION as checkersVersion } from '@derasarium/shared'
 import { heistVersion } from '../lib/heistTransport'
 import {SnakeDuel} from './SnakeStage'
 import {blitzChannel} from './blitzChannel'
@@ -74,7 +75,7 @@ export const DISMISSED_COMPETITION_KEY = 'derasarium_dismissed_competition'
 
 /** Competition renderer: never calls engine.update and never submits a final score. */
 export type CompetitionLobbyState = { instance:PlayerCompetition|null; status:string; canCancel:boolean; cancel:()=>void; retry:()=>void }
-export function AuthorityCompetition({ gameId = 'prism-drop', templateId, template, inviteCode, onExit, onComplete, renderLobby, onCancelled, onCheckersMatched }: { gameId?: string; templateId: string; template?: CompetitionTemplate; inviteCode?: string; onExit: () => void; onComplete?:()=>void; renderLobby?:(state:CompetitionLobbyState)=>ReactNode; onCancelled?:()=>void; onCheckersMatched?:(instanceId:string)=>void }) {
+export function AuthorityCompetition({ gameId = 'prism-drop', templateId, template, inviteCode, onExit, onComplete, renderLobby, onCancelled, onBoardMatched }: { gameId?: string; templateId: string; template?: CompetitionTemplate; inviteCode?: string; onExit: () => void; onComplete?:()=>void; renderLobby?:(state:CompetitionLobbyState)=>ReactNode; onCancelled?:()=>void; onBoardMatched?:(instanceId:string)=>void }) {
   const { t, i18n } = useTranslation()
   const canvas = useRef<HTMLCanvasElement>(null)
   const connection = useRef<Socket<ServerToClientEvents, ClientToServerEvents> | null>(null)
@@ -110,7 +111,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
   const [pvpMatch, setPvpMatch] = useState<CompetitionMatchedPayload | null>(null)
   const [pvpState, setPvpState] = useState<TurnMatchStatePayload | null>(null)
   const [pvpEnded, setPvpEnded] = useState<TurnMatchEndedPayload | null>(null)
-  const [checkersHistory, setCheckersHistory] = useState<TurnMatchEndedPayload[]>([])
+  const [boardHistory, setBoardHistory] = useState<TurnMatchEndedPayload[]>([])
   const [pvpError, setPvpError] = useState<TurnMatchErrorPayload | null>(null)
   const [lexiState, setLexiState] = useState<LexiDuelStatePayload | null>(null)
   const [lexiEnded, setLexiEnded] = useState<LexiDuelEndedPayload | null>(null)
@@ -138,8 +139,8 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
   const { refreshUser, user } = useAuth()
   const userId = useRef(user?.id);userId.current=user?.id
   const refresh = useRef(refreshUser); refresh.current=refreshUser
-  const checkersMatched = useRef(onCheckersMatched)
-  checkersMatched.current = onCheckersMatched
+  const boardMatched = useRef(onBoardMatched)
+  boardMatched.current = onBoardMatched
   const finish=useRef(onComplete);finish.current=onComplete
   const cancelled=useRef(onCancelled);cancelled.current=onCancelled
   const inviteCodeRef=useRef(inviteCode);inviteCodeRef.current=inviteCode
@@ -276,7 +277,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       auth:callback=>{authFailure=undefined;const controller=new AbortController();ticketRequest=controller
         const timeout=window.setTimeout(()=>controller.abort(),6000)
         void apiFetch<{token:string}>('/api/auth/socket-ticket',{method:'POST',signal:controller.signal})
-        .then(result=>{if(!disposed)callback({socketTicket:result.token, chessVersion, checkersVersion, heistVersion})})
+        .then(result=>{if(!disposed)callback({socketTicket:result.token, chessVersion, checkersVersion, connectVersion, heistVersion})})
         .catch(error=>{if(!disposed){authFailure=error instanceof ApiError&&[401,403].includes(error.status)?`errors.${resolveCompetitionErrorReason('signIn',currencyRef.current)}`:'connectionError';say(authFailure);callback({socketTicket:null})}})
         .finally(()=>{window.clearTimeout(timeout);if(ticketRequest===controller)ticketRequest=null})},
     })
@@ -327,7 +328,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
       setHasSession(true)
       setEnteredPlay(true)
       setActive(true)
-      if (p.gameId === 'checkers') checkersMatched.current?.(p.instanceId)
+      if (p.gameId === 'checkers' || p.gameId === 'connect-4') boardMatched.current?.(p.instanceId)
       setPvpMatch(p)
       setPvpEnded(null)
       setPvpError(null)
@@ -355,8 +356,8 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
     socket.on('turn_match:ended',p=>{
       if(pvpMatchIdRef.current&&p.matchId!==pvpMatchIdRef.current)return
       // Keep completed games across ROUND_COMPLETE and immediate draw replays.
-      if(p.gameId === 'checkers' && p.matchId === pvpMatchIdRef.current && p.finalState.matchId === p.matchId) {
-        setCheckersHistory(games => games.some(game => game.matchId === p.matchId) ? games : [...games, p])
+      if((p.gameId === 'checkers' || p.gameId === 'connect-4') && p.matchId === pvpMatchIdRef.current && p.finalState.matchId === p.matchId) {
+        setBoardHistory(games => games.some(game => game.matchId === p.matchId) ? games : [...games, p])
       }
       setPvpEnded(p)
       setPvpState(p.finalState)
@@ -809,9 +810,12 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
     connection.current?.emit('memory_heist:sync', { matchId, received })
   }, [])
   const terms=instance??template
-  const checkersReports = checkersHistory.map((game, index) => (
+  const boardReports = boardHistory.map((game, index) => game.gameId === 'connect-4' ? (
+    <ConnectReport key={game.matchId} ended={game} number={index+1}
+      waiting={game.reason === 'draw' && !boardHistory.slice(index+1).some(g => g.winnerSeat !== null)} />
+  ) : (
     <section key={game.matchId} aria-label={`Game ${index + 1}`}>
-      {checkersHistory.length > 1 && <h3>Game {index + 1}</h3>}
+      {boardHistory.length > 1 && <h3>Game {index + 1}</h3>}
       <CheckersReport ended={game}/>
     </section>
   )).reverse()
@@ -1094,7 +1098,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
                 </button>
               )}
             </div>
-            {checkersReports}
+            {boardReports}
             {pvpEnded?.gameId==='blitz-chess'&&pvpEnded.matchId===pvpState?.matchId&&<ChessReport ended={pvpEnded}/>}
             {memoryHeistEnded&&memoryHeistState&&memoryHeistEnded.matchId===memoryHeistState.matchId&&<MemoryHeistMatchReport ended={memoryHeistEnded} seat={memoryHeistState.yourSeat} tournament={Boolean(instance?.tournament)}/>}
             {instance?.tournament && (
@@ -1112,7 +1116,7 @@ export function AuthorityCompetition({ gameId = 'prism-drop', templateId, templa
               {penaltyEnded&&penaltyState&&penaltyEnded.matchId===penaltyState.matchId&&<LiveReport ended={penaltyEnded} seat={penaltyState.yourSeat}/>}
               <CompetitionResult instance={instance} userId={user?.id} onRetry={() => refreshInstance.current?.()} />
             </div>
-            {checkersReports}
+            {boardReports}
             {pvpEnded?.gameId==='blitz-chess'&&pvpEnded.matchId===pvpState?.matchId&&<ChessReport ended={pvpEnded}/>}
             {memoryHeistEnded&&memoryHeistState&&memoryHeistEnded.matchId===memoryHeistState.matchId&&<MemoryHeistMatchReport ended={memoryHeistEnded} seat={memoryHeistState.yourSeat} tournament={Boolean(instance?.tournament)}/>}
             {instance?.tournament && (

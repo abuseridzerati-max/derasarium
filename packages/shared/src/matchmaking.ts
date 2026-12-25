@@ -323,7 +323,29 @@ export type TurnMatchEndReason =
   | "disconnect"
   | "win";
 
+export type ConnectGame = {
+  starter: TurnMatchSeat;
+  moves: number[];
+  times: number[];
+  winner: TurnMatchSeat | null;
+  reason: TurnMatchEndReason;
+  p1Ms: number;
+  p2Ms: number;
+};
+
 export type TurnMatchStatePayload = {
+  connect?: {
+    tournament: boolean;
+    initialMs: number;
+    incrementMs: number;
+    graceMs: number;
+    transitionMs: number;
+    revision: number;
+    starter: TurnMatchSeat;
+    moves: number[];
+    times: number[];
+    games: ConnectGame[];
+  };
   checkers?: {
     paths: number[][];
     revision: number;

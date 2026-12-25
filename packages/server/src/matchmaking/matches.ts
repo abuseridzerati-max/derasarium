@@ -23,7 +23,7 @@ import { lexiduelPvpRuntime, type LexiDuelMatchCompletion } from "./lexiduelPvp"
 import { peakguessPvpRuntime, type PeakGuessMatchCompletion } from "./peakguessPvp";
 import { penaltyClashPvpRuntime, type PenaltyClashMatchCompletion } from "./penaltyClashPvp";
 import { supportsHeist, memoryHeistPvpRuntime, type MemoryHeistMatchCompletion } from "./memoryHeistPvp";
-import { supportsCheckers, supportsChess, turnBasedPvpRuntime } from "./turnBasedPvp";
+import { supportsConnect, supportsCheckers, supportsChess, turnBasedPvpRuntime } from "./turnBasedPvp";
 import {
   REMATCH_POST_MATCH_WINDOW_MS,
   rematchManager,
@@ -295,7 +295,7 @@ function toSidedSubmission(player: MatchPlayer): SidedSubmission {
 }
 
 function usesBoardSettlement(gameId: string): boolean {
-  return gameId === "blitz-chess" || gameId === "checkers";
+  return gameId === "blitz-chess" || gameId === "checkers" || gameId === "connect-4";
 }
 
 function cancelDisconnectTimers(match: MatchState): void {
@@ -781,10 +781,11 @@ async function createMatchInternal(
     return { matchId: null, errorMessage: message };
   }
 
-  if ((gameId === "checkers" && (!supportsCheckers(a.socket) || !supportsCheckers(b.socket))) ||
+  if ((gameId === "connect-4" && (!supportsConnect(a.socket) || !supportsConnect(b.socket))) ||
+      (gameId === "checkers" && (!supportsCheckers(a.socket) || !supportsCheckers(b.socket))) ||
       (gameId === "blitz-chess" && (!supportsChess(a.socket) || !supportsChess(b.socket))) ||
       (memoryHeistPvpRuntime.isSupported(gameId) && (!supportsHeist(a.socket) || !supportsHeist(b.socket)))) {
-    const message = gameId === "checkers" ? "Both players must refresh Checkers before playing. No Coins were taken." : gameId === "blitz-chess" ? "Both players must refresh Chess before playing. No Coins were taken." : "Both players must refresh Memory Heist before playing. No Coins were taken.";
+    const message = gameId === "connect-4" ? "Both players must refresh Connect 4 before playing. No Coins were taken." : gameId === "checkers" ? "Both players must refresh Checkers before playing. No Coins were taken." : gameId === "blitz-chess" ? "Both players must refresh Chess before playing. No Coins were taken." : "Both players must refresh Memory Heist before playing. No Coins were taken.";
     if (!options?.suppressQueueErrorOnFailure) {
       a.socket.emit("queueError", { message });
       b.socket.emit("queueError", { message });
@@ -1382,6 +1383,7 @@ export function handleReconnect(userId: string, newSocket: MatchmakingSocket): b
     const player = playerForUserId(match, userId);
     if (player && (!player.result || (match.prism && !match.resolutionInFlight))) {
       // Bind before Socket.IO flushes buffered inputs for a legitimate retry.
+      if (match.gameId === "connect-4" && !supportsConnect(newSocket)) return false;
       if (match.gameId === "checkers" && !supportsCheckers(newSocket)) return false;
       if (match.gameId === "blitz-chess" && !supportsChess(newSocket)) return false;
       if (memoryHeistPvpRuntime.isSupported(match.gameId) && !supportsHeist(newSocket)) return false;
@@ -1462,6 +1464,10 @@ export function handleMatchJoin(socket: MatchmakingSocket, payload: { matchId?: 
     return false;
   }
 
+  if (match.gameId === "connect-4" && !supportsConnect(socket)) {
+    socket.emit("match:error", { matchId, code: "INVALID_PAYLOAD", message: "Refresh Connect 4 to reconnect." });
+    return false;
+  }
   if (match.gameId === "checkers" && !supportsCheckers(socket)) {
     socket.emit("match:error", { matchId, code: "INVALID_PAYLOAD", message: "Refresh Checkers to reconnect." });
     return false;
