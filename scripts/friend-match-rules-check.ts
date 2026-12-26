@@ -62,7 +62,7 @@ async function run(): Promise<void> {
   console.log("=== Friend Match Custom Rules, Coins Stakes & Practice Replacement Check (DB-Free) ===\n");
 
   // ---------------------------------------------------------------------------
-  // 1. Behavioral: Shared Friend Match Rules & Stake Validation (All 12 Games)
+  // 1. Behavioral: Shared Friend Match Rules & Stake Validation (All 13 Games)
   // ---------------------------------------------------------------------------
   console.log("1. Behavioral: Shared Friend Match Rules & Stake Validation");
 
@@ -71,7 +71,7 @@ async function run(): Promise<void> {
     const res = validateFriendMatchRules(m.id, undefined);
     return res.ok && areFriendMatchRulesEqual(res.rules, def);
   });
-  check("All 12 registered games have valid defaults that round-trip through validateFriendMatchRules", allDefaultsValid);
+  check("All 13 registered games have valid defaults that round-trip through validateFriendMatchRules", allDefaultsValid);
 
   const checkersCustom = validateFriendMatchRules("checkers", {
     timeControlSec: 300,

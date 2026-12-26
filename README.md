@@ -14,7 +14,7 @@ Real-money payments, deposits, withdrawals, and commercial competitions remain h
 | `packages/server/` | Express + Socket.IO + Drizzle ORM / PostgreSQL backend (`@derasarium/server`), Level 3 authority runtime, matchmaking, and double-entry ledgers. |
 | `packages/shared/` | Shared TypeScript protocol types, currency/tournament rules, game registry, and policy versions (`@derasarium/shared`). |
 | `packages/theme/` | Shared design tokens and category colors (`@derasarium/theme`). |
-| `games/` | 12 active `1280×720` fixed-timestep browser games (`@derasarium/games`), all Level 3 Competition-Certified; canonical manifest lives in `packages/shared/src/games/registry.ts`. |
+| `games/` | 13 active browser games (`@derasarium/games`), including 12 Level 3 certified games and Competitive Sudoku for practice and head-to-head races. See `packages/shared/src/games/registry.ts`. |
 | `scripts/` | Automated verification suites (`scripts/*-check.ts`, auto-discovered by `npm test`) covering schema parity, authority, accounting, security, tournaments, i18n, repo invariants, and UI contracts. |
 | `docs/` | Living engineering, deployment, and legal-readiness documentation. |
 

@@ -1,3 +1,4 @@
+import { SudokuDuel } from "./sudokuDuel";
 import { BlitzDuel } from "./blitzDuel";
 import { SnakeDuel } from "./snakeDuel";
 import {TowerDuel} from "./towerDuel";
@@ -163,7 +164,7 @@ export type LiveActiveMatchRecord = {
 };
 
 type MatchState = {
-  prism?: PrismDuel | TowerDuel | BlitzDuel | SnakeDuel;
+  prism?: PrismDuel | TowerDuel | BlitzDuel | SnakeDuel | SudokuDuel;
   prismTimer?: ReturnType<typeof setInterval>;
   id: string;
   gameId: string;
@@ -415,7 +416,7 @@ export async function triggerNoShowAbort(matchId: string): Promise<void> {
 
 export async function triggerWatchdogAbort(matchId: string): Promise<void> {
   const match = matches.get(matchId);
-  if (!match || match.resolutionInFlight || match.prism instanceof BlitzDuel || match.prism instanceof SnakeDuel) return;
+  if (!match || match.resolutionInFlight || match.prism instanceof BlitzDuel || match.prism instanceof SnakeDuel || match.prism instanceof SudokuDuel) return;
   if (
     turnBasedPvpRuntime.isSupported(match.gameId) ||
     lexiduelPvpRuntime.isSupported(match.gameId) ||
@@ -916,19 +917,20 @@ async function createMatchInternal(
     const isSpot = spotPvpRuntime.isSupported(gameId);
     const isPenaltyClash = penaltyClashPvpRuntime.isSupported(gameId);
     const isMemoryHeist = memoryHeistPvpRuntime.isSupported(gameId);
-    if (gameId === "prism-drop" || gameId === "stack-tower" || gameId === "2048-blitz" || gameId === "neon-snake") {
+    if (gameId === "competitive-sudoku" || gameId === "prism-drop" || gameId === "stack-tower" || gameId === "2048-blitz" || gameId === "neon-snake") {
       const names: [string, string] = [a.username, b.username];
       const now = performance.now();
       const { durationSec, forfeitGraceSec } = match.customRules ?? {};
       let duel: NonNullable<MatchState["prism"]>;
       switch (gameId) {
+        case "competitive-sudoku": duel = new SudokuDuel(matchId, names, now); break;
         case "2048-blitz": duel = new BlitzDuel(matchId, seed, names, now, durationSec); break;
         case "neon-snake": duel = new SnakeDuel(matchId, seed, names, now, durationSec); break;
         case "stack-tower": duel = new TowerDuel(matchId, seed, names, now, forfeitGraceSec, durationSec); break;
         default: duel = new PrismDuel(matchId, seed, names, now, forfeitGraceSec);
       }
       match.prism = duel;
-      const waitsForReconnect = duel instanceof TowerDuel || duel instanceof BlitzDuel || duel instanceof SnakeDuel;
+      const waitsForReconnect = duel instanceof TowerDuel || duel instanceof BlitzDuel || duel instanceof SnakeDuel || duel instanceof SudokuDuel;
       // Keep the terminal result during an unresolved disconnect. The player
       // can reclaim that result by rejoining before their forfeit timer fires.
       let heldFinal: ReturnType<typeof duel.advance>;
@@ -950,7 +952,8 @@ async function createMatchInternal(
         update.frames.forEach((frame,i) => {
           const player = match.players[i];
           if (frame.gameOver && !player.result && !pending(player)) {
-            const reason = frame.snakeEndCause ?? frame.blitz?.cause ?? (frame.ticksRemaining
+            const reason = frame.sudoku ? (frame.sudoku.solvedMs !== null ? "solved" : "unsolved")
+              : frame.snakeEndCause ?? frame.blitz?.cause ?? (frame.ticksRemaining
               ? frame.stack ? frame.stack.last?.grade === "miss" ? "collision" : "inactive" : "top_out"
               : "time");
             player.result = { score: frame.score, reason };
@@ -1241,6 +1244,7 @@ export function prismInput(socket: MatchmakingSocket, payload: AuthorityControls
   if (!player) return;
   const accepted = match.prism.accept(match.players.indexOf(player), payload);
   if (accepted && (
+    (match.prism instanceof SudokuDuel && payload.sudokuCell === undefined) ||
     (match.prism instanceof BlitzDuel && payload.blitzDir === undefined) ||
     (match.prism instanceof SnakeDuel && payload.snakeDir === undefined)
   )) {

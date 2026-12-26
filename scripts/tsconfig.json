@@ -25,6 +25,7 @@
     "spot-check.ts", "spot-art-check.ts", "spot-bracket-check.ts",
     "lexiduel-check.ts", "lexiduel-practice-check.ts", "lexiduel-bracket-check.ts",
     "connect-duel-check.ts", "connect-training-check.ts",
+    "sudoku-check.ts",
     "prism-engine-check.ts",
     "prism-input-check.ts",
     "proxy-rate-limit-check.ts",

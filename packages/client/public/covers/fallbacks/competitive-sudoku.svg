@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="720" height="450" viewBox="0 0 720 450">
+  <defs>
+    <radialGradient id="bg" cx=".44" cy=".46" r=".72">
+      <stop stop-color="#117976"/><stop offset=".6" stop-color="#0a364c"/><stop offset="1" stop-color="#05132b"/>
+    </radialGradient>
+    <linearGradient id="ivory" x2=".28" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#bddceb"/></linearGradient>
+    <linearGradient id="jade" x2=".2" y2="1"><stop stop-color="#9bffde"/><stop offset="1" stop-color="#17ccad"/></linearGradient>
+    <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff49a"/><stop offset=".5" stop-color="#ffcc45"/><stop offset="1" stop-color="#ff931a"/></linearGradient>
+    <pattern id="cross" width="42" height="42" patternUnits="userSpaceOnUse" patternTransform="rotate(-10)">
+      <path d="M17 21h8m-4-4v8" stroke="#85edf4" stroke-opacity=".18" stroke-width="1.5"/>
+    </pattern>
+    <g id="box">
+      <rect width="174" height="116" rx="9" fill="#84bfcd"/>
+      <rect width="174" height="113" rx="9" fill="url(#ivory)"/>
+      <path d="M58 0v113M116 0v113M0 57h174" stroke="#6089a6" stroke-opacity=".58" stroke-width="2.5"/>
+    </g>
+    <path id="spark" d="M0-21Q2-2 17 0Q2 2 0 21Q-2 2-17 0Q-2-2 0-21" fill="#ffffde"/>
+    <g id="mark"><rect x="-26" y="-31" width="53" height="52" rx="7" fill="#06897d"/><rect x="-26" y="-34" width="53" height="51" rx="7" fill="url(#jade)"/></g>
+  </defs>
+  <rect width="720" height="450" fill="url(#bg)"/>
+  <rect width="720" height="450" fill="url(#cross)"/>
+  <path d="M-35 182L710 36M35 428L770 279" stroke="#63e5dd" stroke-opacity=".12" stroke-width="3"/>
+  <g transform="translate(328 220) rotate(-9) translate(-178 -178)">
+    <rect x="-20" y="5" width="396" height="392" rx="34" fill="#021122" opacity=".7"/>
+    <rect x="-19" y="-7" width="394" height="389" rx="33" fill="#062532" stroke="#397f91" stroke-width="4"/>
+    <rect x="-19" y="-19" width="394" height="394" rx="32" fill="#092f46" stroke="url(#jade)" stroke-width="5"/>
+    <use xlink:href="#box"/><use xlink:href="#box" x="182"/>
+    <use xlink:href="#box" y="120"/><use xlink:href="#box" x="182" y="120"/>
+    <use xlink:href="#box" y="240"/><use xlink:href="#box" x="182" y="240"/>
+    <use xlink:href="#mark" x="87" y="37"/><use xlink:href="#mark" x="327" y="94"/>
+    <use xlink:href="#mark" x="29" y="214"/><use xlink:href="#mark" x="211" y="277"/>
+    <g font-family="Arial, sans-serif" font-size="42" font-weight="bold" text-anchor="middle" fill="#0d3147">
+      <text x="29" y="43">1</text><text x="87" y="43">2</text><text x="211" y="43">4</text><text x="327" y="43">6</text>
+      <text x="87" y="101">5</text><text x="145" y="101">6</text><text x="269" y="101">2</text><text x="327" y="101">3</text>
+      <text x="29" y="163">2</text><text x="145" y="163">4</text><text x="327" y="163">1</text>
+      <text x="29" y="221">5</text><text x="87" y="221">6</text><text x="211" y="221">2</text><text x="269" y="221">3</text>
+      <text x="87" y="283">4</text><text x="211" y="283">6</text><text x="327" y="283">2</text>
+      <text x="29" y="341">6</text><text x="145" y="341">2</text><text x="269" y="341">4</text><text x="327" y="341">5</text>
+      <g transform="translate(211 144) rotate(9)">
+        <rect x="-33" y="-26" width="68" height="69" rx="13" fill="#12292b" opacity=".5"/>
+        <rect x="-35" y="-36" width="68" height="71" rx="13" fill="#bc6215"/>
+        <rect x="-35" y="-40" width="68" height="68" rx="13" fill="url(#gold)" stroke="#fff0b9" stroke-width="2"/>
+        <text x="-1" y="14" font-size="56" fill="#562b0f">5</text>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(480 314) rotate(-51)">
+    <path d="M-5 10L71-19H321Q339-19 339 11T321 41H71Z" fill="#051426" opacity=".65"/>
+    <path d="M2 0L80-28H297V28H80Z" fill="#ffdfa2"/>
+    <path d="M0 0H100V28H80Z" fill="#eea45b"/>
+    <path d="M0 0L27-10V10Z" fill="#0a182f"/>
+    <rect x="78" y="-28" width="215" height="56" fill="url(#gold)"/>
+    <path d="M78-13H278V9H78Z" fill="#ffcc37"/>
+    <path d="M78-28H284V-14H78Z" fill="#fff197"/>
+    <rect x="285" y="-28" width="55" height="56" rx="12" fill="#ff7248"/>
+    <path d="M294-17H331" stroke="#ffbc94" stroke-width="6" stroke-linecap="round"/>
+    <rect x="269" y="-30" width="33" height="60" rx="4" fill="url(#ivory)"/>
+    <path d="M276-28V28M295-28V28" stroke="#77a1b6" stroke-width="3"/>
+  </g>
+  <use xlink:href="#spark" x="80" y="158"/><use xlink:href="#spark" x="585" y="58"/>
+  <use xlink:href="#spark" transform="translate(635 339) scale(.7)"/><use xlink:href="#spark" transform="translate(140 370) scale(.6)"/>
+  <use xlink:href="#spark" transform="translate(424 123) scale(.7)"/>
+</svg>

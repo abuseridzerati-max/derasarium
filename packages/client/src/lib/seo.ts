@@ -119,6 +119,7 @@ const GAME_DESCRIPTIONS: Readonly<Record<string, string>> = {
   'prism-drop': 'Build and clear falling-block combos in two minutes.',
   'penalty-clash': 'Take turns shooting and saving penalties in a soccer shootout.',
   'stack-tower': 'Time your drops and line up blocks to build a taller tower.',
+  'competitive-sudoku': 'Solve a 6×6 Sudoku alone or race a rival on the same grid. Each wrong entry adds five seconds.',
   '2048-blitz': 'Merge number tiles on a 4×4 board in a two-minute 2048 challenge.',
   'neon-snake': 'Collect apples and steer around walls and your own tail as the pace picks up.',
   'memory-heist': 'Study each scene, then answer questions about what you saw.',

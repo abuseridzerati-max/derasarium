@@ -101,7 +101,7 @@ async function run(): Promise<void> {
   clearAllSeeks();
   const emptySnap = getLobbyCountsSnapshot(1_700_000_000_000);
   check(
-    "getLobbyCountsSnapshot initializes all 12 registered games to 0 with totalWaiting=0",
+    "getLobbyCountsSnapshot initializes all 13 registered games to 0 with totalWaiting=0",
     GAME_MANIFESTS.every((m) => emptySnap.counts[m.id] === 0) &&
       Object.keys(emptySnap.counts).length === GAME_MANIFESTS.length &&
       emptySnap.totalWaiting === 0 &&

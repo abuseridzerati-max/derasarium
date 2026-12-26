@@ -1,5 +1,6 @@
 import {
   AUTHORITY_CAP_TICKS,
+  SUDOKU_DURATION_MS,
   BLITZ_2048_AUTHORITY_VERSION,
   BLITZ_CHESS_AUTHORITY_VERSION,
   BRICK_BREAKER_AUTHORITY_VERSION,
@@ -95,6 +96,24 @@ export const GAME_MANIFESTS: readonly GameManifest[] = [
     certificationScope: "LEVEL_3_CERTIFIED",
     matchConfig: {
       defaultDurationSec: 120,
+      tieBreaker: "draw",
+      minPlayers: 2,
+      maxPlayers: 2,
+    },
+  },
+  {
+    id: "competitive-sudoku",
+    title: "Competitive Sudoku",
+    tagline: "Race on identical 6×6 grids. Each wrong entry adds five seconds.",
+    genre: "puzzle",
+    certified: false,
+    modes: ["practice", "casual"],
+    i18nKeyPrefix: "games.competitiveSudoku",
+    thumbnail: "competitive-sudoku",
+    modulePath: "./competitive-sudoku/index.ts",
+    certificationScope: "OUT_OF_SCOPE",
+    matchConfig: {
+      defaultDurationSec: SUDOKU_DURATION_MS / 1000,
       tieBreaker: "draw",
       minPlayers: 2,
       maxPlayers: 2,

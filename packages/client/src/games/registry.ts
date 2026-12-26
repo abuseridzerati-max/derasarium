@@ -33,6 +33,7 @@ export const CLIENT_GAME_PLUGINS: Readonly<Record<string, ClientGamePlugin>> = {
   "stack-tower": defineModulePlugin("stack-tower", () => import("@derasarium/games/stack-tower"), {
     competitionControlsKey: "competition.stackTowerControls",
   }),
+  "competitive-sudoku": defineModulePlugin("competitive-sudoku", () => import("@derasarium/games/competitive-sudoku")),
   "2048-blitz": defineModulePlugin("2048-blitz", () => import("@derasarium/games/2048-blitz"), {
     competitionControlsKey: "competition.blitz2048Controls",
   }),

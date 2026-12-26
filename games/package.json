@@ -5,6 +5,8 @@
   "type": "module",
   "main": "./registry.ts",
   "exports": {
+    "./competitive-sudoku": "./competitive-sudoku/index.ts",
+    "./competitive-sudoku/rules": "./competitive-sudoku/rules.ts",
     "./prism-drop/engine": "./prism-drop/engine.ts",
     "./prism-drop/input": "./prism-drop/input.ts",
     "./prism-drop/controls-ui": "./prism-drop/controls-ui.ts",

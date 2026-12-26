@@ -1,4 +1,5 @@
 import {
+  SUDOKU_SCORE_BASE,
   LEXIDUEL_DURATION_MS,
   LEXIDUEL_GAME_ID,
   LEXIDUEL_MAX_GUESSES,
@@ -32,6 +33,8 @@ export function displayGameScore(
   if (score === null) return null;
 
   switch (gameId) {
+    case "competitive-sudoku":
+      return score === 0 ? "Unsolved" : ((SUDOKU_SCORE_BASE - score) / 1000).toFixed(3) + "s";
     case MEMORY_HEIST_GAME_ID: {
       const correct = memoryHeistCorrectAnswers(score);
       return correct === null ? null : `${correct} correct`;

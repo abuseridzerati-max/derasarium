@@ -22,6 +22,7 @@ import {
   handleDeclineRematch,
   handleDisconnect,
   handleRequestRematch,
+  prismInput,
   submitScore,
 } from "../packages/server/src/matchmaking/matches.ts";
 import {
@@ -41,6 +42,7 @@ import {
   handleJoinGuestLink,
 } from "../packages/server/src/matchmaking/invites.ts";
 import type { MatchmakingSocket, MatchmakingSocketData } from "../packages/server/src/matchmaking/socketAuth.ts";
+import { SUDOKU_DUEL_VERSION, type AuthoritySnapshot, type MatchResolvedPayload } from "@derasarium/shared";
 import { db } from "../packages/server/src/db/client.ts";
 import { matchesHistory, users } from "../packages/server/src/db/schema.ts";
 import { eq } from "drizzle-orm";
@@ -636,6 +638,62 @@ console.log("\nTest 14: rematch after resolved match\n");
 }
 
 // ---------------------------------------------------------------------------
+// Run a real Sudoku match through the socket handlers, persistence and outcome path.
+{
+  const gameId = "competitive-sudoku";
+  const seats = [fakeSocket("user-a", "Alice"), fakeSocket("user-b", "Bob")];
+  const entries = seats.map(socket => ({ socket, userId: socket.data.userId, username: socket.data.username,
+    currency: "COINS" as const, stake: 0 }));
+  await createMatch(gameId, entries[0], entries[1], generateSeed());
+  const latest = (i: number) => seats[i].emitted.findLast(e => e.event === "prism:frame")?.payload as AuthoritySnapshot;
+  const seq = [0, 0];
+  function input(i: number, sudokuCell?: number, sudokuDigit?: number) {
+    const frame = latest(i);
+    const id = frame.sessionId;
+    prismInput(seats[i], { sessionId: id, instanceId: id, matchId: id, gameId, version: SUDOKU_DUEL_VERSION,
+      epoch: frame.epoch, nonce: "", seq: ++seq[i], snapshot: frame.seq, sudokuCell, sudokuDigit });
+  }
+  for (const seat of seats) await waitForEvent(seat, "prism:frame");
+  const id = latest(0).sessionId;
+  for (const seat of seats) await submitScore(seat, { matchId: id, score: 99999, reason: "solved" });
+  check("Sudoku ignores client-reported scores", seats.every(s => !s.emitted.some(e => e.event === "matchResolved")));
+  input(0);
+  input(1);
+  const timeout = Date.now() + 7000;
+  while (!latest(0).sudoku && Date.now() < timeout) await new Promise(resolve => setTimeout(resolve, 40));
+  const grid = latest(0).sudoku!.givens.slice();
+  check("Sudoku players receive the same starting puzzle", grid.join() === latest(1).sudoku!.board.join());
+  const moves: [number, number][] = [];
+  while (grid.includes(0)) {
+    const next = grid.findIndex((value, i) => {
+      if (value) return false;
+      const digits = new Set([1, 2, 3, 4, 5, 6]);
+      grid.forEach((digit, j) => {
+        if (Math.floor(i / 6) === Math.floor(j / 6) || i % 6 === j % 6 ||
+          (Math.floor(i / 12) === Math.floor(j / 12) && Math.floor(i % 6 / 3) === Math.floor(j % 6 / 3))) digits.delete(digit);
+      });
+      if (digits.size !== 1) return false;
+      grid[i] = [...digits][0];
+      moves.push([i, grid[i]]);
+      return true;
+    });
+    if (next < 0) throw Error("Sudoku puzzle requires guessing");
+  }
+  input(0, moves[0][0], moves[0][1] % 6 + 1);
+  for (const [cell, digit] of moves) {
+    input(0, cell, digit);
+    await new Promise(resolve => setTimeout(resolve, 120));
+    input(1, cell, digit);
+  }
+  await waitForEvent(seats[0], "matchResolved");
+  const [a, b] = seats.map(seat => seat.emitted.find(e => e.event === "matchResolved")?.payload as MatchResolvedPayload);
+  check("Sudoku awards the cleaner, second finisher the win and projects times for both players",
+    a?.outcome === "loss" && b?.outcome === "win" && a.you.reason === "solved" && b.you.reason === "solved" &&
+    String(a.you.score).endsWith("s") && a.you.score === b.opponent.score);
+  const [record] = await db.select().from(matchesHistory).where(eq(matchesHistory.id, id));
+  check("Sudoku persists the adjusted winner", record?.winnerId === "user-b");
+}
+
 console.log(`\n${failures === 0 ? "All checks passed." : `${failures} check(s) FAILED.`}`);
 process.exit(failures === 0 ? 0 : 1);
 }

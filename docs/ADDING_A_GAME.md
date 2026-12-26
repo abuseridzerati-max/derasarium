@@ -30,7 +30,7 @@ Adding a game to `GAME_MANIFESTS` automatically propagates to:
 
 ### Step 2 — Register the Client Plugin & Artwork
 1. Add the entry to `CLIENT_GAME_PLUGINS` in `packages/client/src/games/registry.ts` using `defineModulePlugin(...)` (or a direct `ClientGamePlugin` with `loadComponent` for React-native games — see `packages/client/src/games/contract.ts`).
-2. Add the matching artwork key in `ARTWORK_BY_KEY` inside `packages/client/src/components/GameArtwork.tsx`.
+2. Use the manifest thumbnail key for the WebP cover, thumbnail and fallback SVG in `packages/client/public/covers/`. `GameArtwork.tsx` reads the manifest directly.
 
 ### Step 3 — Add UI Copy Keys & Verify
 1. If introducing a new genre, add `home.filters.<genre>` in `packages/client/src/locales/en.json` (plus a badge color in `packages/theme`).

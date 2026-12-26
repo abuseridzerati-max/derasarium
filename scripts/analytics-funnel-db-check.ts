@@ -497,7 +497,7 @@ async function main() {
       !JSON.stringify(activityReport).includes('127.0.0.1'));
 
     check(
-      "GET /api/admin/analytics sets Cache-Control: no-store and returns all 12 games",
+      "GET /api/admin/analytics sets Cache-Control: no-store and returns all 13 games",
       cacheHeader.includes("no-store") &&
         report30d.firstGameCohort.length === GAME_MANIFESTS.length &&
         report30d.perGameActiveCohort.length === GAME_MANIFESTS.length,

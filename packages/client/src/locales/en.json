@@ -650,6 +650,7 @@
       "blitz-chess": "Click / Tap a piece, then a highlighted square · 3+0 Blitz live PvP or AI",
       "connect-4": "Click / Tap a column, keys 1–7, or Arrows + Space · Connect 4 in a row to win",
       "checkers": "Click / Drag a piece to move or jump · Mandatory captures & multi-jumps · 3+1 Blitz",
+      "competitive-sudoku": "Use 1–6 once in each row, column and 2×3 box. Tap a cell, then a digit. Pencil (P) toggles free notes. Fastest correct grid wins after +5s per wrong entry.",
       "lexiduel": "Type or tap five letters, then press Enter. You have 3 minutes.",
       "spot-the-difference": "Tap either picture · 5 differences · 45 seconds per round"
     },
@@ -766,6 +767,12 @@
       "description": "Climb through the clouds. Line up each new floor on alternating axes.",
       "controls": "Press Space, Enter, Down Arrow, or tap anywhere to drop the moving block.",
       "rules": "Overhangs fall away. A perfect drop keeps both sides intact. Seven in a row can restore lost width. Score most in 90 seconds to win a free duel. A miss or 20 seconds without dropping ends your run. Tournaments use Classic single-axis rules."
+    },
+    "competitiveSudoku": {
+      "title": "Competitive Sudoku",
+      "description": "Solve the same 6×6 puzzle as your rival on separate boards.",
+      "controls": "Tap or use arrows to select a cell. Enter 1–6 or press P to make pencil marks.",
+      "rules": "Use each digit once per row, column and 2×3 region. The lowest solve time wins after adding five seconds per wrong entry. Equal times or two unfinished grids at five minutes draw."
     },
     "blitz2048": {
       "title": "2048 Blitz",

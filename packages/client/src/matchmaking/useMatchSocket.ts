@@ -1,6 +1,6 @@
 import { LEXIDUEL_PROTOCOL as lexiVersion, CONNECT_4_AUTHORITY_VERSION as connectVersion, BLITZ_CHESS_AUTHORITY_VERSION as chessVersion, CHECKERS_AUTHORITY_VERSION as checkersVersion } from '@derasarium/shared'
 import { heistVersion } from '../lib/heistTransport'
-import { BLITZ_DUEL_VERSION, SNAKE_DUEL_VERSION, type SnakeDirection, type BlitzDir,STACK_DUEL_VERSION, PRISM_DUEL_VERSION, type AuthoritySnapshot } from '@derasarium/shared'
+import { SUDOKU_DUEL_VERSION, BLITZ_DUEL_VERSION, SNAKE_DUEL_VERSION, type SnakeDirection, type BlitzDir,STACK_DUEL_VERSION, PRISM_DUEL_VERSION, type AuthoritySnapshot } from '@derasarium/shared'
 import type { PrismDropInput } from '@derasarium/games/prism-drop/engine'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -87,6 +87,7 @@ export type RematchStartedInfo = Pick<
 
 export type UseMatchSocketResult = {
   prismFrame: AuthoritySnapshot | null
+  sendSudoku: (frame: AuthoritySnapshot, cell: number, digit: number) => void
   sendBlitz:(frame:AuthoritySnapshot,dir:BlitzDir)=>number
   sendSnake:(frame:AuthoritySnapshot,dir:SnakeDirection)=>number
   sendTower:(frame:AuthoritySnapshot,tick:number)=>number
@@ -490,10 +491,10 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
       setPrismFrame(frame)
       if (frame.state === 'READY' && frame.startAt === null) {
         const isSnake = frame.snakeDurationMs !== undefined
-        const transport = isSnake ? socket : socket.volatile
+        const transport = isSnake || frame.sudokuDuel ? socket : socket.volatile
         transport.emit('prism:input',{
-          sessionId:frame.sessionId,instanceId:frame.sessionId,matchId:frame.sessionId,gameId:isSnake?'neon-snake':frame.blitz?'2048-blitz':frame.stack?'stack-tower':'prism-drop',
-          version:isSnake?SNAKE_DUEL_VERSION:frame.blitz?BLITZ_DUEL_VERSION:frame.stack?STACK_DUEL_VERSION:PRISM_DUEL_VERSION,nonce:'',epoch:frame.epoch,seq:++prismSeq.current,snapshot:frame.seq,
+          sessionId:frame.sessionId,instanceId:frame.sessionId,matchId:frame.sessionId,gameId:frame.sudokuDuel?'competitive-sudoku':isSnake?'neon-snake':frame.blitz?'2048-blitz':frame.stack?'stack-tower':'prism-drop',
+          version:frame.sudokuDuel?SUDOKU_DUEL_VERSION:isSnake?SNAKE_DUEL_VERSION:frame.blitz?BLITZ_DUEL_VERSION:frame.stack?STACK_DUEL_VERSION:PRISM_DUEL_VERSION,nonce:'',epoch:frame.epoch,seq:++prismSeq.current,snapshot:frame.seq,
         })
       }
     })
@@ -823,6 +824,16 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     socket.emit('prism:input',{sessionId:frame.sessionId,instanceId:frame.sessionId,matchId:frame.sessionId,gameId:'2048-blitz',version:BLITZ_DUEL_VERSION,nonce:'',epoch:frame.epoch,seq,snapshot:frame.seq,blitzDir})
     return seq
   },[])
+  const sendSudoku = useCallback((frame: AuthoritySnapshot, sudokuCell: number, sudokuDigit: number) => {
+    const socket = socketRef.current
+    if (!socket?.connected || !frame.sudoku || frame.state !== 'ACTIVE' ||
+        frame.sessionId !== currentMatchIdRef.current || frame.epoch !== prismLatest.current?.epoch) return
+    socket.emit('prism:input', {
+      sessionId: frame.sessionId, instanceId: frame.sessionId, matchId: frame.sessionId, gameId: 'competitive-sudoku',
+      version: SUDOKU_DUEL_VERSION, nonce: '', epoch: frame.epoch, seq: ++prismSeq.current,
+      snapshot: frame.seq, sudokuCell, sudokuDigit,
+    })
+  }, [])
   const sendSnake = useCallback((frame: AuthoritySnapshot, snakeDir: SnakeDirection) => {
     const socket = socketRef.current
     if (!socket?.connected || frame.snakeDurationMs === undefined || frame.state !== 'ACTIVE' ||
@@ -1046,7 +1057,7 @@ export function useMatchSocket(gameId: string, mode: MatchSocketMode = { kind: '
     memoryHeistEnded,
     memoryHeistError,
     cancelCompetition,
-    prismFrame, sendPrism,sendTower,sendBlitz,sendSnake,
+    prismFrame, sendPrism,sendTower,sendBlitz,sendSnake,sendSudoku,
     submitScore,
     sendTurnMove,
     resignTurnMatch,

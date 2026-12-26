@@ -35,6 +35,7 @@ type LibraryEntry = {
 const editorialOrder: readonly LibraryEntry[] = [
   { id: 'neon-snake', aliases: 'classic snake' },
   { id: 'blitz-chess', aliases: 'speed chess board game' },
+  { id: 'competitive-sudoku', aliases: 'six by six sudoku numbers logic puzzle pencil marks' },
   { id: '2048-blitz', category: 'puzzle', title: '2048 Blitz', aliases: 'number puzzle merge tiles' },
   { id: 'penalty-clash', category: 'sports', aliases: 'football soccer shootout penalties goalkeeper' },
   { id: 'prism-drop', aliases: 'tetris falling blocks block puzzle tetromino' },

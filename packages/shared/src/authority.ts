@@ -2,6 +2,20 @@ import type { NeonSnakeEndCause } from './gameModule';
 import type { TurnBasedOutcome } from './games/turnBased';
 
 /** RV-001 v1: current controls and current state only; no input history. */
+export const SUDOKU_DUEL_VERSION = 'sudoku-duel-v1';
+export const SUDOKU_DURATION_MS = 300_000;
+export const SUDOKU_PENALTY_MS = 5_000;
+// Higher is better in the existing results store. Zero means unfinished.
+// The 10 entries/s limit bounds total penalties well below this offset.
+export const SUDOKU_SCORE_BASE = 20_000_000;
+export interface SudokuSnapshot {
+  givens: number[];
+  board: number[];
+  mistakes: number;
+  solvedMs: number | null;
+  elapsedMs: number;
+  opponent: { name: string; filled: number; mistakes: number; solvedMs: number | null };
+}
 export const PRISM_DUEL_VERSION = 'prism-duel-v2';
 export const PRISM_DROP_AUTHORITY_VERSION = 'prism-drop-rv001-v1';
 export const AUTHORITY_VERSION = PRISM_DROP_AUTHORITY_VERSION;
@@ -33,6 +47,7 @@ export interface AuthorityControls extends AuthorityBinding {
   hopUp?: boolean; hopDown?: boolean; hopLeft?: boolean; hopRight?: boolean;
   drop?: boolean;
   stackLevel?: number; stackTick?: number;
+  sudokuCell?: number; sudokuDigit?: number;
   blitzDir?: BlitzDir;
   snakeDir?: SnakeDirection;
   moveUp?: boolean; moveDown?: boolean; moveLeft?: boolean; moveRight?: boolean;
@@ -104,6 +119,8 @@ export interface AuthoritySnapshot {
   stack?: TowerSnapshot;
   stackRival?: { name: string; score: number; height: number; finished: boolean; blocks: TowerBlock[]; perfects: number; best: number; accuracy: number };
   stackAck?: number;
+  sudoku?: SudokuSnapshot;
+  sudokuDuel?: true;
   blitz?: BlitzState;
   blitzAck?: number;
   blitzRival?: { name: string; score: number; bestTile: number; board: number[]; finished: boolean };

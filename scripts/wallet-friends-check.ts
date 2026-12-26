@@ -209,7 +209,7 @@ async function run() {
 
   // 11. Catalog Active Categories & Search Filtering
   check("Catalog navFilters has All and 7 active categories including Puzzle (no empty racer, physics-table, hot, or quiz)", navFilters.length === 8 && navFilters.some(f=>f.engine==="puzzle") && activeGames.some(g=>g.id==="2048-blitz"&&g.engine==="puzzle") && !navFilters.some((f) => (f.engine as string) === "racer" || (f.engine as string) === "physics-table" || (f.engine as string) === "hot" || (f.engine as string) === "quiz"));
-  check("Active games contains 12 canonical playable games", activeGames.length === 12);
+  check("Active games contains 13 canonical playable games", activeGames.length === 13);
 
   function searchGames(query: string) {
     const q = query.trim().toLowerCase();

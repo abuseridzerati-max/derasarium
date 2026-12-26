@@ -240,6 +240,7 @@ export default function CompetitionsPage({
           </div>
         </section>
 
+        {manifest?.modes.includes('tournament') && (
         <section className="game-hub__tournaments" aria-labelledby="game-hub-tournaments">
           <header className="competition-heading">
             <div>
@@ -308,13 +309,14 @@ export default function CompetitionsPage({
 
           <CompetitionCatalog currency={activeMode} gameId={gameId} hideGameHeader />
         </section>
+        )}
 
         <LeaderboardPanel
           initialGameId={gameId}
           lockedGameId={gameId}
           gameTitle={gameTitle}
           limit={10}
-          tournamentsHref="#game-hub-tournaments"
+          tournamentsHref={manifest?.modes.includes('tournament') ? '#game-hub-tournaments' : undefined}
         />
         <RecentWinnersFeed limit={6} gameId={gameId} hideWhenEmpty />
       </main>

@@ -31,6 +31,7 @@ export type FriendMatchRuleFieldConfig = {
 export type FriendMatchRuleCategory =
   | "turn-board"
   | "connect-4"
+  | "competitive-sudoku"
   | "lexiduel"
   | "spot-the-difference"
   | "penalty-clash"
@@ -107,6 +108,7 @@ const ARCADE_FORFEIT_OPTIONS = [
 function resolveCategory(gameId: string): FriendMatchRuleCategory {
   if (gameId === "blitz-chess" || gameId === "checkers") return "turn-board";
   if (gameId === "connect-4") return "connect-4";
+  if (gameId === "competitive-sudoku") return "competitive-sudoku";
   if (gameId === "lexiduel") return "lexiduel";
   if (gameId === "spot-the-difference") return "spot-the-difference";
   if (gameId === "penalty-clash") return "penalty-clash";
@@ -147,6 +149,7 @@ export function getFriendMatchRuleConfig(gameId: string): FriendMatchRuleConfig 
         ],
         defaults: { durationSec: 180, maxGuesses: 6, allowRematch: true },
       };
+    case "competitive-sudoku":
     case "spot-the-difference":
       return { gameId, category, fields: [], defaults: { allowRematch: true } };
     case "penalty-clash":
@@ -211,6 +214,9 @@ export function validateFriendMatchRules(
   }
 
   const input = raw as Record<string, unknown>;
+  if (gameId === "competitive-sudoku" && Object.keys(input).some(k => k !== "allowRematch")) {
+    return { ok: false, error: "Competitive Sudoku uses fixed rules." };
+  }
   if (gameId === "spot-the-difference" && Object.keys(input).some(k => k !== "allowRematch")) {
     return { ok:false, error:"Spot the Difference uses fixed rules." };
   }
@@ -291,6 +297,8 @@ export function formatFriendMatchRulesSummary(gameId: string, rules: FriendMatch
     const inc = merged.incrementSec ?? config.defaults.incrementSec ?? 0;
     const baseLabel = sec >= 60 && sec % 60 === 0 ? `${sec / 60}` : `${sec}s`;
     badges.push(`${baseLabel}+${inc}`);
+  } else if (config.category === "competitive-sudoku") {
+    badges.push("6×6 grid", "5 min", "+5s per mistake");
   } else if (config.category === "lexiduel") {
     const dur = merged.durationSec ?? config.defaults.durationSec ?? 180;
     const guesses = merged.maxGuesses ?? config.defaults.maxGuesses ?? 6;

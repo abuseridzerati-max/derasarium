@@ -41,6 +41,7 @@ async function main() {
     "penalty-clash",
     "stack-tower",
     "2048-blitz",
+    "competitive-sudoku",
     "neon-snake",
     "memory-heist",
     "brick-breaker",
@@ -70,7 +71,7 @@ async function main() {
     !!gameRegistryWarning(loadedIds, undefined) && gameRegistryWarning(loadedIds, [...loadedIds].reverse()) === null);
   const dev = getHealthPayload({ APP_ENV: "development" });
   check("Development health reflects the loaded game registry",
-    JSON.stringify(dev.gameIds) === JSON.stringify(Object.keys(SERVER_GAME_PLUGINS).sort()));
+    JSON.stringify(dev.gameIds) === JSON.stringify(loadedIds.sort()));
   check("Hosted health omits development diagnostics", !("gameIds" in getHealthPayload({ APP_ENV: "staging" })));
 
   for (const file of ["matchmaking/matches", "competitions/authorityRuntime"]) {
@@ -99,7 +100,7 @@ async function main() {
     scenes.every(pair => pair.length === 2 && pair[0] === pair[1]) && new Set(scenes.map(pair => pair[0])).size > 1);
 
   check(
-    "GAME_MANIFESTS contains all 12 registered games",
+    "GAME_MANIFESTS contains all 13 registered games",
     expectedIds.every((id) => GAME_MANIFESTS.some((m) => m.id === id)) &&
       GAME_MANIFESTS.length === expectedIds.length,
   );
@@ -111,7 +112,7 @@ async function main() {
   );
 
   check(
-    "All 12 registered games (including lexiduel, spot, penalty-clash, and memory-heist) are Tournament Certified",
+    "The 12 existing games remain Tournament Certified and Sudoku is casual only",
     getCertifiedGameIds().sort().join(",") === "2048-blitz,blitz-chess,brick-breaker,checkers,connect-4,lexiduel,memory-heist,neon-snake,penalty-clash,prism-drop,spot-the-difference,stack-tower",
   );
 

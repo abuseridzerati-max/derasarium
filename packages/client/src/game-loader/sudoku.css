@@ -1,0 +1,557 @@
+.ac-game-shell__stage:has(.sudoku) {
+  touch-action: pan-y pinch-zoom;
+}
+
+.ac-game-shell__stage .sudoku {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+}
+
+.sudoku {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.sudoku__layout {
+  box-sizing: border-box;
+  width: min(100%, 62rem);
+  margin-inline: auto;
+  display: grid;
+  grid-template-areas: 'heading actions' 'workbench workbench';
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-5);
+  padding: clamp(1rem, 3vh, 2.25rem)
+    max(var(--container-gutter), var(--safe-right))
+    max(var(--space-5), calc(var(--safe-bottom) + var(--space-3)))
+    max(var(--container-gutter), var(--safe-left));
+}
+
+.sudoku__header {
+  grid-area: heading;
+  padding-block-end: var(--space-4);
+}
+
+.sudoku__header p,
+.sudoku__header h1 {
+  margin: 0;
+}
+
+.sudoku__header h1 {
+  margin-block: var(--space-1) var(--space-2);
+  font-size: clamp(1.85rem, 4vw, 2.75rem);
+  line-height: var(--line-height-tight);
+  text-wrap: wrap;
+}
+
+.sudoku__header p {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.sudoku__header .sudoku__mode {
+  color: var(--color-primary-hover);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sudoku__actions {
+  grid-area: actions;
+  align-self: end;
+  display: flex;
+  padding-block-end: var(--space-4);
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sudoku__actions .ac-btn {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+  white-space: normal;
+}
+
+.sudoku__workbench {
+  grid-area: workbench;
+  padding-block-start: var(--space-5);
+  border-top: 1px solid var(--color-border);
+  display: grid;
+  grid-template-areas: 'board score' 'board tools';
+  grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  gap: var(--space-5) clamp(1rem, 4vw, 3rem);
+}
+
+.sudoku__score {
+  grid-area: score;
+  min-width: 0;
+}
+
+.sudoku__clocks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.sudoku__clocks > div {
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.sudoku__clocks > div + div {
+  border-inline-start: 1px solid var(--color-border);
+}
+
+.sudoku__clocks dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.sudoku__clocks dd {
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-mono);
+  font-size: clamp(1.1rem, 2.5vw, 1.65rem);
+  line-height: var(--line-height-tight);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.sudoku__clocks > div:first-child dd {
+  color: var(--color-primary-hover);
+}
+
+.sudoku__progress-list {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-start: var(--space-4);
+}
+
+.sudoku__progress {
+  --sudoku-progress-color: var(--color-primary);
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.sudoku__progress[data-rival='true'] {
+  --sudoku-progress-color: var(--category-turn-based-board);
+}
+
+.sudoku__progress-heading,
+.sudoku__progress-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.sudoku__progress-heading strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+.sudoku__progress-heading span {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.sudoku__progress-detail {
+  color: var(--color-text-muted);
+}
+
+.sudoku__progress progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 0.375rem;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+  accent-color: var(--sudoku-progress-color);
+}
+
+.sudoku__progress progress::-webkit-progress-bar {
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+}
+
+.sudoku__progress progress::-webkit-progress-value {
+  border-radius: var(--radius-full);
+  background: var(--sudoku-progress-color);
+}
+
+.sudoku__progress progress::-moz-progress-bar {
+  border-radius: var(--radius-full);
+  background: var(--sudoku-progress-color);
+}
+
+.sudoku__table {
+  grid-area: board;
+  min-width: 0;
+  width: min(100%, max(19rem, 100dvh - 13.5rem));
+  margin-inline: auto;
+}
+
+.sudoku__grid {
+  display: grid;
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+  container-type: inline-size;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-border);
+  box-shadow: var(--shadow-elevate);
+}
+
+.sudoku__row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  min-height: 0;
+}
+
+.sudoku__cell {
+  --sudoku-cell-color: var(--color-bg-subtle);
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: inset -1px -1px 0 var(--color-border);
+  background: var(--sudoku-cell-color);
+  color: var(--color-text);
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-size: clamp(1.38rem, 8cqw, 2.625rem);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.sudoku__cell[data-tone='1'] {
+  --sudoku-cell-color: var(--color-surface);
+}
+
+.sudoku__row:nth-child(2n):not(:last-child) .sudoku__cell::after,
+.sudoku__cell:nth-child(3)::before {
+  position: absolute;
+  z-index: 1;
+  content: '';
+  background: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.sudoku__row:nth-child(2n):not(:last-child) .sudoku__cell::after {
+  inset: auto 0 0;
+  height: 2px;
+}
+
+.sudoku__cell:nth-child(3)::before {
+  inset: 0 0 0 auto;
+  width: 2px;
+}
+
+.sudoku__cell:last-child { box-shadow: inset 0 -1px 0 var(--color-border); }
+.sudoku__row:last-child .sudoku__cell { box-shadow: inset -1px 0 0 var(--color-border); }
+.sudoku__row:last-child .sudoku__cell:last-child { box-shadow: none; }
+
+.sudoku__cell[data-kind='placed'] {
+  color: var(--color-primary-hover);
+}
+
+.sudoku__cell[data-peer='true'] {
+  background: color-mix(in srgb, var(--color-primary) 9%, var(--sudoku-cell-color));
+}
+
+.sudoku__cell[data-match='true'] {
+  background: color-mix(in srgb, var(--color-primary) 18%, var(--sudoku-cell-color));
+}
+
+.sudoku__cell[aria-selected='true'] {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -3px;
+  background: color-mix(in srgb, var(--color-primary) 25%, var(--sudoku-cell-color));
+}
+
+.sudoku__cell:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: -4px;
+}
+
+.sudoku__cell[data-error='true'] {
+  outline: 2px solid var(--color-danger);
+  outline-offset: -4px;
+  background: color-mix(in srgb, var(--color-danger) 22%, var(--sudoku-cell-color));
+}
+
+.sudoku__notes {
+  display: grid;
+  width: 77%;
+  height: 62%;
+  place-items: center;
+  grid-template: repeat(2, 1fr) / repeat(3, 1fr);
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: clamp(0.75rem, 3.15cqw, 0.875rem);
+}
+
+.sudoku__table-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  min-height: 1.5rem;
+  margin-block-start: var(--space-2);
+  font-size: var(--font-size-xs);
+}
+
+.sudoku__legend,
+.sudoku__legend > span,
+.sudoku__status > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sudoku__legend {
+  gap: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+.sudoku__legend > span::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-full);
+  background: var(--color-text);
+}
+
+.sudoku__legend > span + span::before {
+  background: var(--color-primary-hover);
+}
+
+.sudoku__status {
+  display: flex;
+  align-items: center;
+  min-height: 1.25rem;
+  color: var(--color-primary-hover);
+  font-weight: var(--font-weight-semibold);
+}
+
+.sudoku__status .sudoku__warning {
+  color: var(--color-secondary-hover);
+  animation: sudoku-penalty-in 180ms var(--ease-out-quart) both;
+}
+
+@keyframes sudoku-penalty-in {
+  from { transform: translateY(3px); opacity: 0; }
+}
+
+.sudoku__tools {
+  grid-area: tools;
+  min-width: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.sudoku__digits,
+.sudoku__modes {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.sudoku__digits {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-block-start: var(--space-2);
+}
+
+.sudoku__modes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sudoku__mode-button,
+.sudoku__digit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sudoku__digit {
+  min-height: 3.25rem;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--font-size-xl);
+  line-height: 1;
+  box-shadow: var(--shadow-sm);
+}
+
+.sudoku__mode-button:disabled,
+.sudoku__digit:disabled {
+  opacity: 0.53;
+  cursor: default;
+}
+
+.sudoku__mode-button[aria-pressed='true'],
+.sudoku__digit[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  color: var(--color-primary-hover);
+  background: var(--color-primary-subtle);
+}
+
+.sudoku__mode-button kbd {
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-xs);
+  padding-inline: 0.25rem;
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+}
+
+.sudoku__mode-button:focus-visible,
+.sudoku__digit:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.sudoku__penalty,
+.sudoku__keys {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.sudoku__penalty {
+  display: flex;
+  align-items: start;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.sudoku__penalty svg {
+  flex: none;
+  margin-top: 0.1rem;
+  color: var(--color-secondary-hover);
+}
+
+@media (hover: hover) {
+  .sudoku__cell:not([aria-selected='true'], [data-error='true']):hover,
+  .sudoku__mode-button:not(:disabled, [aria-pressed='true']):hover,
+  .sudoku__digit:not(:disabled, [aria-pressed='true']):hover {
+    background: var(--color-surface-hover);
+  }
+}
+
+@media (max-width: 44rem) {
+  .sudoku__layout {
+    grid-template-areas: 'heading' 'workbench' 'actions';
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 32rem;
+    padding-top: var(--space-2);
+  }
+
+  .sudoku__header {
+    padding-block-end: var(--space-2);
+  }
+
+  .sudoku__header h1 {
+    margin-block: var(--space-1);
+    font-size: 1.75rem;
+  }
+
+  .ac-game-shell__stage .sudoku__mode {
+    display: none;
+  }
+
+  .ac-game-shell__stage .sudoku__header h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .sudoku__workbench {
+    grid-template-areas: 'score' 'board' 'tools';
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: var(--space-2);
+    padding-block-start: var(--space-2);
+  }
+
+  .sudoku__table { width: 100%; }
+  .sudoku__clocks > div { padding: var(--space-2) var(--space-3); }
+
+  .sudoku__progress-list {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    margin-block-start: var(--space-2);
+  }
+
+  .sudoku__table-footer { margin-block-start: var(--space-1); }
+  .sudoku__tools { padding-top: var(--space-2); }
+
+  .sudoku__digits {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: clamp(0.25rem, 1.5vw, var(--space-2));
+  }
+
+  .sudoku__digit { min-height: 2.75rem; }
+
+  .sudoku__actions {
+    margin-block-start: var(--space-3);
+    padding-block: var(--space-3) 0;
+    border-top: 1px solid var(--color-border);
+  }
+}
+
+@media (max-width: 19.5rem) {
+  .sudoku__digits { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (pointer: coarse) {
+  .sudoku__keys,
+  .sudoku__mode-button kbd { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sudoku__status .sudoku__warning { animation: none; }
+}

@@ -17,7 +17,9 @@ For competition-certified games, gameplay is **not** validated by trusting brows
 
 ## 2. Game Catalog & Certification Status
 
-All **12** registered games in `GAME_MANIFESTS` (`packages/shared/src/games/registry.ts`) run at a fixed 60 FPS timestep against the canonical `1280×720` virtual viewport (`VIRTUAL_VIEWPORT` in `packages/shared/src/gameModule.ts`) and are **Level 3 Competition-Certified** across practice, casual Coins, and knockout tournaments.
+The **13** games in `GAME_MANIFESTS` (`packages/shared/src/games/registry.ts`) include 12 Level 3 certified tournament games and Competitive Sudoku for practice and casual head-to-head play.
+
+Competitive Sudoku uses the existing duel transport. The server generates a private puzzle, waits for both players and sends identical 6×6 clues on the first active frame. Each seat receives its own confirmed entries and only the rival’s aggregate progress. Pencil marks stay on the device. An incorrect commit adds five seconds. The server keeps the race open until the other player can no longer tie or win on adjusted time, or the five-minute clock expires. Two incomplete grids or equal adjusted times draw. A solved grid ranks above any unfinished grid. The stored score is a fixed offset minus the adjusted milliseconds so higher still wins. See `packages/server/src/matchmaking/sudokuDuel.ts` and `games/competitive-sudoku/rules.ts`.
 
 - **Single source of truth:** `packages/shared/src/games/registry.ts` (`GAME_MANIFESTS`), paired with `packages/client/src/games/registry.ts` (`CLIENT_GAME_PLUGINS`) and `packages/server/src/games/registry.ts` (`SERVER_GAME_PLUGINS`).
 - **Automated parity:** `scripts/game-plugin-contract-check.ts`, `scripts/game-module-lifecycle-check.ts`, `scripts/canvas-render-check.ts`, and `scripts/determinism-check.ts` enforce manifest, viewport, rendering, and server-plugin contract parity for every game.

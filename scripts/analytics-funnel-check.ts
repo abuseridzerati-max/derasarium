@@ -257,10 +257,10 @@ async function run(): Promise<void> {
   const sbFirst = boundaryReport.firstGameCohort.find((g) => g.gameId === "prism-drop");
 
   check(
-    "Report always returns all 12 registered games in both cohorts",
+    "Report always returns all 13 registered games in both cohorts",
     boundaryReport.firstGameCohort.length === GAME_MANIFESTS.length &&
       boundaryReport.perGameActiveCohort.length === GAME_MANIFESTS.length &&
-      GAME_MANIFESTS.length === 12,
+      GAME_MANIFESTS.length === 13,
     `first=${boundaryReport.firstGameCohort.length}, active=${boundaryReport.perGameActiveCohort.length}`,
   );
 
@@ -417,7 +417,7 @@ async function run(): Promise<void> {
 
   const md = formatMondayReviewMarkdown(dualReport, "first_game");
   check(
-    "formatMondayReviewMarkdown includes all 12 games, March 1 bar (25%/10%/35%), cohort legend, and REAL_MONEY_* = false",
+    "formatMondayReviewMarkdown includes all 13 games, March 1 bar (25%/10%/35%), cohort legend, and REAL_MONEY_* = false",
     GAME_MANIFESTS.every((m) => md.includes(m.title)) &&
       md.includes(`>${DECISION_RULE_THRESHOLDS.d1RetentionPct}%`) &&
       md.includes(`>${DECISION_RULE_THRESHOLDS.d7RetentionPct}%`) &&

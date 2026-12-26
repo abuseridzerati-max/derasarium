@@ -1,3 +1,4 @@
+import { SudokuMatch, SudokuReport } from './SudokuMatch'
 import { ConnectReport } from './ConnectReview'
 import { CheckersReport } from './CheckersReview'
 import { ChessReport } from './ChessReview'
@@ -178,7 +179,7 @@ function LegacyMatchLoader({
     memoryHeistEnded,
     memoryHeistError,
     cancelCompetition,
-    prismFrame, sendPrism,sendTower,sendBlitz,sendSnake,
+    prismFrame, sendPrism,sendTower,sendBlitz,sendSnake,sendSudoku,
     submitScore,
     sendTurnMove,
     resignTurnMatch,
@@ -307,12 +308,12 @@ function LegacyMatchLoader({
   }, [queueEnded, onQueueEnded])
 
   useEffect(() => {
-    if((gameId !== 'prism-drop'&&gameId!=='stack-tower'&&gameId!=='2048-blitz'&&gameId!=='neon-snake') || !prismFrame) return
+    if((gameId !== 'competitive-sudoku'&&gameId !== 'prism-drop'&&gameId!=='stack-tower'&&gameId!=='2048-blitz'&&gameId!=='neon-snake') || !prismFrame) return
     if(phase.kind === 'countdown' && phase.match.matchId === prismFrame.sessionId) {
       const count = prismFrame.startAt === null ? 3 : Math.max(0, Math.ceil((prismFrame.startAt-prismFrame.serverTime)/1000))
       if(count !== phase.count) setPhase({...phase,count})
     }
-    if(gameId!=='neon-snake' && phase.kind === 'playing' && phase.match.matchId === prismFrame.sessionId) {
+    if(gameId!=='competitive-sudoku' && gameId!=='neon-snake' && phase.kind === 'playing' && phase.match.matchId === prismFrame.sessionId) {
       if(gameId==='2048-blitz'){
         const blitz=moduleRef.current as Blitz2048Module|null
         blitz?.receiveDuel(prismFrame)
@@ -344,7 +345,7 @@ function LegacyMatchLoader({
 
     if (phase.count <= 0) {
       const matchInfo = phase.match
-      if(gameId==='neon-snake'){setPhase({kind:'playing', match:matchInfo});return}
+      if(gameId==='competitive-sudoku'||gameId==='neon-snake'){setPhase({kind:'playing', match:matchInfo});return}
       if (
         TURN_BASED_PVP_GAMES.has(gameId) ||
         gameId === LEXIDUEL_GAME_ID ||
@@ -405,7 +406,7 @@ function LegacyMatchLoader({
       return
     }
 
-    if (gameId === 'prism-drop'||gameId==='stack-tower'||gameId==='2048-blitz'||gameId==='neon-snake') return
+    if (gameId === 'competitive-sudoku'||gameId === 'prism-drop'||gameId==='stack-tower'||gameId==='2048-blitz'||gameId==='neon-snake') return
     const timeoutId = setTimeout(() => {
       setPhase((prev) => (prev.kind === 'countdown' ? { ...prev, count: prev.count - 1 } : prev))
     }, COUNTDOWN_STEP_MS)
@@ -656,6 +657,9 @@ function LegacyMatchLoader({
 
       <div className="ac-game-shell__stage">
         <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} />
+        {gameId === 'competitive-sudoku' && phase.kind === 'playing' && prismFrame?.sessionId === phase.match.matchId && (
+          <SudokuMatch key={phase.match.matchId} frame={prismFrame} send={sendSudoku} locked={recoveringConnection} />
+        )}
         {gameId==='neon-snake'&&phase.kind==='playing'&&prismFrame?.sessionId===phase.match.matchId&&<SnakeDuel key={phase.match.matchId} frame={prismFrame} send={sendSnake}/>}
         {gameId==='prism-drop' && phase.kind==='playing' && prismFrame?.gameOver && (
           <div role="status" className="pd-wait">Your stack reached the top · Watching {phase.match.opponentUsername} finish</div>
@@ -1129,7 +1133,9 @@ function LegacyMatchLoader({
               {!recoveringConnection && (
                 <>
                   {matchMode.kind !== 'competition' && (
-                    <p style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>{gameId==='neon-snake'?prismFrame?.startAt?'Same seed · '+(prismFrame.snakeDurationMs??120000)/1000+'s · Highest score wins':'Waiting for both players':gameId==='2048-blitz'?prismFrame?.startAt?'Same start · '+(prismFrame.blitzDurationMs??120000)/1000+'s · Highest score wins':'Waiting for both players':gameId==='stack-tower' ? prismFrame?.startAt ? 'Same sequence · Drop within 20s' : 'Waiting for both players' : gameId==='prism-drop' ? prismFrame?.startAt ? 'Same sequence · Two minutes' : 'Waiting for both players' : 'Match starting in'}</p>
+                    <p style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)' }}>{gameId === 'competitive-sudoku'
+                      ? prismFrame?.startAt ? 'Same grid · Five minutes · +5s per mistake' : 'Waiting for both players'
+                      : gameId==='neon-snake'?prismFrame?.startAt?'Same seed · '+(prismFrame.snakeDurationMs??120000)/1000+'s · Highest score wins':'Waiting for both players':gameId==='2048-blitz'?prismFrame?.startAt?'Same start · '+(prismFrame.blitzDurationMs??120000)/1000+'s · Highest score wins':'Waiting for both players':gameId==='stack-tower' ? prismFrame?.startAt ? 'Same sequence · Drop within 20s' : 'Waiting for both players' : gameId==='prism-drop' ? prismFrame?.startAt ? 'Same sequence · Two minutes' : 'Waiting for both players' : 'Match starting in'}</p>
                   )}
                   <div style={{ fontSize: 'var(--font-size-4xl)', fontWeight: 'var(--font-weight-bold)' }}>
                     {phase.count > 0 ? phase.count : 'GO!'}
@@ -1155,7 +1161,10 @@ function LegacyMatchLoader({
           <ResolvedPanel
             resolution={phase.resolution}
             progressReceipt={progressReceipt}
-            gameReport={turnMatchEnded?.gameId==='connect-4'&&turnMatchEnded.matchId===phase.resolution.matchId?<ConnectReport ended={turnMatchEnded}/>:turnMatchEnded?.gameId==='checkers'&&turnMatchEnded.matchId===phase.resolution.matchId?<CheckersReport ended={turnMatchEnded}/>:turnMatchEnded?.gameId==='blitz-chess'&&turnMatchEnded.matchId===phase.resolution.matchId?<ChessReport ended={turnMatchEnded}/>:finalSnake&&finalSnake.id===phase.resolution.matchId?<SnakeReport r={finalSnake}/>:finalBlitz?.sessionId===phase.resolution.matchId?<Suspense fallback={<span>Loading results…</span>}><BlitzDuelReport frame={finalBlitz}/></Suspense>:gameId==='stack-tower'&&phase.resolution.outcome!=='void'&&
+            gameReport={gameId === 'competitive-sudoku' && prismFrame?.sessionId === phase.resolution.matchId &&
+              prismFrame.sudoku && phase.resolution.you.status === 'completed' && phase.resolution.opponent.status === 'completed'
+              ? <SudokuReport state={prismFrame.sudoku} />
+              : turnMatchEnded?.gameId==='connect-4'&&turnMatchEnded.matchId===phase.resolution.matchId?<ConnectReport ended={turnMatchEnded}/>:turnMatchEnded?.gameId==='checkers'&&turnMatchEnded.matchId===phase.resolution.matchId?<CheckersReport ended={turnMatchEnded}/>:turnMatchEnded?.gameId==='blitz-chess'&&turnMatchEnded.matchId===phase.resolution.matchId?<ChessReport ended={turnMatchEnded}/>:finalSnake&&finalSnake.id===phase.resolution.matchId?<SnakeReport r={finalSnake}/>:finalBlitz?.sessionId===phase.resolution.matchId?<Suspense fallback={<span>Loading results…</span>}><BlitzDuelReport frame={finalBlitz}/></Suspense>:gameId==='stack-tower'&&phase.resolution.outcome!=='void'&&
               phase.resolution.you.status==='completed'&&phase.resolution.opponent.status==='completed'&&
               prismFrame?.sessionId===phase.resolution.matchId&&prismFrame.gameOver&&prismFrame.stackRival?.finished?<TowerDuelReport frame={prismFrame}/>:penaltyEnded&&penaltyState&&penaltyEnded.matchId===phase.resolution.matchId?<LiveReport ended={penaltyEnded} seat={penaltyState.yourSeat}/>:null}
             rematchState={rematchState}

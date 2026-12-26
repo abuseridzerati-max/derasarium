@@ -521,7 +521,7 @@ async function run(): Promise<void> {
       mhManifest?.certified === true &&
       mhManifest?.authorityVersion === MEMORY_HEIST_AUTHORITY_VERSION &&
       !msManifest &&
-      GAME_MANIFESTS.length === 12,
+      GAME_MANIFESTS.length === 13,
   );
 
   const webpPath = path.join(root, "packages/client/public/covers/memory-heist.webp");
