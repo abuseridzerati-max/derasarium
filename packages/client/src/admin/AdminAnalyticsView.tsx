@@ -33,9 +33,9 @@ function formatRatio(value: number | null): string {
 function statusBadgeLabel(status: DecisionRuleStatus): string {
   switch (status) {
     case 'PASS':
-      return 'PASS — MARCH 1 BAR MET'
+      return 'PASS — PERIOD TARGET MET'
     case 'MISS':
-      return 'MISS — BELOW MARCH 1 BAR'
+      return 'MISS — BELOW PERIOD TARGET'
     case 'IN_PROGRESS':
       return 'IN PROGRESS — AWAITING COHORT MATURITY'
     case 'INSUFFICIENT_DATA':
@@ -183,7 +183,7 @@ export default function AdminAnalyticsView({
 
       {data && rule && (
         <>
-          {/* March 1 Decision Rule Indicator Banner */}
+          {/* Period benchmark Indicator Banner */}
           <div className={`admin-analytics-rule-card admin-analytics-rule-card--${rule.status.toLowerCase()}`}>
             <div className="admin-analytics-rule-top">
               <div className="admin-analytics-rule-heading">
@@ -191,7 +191,7 @@ export default function AdminAnalyticsView({
                   {statusBadgeLabel(rule.status)}
                 </span>
                 <span className="admin-analytics-rule-date">
-                  Jan 10 → Mar 1, 2027 Decision Rule · Top Game:{' '}
+                  Selected period · Top Game:{' '}
                   <strong>{rule.topGame ? rule.topGame.title : 'None yet'}</strong>
                 </span>
               </div>
@@ -334,7 +334,7 @@ export default function AdminAnalyticsView({
                     <th className="is-num">D1 % (returned / eligible)</th>
                     <th className="is-num">D7 % (returned / eligible)</th>
                     <th className="is-num">Matches / User / Wk</th>
-                    <th>March 1 Bar</th>
+                    <th>Period target</th>
                   </tr>
                 </thead>
                 <tbody>

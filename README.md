@@ -10,7 +10,7 @@ Real-money payments, deposits, withdrawals, and commercial competitions remain h
 
 | Path | Purpose |
 |---|---|
-| `packages/client/` | React 19 + Vite SPA (`@derasarium/client`), English UI copy (`en.json`), player UX, and `/admin` Operator Console. |
+| `packages/client/` | React 19 + Vite SPA (`@derasarium/client`), English UI copy (`en.json`), player UX, and [Derasarium Command Center](docs/COMMAND_CENTER.md) on the staff host. |
 | `packages/server/` | Express + Socket.IO + Drizzle ORM / PostgreSQL backend (`@derasarium/server`), Level 3 authority runtime, matchmaking, and double-entry ledgers. |
 | `packages/shared/` | Shared TypeScript protocol types, currency/tournament rules, game registry, and policy versions (`@derasarium/shared`). |
 | `packages/theme/` | Shared design tokens and category colors (`@derasarium/theme`). |

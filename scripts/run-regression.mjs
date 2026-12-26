@@ -9,7 +9,7 @@ const unreachableDatabase = 'postgresql://unused@127.0.0.1:1/derasarium_applicat
 // A reviewed allowlist is deliberately required for the database-free subset.
 // New checks run in the full suite, but cannot silently enter --read-only.
 const readOnlyChecks = new Set([
-  'admin-console-check.ts', 'admin-security-check.ts', 'analytics-funnel-check.ts', 'authority-presentation-check.ts',
+  'command-center-check.ts', 'admin-access-check.ts', 'admin-console-check.ts', 'admin-security-check.ts', 'analytics-funnel-check.ts', 'authority-presentation-check.ts',
   'brand-invariant-check.ts',
   'canvas-render-check.ts', 'cloudflare-turnstile-analytics-check.ts', 'competition-phase1-domain-check.ts', 'competition-socket-session-check.ts',
   'cors-audit-check.ts', 'determinism-check.ts', 'environment-safety-check.ts', 'file-upload-audit-check.ts',
@@ -47,7 +47,7 @@ export function localTestDestination(value) {
     throw Error('Regression refuses unreviewed database URL options.');
   }
   const database = decodeURIComponent(url.pathname.slice(1));
-  if (!/^(?:derasarium|arcadeclash)(?:_[a-z0-9]+)*_test$/.test(database)) throw Error('Regression requires an explicit disposable test database name.');
+  if (!/^derasarium(?:_[a-z0-9]+)*_test$/.test(database)) throw Error('Regression requires an explicit disposable test database name.');
   return { url, database, port: Number(url.port || 5432) };
 }
 

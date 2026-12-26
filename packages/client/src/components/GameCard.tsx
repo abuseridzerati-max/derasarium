@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react'
+import { trackActivity } from '../lib/activity'
 import { useTranslation } from 'react-i18next'
 import { getGameManifest, type GameGenre, type PlayerGameRatingSummary } from '@derasarium/shared'
 import { engineLabel } from '../lib/format'
@@ -40,6 +42,21 @@ export default function GameCard({
   loading,
 }: GameCardProps) {
   const { t } = useTranslation()
+  const tile = useRef<HTMLElement>(null)
+  const seen = useRef(false)
+  useEffect(() => {
+    const element = tile.current
+    if (!element || !('IntersectionObserver' in window) || location.pathname !== '/') return
+    const observer = new IntersectionObserver(entries => {
+      if (!seen.current && entries.some(e => e.intersectionRatio >= 0.5)) {
+        seen.current = true
+        trackActivity('home_impression', gameId)
+        observer.disconnect()
+      }
+    }, {threshold: 0.5})
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [gameId])
   const manifest = getGameManifest(gameId)
   const isCertified = certified ?? manifest?.certified ?? false
   const category = (manifest && getLibraryCategoryLabel(manifest)) ?? engineLabel(engine)
@@ -50,7 +67,7 @@ export default function GameCard({
   const favoriteAction = favorite ? 'Remove from favorites' : 'Add to favorites'
 
   return (
-    <article className="arcade-library-tile">
+    <article ref={tile} className="arcade-library-tile">
       <a
         href={competitionsHref}
         className={`ac-game-card ac-game-card--link${isCertified ? ' ac-game-card--certified' : ''}`}
@@ -58,6 +75,7 @@ export default function GameCard({
         aria-busy={loading || undefined}
         onClick={(event) => {
           if (!onOpenCompetitions || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+          if (seen.current) trackActivity('home_open', gameId)
           event.preventDefault()
           onOpenCompetitions()
         }}

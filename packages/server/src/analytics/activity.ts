@@ -13,6 +13,14 @@ const timings = new Map<string, { requests: number; failures: number; recent: nu
 const samples = 256
 
 export function countActivity(body: unknown): boolean {
+  // A single viewport can reveal several cards. Validate the entire batch before counting.
+  if (body && typeof body === 'object' && Object.keys(body).length === 1 && Object.hasOwn(body, 'impressions')) {
+    const ids = (body as Record<string, unknown>).impressions
+    if (!Array.isArray(ids) || !ids.length || ids.length > games.size || new Set(ids).size !== ids.length ||
+        !ids.every(id => typeof id === 'string' && games.has(id))) return false
+    for (const id of ids) games.get(id)!.home_impression++
+    return true
+  }
   if (!body || typeof body !== 'object' || Array.isArray(body) ||
       Object.keys(body).length !== 2 || !Object.hasOwn(body, 'gameId') || !Object.hasOwn(body, 'event')) return false
   const { event, gameId } = body as Record<string,unknown>

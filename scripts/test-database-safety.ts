@@ -5,7 +5,7 @@ export type PostgreSqlDestination = {
 };
 
 const DEFAULT_POSTGRESQL_PORT = "5432";
-const TEST_DATABASE_NAME_PATTERN = /^(?:arcadeclash|derasarium)(?:_[a-z0-9]+)*_test$/;
+const TEST_DATABASE_NAME_PATTERN = /^derasarium(?:_[a-z0-9]+)*_test$/;
 
 function refusal(reason: string): Error {
   return new Error(
@@ -73,12 +73,12 @@ export function assertDisposableTestDatabase(
   }
 
   // Conservative repository policy: the decoded, case-normalized database
-  // name must start with "arcadeclash" and end with a distinct "_test"
-  // segment. Examples: arcadeclash_test, arcadeclash_atomic_test.
+  // name must start with "derasarium" and end with a distinct "_test"
+  // segment. Examples: derasarium_test, derasarium_atomic_test.
   if (!TEST_DATABASE_NAME_PATTERN.test(test.databaseName)) {
     throw refusal(
       `database name "${test.databaseName}" is not clearly test-only; expected ` +
-        `"derasarium_test", "derasarium_<purpose>_test", or legacy "arcadeclash_<purpose>_test".`,
+        `"derasarium_test" or "derasarium_<purpose>_test".`,
     );
   }
 

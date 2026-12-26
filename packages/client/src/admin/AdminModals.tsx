@@ -1,3 +1,4 @@
+import { Evidence } from './CommandRecords'
 import React, { useState } from 'react'
 import type { UserDetail, MatchDetail, UserItem, AdminRole } from './adminTypes'
 
@@ -482,11 +483,9 @@ export function UserDetailModal({
 export function MatchDetailModal({
   detail,
   onClose,
-  onVoidMatch,
 }: {
   detail: MatchDetail
   onClose: () => void
-  onVoidMatch: (matchId: string) => void
 }) {
   const { match, settlement, relatedLedger, relatedAuditLogs } = detail
 
@@ -503,6 +502,7 @@ export function MatchDetailModal({
           <button type="button" onClick={onClose} style={closeButtonStyle}>✕</button>
         </div>
 
+        {match.endedAt && <Evidence id={match.id} />}
         {/* Match Details Grid */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '20px' }}>
           <div style={statCardStyle}>
@@ -606,15 +606,6 @@ export function MatchDetailModal({
 
         {/* Action Controls */}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '20px' }}>
-          {match.status !== 'VOIDED' && (
-            <button
-              type="button"
-              onClick={() => onVoidMatch(match.id)}
-              style={{ ...primaryButtonStyle, background: '#dc2626' }}
-            >
-              Void Match & Refund Stakes
-            </button>
-          )}
           <button type="button" onClick={onClose} style={cancelButtonStyle}>Close</button>
         </div>
       </div>

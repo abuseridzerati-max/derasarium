@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import {
+  hasPermission,
   isValidSupportCategory,
   isValidSupportStatus,
   validateSupportBody,
@@ -177,9 +178,18 @@ adminSupportRouter.get("/threads", requirePermission("SUPPORT_VIEW"), async (req
 
   const unreadByThread = new Map<string, number>();
   const countByThread = new Map<string, number>();
+  const priorityByThread = new Map<string, AdminSupportThreadSummary['priority']>();
   const previewByThread = new Map<string, string | null>();
 
   if (threadIds.length > 0) {
+    const priorities = await db.execute<{ target_id: string; priority: 'Low' | 'Normal' | 'High' | 'Urgent' }>(sql`
+      SELECT DISTINCT ON (target_id) target_id, details->>'kind' AS priority
+      FROM admin_audit_logs WHERE action='COMMAND_ENTRY' AND target_type='cc_support'
+        AND target_id IN (${sql.join(threadIds.map((id) => sql`${id}`), sql`, `)})
+        AND details->>'kind' IN ('Low','Normal','High','Urgent')
+      ORDER BY target_id, created_at DESC
+    `);
+    for (const item of priorities.rows) priorityByThread.set(item.target_id, item.priority);
     const messageStats = await db.execute<{
       thread_id: string;
       total_count: number;
@@ -204,14 +214,14 @@ adminSupportRouter.get("/threads", requirePermission("SUPPORT_VIEW"), async (req
     }
 
     const latestMsgs = await db
-      .select({
+      .selectDistinctOn([supportMessages.threadId], {
         threadId: supportMessages.threadId,
         body: supportMessages.body,
         createdAt: supportMessages.createdAt,
       })
       .from(supportMessages)
       .where(inArray(supportMessages.threadId, threadIds))
-      .orderBy(desc(supportMessages.createdAt));
+      .orderBy(supportMessages.threadId, desc(supportMessages.createdAt));
 
     for (const m of latestMsgs) {
       if (!previewByThread.has(m.threadId)) {
@@ -228,6 +238,7 @@ adminSupportRouter.get("/threads", requirePermission("SUPPORT_VIEW"), async (req
     playerStatus: r.playerStatus,
     category: r.thread.category as SupportCategory,
     subject: r.thread.subject,
+    priority: priorityByThread.get(r.thread.id) ?? 'Normal',
     status: r.thread.status as SupportStatus,
     assignedAdminId: r.thread.assignedAdminId,
     assignedAdminUsername: r.thread.assignedAdminId ? (adminNameMap.get(r.thread.assignedAdminId) ?? null) : null,
@@ -302,7 +313,7 @@ adminSupportRouter.get("/threads/:id", requirePermission("SUPPORT_VIEW"), async 
   }
 
   const [balances, openCountRes, msgRows] = await Promise.all([
-    getBalances(playerRow.id),
+    hasPermission(req.sessionUser!.role,'WALLET_VIEW') ? getBalances(playerRow.id) : null,
     db.execute<{ cnt: number }>(sql`
       SELECT COUNT(*)::int AS cnt
       FROM support_threads
@@ -365,7 +376,7 @@ adminSupportRouter.get("/threads/:id", requirePermission("SUPPORT_VIEW"), async 
     role: playerRow.role,
     status: playerRow.status,
     isEmailVerified: playerRow.isEmailVerified ?? false,
-    coinsBalance: balances.coins,
+    coinsBalance: balances?.coins ?? null,
     gamesPlayed: playerRow.gamesPlayed,
     gamesWon: playerRow.gamesWon,
     openThreadsCount: Number(openCountRes.rows[0]?.cnt ?? 0),

@@ -11,6 +11,13 @@ import type { AdminRole } from '@derasarium/shared'
 
 export type Tab =
   | 'dashboard'
+  | 'games'
+  | 'lifecycle'
+  | 'integrity'
+  | 'security'
+  | 'maintenance'
+  | 'capacity'
+  | 'staff'
   | 'analytics'
   | 'live'
   | 'users'
@@ -63,6 +70,7 @@ export type UserItem = {
 }
 
 export type MatchItem = {
+  competitionInstanceId?: string | null
   id: string
   gameId: string
   player1Id: string
@@ -125,6 +133,7 @@ export type UserDetail = {
 }
 
 export type CompetitionHistoryAdmin = {
+  currency: string
   instanceId: string
   gameId: string
   templateTitle: string | null
@@ -322,7 +331,8 @@ export type CompetitionInstanceAdminDetail = {
     }>
   } | null
   participants: CompetitionParticipantAdmin[]
-  reconciliation: {
+  coinAccounting: { outcome:string|null; captured:number|null; awarded:number|null; reserved:number } | null
+  reconciliation: null | {
     reconciled: boolean
     totalCapturedMinor: number
     totalPrizesMinor: number

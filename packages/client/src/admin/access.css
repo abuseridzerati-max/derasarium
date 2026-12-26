@@ -1,0 +1,201 @@
+.command-access {
+  display: grid;
+  min-block-size: 100dvh;
+  padding: var(--space-5);
+  place-items: center;
+  background: var(--color-bg);
+}
+
+.command-access__panel,
+.command-access__dialog {
+  width: min(100%, 31rem);
+  max-width: calc(100vw - 2rem);
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.command-access__panel h1 {
+  margin: var(--space-6) 0 var(--space-4);
+  font-family: var(--font-display);
+  font-size: clamp(1.55rem, 4vw, 2rem);
+  line-height: var(--line-height-tight);
+}
+
+.command-access__dialog h2,
+.command-access__settings h2 {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  line-height: var(--line-height-tight);
+}
+
+.command-access__panel p,
+.command-access__dialog p,
+.command-access__settings p {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-secondary);
+}
+
+.command-access__form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.command-access__form label {
+  display: grid;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.command-access__form input:not([type="checkbox"]) {
+  width: 100%;
+  padding: var(--space-3);
+  color: var(--color-text);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font: inherit;
+}
+
+.command-access__form input:focus-visible,
+.command-access__manual summary:focus-visible,
+.command-access__primary:focus-visible,
+.command-access__quiet:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.command-access__primary,
+.command-access__quiet {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.command-access__primary {
+  color: var(--color-on-accent);
+  background: var(--color-primary);
+}
+
+.command-access__primary:hover {
+  background: var(--color-primary-hover);
+}
+
+.command-access__quiet {
+  color: var(--color-text-secondary);
+  background: var(--color-bg-subtle);
+  border-color: var(--color-border);
+}
+
+.command-access__quiet:hover {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+}
+
+.command-access__primary:disabled,
+.command-access__quiet:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+
+.command-access__qr {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  border-radius: var(--radius-sm);
+}
+
+.command-access__manual {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.command-access__manual summary {
+  cursor: pointer;
+}
+
+.command-access__manual code,
+.command-access__codes code {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.command-access__codes {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-4);
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-subtle);
+}
+
+.command-access__form .command-access__check {
+  display: flex;
+  align-items: center;
+}
+
+.command-access__check input {
+  accent-color: var(--color-primary);
+}
+
+.command-access__panel .command-access__error,
+.command-access__dialog .command-access__error,
+.command-access__settings .command-access__error {
+  color: var(--color-danger);
+}
+
+.command-access__dialog::backdrop {
+  background: var(--color-surface-glass);
+}
+
+.command-access__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.command-access__settings {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.command-access__history {
+  display: grid;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.command-access__history li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.command-access__history li > div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.command-access__history time,
+.command-access__history span {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}

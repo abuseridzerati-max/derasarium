@@ -1,3 +1,4 @@
+import { fixtureSession } from './security-test-session';
 import './require-disposable-test-database';
 import { CURRENT_POLICY_VERSIONS } from '../packages/shared/src/policies';
 import { tournamentTestDatabase } from './tournament-test-database';
@@ -57,7 +58,7 @@ async function main(){
   let cookieA=`${SESSION_COOKIE_NAME}=${signSessionToken({sub:a},hash)}`;
   const cookieB=`${SESSION_COOKIE_NAME}=${signSessionToken({sub:b},hash)}`;
   const ownerUser=`${SESSION_COOKIE_NAME}=${signSessionToken({sub:owner},hash)}`;
-  const ownerAdmin=`${ADMIN_SESSION_COOKIE_NAME}=${signSessionToken({sub:owner,sessionPurpose:'admin'},hash)}`;
+  const ownerAdmin=`${ADMIN_SESSION_COOKIE_NAME}=${await fixtureSession(owner,'admin')}`;
   const call=(path:string,method='GET',cookie?:string,body?:unknown,headers:Record<string,string>={})=>fetch(base+path,{method,headers:{...(cookie?{Cookie:cookie}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{}),...headers},body:body===undefined?undefined:JSON.stringify(body)});
   const sockets:ReturnType<typeof connect>[]=[];
   async function socket(auth:Record<string,unknown>,origin?:string,cookie?:string,transport:'polling'|'websocket'='websocket'){
@@ -70,9 +71,10 @@ async function main(){
   try{
     check('unauthenticated wallet rejected',(await call('/api/wallet/history')).status===401);
     check('unauthenticated account mutation rejected',(await call('/api/account/change-password','POST',undefined,{newPassword:password})).status===401);
-    check('ordinary account cannot invoke admin API',(await call('/api/admin/users','GET',`${ADMIN_SESSION_COOKIE_NAME}=${signSessionToken({sub:a,sessionPurpose:'admin'},hash)}`)).status===403);
+    check('ordinary account cannot invoke admin API',(await call('/api/admin/users','GET',`${ADMIN_SESSION_COOKIE_NAME}=${await fixtureSession(a,'admin')}`)).status===403);
     check('owner user session cannot be relabeled as an admin session',(await call('/api/admin/me','GET',ownerUser.replace(SESSION_COOKIE_NAME,ADMIN_SESSION_COOKIE_NAME))).status===401);
     check('admin proof cannot be relabeled as a user session',(await call('/api/auth/me','GET',ownerAdmin.replace(ADMIN_SESSION_COOKIE_NAME,SESSION_COOKIE_NAME))).status===401);
+    check('legacy owner credential alone is insufficient',(await call('/api/admin/me','GET',ADMIN_SESSION_COOKIE_NAME+'='+signSessionToken({sub:owner,sessionPurpose:'admin'},hash))).status===401);
     check('real owner admin session is accepted',(await call('/api/admin/me','GET',ownerAdmin)).status===200);
     const forged=jwt.sign({sub:owner},'forged-test-key',{expiresIn:60});
     check('forged JWT rejected',(await call('/api/auth/me','GET',`${SESSION_COOKIE_NAME}=${forged}`)).status===401);
@@ -137,8 +139,8 @@ async function main(){
     const verify=randomUUID();await pool.query('INSERT INTO email_verification_tokens(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval \'1 hour\')',[randomUUID(),b,digest(verify)]);
     const verifications=await Promise.all([1,2].map(()=>call('/api/auth/verify-email','POST',undefined,{token:verify})));
     check('verification token is consumed once under concurrency',verifications.filter(r=>r.status===200).length===1&&verifications.filter(r=>r.status===400).length===1);
-    const protectedOwner=signSessionToken({sub:owner,sessionPurpose:'admin'},hash);
-    const loggedOutAdmin=signSessionToken({sub:owner,sessionPurpose:'admin'},hash);
+    const protectedOwner=await fixtureSession(owner,'admin');
+    const loggedOutAdmin=await fixtureSession(owner,'admin');
     check('admin logout revokes only the supplied administrator session',(await call('/api/admin/logout','POST',`${ADMIN_SESSION_COOKIE_NAME}=${loggedOutAdmin}`)).status===204&&
       (await call('/api/admin/me','GET',`${ADMIN_SESSION_COOKIE_NAME}=${loggedOutAdmin}`)).status===403&&
       (await call('/api/admin/me','GET',`${ADMIN_SESSION_COOKIE_NAME}=${protectedOwner}`)).status===200);

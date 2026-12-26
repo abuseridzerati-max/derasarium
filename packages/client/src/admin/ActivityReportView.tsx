@@ -28,17 +28,19 @@ export default function ActivityReportView({ activity }: { activity: ActivityRep
           <thead>
             <tr>
               <th scope="col">Game</th>
-              {['Hub views', 'Selections', 'Solo starts', 'Finishes', 'Early exits', 'Invite matches', 'Queue matches', 'Load errors'].map(label =>
+              {['Home views', 'Home opens / views', 'Hub views', 'Selections', 'Solo starts', 'Finishes', 'Early exits', 'Invite matches', 'Queue matches', 'Load errors'].map(label =>
                 <th key={label} scope="col" className="is-num">{label}</th>)}
             </tr>
           </thead>
           <tbody>
-            {!games.length && <tr><td colSpan={9}>No game activity recorded yet.</td></tr>}
+            {!games.length && <tr><td colSpan={11}>No game activity recorded yet.</td></tr>}
             {games.map(({ gameId, counts: c }) => {
               const game = getGameManifest(gameId)
               return (
                 <tr key={gameId}>
                   <th scope="row">{game ? getLibraryTitle(game) : gameId}</th>
+                  <td className="is-num">{c.home_impression}</td>
+                  <td className="is-num">{c.home_impression ? (100*c.home_open/c.home_impression).toFixed(1)+'%' : '—'} ({c.home_open}/{c.home_impression})</td>
                   <td className="is-num">{c.discovery}</td>
                   <td className="is-num">{c.selection}</td>
                   <td className="is-num">{c.practice_start}</td>

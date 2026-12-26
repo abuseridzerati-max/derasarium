@@ -85,8 +85,8 @@ expectAccepted(
   "postgresql://test_user:test_password@test-db.example.com/derasarium_atomic_test?sslmode=require",
   production,
 );
-expectAccepted(
-  "isolated legacy arcadeclash_atomic_test database",
+expectRejected(
+  "retired database namespace",
   "postgresql://test_user:test_password@test-db.example.com/arcadeclash_atomic_test?sslmode=require",
   production,
 );

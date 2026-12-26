@@ -21,6 +21,9 @@ function requireJwtSecret(): string {
 const JWT_SECRET = requireJwtSecret();
 
 const EXPIRES_IN = "7d";
+export const ADMIN_SESSION_TTL_SECONDS = 8 * 60 * 60;
+export const ADMIN_PROOF_TTL_SECONDS = 5 * 60;
+const isEnrollmentId = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9-]{36}$/.test(value);
 const sessionScope = () => {
   const environment = getAppEnvironment();
   return environment === 'staging' || environment === 'production'
@@ -32,6 +35,8 @@ export type SessionTokenPayload = {
   credentialVersion?: string;
   jti?: string;
   exp?: number;
+  issuedAtMs?: number;
+  adminEnrollmentId?: string;
   sessionPurpose?: 'user' | 'admin';
 };
 
@@ -40,18 +45,20 @@ export function credentialVersion(passwordHash: string): string {
 }
 
 export function signSessionToken(payload: SessionTokenPayload, passwordHash?: string): string {
-  return jwt.sign({ ...payload, jti: randomUUID(), sessionPurpose: payload.sessionPurpose ?? 'user',
+  return jwt.sign({ ...payload, issuedAtMs: payload.issuedAtMs ?? Date.now(), jti: randomUUID(), sessionPurpose: payload.sessionPurpose ?? 'user',
     ...(passwordHash ? { credentialVersion: credentialVersion(passwordHash) } : {}) }, JWT_SECRET,
-    { expiresIn: EXPIRES_IN, ...sessionScope() });
+    { expiresIn: payload.sessionPurpose === 'admin' ? ADMIN_SESSION_TTL_SECONDS : EXPIRES_IN, ...sessionScope() });
 }
 
 export function verifySessionToken(token: string): SessionTokenPayload | null {
   try {
     const payload = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'], ...sessionScope() }) as jwt.JwtPayload;
     return typeof payload.sub === 'string' && !payload.purpose && typeof payload.exp === 'number' &&
-      typeof payload.jti === 'string' && ['user', 'admin'].includes(payload.sessionPurpose)
+      typeof payload.jti === 'string' && (payload.sessionPurpose === 'user' ||
+        (payload.sessionPurpose === 'admin' && isEnrollmentId(payload.adminEnrollmentId) && typeof payload.issuedAtMs === 'number'))
       ? { sub: payload.sub, credentialVersion: payload.credentialVersion, jti: payload.jti,
-          exp: payload.exp, sessionPurpose: payload.sessionPurpose } : null;
+          exp: payload.exp, sessionPurpose: payload.sessionPurpose, adminEnrollmentId: payload.adminEnrollmentId,
+          issuedAtMs: sessionIssuedAt(payload.issuedAtMs, payload.exp) } : null;
   } catch {
     return null;
   }
@@ -59,10 +66,14 @@ export function verifySessionToken(token: string): SessionTokenPayload | null {
 
 // Transport-only proof issued through the authenticated HTTP session. Never
 // usable as an HTTP session cookie, and never stored by the browser.
+function sessionIssuedAt(value: unknown, sessionExpiry: number): number {
+  return typeof value === 'number' ? value : sessionExpiry * 1000 - SESSION_COOKIE_MAX_AGE_MS;
+}
+
 export function signSocketTicket(userId: string, session?: SessionTokenPayload): string {
   const environment = getAppEnvironment();
   return jwt.sign({ sub: userId, purpose: 'socket', credentialVersion: session?.credentialVersion,
-    jti: session?.jti, sessionPurpose: session?.sessionPurpose, sessionExpiresAt: session?.exp }, JWT_SECRET, {
+    jti: session?.jti, issuedAtMs: session?.issuedAtMs, sessionPurpose: session?.sessionPurpose, sessionExpiresAt: session?.exp }, JWT_SECRET, {
     expiresIn: '60s', issuer: `derasarium:${environment}`, audience: `derasarium:${environment}:socket`,
   });
 }
@@ -78,7 +89,7 @@ export function verifySocketTicket(token: unknown): SessionTokenPayload | null {
       typeof payload.sessionExpiresAt === 'number' && payload.sessionExpiresAt > Date.now() / 1000 &&
       typeof payload.jti === 'string' && payload.sessionPurpose === 'user'
       ? { sub: payload.sub, credentialVersion: payload.credentialVersion, jti: payload.jti,
-          exp: payload.sessionExpiresAt, sessionPurpose: 'user' } : null;
+          exp: payload.sessionExpiresAt, issuedAtMs: sessionIssuedAt(payload.issuedAtMs, payload.sessionExpiresAt), sessionPurpose: 'user' } : null;
   } catch { return null; }
 }
 
@@ -192,3 +203,24 @@ export function getClearCookieOptions(): Partial<SessionCookieOptions> {
   };
 }
 
+
+
+type AdminProofPurpose = 'enrollment' | 'reauth' | 'coin-reset-preview';
+function adminProofScope(purpose: AdminProofPurpose) {
+  const environment = getAppEnvironment();
+  return { issuer: `derasarium:${environment}`, audience: `derasarium:${environment}:admin:${purpose}` };
+}
+
+export function signAdminProof(purpose: AdminProofPurpose, claims: Record<string, unknown>): string {
+  return jwt.sign({ ...claims, purpose }, JWT_SECRET, { expiresIn: ADMIN_PROOF_TTL_SECONDS, ...adminProofScope(purpose) });
+}
+
+export function verifyAdminProof(value: unknown, purpose: AdminProofPurpose): jwt.JwtPayload | null {
+  if (typeof value !== 'string') return null;
+  try {
+    const claims = jwt.verify(value, JWT_SECRET, { algorithms: ['HS256'], ...adminProofScope(purpose) });
+    return typeof claims === 'object' && claims.purpose === purpose ? claims : null;
+  } catch {
+    return null;
+  }
+}

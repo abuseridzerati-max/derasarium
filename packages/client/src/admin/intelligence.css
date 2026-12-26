@@ -1,0 +1,471 @@
+.intelligence-view {
+  --intelligence-surface: var(--cc-panel, var(--color-surface));
+  --intelligence-control: var(--cc-control, var(--color-surface-raised));
+  --intelligence-line: var(--cc-border, var(--color-border));
+  --intelligence-muted: var(--color-text-muted);
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.intelligence-view h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-tight);
+}
+
+.intelligence-panel,
+.intelligence-metric,
+.intelligence-method {
+  min-width: 0;
+  border: 1px solid var(--intelligence-line);
+  border-radius: var(--radius-md);
+  background: var(--intelligence-surface);
+}
+
+.intelligence-panel,
+.intelligence-method {
+  padding: clamp(.875rem, 2vw, 1.25rem);
+}
+
+.intelligence-panel-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.intelligence-period,
+.intelligence-period-summary,
+.intelligence-range-form,
+.intelligence-table-controls,
+.intelligence-game-switcher,
+.intelligence-presets,
+.intelligence-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2) var(--space-3);
+}
+
+.intelligence-period {
+  justify-content: space-between;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--intelligence-line);
+}
+
+.intelligence-period-summary {
+  font-size: var(--font-size-xs);
+  color: var(--intelligence-muted);
+}
+
+.intelligence-period-summary strong {
+  color: var(--color-text-secondary);
+}
+
+.intelligence-period-summary span:last-child {
+  margin-inline-start: auto;
+}
+
+.intelligence-range-form label,
+.intelligence-game-switcher label,
+.intelligence-table-controls label {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.intelligence-view input:not([type="radio"]),
+.intelligence-view select,
+.intelligence-button {
+  min-width: 0;
+  min-height: 2.375rem;
+  padding: .375rem .625rem;
+  border: 1px solid var(--intelligence-line);
+  border-radius: var(--radius-sm);
+  background: var(--intelligence-control);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+}
+
+.intelligence-button {
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.intelligence-button:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+
+.intelligence-button[aria-pressed="true"] {
+  border-color: var(--color-primary-border);
+  color: var(--color-primary-hover);
+  background: var(--color-primary-subtle);
+}
+
+.intelligence-button:disabled {
+  cursor: default;
+  opacity: .6;
+}
+
+.intelligence-view :is(button, input, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-primary-hover);
+  outline-offset: 2px;
+}
+
+.intelligence-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(13rem, 23%)), 1fr));
+  gap: var(--space-3);
+}
+
+.intelligence-metric {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+}
+
+.intelligence-panel > .intelligence-metric {
+  padding: var(--space-3) 0 0;
+  border: 0;
+}
+
+.intelligence-metric > span,
+.intelligence-metric small,
+.intelligence-table small,
+.intelligence-definition-list small,
+.intelligence-muted,
+.intelligence-method p {
+  color: var(--intelligence-muted);
+  font-size: var(--font-size-xs);
+}
+
+.intelligence-metric > strong {
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 1.6vw, 1.75rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+.intelligence-dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.intelligence-chart-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.intelligence-chart-options label {
+  position: relative;
+  cursor: pointer;
+  font-size: var(--font-size-xs);
+}
+
+.intelligence-chart-options input,
+.intelligence-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.intelligence-chart-options span {
+  display: block;
+  padding: .375rem .5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  color: var(--color-text-secondary);
+}
+
+.intelligence-chart-options input:checked + span {
+  color: var(--color-primary-hover);
+  background: var(--color-primary-subtle);
+  border-color: var(--color-primary-border);
+}
+
+.intelligence-chart-options input:focus-visible + span {
+  outline: 2px solid var(--color-primary-hover);
+}
+
+.intelligence-chart-key,
+.intelligence-chart-reading,
+.intelligence-chart-axis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.intelligence-chart-key span::before {
+  content: '';
+  display: inline-block;
+  width: .5rem;
+  height: .5rem;
+  margin-inline-end: .375rem;
+  border-radius: var(--radius-xs);
+  background: var(--color-primary);
+}
+
+.intelligence-chart-key span:last-child::before {
+  background: var(--color-secondary);
+}
+
+.intelligence-chart-reading {
+  min-height: 2rem;
+  margin-top: var(--space-2);
+}
+
+.intelligence-chart-reading span {
+  color: var(--intelligence-muted);
+}
+
+.intelligence-chart {
+  display: flex;
+  align-items: end;
+  gap: 1px;
+  height: clamp(7rem, 18vw, 11rem);
+  border-bottom: 1px solid var(--intelligence-line);
+}
+
+.intelligence-chart button {
+  position: relative;
+  display: flex;
+  align-items: end;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.intelligence-chart button:hover,
+.intelligence-chart button[aria-pressed="true"] {
+  background: var(--intelligence-control);
+}
+
+.intelligence-chart button:focus-visible {
+  z-index: 1;
+  outline-offset: 0;
+}
+
+.intelligence-chart button span {
+  flex: 1;
+  border-radius: 2px 2px 0 0;
+  background: var(--color-primary);
+}
+
+.intelligence-chart button span:last-child {
+  background: var(--color-secondary);
+}
+
+.intelligence-chart-axis {
+  justify-content: space-between;
+  color: var(--intelligence-muted);
+  padding-top: var(--space-1);
+}
+
+.intelligence-ranking {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+}
+
+.intelligence-ranking li div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.intelligence-meter {
+  height: .25rem;
+  margin-top: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--intelligence-control);
+}
+
+.intelligence-meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-primary);
+}
+
+.intelligence-table-wrap {
+  max-width: 100%;
+  overflow: auto;
+}
+
+.intelligence-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+}
+
+.intelligence-table th,
+.intelligence-table td {
+  padding: .625rem .5rem;
+  border-bottom: 1px solid var(--intelligence-line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.intelligence-table thead th {
+  color: var(--intelligence-muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.intelligence-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.intelligence-table small,
+.intelligence-definition-list small {
+  display: block;
+  line-height: 1.4;
+  margin-top: .125rem;
+}
+
+.intelligence-definition-list {
+  display: grid;
+  margin: var(--space-2) 0 0;
+}
+
+.intelligence-definition-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--intelligence-line);
+  font-size: var(--font-size-sm);
+}
+
+.intelligence-definition-list div:last-child {
+  border-bottom: 0;
+}
+
+.intelligence-definition-list dd {
+  margin: 0;
+  text-align: end;
+}
+
+.intelligence-table .intelligence-gain,
+.intelligence-metric .intelligence-gain {
+  color: var(--color-primary-hover);
+}
+
+.intelligence-pagination {
+  justify-content: end;
+  align-items: center;
+  margin-top: var(--space-3);
+  font-size: var(--font-size-xs);
+  color: var(--intelligence-muted);
+}
+
+.intelligence-link {
+  padding: .125rem;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-primary-hover);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.intelligence-link:hover {
+  text-decoration: underline;
+}
+
+.intelligence-empty,
+.intelligence-status,
+.intelligence-error,
+.intelligence-advice {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--intelligence-control);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.intelligence-error {
+  border: 1px solid var(--color-danger);
+  margin: 0;
+}
+
+.intelligence-advice {
+  border-inline-start: 2px solid var(--color-secondary);
+}
+
+.intelligence-method summary {
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 880px) {
+  .intelligence-dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .intelligence-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .intelligence-metric {
+    padding: var(--space-3);
+  }
+
+  .intelligence-range-form {
+    width: 100%;
+  }
+
+  .intelligence-range-form label {
+    flex: 1 1 9rem;
+    min-width: 0;
+  }
+
+  .intelligence-table-wrap .intelligence-table {
+    min-width: 30rem;
+  }
+
+  .intelligence-period-summary span:last-child {
+    margin-inline-start: 0;
+  }
+}
+

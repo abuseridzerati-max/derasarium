@@ -1,3 +1,4 @@
+import { tournamentAmount } from './tournamentAmount'
 import React from 'react'
 import { GAME_MANIFESTS } from '@derasarium/shared'
 import type {
@@ -286,11 +287,11 @@ export function CompetitionTemplatesView({
                       {t.participantCapacity} players
                     </td>
                     <td style={{ padding: '12px', fontWeight: 600, color: t.entryFeeMinor === 0 ? '#34d399' : '#fbbf24' }}>
-                      {t.entryFeeMinor === 0 ? 'FREE (Freeroll)' : formatGEL(t.entryFeeMinor)}
+                      {t.entryFeeMinor === 0 ? 'FREE (Freeroll)' : tournamentAmount(t.entryFeeMinor,t.currency)}
                     </td>
                     <td style={{ padding: '12px' }}>
                       <div style={{ fontWeight: 600, color: '#38bdf8' }}>
-                        1st: {p1 ? formatGEL(p1.amountMinor) : 'None'}
+                        1st: {p1 ? tournamentAmount(p1.amountMinor,t.currency) : 'None'}
                       </div>
                       {t.prizes && t.prizes.length > 1 && (
                         <div style={{ fontSize: '12px', color: '#94a3b8' }}>
@@ -299,12 +300,12 @@ export function CompetitionTemplatesView({
                       )}
                     </td>
                     <td style={{ padding: '12px', fontSize: '12px' }}>
-                      <div style={{ color: '#94a3b8' }}>Capacity Entries: <strong>{formatGEL(totalEntriesMinor)}</strong></div>
+                      <div style={{ color: '#94a3b8' }}>Capacity Entries: <strong>{tournamentAmount(totalEntriesMinor,t.currency)}</strong></div>
                       {subsidyMinor > 0 && (
-                        <div style={{ color: '#fbbf24', fontWeight: 600 }}>Subsidy: +{formatGEL(subsidyMinor)}</div>
+                        <div style={{ color: '#fbbf24', fontWeight: 600 }}>Subsidy: +{tournamentAmount(subsidyMinor,t.currency)}</div>
                       )}
                       {marginMinor > 0 && (
-                        <div style={{ color: '#34d399', fontWeight: 600 }}>Margin: {formatGEL(marginMinor)}</div>
+                        <div style={{ color: '#34d399', fontWeight: 600 }}>Margin: {tournamentAmount(marginMinor,t.currency)}</div>
                       )}
                     </td>
                     <td style={{ padding: '12px' }}>
@@ -323,7 +324,7 @@ export function CompetitionTemplatesView({
                     </td>
                     <td style={{ padding: '12px', textAlign: 'right' }}>
                       <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
-                        {hasManagePerm && (
+                        {hasManagePerm && t.currency==='GEL' && t.format==='HEAD_TO_HEAD' && (
                           <>
                             <button
                               type="button"
@@ -507,10 +508,10 @@ export function CompetitionInstancesView({
                       <span style={{ color: '#8b9bb4' }}> / {inst.participantCapacity}</span>
                     </td>
                     <td style={{ padding: '12px', fontWeight: 600, color: '#fbbf24' }}>
-                      {formatGEL(inst.entryFeeMinor)}
+                      {tournamentAmount(inst.entryFeeMinor,inst.currency)}
                     </td>
                     <td style={{ padding: '12px', fontWeight: 600, color: '#38bdf8' }}>
-                      {formatGEL(inst.totalPrizeMinor)}
+                      {tournamentAmount(inst.totalPrizeMinor,inst.currency)}
                     </td>
                     <td style={{ padding: '12px', fontSize: '12px', color: '#94a3b8' }}>
                       {new Date(inst.createdAt).toLocaleString()}
@@ -524,7 +525,7 @@ export function CompetitionInstancesView({
                         >
                           Inspect
                         </button>
-                        {isPending && hasCancelPerm && (
+                        {isPending && inst.currency==='GEL' && inst.format==='HEAD_TO_HEAD' && hasCancelPerm && (
                           <button
                             type="button"
                             onClick={() => onCancel(inst.id)}
@@ -533,7 +534,7 @@ export function CompetitionInstancesView({
                             Cancel
                           </button>
                         )}
-                        {isVoidable && hasVoidPerm && (
+                        {isVoidable && inst.currency==='GEL' && inst.format==='HEAD_TO_HEAD' && hasVoidPerm && (
                           <button
                             type="button"
                             onClick={() => onVoid(inst.id)}

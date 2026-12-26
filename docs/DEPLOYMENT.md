@@ -6,8 +6,10 @@
 
 ## 1. Deployment Safety Guards
 
+Follow the [Command Center cutover and recovery procedure](COMMAND_CENTER.md) before changing staff origins, legacy aliases or authentication settings. Staging changes never authorize production changes.
+
 - **Vercel Production Auto-Deploy is OFF:** `packages/client/vercel.json` sets `"git": { "deploymentEnabled": { "main": false } }`. Pushing to `main` does **not** auto-deploy Production.
-- **Render Auto-Deploy is OFF:** `render.yaml` sets `autoDeploy: false`. Backend deploys are always intentional.
+- **Render staging** currently has automatic deployment enabled on the connected service. The blueprint sets `autoDeploy: false` for future provisioning. Check the actual staging service and matching commit before triggering a build.
 - **Real Money Hard-Disabled:** All `REAL_MONEY_*` switches must remain `false` (or unset) until external legal, payment-provider, and Production-isolation gates in [`LEGAL_REVIEW_REQUIRED.md`](LEGAL_REVIEW_REQUIRED.md) are formally closed.
 - **Startup Migration Identity Guard:** The server refuses to start if `drizzle.__drizzle_migrations` does not match all **24** expected migrations (`0000_early_marrow` → `0023_partner_referrals_and_commissions`) by exact SHA-256 hash.
 
@@ -21,11 +23,13 @@
 |---|---|---|---|
 | `DATABASE_URL` | **Yes** (Secret) | Staging PostgreSQL URI | Must be strictly isolated from Production |
 | `JWT_SECRET` | **Yes** (Secret) | 64-char random hex | `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `ADMIN_MFA_SECRET` | **Yes for staff** | Stable random 32-byte hex secret | Separate from JWT and other environments. Never expose it to a client or regenerate on deploy. |
+| `ADMIN_ENROLLMENT_KEYS` | For enrollment | Server-only JSON mapping | See [staff enrollment and recovery](COMMAND_CENTER.md). Use a separate random setup key per staff member. |
 | `NODE_ENV` | **Yes** | `production` | Sets Node runtime mode and secure cookie defaults |
 | `APP_ENV` | **Yes** | `staging` (deployment identity; independent of Node runtime mode) | Separates staging deployment identity from Node runtime mode |
 | `PORT` | Auto | `10000` (Render) / `4000` (local) | HTTP + Socket.IO listen port (`0.0.0.0`) |
 | `CLIENT_ORIGIN` | **Yes** | `https://staging.derasarium.com` | Primary CORS origin for credentialed cookies |
-| `ALLOWED_ORIGINS` | **Yes** | `https://staging.derasarium.com` | Comma-separated CORS & WebSocket origin allowlist |
+| `ALLOWED_ORIGINS` | **Yes** | `https://staging.derasarium.com` | Player origins only. The staff API and support namespace require the exact staff origin for APP_ENV. |
 | `APP_URL` | **Yes** | `https://staging.derasarium.com` | Base URL for verification & password-reset links |
 | `COOKIE_DOMAIN` | Optional | *(empty)* | Leave empty in hosted envs for host-only API cookies |
 | `COOKIE_SAMESITE` | Optional | `lax` | Cookie SameSite attribute (`lax` / `none`) |
@@ -60,7 +64,7 @@
 Before deploying any schema change (including `0023_partner_referrals_and_commissions`) to staging or Production:
 
 1. **Take a verified database backup** (provider snapshot + `pg_dump` verified against an isolated restore).
-2. **Confirm zero active authority runs or open reservations** via `/admin` → **Operations / Health**.
+2. **Confirm zero active authority runs or open reservations** through **Command Center → Infrastructure → Service health** and the database reservation check.
 3. **Apply migrations using the official Drizzle migrator:**
    ```bash
    npm run db:migrate
@@ -76,7 +80,7 @@ Before deploying any schema change (including `0023_partner_referrals_and_commis
 - [ ] **SPA Deep Links:** Hard-refresh (`F5`) on `/`, `/competitions`, `/wallet`, `/profile`, `/terms`, `/privacy`, `/help`, `/faq`, `/admin`, and an unknown route (`/404-check`).
 - [ ] **Auth & Coins:** Sign up a test account, confirm `1,000 COINS` grant, verify session persists across `F5`, and confirm logout revokes the session.
 - [ ] **Public UI Gating:** Confirm regular signed-in users and guests see only Coins in the navbar and `/competitions` (no `TEST / SANDBOX GEL` clutter unless signed in as an admin or `VITE_SHOW_SANDBOX_GEL=true`).
-- [ ] **Competitions & Admin:** Launch a Coins tournament room on Space Blaster / Cyber Hopper; verify `/admin` login, Operations health, and single-user/global 1,000-Coin reset controls.
+- [ ] **Competitions & Admin:** Launch a Coins tournament room on Space Blaster / Cyber Hopper; verify sign-in at `https://admin-staging.derasarium.com/admin`, Operations health, and single-user/global 1,000-Coin reset controls.
 - [ ] **Financial Safety:** Confirm `/api/health` reports all real-money switches `false` and no real-money deposit/withdrawal form exists.
 
 ---

@@ -1,5 +1,5 @@
 export const ACTIVITY_EVENTS = [
-  'discovery', 'selection', 'practice_start', 'practice_finish', 'practice_abandon',
+  'home_impression', 'home_open', 'discovery', 'selection', 'practice_start', 'practice_finish', 'practice_abandon',
   'invite_start', 'invite_match', 'queue_start', 'queue_match', 'load_failure',
 ] as const
 

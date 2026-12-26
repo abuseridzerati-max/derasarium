@@ -136,11 +136,10 @@ export async function ensureTournamentCatalog(now=Date.now()) {
     return ids;
   });
 }
-export async function ensureCoinTournamentCatalog() {
-  return tournamentTx(async c => {
+export function coinCatalogCandidates() {
     const games = getCertifiedGameIds();
     const capacities: TournamentCapacity[] = [2, 4, 8, 16];
-    const products = games.flatMap(game_id =>
+    return games.flatMap(game_id =>
       capacities.map(capacity => {
         const terms = freezeCoinTournamentTerms(capacity, COIN_TOURNAMENT_CONFIG_REVISION);
         const version = GAME_COMPETITION_CERTIFICATIONS[game_id].authorityVersion;
@@ -149,6 +148,11 @@ export async function ensureCoinTournamentCatalog() {
         return { id: templateId(identity + ':' + version), legacyId: templateId(identity), game_id, terms, version };
       }),
     );
+}
+
+export async function ensureCoinTournamentCatalog() {
+  return tournamentTx(async c => {
+    const products = coinCatalogCandidates()
     // Reuse an immutable pre-versioning template only while its frozen rules
     // still match. This keeps existing waiting rooms reachable across upgrades.
     const candidates = products.flatMap(p => [p.id, p.legacyId]);

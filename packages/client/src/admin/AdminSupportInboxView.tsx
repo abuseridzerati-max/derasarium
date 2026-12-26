@@ -1,3 +1,4 @@
+import { Journal, type Go } from './CommandRecords'
 import {
   useCallback,
   useEffect,
@@ -23,8 +24,11 @@ import { SendIcon } from '../components/icons'
 import { API_URL, apiFetch, ApiError } from '../lib/api'
 
 type AdminSupportInboxViewProps = {
+  initialThread?: string
+  navigate: Go
   currentAdminId: string
   canManage: boolean
+  canInspectTournament: boolean
   refreshNonce: number
   onInspectUser?: (userId: string) => void
   onUnreadCountChange?: (count: number) => void
@@ -96,7 +100,7 @@ function appendMessageDeduped(list: SupportMessageItem[], incoming: SupportMessa
 }
 
 export default function AdminSupportInboxView({
-  currentAdminId,
+  currentAdminId, initialThread, navigate, canInspectTournament,
   canManage,
   refreshNonce,
   onInspectUser,
@@ -265,6 +269,13 @@ export default function AdminSupportInboxView({
       if (!silent) setLoadingDetail(false)
     }
   }, [])
+
+  useEffect(() => {
+    if (initialThread) {
+      setSelectedThreadId(initialThread)
+      void loadThreadDetail(initialThread,false)
+    }
+  },[initialThread,loadThreadDetail])
 
   const loadThreadDetailRef = useRef(loadThreadDetail)
   loadThreadDetailRef.current = loadThreadDetail
@@ -745,7 +756,7 @@ export default function AdminSupportInboxView({
 
                       <div className="admin-support-row__meta">
                         <span className={`admin-support-badge admin-support-badge--${item.status}`}>
-                          {statusChipLabel(item.status)}
+                          {statusChipLabel(item.status)} · {item.priority ?? 'Normal'}
                         </span>
                         <span className="admin-support-row__assignee">
                           {item.assignedAdminUsername ? `@${item.assignedAdminUsername}` : 'Unassigned'}
@@ -808,7 +819,7 @@ export default function AdminSupportInboxView({
                     </div>
                     <div className="admin-support-context-bar__stats">
                       <span className="admin-support-mono" style={{ color: '#fbbf24' }}>
-                        {detail.player.coinsBalance.toLocaleString()} COINS
+                        {detail.player.coinsBalance == null ? 'Balance restricted' : detail.player.coinsBalance.toLocaleString() + ' COINS'}
                       </span>
                       <span>·</span>
                       <span className="admin-support-mono">
@@ -860,6 +871,13 @@ export default function AdminSupportInboxView({
                 </div>
               </header>
 
+              <details className="cc-case" key={detail.thread.id}>
+                <summary>Priority, linked records & private notes</summary>
+                <Journal type="support" canInspectTournament={canInspectTournament} onSave={()=>void loadThreads({ silent:true })} id={detail.thread.id} go={navigate} canEdit={canManage} />
+                {canManage && <details><summary>Saved replies</summary>
+                  <Journal type="reply" id="platform" onChoose={text=>setReplyBody(text)}/>
+                </details>}
+              </details>
               <div className="admin-support-messages">
                 {detail.messages.map((msg, idx) => {
                   const isStaff = msg.senderRole === 'STAFF'

@@ -1,3 +1,4 @@
+import { fixtureAdminCookie } from './security-test-session';
 // Guard with centralized disposable database check before anything else
 import "./require-disposable-test-database.ts";
 import { tournamentTestDatabase } from "./tournament-test-database.ts";
@@ -446,10 +447,7 @@ async function main() {
     // c3 returns at +12h (too early for D1)
     await insertEvt(c3, "return_activity", null, new Date(t20d.getTime() + 12 * HOUR));
 
-    function adminCookieFor(userId: string): string {
-      const token = signSessionToken({ sub: userId, sessionPurpose: "admin" }, pwHash);
-      return `${ADMIN_SESSION_COOKIE_NAME}=${token}`;
-    }
+
 
     // RBAC matrix over real HTTP
     const unauthStatus = (await fetch(`${base}/api/admin/analytics`)).status;
@@ -459,19 +457,19 @@ async function main() {
       })
     ).status;
     const modStatus = (
-      await fetch(`${base}/api/admin/analytics`, { headers: { Cookie: adminCookieFor(modId) } })
+      await fetch(`${base}/api/admin/analytics`, { headers: { Cookie: await fixtureAdminCookie(modId) } })
     ).status;
     const supportStatus = (
-      await fetch(`${base}/api/admin/analytics`, { headers: { Cookie: adminCookieFor(supportId) } })
+      await fetch(`${base}/api/admin/analytics`, { headers: { Cookie: await fixtureAdminCookie(supportId) } })
     ).status;
     const adminRes = await fetch(`${base}/api/admin/analytics?range=30d`, {
-      headers: { Cookie: adminCookieFor(adminId) },
+      headers: { Cookie: await fixtureAdminCookie(adminId) },
     });
     const ownerRes = await fetch(`${base}/api/admin/analytics?range=30d`, {
-      headers: { Cookie: adminCookieFor(ownerId) },
+      headers: { Cookie: await fixtureAdminCookie(ownerId) },
     });
     const badRangeRes = await fetch(`${base}/api/admin/analytics?range=999d`, {
-      headers: { Cookie: adminCookieFor(adminId) },
+      headers: { Cookie: await fixtureAdminCookie(adminId) },
     });
 
     check(
@@ -542,12 +540,12 @@ async function main() {
     // Verify 7d vs since_launch range filtering
     const report7d = (await (
       await fetch(`${base}/api/admin/analytics?range=7d`, {
-        headers: { Cookie: adminCookieFor(adminId) },
+        headers: { Cookie: await fixtureAdminCookie(adminId) },
       })
     ).json()) as AdminAnalyticsResponse;
     const reportLaunch = (await (
       await fetch(`${base}/api/admin/analytics?range=since_launch`, {
-        headers: { Cookie: adminCookieFor(adminId) },
+        headers: { Cookie: await fixtureAdminCookie(adminId) },
       })
     ).json()) as AdminAnalyticsResponse;
 

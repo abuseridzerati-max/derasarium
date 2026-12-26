@@ -128,10 +128,10 @@ check("ROLE_PERMISSIONS.user remains empty", ROLE_PERMISSIONS.user.length === 0)
 
 // 3. Server static security & live-chat architecture invariants
 const competitionsRouteSrc = readUtf8("packages/server/src/routes/competitions.ts");
-const templatePermMatches = competitionsRouteSrc.match(/requirePermission\("COMPETITIONS_MANAGE"\)/g) ?? [];
+const templatePermMatches = readUtf8("packages/server/src/routes/adminCompetitions.ts").match(/requirePermission\("COMPETITIONS_MANAGE"\)/g) ?? [];
 check(
   "All 4 competition template mutation routes enforce requirePermission('COMPETITIONS_MANAGE')",
-  templatePermMatches.length === 4,
+  templatePermMatches.length === 4 && !/competitionsRouter\.(?:post|put|patch|delete)\(\s*["']\/templates/.test(competitionsRouteSrc),
   `found=${templatePermMatches.length}`,
 );
 
@@ -228,8 +228,8 @@ check(
     adminInboxSrc.includes("e.key === 'Enter'"),
 );
 check(
-  "AdminConsolePage labels tab Support Chat (not Support Inbox) and queries status=ACTIVE",
-  adminPageSrc.includes("Support Chat") &&
+  "Command Center routes to the support inbox and queries status=ACTIVE",
+  adminPageSrc.includes("Customer support") &&
     !adminPageSrc.includes("Support Inbox") &&
     adminPageSrc.includes("/api/admin/support/threads?status=ACTIVE&limit=1"),
 );

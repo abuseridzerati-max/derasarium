@@ -1,20 +1,22 @@
 import { logger } from '../utils/safeLogger';
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Router } from "express";
-import { and, count, desc, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
-import { ADMIN_SESSION_COOKIE_NAME, attachSession, requireAuth, requireOwnerAdmin } from "../auth/middleware";
-import { requirePermission } from "../auth/permissions";
-import { verifyPassword } from "../auth/password";
-import { signSessionToken, verifySessionToken, getSessionCookieOptions, getClearCookieOptions } from "../auth/jwt";
-import { revokeSession } from '../auth/session';
-import { checkAdminLockout, recordFailedAdminLogin, resetAdminLockout } from "../auth/adminLockout";
+import { and, count, desc, eq, gte, ilike, lte, notInArray, or, sql } from "drizzle-orm";
+import { requireOwnerAdmin } from "../auth/middleware";
+import { canManageAdminAccount, hasPermission, isStaffAdmin, requirePermission, type AdminPermission } from "../auth/permissions";
+import { credentialVersion, signAdminProof, verifyAdminProof } from "../auth/jwt";
+import { disconnectUserSessions, revokeAllUserSessions, sessionIsRevoked } from "../auth/session";
+import { ACCESS_EVENT, ACCESS_INTERNAL, isReservedAccessKey, lockAccessUsers } from "../auth/adminSecurity";
+import { adminAccessRouter, adminSignInRouter, revokePlayerSessions } from "./adminAccess";
+import { intelligenceRouter } from "../analytics/intelligence";
+import { commandRouter } from "./command";
 import { db, pool } from "../db/client";
 import { sandboxAccountingAdapter } from "../accounting/sandboxAdapter";
 import { adminAuditLogs, ledgerEntries, matchesHistory, matchSettlements, users } from "../db/schema";
 import { SIGNUP_COIN_GRANT, isValidAnalyticsTimeRange, type AnalyticsTimeRange } from "@derasarium/shared";
 import { activitySnapshot } from "../analytics/activity";
 import { getAdminFunnelAnalytics } from "../analytics/analyticsService";
-import { ensureMatchSettlementsTable, getBalances, lockWalletUsers } from "../wallet/ledger";
+import { getBalances, lockWalletUsers } from "../wallet/ledger";
 import { getActiveMatchesSummary } from "../matchmaking/matches";
 import { buildLiveMonitorSnapshot } from "../matchmaking/liveMonitor";
 import { createRateLimiterMiddleware } from "../utils/rateLimiter";
@@ -33,94 +35,33 @@ const adminLimiter = createRateLimiterMiddleware({
   message: "Too many administrative requests. Please wait a moment.",
 });
 
-const adminLoginLimiter = createRateLimiterMiddleware({
-  windowMs: 15 * 60 * 1000,
-  maxRequests: 10,
-  message: "Too many admin login requests. Please wait a moment.",
-});
-
 export const adminRouter = Router();
 
+adminRouter.use((_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  res.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  next();
+});
 adminRouter.use(adminLimiter);
-
-// ---------------------------------------------------------------------------
-// Owner Admin Authentication & Lockout Handling
-// ---------------------------------------------------------------------------
-adminRouter.post("/login", adminLoginLimiter, async (req, res) => {
-  const { username, password } = req.body ?? {};
-  const clientIp = req.ip || req.socket.remoteAddress || "127.0.0.1";
-
-  // 1. Server-side 5-attempt lockout check
-  const lockoutStatus = await checkAdminLockout(clientIp);
-  if (lockoutStatus.isLocked) {
-    res.status(429).json({ error: lockoutStatus.message });
-    return;
-  }
-
-  if (typeof username !== "string" || typeof password !== "string" || !username.trim() || !password.trim()) {
-    res.status(400).json({ error: "Username and password are required." });
-    return;
-  }
-
-  const user = await db.query.users.findFirst({ where: eq(users.username, username.trim()) });
-
-  const isValidPassword = user ? await verifyPassword(password, user.passwordHash) : false;
-  const isStaffAdmin =
-    user &&
-    (user.role === "OWNER" ||
-      user.role === "SUPER_ADMIN" ||
-      user.role === "ADMIN" ||
-      user.role === "MODERATOR" ||
-      user.role === "SUPPORT");
-
-  if (!user || !isValidPassword || !isStaffAdmin || user.status !== 'active') {
-    // Record failed login attempt (5th attempt triggers 1-hour lockout)
-    const newLockoutState = await recordFailedAdminLogin(clientIp);
-    if (newLockoutState.isLocked) {
-      res.status(429).json({ error: newLockoutState.message });
-      return;
-    }
-    res.status(401).json({ error: "Invalid administrative credentials." });
-    return;
-  }
-
-  // Reset lockout attempts on successful authentication
-  await resetAdminLockout(clientIp);
-
-  // Set HTTP-only admin session cookie
-  const adminToken = signSessionToken({ sub: user.id, sessionPurpose: 'admin' }, user.passwordHash);
-  res.cookie(ADMIN_SESSION_COOKIE_NAME, adminToken, getSessionCookieOptions());
-
-  res.json({
-    success: true,
-    user: {
-      id: user.id,
-      username: user.username,
-      role: user.role,
-    },
-  });
-});
-
-adminRouter.post("/logout", async (_req, res) => {
-  await revokeSession(verifySessionToken(_req.cookies?.[ADMIN_SESSION_COOKIE_NAME]));
-  res.clearCookie(ADMIN_SESSION_COOKIE_NAME, getClearCookieOptions());
-  res.status(204).end();
-});
-
-// Guard all operational admin routes with server-side requireOwnerAdmin
+adminRouter.use(adminSignInRouter);
 adminRouter.use(requireOwnerAdmin);
+adminRouter.use((req, res, next) => {
+  if (isReservedAccessKey(req.body?.idempotencyKey)) {
+    res.status(400).json({ error: "Invalid idempotency key." });
+    return;
+  }
+  next();
+});
 
+adminRouter.use("/access", adminAccessRouter);
+adminRouter.use("/intelligence", intelligenceRouter);
+adminRouter.use("/command", commandRouter);
 adminRouter.use("/competitions", competitionAdminRouter);
 adminRouter.use("/support", adminSupportRouter);
 adminRouter.use("/partners", adminPartnersRouter);
 
 adminRouter.get("/me", async (req, res) => {
-  const user = await db.query.users.findFirst({ where: eq(users.id, req.userId!) });
-  if (!user) {
-    res.status(401).json({ error: "Admin session invalid." });
-    return;
-  }
-
+  const user = req.sessionUser!;
   const { ROLE_PERMISSIONS } = await import("../auth/permissions");
   const role = (user.role in ROLE_PERMISSIONS ? user.role : "user") as import("../auth/permissions").AdminRole;
   res.json({
@@ -132,10 +73,13 @@ adminRouter.get("/me", async (req, res) => {
       status: user.status,
     },
     permissions: ROLE_PERMISSIONS[role] ?? [],
+    environment: getAppEnvironment(),
   });
 });
 
-adminRouter.get("/dashboard", requirePermission("ADMIN_VIEW_AUDIT"), async (_req, res) => {
+const publicAuditLog = notInArray(adminAuditLogs.targetType, [ACCESS_INTERNAL, ACCESS_EVENT]);
+
+adminRouter.get("/dashboard", requirePermission("ADMIN_VIEW_AUDIT"), requirePermission("WALLET_VIEW"), async (_req, res) => {
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
 
@@ -152,6 +96,7 @@ adminRouter.get("/dashboard", requirePermission("ADMIN_VIEW_AUDIT"), async (_req
   const [coinsCirculationRes] = await db.select({ value: sql<number>`coalesce(sum(amount), 0)::int` }).from(ledgerEntries).where(eq(ledgerEntries.currency, "COINS"));
 
   const recentAuditLogs = await db.query.adminAuditLogs.findMany({
+    where: publicAuditLog,
     limit: 10,
     orderBy: [desc(adminAuditLogs.createdAt)],
   });
@@ -179,6 +124,7 @@ adminRouter.get("/dashboard", requirePermission("ADMIN_VIEW_AUDIT"), async (_req
 // 1. User Search & Detail Management
 // ---------------------------------------------------------------------------
 adminRouter.get("/users", requirePermission("USERS_VIEW"), async (req, res) => {
+  const canViewWallet = hasPermission(req.sessionUser!.role, "WALLET_VIEW");
   const query = typeof req.query.query === "string" ? req.query.query.trim() : "";
   const status = typeof req.query.status === "string" ? req.query.status.trim() : "";
   const role = typeof req.query.role === "string" ? req.query.role.trim() : "";
@@ -213,7 +159,7 @@ adminRouter.get("/users", requirePermission("USERS_VIEW"), async (req, res) => {
   const ledgerMap = new Map<string, { coins: number }>();
   const sandboxMap = new Map<string, { availableMinor: number; reservedMinor: number }>();
 
-  if (listedIds.length > 0) {
+  if (canViewWallet && listedIds.length > 0) {
     const [walletRows, sandboxRows] = await Promise.all([
       pool.query<{ user_id: string; total: number }>(
         `SELECT user_id, COALESCE(SUM(amount), 0)::int AS total
@@ -249,8 +195,8 @@ adminRouter.get("/users", requirePermission("USERS_VIEW"), async (req, res) => {
     gamesPlayed: u.gamesPlayed,
     gamesWon: u.gamesWon,
     createdAt: u.createdAt.toISOString(),
-    balances: ledgerMap.get(u.id) ?? { coins: 0 },
-    sandboxBalances: sandboxMap.get(u.id) ?? { availableMinor: 0, reservedMinor: 0 },
+    balances: canViewWallet ? (ledgerMap.get(u.id) ?? { coins: 0 }) : null,
+    sandboxBalances: canViewWallet ? (sandboxMap.get(u.id) ?? { availableMinor: 0, reservedMinor: 0 }) : null,
   }));
 
   res.json({
@@ -267,13 +213,17 @@ adminRouter.get("/users/:id", requirePermission("USERS_VIEW"), async (req, res) 
     return;
   }
 
-  const [coinsRes] = await db.select({ value: sql<number>`coalesce(sum(amount), 0)::int` }).from(ledgerEntries).where(and(eq(ledgerEntries.userId, targetId), eq(ledgerEntries.currency, "COINS")));
-
-  const sandboxBalances = await sandboxAccountingAdapter.getUserBalance(targetId);
+  const canViewWallet = hasPermission(req.sessionUser!.role, "WALLET_VIEW");
+  const [coinsRes] = canViewWallet
+    ? await db.select({ value: sql<number>`coalesce(sum(amount), 0)::int` }).from(ledgerEntries)
+      .where(and(eq(ledgerEntries.userId, targetId), eq(ledgerEntries.currency, "COINS")))
+    : [];
+  const sandboxBalances = canViewWallet ? await sandboxAccountingAdapter.getUserBalance(targetId) : null;
 
   const recentMatches = await db.query.matchesHistory.findMany({
     where: or(eq(matchesHistory.player1Id, targetId), eq(matchesHistory.player2Id, targetId)),
     columns: {
+      seed: false,
       inputLogP1: false,
       inputLogP2: false,
     },
@@ -281,23 +231,24 @@ adminRouter.get("/users/:id", requirePermission("USERS_VIEW"), async (req, res) 
     orderBy: [desc(matchesHistory.createdAt)],
   });
 
-  const recentLedger = await db.query.ledgerEntries.findMany({
-    where: eq(ledgerEntries.userId, targetId),
+  const recentLedger = canViewWallet ? await db.query.ledgerEntries.findMany({
+    where: and(eq(ledgerEntries.userId, targetId), eq(ledgerEntries.currency, "COINS")),
     limit: 15,
     orderBy: [desc(ledgerEntries.createdAt)],
-  });
+  }) : [];
 
   const userAuditLogs = await db.query.adminAuditLogs.findMany({
-    where: eq(adminAuditLogs.targetId, targetId),
+    where: and(eq(adminAuditLogs.targetId, targetId), publicAuditLog),
     limit: 10,
     orderBy: [desc(adminAuditLogs.createdAt)],
   });
 
-  const recentSandboxLedger = await sandboxAccountingAdapter.listSandboxLedgerEntries({ userId: targetId, page: 1, limit: 25 });
+  const recentSandboxLedger = canViewWallet
+    ? await sandboxAccountingAdapter.listSandboxLedgerEntries({ userId: targetId, page: 1, limit: 25 }) : null;
   const recentCompetitions = (await db.execute(sql`SELECT
-      i.id AS "instanceId", i.game_id AS "gameId", t.title AS "templateTitle", i.status AS "instanceStatus",
-      p.status AS "participantStatus", p.entry_fee_minor AS "entryFeeMinor", p.score, p.rank,
-      p.prize_won_minor AS "prizeWonMinor", p.registered_at AS "registeredAt", i.settled_at AS "settledAt"
+      i.id AS "instanceId", i.currency, i.game_id AS "gameId", t.title AS "templateTitle", i.status AS "instanceStatus",
+      p.status AS "participantStatus", CASE WHEN ${canViewWallet} THEN p.entry_fee_minor END AS "entryFeeMinor", p.score, p.rank,
+      CASE WHEN ${canViewWallet} THEN p.prize_won_minor END AS "prizeWonMinor", p.registered_at AS "registeredAt", i.settled_at AS "settledAt"
     FROM competition_participants p
     JOIN competition_instances i ON i.id = p.instance_id
     LEFT JOIN competition_templates t ON t.id = i.template_id
@@ -316,165 +267,84 @@ adminRouter.get("/users/:id", requirePermission("USERS_VIEW"), async (req, res) 
       gamesPlayed: user.gamesPlayed,
       gamesWon: user.gamesWon,
       createdAt: user.createdAt.toISOString(),
-      balances: {
-        coins: coinsRes?.value ?? 0,
-      },
+      balances: canViewWallet ? { coins: coinsRes?.value ?? 0 } : null,
       sandboxBalances,
     },
-    recentMatches,
+    recentMatches: recentMatches.map((match) => visibleMatch(match)),
     recentLedger,
-    userAuditLogs,
-    recentSandboxLedger: recentSandboxLedger.entries,
+    userAuditLogs: canViewWallet ? userAuditLogs : userAuditLogs.filter((event) => event.currency === null),
+    recentSandboxLedger: recentSandboxLedger?.entries ?? [],
     recentCompetitions,
   });
 });
 
-// Moderation Actions
-adminRouter.post("/users/:id/suspend", requirePermission("USERS_SUSPEND"), async (req, res) => {
-  const adminUserId = req.userId!;
-  const targetId = String(req.params.id);
-  const { reason } = req.body ?? {};
+// Account changes serialize with enrollment, reauthentication, and other staff actions.
+type AccountAction = "suspend" | "ban" | "unban" | "role";
+const accountActions: Record<AccountAction, { permission: AdminPermission; audit: string }> = {
+  suspend: { permission: "USERS_SUSPEND", audit: "ADMIN_SUSPEND_USER" },
+  ban: { permission: "USERS_BAN", audit: "ADMIN_BAN_USER" },
+  unban: { permission: "USERS_UNBAN", audit: "ADMIN_UNBAN_USER" },
+  role: { permission: "ADMIN_MANAGE_ADMINS", audit: "ADMIN_UPDATE_USER_ROLE" },
+};
 
-  if (typeof reason !== "string" || reason.trim().length === 0) {
-    res.status(400).json({ error: "An explicit reason is required for suspension." });
-    return;
-  }
-
-  const target = await db.query.users.findFirst({ where: eq(users.id, targetId) });
-  if (!target) {
-    res.status(404).json({ error: "Target user not found." });
-    return;
-  }
-  if (target.role === "OWNER") {
-    res.status(403).json({ error: "Cannot suspend an OWNER account." });
-    return;
-  }
-
-  await db.update(users).set({ status: "suspended", statusReason: reason }).where(eq(users.id, targetId));
-
-  const auditLogId = `audit_${randomUUID()}`;
-  await db.insert(adminAuditLogs).values({
-    id: auditLogId,
-    adminUserId,
-    action: "ADMIN_SUSPEND_USER",
-    targetType: "user",
-    targetId,
-    reason,
-  });
-
-  res.json({ success: true, status: "suspended", auditLogId });
-});
-
-adminRouter.post("/users/:id/ban", requirePermission("USERS_BAN"), async (req, res) => {
-  const adminUserId = req.userId!;
-  const targetId = String(req.params.id);
-  const { reason } = req.body ?? {};
-
-  if (typeof reason !== "string" || reason.trim().length === 0) {
-    res.status(400).json({ error: "An explicit reason is required for account ban." });
-    return;
-  }
-
-  const target = await db.query.users.findFirst({ where: eq(users.id, targetId) });
-  if (!target) {
-    res.status(404).json({ error: "Target user not found." });
-    return;
-  }
-  if (target.role === "OWNER") {
-    res.status(403).json({ error: "Cannot ban an OWNER account." });
-    return;
-  }
-
-  await db.update(users).set({ status: "banned", statusReason: reason }).where(eq(users.id, targetId));
-
-  const auditLogId = `audit_${randomUUID()}`;
-  await db.insert(adminAuditLogs).values({
-    id: auditLogId,
-    adminUserId,
-    action: "ADMIN_BAN_USER",
-    targetType: "user",
-    targetId,
-    reason,
-  });
-
-  res.json({ success: true, status: "banned", auditLogId });
-});
-
-adminRouter.post("/users/:id/unban", requirePermission("USERS_UNBAN"), async (req, res) => {
-  const adminUserId = req.userId!;
-  const targetId = String(req.params.id);
-  const { reason } = req.body ?? {};
-
-  if (typeof reason !== "string" || reason.trim().length === 0) {
-    res.status(400).json({ error: "An explicit reason is required for unbanning." });
-    return;
-  }
-
-  const target = await db.query.users.findFirst({ where: eq(users.id, targetId) });
-  if (!target) {
-    res.status(404).json({ error: "Target user not found." });
-    return;
-  }
-
-  await db.update(users).set({ status: "active", statusReason: null }).where(eq(users.id, targetId));
-
-  const auditLogId = `audit_${randomUUID()}`;
-  await db.insert(adminAuditLogs).values({
-    id: auditLogId,
-    adminUserId,
-    action: "ADMIN_UNBAN_USER",
-    targetType: "user",
-    targetId,
-    reason,
-  });
-
-  res.json({ success: true, status: "active", auditLogId });
-});
-
-adminRouter.post("/users/:id/role", requirePermission("ADMIN_MANAGE_ADMINS"), async (req, res) => {
-  const adminUserId = req.userId!;
-  const targetId = String(req.params.id);
-  const { role, reason } = req.body ?? {};
-
-  if (!["OWNER", "SUPER_ADMIN", "ADMIN", "MODERATOR", "SUPPORT", "user"].includes(role)) {
-    res.status(400).json({ error: "Invalid role specified." });
-    return;
-  }
-  if (typeof reason !== "string" || reason.trim().length === 0) {
-    res.status(400).json({ error: "An explicit reason is required to modify user role." });
-    return;
-  }
-
-  const target = await db.query.users.findFirst({ where: eq(users.id, targetId) });
-  if (!target) {
-    res.status(404).json({ error: "Target user not found." });
-    return;
-  }
-
-  if (target.role === "OWNER" && role !== "OWNER") {
-    const allUsers = await db.query.users.findMany();
-    const owners = allUsers.filter((u) => u.role === "OWNER");
-    if (owners.length <= 1) {
-      res.status(400).json({ error: "Cannot demote the sole OWNER account in the system." });
+for (const [action, policy] of Object.entries(accountActions)) {
+  adminRouter.post("/users/:id/" + action, requirePermission(policy.permission), async (req, res) => {
+    const session = req.sessionPayload!;
+    const targetId = String(req.params.id);
+    const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+    const role = req.body?.role;
+    if (!reason || reason.length > 500) {
+      res.status(400).json({ error: "An explicit reason of up to 500 characters is required." });
       return;
     }
-  }
+    if (action === "role" && !["OWNER", "SUPER_ADMIN", "ADMIN", "MODERATOR", "SUPPORT", "user"].includes(role)) {
+      res.status(400).json({ error: "Invalid role specified." });
+      return;
+    }
 
-  await db.update(users).set({ role }).where(eq(users.id, targetId));
+    const result = await db.transaction(async (tx) => {
+      const locked = await lockAccessUsers(tx, session.sub, targetId);
+      const actor = locked.get(session.sub);
+      const target = locked.get(targetId);
+      if (!actor || actor.status !== "active" || !hasPermission(actor.role, policy.permission) ||
+        credentialVersion(actor.passwordHash) !== session.credentialVersion || await sessionIsRevoked(session, tx)) {
+        return { status: 403, body: { error: "Administrative permission required." } };
+      }
+      if (!target) return { status: 404, body: { error: "Target user not found." } };
+      if (!canManageAdminAccount(actor.role, target.role)) {
+        return { status: 403, body: { error: "This account is protected from the requested change." } };
+      }
+      if (action === "role" &&
+        !((role === "OWNER" && actor.role === "OWNER" && target.status === "active") || canManageAdminAccount(actor.role, role))) {
+        return { status: 403, body: { error: "This role cannot be assigned." } };
+      }
 
-  const auditLogId = `audit_${randomUUID()}`;
-  await db.insert(adminAuditLogs).values({
-    id: auditLogId,
-    adminUserId,
-    action: "ADMIN_UPDATE_USER_ROLE",
-    targetType: "user",
-    targetId,
-    reason,
-    details: { previousRole: target.role, newRole: role },
+      const status = action === "suspend" ? "suspended" : action === "ban" ? "banned" : "active";
+      const patch = action === "role" ? { role } : { status, statusReason: status === "active" ? null : reason };
+      await tx.update(users).set(patch).where(eq(users.id, targetId));
+      if (action !== "unban") {
+        await revokeAllUserSessions(tx, targetId, "user");
+        if (isStaffAdmin(target.role) || (action === "role" && isStaffAdmin(role))) await revokeAllUserSessions(tx, targetId, "admin");
+      }
+      const auditLogId = "audit_" + randomUUID();
+      await tx.insert(adminAuditLogs).values({
+        id: auditLogId, adminUserId: actor.id, action: policy.audit, targetType: "user", targetId, reason,
+        details: action === "role" ? { previousRole: target.role, newRole: role } : undefined,
+      });
+      return { status: 200, body: { success: true, ...(action === "role" ? { role } : { status }), auditLogId } };
+    });
+
+    if (result.status === 200 && action !== "unban") disconnectUserSessions(targetId);
+    res.status(result.status).json(result.body);
   });
+}
 
-  res.json({ success: true, role, auditLogId });
-});
+adminRouter.post("/users/:id/sessions/revoke-all", requirePermission("USERS_SUSPEND"), revokePlayerSessions);
+
+function visibleMatch<T extends { status: string; scoreP1: number; scoreP2: number }>(match: T) {
+  if (["COMPLETED", "VOIDED", "CANCELLED", "ABANDONED", "DISCONNECTED", "FORFEITED", "DRAW", "ABORTED"].includes(match.status)) return match;
+  return { ...match, scoreP1: null, scoreP2: null };
+}
 
 // ---------------------------------------------------------------------------
 // 3. Match Administration
@@ -507,6 +377,7 @@ adminRouter.get("/matches", requirePermission("MATCHES_VIEW"), async (req, res) 
   const matches = await db.query.matchesHistory.findMany({
     where: whereCondition,
     columns: {
+      seed: false,
       inputLogP1: false,
       inputLogP2: false,
     },
@@ -518,7 +389,7 @@ adminRouter.get("/matches", requirePermission("MATCHES_VIEW"), async (req, res) 
   const [totalRes] = await db.select({ value: count() }).from(matchesHistory).where(whereCondition);
 
   res.json({
-    matches,
+    matches: matches.map(visibleMatch),
     pagination: { page, limit, total: totalRes?.value ?? 0 },
   });
 });
@@ -532,6 +403,7 @@ adminRouter.get("/matches/:id", requirePermission("MATCHES_VIEW"), async (req, r
   const match = await db.query.matchesHistory.findFirst({
     where: eq(matchesHistory.id, matchId),
     columns: {
+      seed: false,
       inputLogP1: false,
       inputLogP2: false,
     },
@@ -541,114 +413,31 @@ adminRouter.get("/matches/:id", requirePermission("MATCHES_VIEW"), async (req, r
     return;
   }
 
-  const settlement = await db.query.matchSettlements.findFirst({ where: eq(matchSettlements.matchId, matchId) });
+  const canViewWallet = hasPermission(req.sessionUser!.role, "WALLET_VIEW");
+  const settlement = canViewWallet
+    ? await db.query.matchSettlements.findFirst({ where: eq(matchSettlements.matchId, matchId) }) : null;
 
-  const relatedLedger = await db.query.ledgerEntries.findMany({
+  const relatedLedger = canViewWallet ? await db.query.ledgerEntries.findMany({
     where: ilike(ledgerEntries.reason, `%${matchId}%`),
-  });
+    limit: 100,
+  }) : [];
 
   const relatedAuditLogs = await db.query.adminAuditLogs.findMany({
-    where: eq(adminAuditLogs.targetId, matchId),
+    where: and(eq(adminAuditLogs.targetId, matchId), publicAuditLog),
   });
 
   res.json({
-    match,
+    match: visibleMatch(match),
     settlement: settlement ?? null,
     relatedLedger,
-    relatedAuditLogs,
+    relatedAuditLogs: canViewWallet ? relatedAuditLogs : relatedAuditLogs.filter((event) => event.currency === null),
   });
 });
 
-// Void Match
-adminRouter.post("/matches/:id/void", requirePermission("MATCHES_VOID"), async (req, res) => {
-  const adminUserId = req.userId!;
-  const matchId = String(req.params.id);
-  const { reason, idempotencyKey } = req.body ?? {};
-
-  if (typeof reason !== "string" || reason.trim().length === 0) {
-    res.status(400).json({ error: "An explicit reason is required to void a match." });
-    return;
-  }
-  if (typeof idempotencyKey !== "string" || idempotencyKey.trim().length === 0) {
-    res.status(400).json({ error: "An idempotencyKey is required." });
-    return;
-  }
-
-  await ensureMatchSettlementsTable();
-
-  try {
-    const result = await db.transaction(async (tx) => {
-      const existingAudit = await tx.query.adminAuditLogs.findFirst({ where: eq(adminAuditLogs.idempotencyKey, idempotencyKey) });
-      if (existingAudit) {
-        return { status: 200, body: { success: true, idempotencyKey, note: "Duplicate request handled idempotently." } };
-      }
-
-      const match = await tx.query.matchesHistory.findFirst({ where: eq(matchesHistory.id, matchId) });
-      if (!match) {
-        return { status: 404, body: { error: "Match not found." } };
-      }
-
-      // ATOMIC SETTLEMENT GUARD: Enforce primary key conflict on match_id
-      const settlementRows = await tx
-        .insert(matchSettlements)
-        .values({
-          matchId,
-          status: "VOIDED",
-          currency: match.currency,
-          stake: match.stake,
-        })
-        .onConflictDoNothing()
-        .returning();
-
-      if (!settlementRows || settlementRows.length === 0 || match.status === "VOIDED") {
-        return { status: 409, body: { error: "Match has already been settled or voided." } };
-      }
-
-      // Update match status atomically
-      await tx.update(matchesHistory).set({ status: "VOIDED", statusReason: reason }).where(eq(matchesHistory.id, matchId));
-
-      // If match had a non-zero stake, issue compensating refunds to both players
-      if (match.stake > 0) {
-        const refundP1Reason = `match_void_refund_${matchId}_${match.player1Id}`;
-        const refundP2Reason = `match_void_refund_${matchId}_${match.player2Id}`;
-
-        await tx.insert(ledgerEntries).values({
-          id: `ledger_${randomUUID()}`,
-          userId: match.player1Id,
-          currency: match.currency,
-          amount: match.stake,
-          reason: refundP1Reason,
-        }).onConflictDoNothing();
-
-        await tx.insert(ledgerEntries).values({
-          id: `ledger_${randomUUID()}`,
-          userId: match.player2Id,
-          currency: match.currency,
-          amount: match.stake,
-          reason: refundP2Reason,
-        }).onConflictDoNothing();
-      }
-
-      const auditLogId = `audit_${randomUUID()}`;
-      await tx.insert(adminAuditLogs).values({
-        id: auditLogId,
-        adminUserId,
-        action: "ADMIN_VOID_MATCH",
-        targetType: "match",
-        targetId: matchId,
-        reason,
-        idempotencyKey,
-        details: { gameId: match.gameId, stake: match.stake, currency: match.currency },
-      });
-
-      return { status: 200, body: { success: true, status: "VOIDED", auditLogId } };
-    });
-
-    res.status(result.status).json(result.body);
-  } catch (err: any) {
-    logger.error("[admin] Void match error:", err);
-    res.status(500).json({ error: "Failed to void match due to an internal error." });
-  }
+// A database-only void can race the authoritative resolver and strand both clients.
+// Reject old clients before any settlement, refund or state change.
+adminRouter.post("/matches/:id/void", requirePermission("MATCHES_VOID"), (_req, res) => {
+  res.status(409).json({ error: "Direct match voiding is unavailable. The authoritative match service handles cancellations and refunds." });
 });
 
 // ---------------------------------------------------------------------------
@@ -663,7 +452,8 @@ adminRouter.get("/ledger", requirePermission("WALLET_VIEW"), async (req, res) =>
 
   const conditions = [];
   if (userId.length > 0) conditions.push(eq(ledgerEntries.userId, userId));
-  if (currency.length > 0 && currency === "COINS") conditions.push(eq(ledgerEntries.currency, currency));
+  if (currency && currency !== "COINS") { res.status(400).json({error:"Use the separate sandbox accounting ledger."}); return; }
+  conditions.push(eq(ledgerEntries.currency, "COINS"));
 
   const whereCondition = conditions.length > 0 ? and(...conditions) : undefined;
 
@@ -691,7 +481,7 @@ adminRouter.post("/wallet/grant-coins", requirePermission("WALLET_GRANT_COINS"),
     res.status(400).json({ error: "Target user ID is required." });
     return;
   }
-  if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0 || amount > 100_000) {
+  if (typeof amount !== "number" || !Number.isSafeInteger(amount) || amount <= 0 || amount > 100_000) {
     res.status(400).json({ error: "Amount must be a positive integer up to 100,000." });
     return;
   }
@@ -869,11 +659,53 @@ adminRouter.post("/wallet/reset-coins", requirePermission("WALLET_GRANT_COINS"),
   }
 });
 
+type ResetBalanceRow = { id: string; coins: number };
+const coinResetBalances = sql`
+  SELECT u.id, COALESCE(SUM(le.amount), 0)::int AS coins
+  FROM users u
+  LEFT JOIN ledger_entries le ON le.user_id = u.id AND le.currency = 'COINS'
+  WHERE u.id <> 'platform_rake_account'
+  GROUP BY u.id
+  ORDER BY u.id
+`;
+
+function calculateCoinResetImpact(rows: ResetBalanceRow[]) {
+  const affected = rows.filter((row) => row.coins < SIGNUP_COIN_GRANT)
+    .map((row) => ({ id: row.id, amount: SIGNUP_COIN_GRANT - row.coins }));
+  return {
+    target: SIGNUP_COIN_GRANT,
+    totalUsersScanned: rows.length,
+    usersToppedUp: affected.length,
+    usersUntouched: rows.length - affected.length,
+    totalCoinsGranted: affected.reduce((total, row) => total + row.amount, 0),
+    fingerprint: createHash("sha256").update(JSON.stringify([rows.length, affected])).digest("hex"),
+    affected,
+  };
+}
+
+const requireBulkWalletPermissions = [
+  requirePermission("ADMIN_MANAGE_ADMINS"), requirePermission("WALLET_GRANT_COINS"),
+];
+
+adminRouter.get("/wallet/reset-coins-all/preview", ...requireBulkWalletPermissions, async (req, res) => {
+  const balances = await db.execute<ResetBalanceRow>(coinResetBalances);
+  const { fingerprint, affected: _affected, ...impact } = calculateCoinResetImpact(balances.rows);
+  const previewToken = signAdminProof("coin-reset-preview", {
+    sub: req.userId, sessionId: req.sessionPayload!.jti, fingerprint,
+  });
+  res.json({ ...impact, previewToken });
+});
+
 // Reset all users with < 1,000 COINS up to exactly 1,000 COINS.
 // Users already at >= 1,000 COINS are left untouched.
-adminRouter.post("/wallet/reset-coins-all", requirePermission("WALLET_GRANT_COINS"), async (req, res) => {
+adminRouter.post("/wallet/reset-coins-all", ...requireBulkWalletPermissions, async (req, res) => {
   const adminUserId = req.userId!;
-  const { reason, idempotencyKey } = req.body ?? {};
+  const { reason, idempotencyKey, confirm, previewToken } = req.body ?? {};
+
+  if (confirm !== true) {
+    res.status(400).json({ error: "Review the impact and explicitly confirm the global COINS reset." });
+    return;
+  }
 
   if (typeof reason !== "string" || reason.trim().length === 0) {
     res.status(400).json({ error: "An explicit reason is required." });
@@ -889,10 +721,14 @@ adminRouter.post("/wallet/reset-coins-all", requirePermission("WALLET_GRANT_COIN
 
   try {
     const result = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"admin-reset-coins-all"}))`);
       const existingAudit = await tx.query.adminAuditLogs.findFirst({
         where: eq(adminAuditLogs.idempotencyKey, trimmedKey),
       });
       if (existingAudit) {
+        if (existingAudit.action !== "ADMIN_RESET_COINS_ALL" || existingAudit.adminUserId !== adminUserId) {
+          return { status: 409, body: { error: "This idempotency key is already in use." } };
+        }
         const details = (existingAudit.details ?? {}) as Record<string, unknown>;
         return {
           status: 200,
@@ -918,41 +754,22 @@ adminRouter.post("/wallet/reset-coins-all", requirePermission("WALLET_GRANT_COIN
         await lockWalletUsers(tx, allUserIds);
       }
 
-      const balanceRows = await tx.execute<{ id: string; coins: number }>(sql`
-        SELECT u.id, COALESCE(SUM(le.amount), 0)::int AS coins
-        FROM users u
-        LEFT JOIN ledger_entries le ON le.user_id = u.id AND le.currency = 'COINS'
-        WHERE u.id <> 'platform_rake_account'
-        GROUP BY u.id
-        ORDER BY u.id
-      `);
+      const preview = verifyAdminProof(previewToken, "coin-reset-preview");
+      if (!preview || preview.sub !== adminUserId || preview.sessionId !== req.sessionPayload!.jti) {
+        return { status: 409, body: { error: "The impact preview has expired. Review a new preview." } };
+      }
+      const balanceRows = await tx.execute<ResetBalanceRow>(coinResetBalances);
+      const impact = calculateCoinResetImpact(balanceRows.rows);
+      if (impact.fingerprint !== preview.fingerprint) {
+        return { status: 409, body: { error: "Balances changed. Review a new impact preview." } };
+      }
 
       const ledgerReason = `admin_coin_reset:${trimmedKey}`;
-      const inserts: Array<{ id: string; userId: string; currency: string; amount: number; reason: string }> = [];
-      let totalCoinsGranted = 0;
-
-      for (const row of balanceRows.rows) {
-        const currentCoins = Number(row.coins);
-        if (currentCoins < SIGNUP_COIN_GRANT) {
-          const topUp = SIGNUP_COIN_GRANT - currentCoins;
-          totalCoinsGranted += topUp;
-          inserts.push({
-            id: `ledger_${randomUUID()}`,
-            userId: row.id,
-            currency: "COINS",
-            amount: topUp,
-            reason: ledgerReason,
-          });
-        }
-      }
-
-      if (inserts.length > 0) {
-        await tx.insert(ledgerEntries).values(inserts).onConflictDoNothing();
-      }
-
-      const totalUsersScanned = balanceRows.rows.length;
-      const usersToppedUp = inserts.length;
-      const usersUntouched = totalUsersScanned - usersToppedUp;
+      const inserts = impact.affected.map((entry) => ({
+        id: "ledger_" + randomUUID(), userId: entry.id, currency: "COINS", amount: entry.amount, reason: ledgerReason,
+      }));
+      if (inserts.length > 0) await tx.insert(ledgerEntries).values(inserts);
+      const { totalUsersScanned, usersToppedUp, usersUntouched, totalCoinsGranted } = impact;
       const auditLogId = `audit_${randomUUID()}`;
 
       await tx.insert(adminAuditLogs).values({
@@ -1000,7 +817,7 @@ adminRouter.get("/live", requirePermission("ADMIN_VIEW_AUDIT"), (_req, res) => {
   res.json(buildLiveMonitorSnapshot());
 });
 
-adminRouter.get("/operations", requirePermission("ADMIN_VIEW_AUDIT"), async (_req, res) => {
+adminRouter.get("/operations", requirePermission("ADMIN_VIEW_AUDIT"), requirePermission("WALLET_VIEW"), async (_req, res) => {
   const checkedAt = new Date().toISOString();
   const results = await Promise.allSettled([
     db.execute(sql`select 1 as healthy`),
@@ -1068,7 +885,19 @@ adminRouter.post("/wallet/reverse", requirePermission("WALLET_REVERSE_TRANSACTIO
 
   try {
     const result = await db.transaction(async (tx) => {
+      const originalEntry = await tx.query.ledgerEntries.findFirst({ where: eq(ledgerEntries.id, originalLedgerId) });
+      if (!originalEntry) {
+        return { status: 404, body: { error: "Original ledger entry not found." } };
+      }
+
+      if (originalEntry.currency !== 'COINS' || !/^(admin_grant_coins_|admin_coin_reset:)/.test(originalEntry.reason) || originalEntry.amount <= 0) {
+        return { status: 409, body: { error: "Only administrative Coin credits can be reversed here." } };
+      }
+      await lockWalletUsers(tx, [originalEntry.userId]);
       const existingAudit = await tx.query.adminAuditLogs.findFirst({ where: eq(adminAuditLogs.idempotencyKey, idempotencyKey) });
+      if (existingAudit && (existingAudit.action !== 'ADMIN_REVERSE_LEDGER_ENTRY' || existingAudit.targetId !== originalLedgerId)) {
+        return { status: 409, body: { error: 'This key was already used for another action.' } };
+      }
       if (existingAudit) {
         return { status: 200, body: { success: true, idempotencyKey, note: "Duplicate reversal handled idempotently." } };
       }
@@ -1084,9 +913,8 @@ adminRouter.post("/wallet/reverse", requirePermission("WALLET_REVERSE_TRANSACTIO
         return { status: 409, body: { error: "Original ledger entry has already been reversed." } };
       }
 
-      const originalEntry = await tx.query.ledgerEntries.findFirst({ where: eq(ledgerEntries.id, originalLedgerId) });
-      if (!originalEntry) {
-        return { status: 404, body: { error: "Original ledger entry not found." } };
+      if ((await getBalances(originalEntry.userId, tx)).coins < originalEntry.amount) {
+        return { status: 409, body: { error: "Reversal would overdraw the Coin balance." } };
       }
 
       const reversalReason = `admin_reversal_${originalLedgerId}_${idempotencyKey}`;
@@ -1099,7 +927,7 @@ adminRouter.post("/wallet/reverse", requirePermission("WALLET_REVERSE_TRANSACTIO
         currency: originalEntry.currency,
         amount: -originalEntry.amount,
         reason: reversalReason,
-      }).onConflictDoNothing();
+      });
 
       const auditLogId = `audit_${randomUUID()}`;
       await tx.insert(adminAuditLogs).values({
@@ -1137,7 +965,10 @@ adminRouter.get("/audit-logs", requirePermission("ADMIN_VIEW_AUDIT"), async (req
   const limit = Math.min(50, Math.max(1, Number(req.query.limit ?? 20)));
   const offset = (page - 1) * limit;
 
-  const conditions = [];
+  const conditions = [publicAuditLog];
+  if (!hasPermission(req.sessionUser!.role, 'WALLET_VIEW')) {
+    conditions.push(sql`${adminAuditLogs.currency} IS NULL AND ${adminAuditLogs.amount} IS NULL`);
+  }
   if (action.length > 0) conditions.push(eq(adminAuditLogs.action, action));
   if (targetType.length > 0) conditions.push(eq(adminAuditLogs.targetType, targetType));
   if (targetId.length > 0) conditions.push(eq(adminAuditLogs.targetId, targetId));

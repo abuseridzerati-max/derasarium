@@ -141,7 +141,7 @@ export const INDEXABLE_PATHS = [
 export const PUBLIC_SEO_PATHS = [...INDEXABLE_PATHS, ...Object.keys(SANDBOX_COPY)]
 
 const PRIVATE_COPY: Record<PrivateView, PageCopy> = {
-  admin: { heading: 'Admin Console', description: 'Derasarium account administration.' },
+  admin: { heading: 'Command Center', description: 'Derasarium account administration.' },
   login: { heading: 'Log In', description: 'Sign in to your Derasarium account.' },
   signup: { heading: 'Create Account', description: 'Create an account to play on Derasarium.' },
   'verify-email': { heading: 'Verify Your Email', description: 'Verify the email address for your Derasarium account.' },

@@ -14,15 +14,21 @@ import {
 export type { AdminRole, AdminPermission };
 export { ROLE_PERMISSIONS, ALL_ADMIN_PERMISSIONS, hasPermission, PERMISSION_ALIAS_MAP };
 
+export function isStaffAdmin(role: string): boolean {
+  return role === 'OWNER' || role === 'SUPER_ADMIN' || role === 'ADMIN' || role === 'MODERATOR' || role === 'SUPPORT';
+}
+
+export { canManageAdminAccount } from "@derasarium/shared";
+
 export function requirePermission(permission: AdminPermission) {
   return async (req: Request, res: Response, next: NextFunction) => {
-    if (!req.userId) {
+    if (!req.userId || req.sessionPayload?.sessionPurpose !== 'admin') {
       res.status(401).json({ error: "Not authenticated" });
       return;
     }
 
     const user = await db.query.users.findFirst({ where: eq(users.id, req.userId) });
-    if (!user || user.status === "banned" || user.status === "suspended") {
+    if (!user || user.status !== "active") {
       res.status(403).json({ error: "Account access restricted." });
       return;
     }

@@ -155,7 +155,7 @@ async function runPhase5AdminChecks(): Promise<void> {
     );
 
     // Req 3: Permission enforced
-    const adminReq = {
+    const adminReq = { method: 'GET',
       cookies: { [ADMIN_SESSION_COOKIE_NAME]: adminSessionToken },
       headers: {},
     };
@@ -692,7 +692,7 @@ async function runPhase5AdminChecks(): Promise<void> {
     check("36. Competition admin tooling stays scoped to supported currencies", hasCleanCompAdminControls);
 
     // Req 37: Admin console metrics stay scoped to active currencies
-    const adminConsoleSrc = fs.readFileSync("packages/client/src/admin/AdminConsolePage.tsx", "utf-8");
+    const adminConsoleSrc = ['AdminConsolePage.tsx','useWorkspace.ts','CommandPanels.tsx'].map(file=>fs.readFileSync('packages/client/src/admin/'+file,'utf-8')).join('\n');
     check(
       "34a. Admin eligibility client consumes the API registry response field",
       /res\.json\(\{\s*registry,/.test(adminRoutesSrc) &&
@@ -700,7 +700,7 @@ async function runPhase5AdminChecks(): Promise<void> {
         adminConsoleSrc.includes("setGameEligibility(res.registry || [])"),
     );
     const adminConsoleClean =
-      adminConsoleSrc.includes("CIRCULATING COINS") &&
+      adminConsoleSrc.includes("Circulating Coins") &&
       !adminConsoleSrc.includes("platformRake");
     check("37. Admin console metrics display active Coins circulation only", adminConsoleClean);
 

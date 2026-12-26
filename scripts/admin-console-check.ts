@@ -434,7 +434,7 @@ async function main() {
     ownerGuardIdx > 0 && liveRouteIdx > ownerGuardIdx,
   );
 
-  const adminConsoleSrc = readFileSync("packages/client/src/admin/AdminConsolePage.tsx", "utf8");
+  const adminConsoleSrc = readFileSync("packages/client/src/admin/useWorkspace.ts", "utf8");
   check(
     "Admin Console Live Now tab polls /api/admin/live every 5s and clears interval on cleanup",
     adminConsoleSrc.includes("/api/admin/live") &&

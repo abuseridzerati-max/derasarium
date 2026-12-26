@@ -22,7 +22,7 @@
     "login": "Log in",
     "signup": "Sign up",
     "logout": "Log out",
-    "admin": "Admin Console",
+    "admin": "Command Center",
     "accountMenu": "Account menu",
     "notifications": "Notifications",
     "recordSummary": "{{won}}W · {{played}} played",
@@ -178,7 +178,7 @@
     "playNow": "Play Now →"
   },
   "admin": {
-    "title": "Admin Console",
+    "title": "Command Center",
     "systemHealth": "System Health",
     "playerList": "Player Management",
     "securityAudits": "Security Audit Checks"
@@ -192,7 +192,7 @@
     "titleSettings": "Derasarium — Settings",
     "titleLogin": "Derasarium — Log In",
     "titleSignup": "Derasarium — Sign Up",
-    "titleAdmin": "Derasarium — Admin Console",
+    "titleAdmin": "Derasarium Command Center",
     "titleNotFound": "Derasarium — 404 Page Not Found"
   },
   "policies": {

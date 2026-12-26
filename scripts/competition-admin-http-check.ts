@@ -1,4 +1,4 @@
-import { fixtureSession } from './security-test-session';
+import { fixtureSession, fixtureAdminCookie } from './security-test-session';
 import './require-disposable-test-database';
 import express from 'express';
 import cookieParser from 'cookie-parser';
@@ -38,7 +38,8 @@ async function main(){
   await pool.query('DELETE FROM competition_templates WHERE id=$1',[uncertifiedId]);
  }
  const base=`http://127.0.0.1:${(server.address() as any).port}/api/admin/competitions/templates/${id}`;
- const request=async(method:string,suffix='',data?:unknown,user:string|null=owner)=>fetch(base+suffix,{method,headers:{'Content-Type':'application/json',...(user?{Cookie:`${ADMIN_SESSION_COOKIE_NAME}=${(await fixtureSession(user, 'admin'))}`}:{})},body:data===undefined?undefined:JSON.stringify(data)});
+ let resetCookie = '';
+ const request=async(method:string,suffix='',data?:unknown,user:string|null=owner)=>fetch(base+suffix,{method,headers:{'Content-Type':'application/json',...(user?{Cookie:(user===owner && resetCookie || await fixtureAdminCookie(user))}:{})},body:data===undefined?undefined:JSON.stringify(data)});
   check('PUT template edit succeeds',(await request('PUT','',{title:'Edited through HTTP'})).status===200);
   check('edited title persisted',(await templateService.getTemplate(id))?.title==='Edited through HTTP');
   check('POST disable succeeds',(await request('POST','/disable')).status===200);
@@ -53,11 +54,39 @@ async function main(){
   check('unauthorized and wrong-method requests made no mutation',unchanged?.enabled&&unchanged.title==='Edited through HTTP');
   const audit=(await pool.query('SELECT action FROM admin_audit_logs WHERE target_id=$1 ORDER BY created_at',[id])).rows;
   check('edit enable disable audited exactly once',audit.length===3&&['ADMIN_COMPETITION_TEMPLATE_EDIT','ADMIN_COMPETITION_TEMPLATE_DISABLE','ADMIN_COMPETITION_TEMPLATE_ENABLE'].every(x=>audit.some(a=>a.action===x)));
-  const source=readFileSync('packages/client/src/admin/AdminConsolePage.tsx','utf8');
+  const source=['AdminConsolePage.tsx','useWorkspace.ts','CommandPanels.tsx'].map(p=>readFileSync('packages/client/src/admin/'+p,'utf8')).join('\n');
   const adminBase=`http://127.0.0.1:${(server.address() as any).port}/api/admin`;
-  const adminRequest=async(path:string,method='GET',data?:unknown,user:string|null=owner)=>fetch(adminBase+path,{method,headers:{'Content-Type':'application/json',...(user?{Cookie:`${ADMIN_SESSION_COOKIE_NAME}=${(await fixtureSession(user, 'admin'))}`}:{})},body:data===undefined?undefined:JSON.stringify(data)});
+  const adminRequest=async(path:string,method='GET',data?:unknown,user:string|null=owner)=>fetch(adminBase+path,{method,headers:{'Content-Type':'application/json',...(user?{Cookie:(user===owner && resetCookie || await fixtureAdminCookie(user))}:{})},body:data===undefined?undefined:JSON.stringify(data)});
   check('operations status requires an admin session',(await adminRequest('/operations','GET',undefined,null)).status===401);
   check('operations status requires audit permission',(await adminRequest('/operations','GET',undefined,player)).status===403);
+  const commandRead = async (path:string) => {
+    const response=await adminRequest('/command/'+path)
+    check('command read '+path+' requires verified staff and returns real data',response.ok)
+    return response.ok?await response.json() as any:null
+  }
+  for(const path of ['capacity','coins','service','integrity','staff','lifecycle','player/'+player])await commandRead(path)
+  const brackets=await commandRead('brackets')
+  check('one certified engine per game across four capacities',brackets?.catalog?.length===48 &&
+    new Set(brackets.catalog.map((c:any)=>c.game)).size===12 && brackets.catalog.every((c:any)=>c.version===c.engine))
+  const journal='/command/journal/player/'+player
+  check('unconfirmed review denied',(await adminRequest(journal,'POST',{kind:'Review',body:'Fixture'})).status===400)
+  check('human review saved without automatic restriction',(await adminRequest(journal,'POST',{kind:'Review',body:'Fixture',confirm:true})).status===201 &&
+    (await pool.query('SELECT status FROM users WHERE id=$1',[player])).rows[0].status==='active')
+  check('review is durable',(await commandRead('journal/player/'+player))?.entries?.[0]?.body==='Fixture')
+  check('sandbox cannot cross into Coin ledger',(await adminRequest('/ledger?currency=GEL')).status===400)
+  check('fractional Coin grant blocked',(await adminRequest('/wallet/grant-coins','POST',{targetUserId:player,reason:'invalid grant',amount:1.25,idempotencyKey:randomUUID()})).status===400)
+  const warning={message:'Only this text is public',confirm:true}
+  check('unconfirmed warning blocked',(await adminRequest('/command/warnings/'+player,'POST',{...warning,confirm:false})).status===400)
+  check('owner cannot receive a player warning',(await adminRequest('/command/warnings/'+owner,'POST',warning)).status===409)
+  const sent=await adminRequest('/command/warnings/'+player,'POST',warning)
+  const thread=(await sent.json() as any).threadId
+  const messages=(await pool.query('SELECT body FROM support_messages WHERE thread_id=$1',[thread])).rows
+  check('only explicit warning is visible to the player',sent.status===201 && messages.length===1 && messages[0].body==='Account warning: '+warning.message)
+  check('warning has independent audit record',(await pool.query("SELECT 1 FROM admin_audit_logs WHERE action='ADMIN_PLAYER_WARNING' AND target_id=$1 AND details->>'threadId'=$2",[player,thread])).rowCount===1)
+  const priority=await adminRequest('/command/journal/support/'+thread,'POST',{kind:'Urgent',body:'Staff only',confirm:true})
+  const inbox=await adminRequest('/support/threads?status=ACTIVE').then(r=>r.json()) as any
+  check('priority in staff inbox without private body',priority.status===201 && inbox.threads.some((t:any)=>t.id===thread&&t.priority==='Urgent')&&!JSON.stringify(inbox).includes('Staff only'))
+  check('retired player template mutation unreachable',(await fetch(publicBase,{method:'POST'})).status===404)
   const previousAppEnv=process.env.APP_ENV,previousNodeEnv=process.env.NODE_ENV;
   process.env.APP_ENV='staging';process.env.NODE_ENV='production';
   let opsResponse:Response,ops:any;
@@ -94,7 +123,7 @@ async function main(){
   const newViews=readFileSync('packages/client/src/admin/AdminFirstIncrementViews.tsx','utf8');
   check('grant UI searches users and requires a review confirmation',newViews.includes('/api/admin/users?query=')&&newViews.includes('Review before granting')&&newViews.includes('Confirm TEST'));
   check('test funding history and user detail show TEST GEL and no real money',newViews.includes('TEST / SANDBOX GEL · NO REAL MONEY')&&newViews.includes('accountingReferenceId'));
-  check('admin shell provides sidebar, global user search, funding and health navigation',source.includes('admin-sidebar')&&source.includes('admin-global-search')&&source.includes('label="Test Funding"')&&source.includes('label="Operations / Health"'));
+  check('admin shell provides sidebar, global user search, funding and health navigation',source.includes('cc-nav')&&source.includes('admin-global-search')&&source.includes('Test funding')&&source.includes('Service health'));
   check('client edit follows PUT contract',/handleEditTemplate[\s\S]*?method: 'PUT'/.test(source));
   check('client toggle uses existing POST actions',source.includes("template.enabled ? 'disable' : 'enable'")&&/handleToggleTemplate[\s\S]*?method: 'POST'/.test(source));
   const accounting=new SandboxAccountingAdapter();
@@ -121,6 +150,12 @@ async function main(){
   await pool.query("INSERT INTO users(id,username,password_hash,role,status) VALUES ($1,$2,'test-only','user','active'),($3,$4,'test-only','user','active'),($5,$6,'test-only','user','active')",[lowUserId,`rlow_${id.slice(-8)}`,highUserId,`rhigh_${id.slice(-8)}`,bulkLowUserId,`rbulk_${id.slice(-8)}`]);
   await pool.query("INSERT INTO ledger_entries(id,user_id,currency,amount,reason) VALUES ($1,$2,'COINS',350,$3),($4,$5,'COINS',1400,$6),($7,$8,'COINS',200,$9)",[`led_rl_${id}`,lowUserId,`seed:${id}:low`,`led_rh_${id}`,highUserId,`seed:${id}:high`,`led_rb_${id}`,bulkLowUserId,`seed:${id}:bulk`]);
   const singleLowKey=`reset_single_low_${id}`;
+  const reverse=(originalLedgerId:string)=>adminRequest('/wallet/reverse','POST',{originalLedgerId,reason:'Correct isolated grant',idempotencyKey:randomUUID()})
+  check('game and other non-administrative entries protected',(await reverse('led_rh_'+id)).status===409)
+  const grantId=randomUUID()
+  await pool.query("INSERT INTO ledger_entries(id,user_id,currency,amount,reason) VALUES ($1,$2,'COINS',20,$3)",[grantId,highUserId,'admin_grant_coins_'+randomUUID()])
+  const attempts=await Promise.all([reverse(grantId),reverse(grantId)])
+  check('concurrent administrative credit reversals compensate once',attempts.map(r=>r.status).sort().join(',')==='200,409')
   const singleLowRes=await adminRequest('/wallet/reset-coins','POST',{targetUserId:lowUserId,reason:'Manual reset test low',idempotencyKey:singleLowKey});
   const singleLowBody=await singleLowRes.json() as any;
   check('single-user reset tops up < 1,000 COINS to exactly 1,000',singleLowRes.status===200&&singleLowBody.previousCoins===350&&singleLowBody.topUp===650&&singleLowBody.newCoins===1000&&singleLowBody.toppedUp===true);
@@ -129,15 +164,29 @@ async function main(){
   const singleHighRes=await adminRequest('/wallet/reset-coins','POST',{targetUserId:highUserId,reason:'Manual reset test high',idempotencyKey:`reset_single_high_${id}`});
   const singleHighBody=await singleHighRes.json() as any;
   check('single-user reset leaves >= 1,000 COINS untouched',singleHighRes.status===200&&singleHighBody.previousCoins===1400&&singleHighBody.topUp===0&&singleHighBody.newCoins===1400&&singleHighBody.toppedUp===false);
+  resetCookie=await fixtureAdminCookie(owner);
+  const original=await adminRequest('/wallet/reset-coins-all/preview').then(r=>r.json()) as any
+  await pool.query("INSERT INTO ledger_entries(id,user_id,currency,amount,reason) VALUES ($1,$2,'COINS',-1,'test balance changed')",[randomUUID(),bulkLowUserId])
+  check('bulk operation rejects changed balances before writing',(await adminRequest('/wallet/reset-coins-all','POST',{reason:'Stale impact',idempotencyKey:randomUUID(),previewToken:original.previewToken,confirm:true})).status===409)
+  const preview=await adminRequest('/wallet/reset-coins-all/preview').then(r=>r.json()) as any;
+  check('bulk allowance preview requires elevated access and returns impact', preview.usersToppedUp>=1&&preview.totalCoinsGranted>=800&&!!preview.previewToken);
   const globalKey=`reset_global_${id}`;
-  const globalRes=await adminRequest('/wallet/reset-coins-all','POST',{reason:'Manual global reset test',idempotencyKey:globalKey});
+  const globalRes=await adminRequest('/wallet/reset-coins-all','POST',{reason:'Manual global reset test',idempotencyKey:globalKey,previewToken:preview.previewToken,confirm:true});
   const globalBody=await globalRes.json() as any;
   const bulkAfter=(await pool.query("SELECT COALESCE(SUM(amount),0)::int AS coins FROM ledger_entries WHERE user_id=$1 AND currency='COINS'",[bulkLowUserId])).rows[0].coins;
   const highAfter=(await pool.query("SELECT COALESCE(SUM(amount),0)::int AS coins FROM ledger_entries WHERE user_id=$1 AND currency='COINS'",[highUserId])).rows[0].coins;
   check('global reset tops up users < 1,000 to 1,000 and leaves >= 1,000 untouched',globalRes.status===200&&bulkAfter===1000&&highAfter===1400&&globalBody.usersToppedUp>=1&&globalBody.totalCoinsGranted>=800);
-  const globalReplay=await adminRequest('/wallet/reset-coins-all','POST',{reason:'Manual global reset test',idempotencyKey:globalKey}).then(r=>r.json()) as any;
+  const globalReplay=await adminRequest('/wallet/reset-coins-all','POST',{reason:'Manual global reset test',idempotencyKey:globalKey,previewToken:preview.previewToken,confirm:true}).then(r=>r.json()) as any;
   check('global reset is idempotent on replay',globalReplay.duplicate===true&&globalReplay.usersToppedUp===globalBody.usersToppedUp);
   check('non-admin cannot invoke single or global coin reset',(await adminRequest('/wallet/reset-coins','POST',{targetUserId:lowUserId,reason:'unauth',idempotencyKey:`unauth_s_${id}`},player)).status===403&&(await adminRequest('/wallet/reset-coins-all','POST',{reason:'unauth',idempotencyKey:`unauth_g_${id}`},player)).status===403);
+  for (const stake of [0,25]) {
+    const matchId = randomUUID()
+    await pool.query("INSERT INTO matches_history(id,game_id,player1_id,player2_id,seed,status,currency,stake) VALUES($1,'prism-drop',$2,$3,1,'ACTIVE','COINS',$4)",[matchId,owner,player,stake])
+    const blocked = await adminRequest('/matches/'+matchId+'/void','POST',{reason:'Test live protection',idempotencyKey:randomUUID()})
+    const {rows:[record]} = await pool.query(`SELECT status,ended_at, EXISTS(SELECT 1 FROM match_settlements WHERE match_id=$1) AS settled,
+      EXISTS(SELECT 1 FROM ledger_entries WHERE position($1::text in reason)>0) AS refunded FROM matches_history WHERE id=$1`,[matchId])
+    check('direct live match void rejected without settlement or refunds, stake '+stake,blocked.status===409 && record.status==='ACTIVE' && !record.ended_at && !record.settled && !record.refunded)
+  }
   check('admin UI exposes single-user and global 1,000-COINS reset actions',source.includes('/api/admin/wallet/reset-coins')&&source.includes('/api/admin/wallet/reset-coins-all')&&newViews.includes("onOpenAction('reset_coins', user)"));
  }finally{
   if(server)await new Promise<void>(r=>server!.close(()=>r()));

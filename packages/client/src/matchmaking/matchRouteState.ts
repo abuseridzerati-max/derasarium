@@ -1,7 +1,6 @@
 import type { MatchLookupResponse, MatchResolvedPayload } from '@derasarium/shared'
 
 export const ACTIVE_MATCH_STORAGE_KEY = 'derasarium_active_match'
-export const LEGACY_ACTIVE_MATCH_STORAGE_KEY = 'arcadeclash_active_match'
 
 export type StorageLike = {
   getItem(key: string): string | null
@@ -59,7 +58,6 @@ export function clearActiveMatchMarker(storage: StorageLike | null | undefined):
   if (!storage) return
   try {
     storage.removeItem(ACTIVE_MATCH_STORAGE_KEY)
-    storage.removeItem(LEGACY_ACTIVE_MATCH_STORAGE_KEY)
   } catch {
     // Ignore restricted storage surfaces.
   }
@@ -101,7 +99,7 @@ export function readActiveMatchMarker(
   if (!storage) return null
   try {
     const raw =
-      storage.getItem(ACTIVE_MATCH_STORAGE_KEY) || storage.getItem(LEGACY_ACTIVE_MATCH_STORAGE_KEY)
+      storage.getItem(ACTIVE_MATCH_STORAGE_KEY)
     if (!raw) return null
     const value = JSON.parse(raw) as Partial<StoredActiveMatch>
     if (typeof value.id !== 'string' || typeof value.title !== 'string' || !isValidGameId(value.id)) {

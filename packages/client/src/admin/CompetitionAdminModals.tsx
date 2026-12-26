@@ -1,3 +1,4 @@
+import { tournamentAmount } from './tournamentAmount'
 import React, { useState, useEffect } from 'react'
 import { GAME_COMPETITION_CERTIFICATIONS, GAME_MANIFESTS } from '@derasarium/shared'
 import type {
@@ -490,7 +491,8 @@ export function InstanceDetailModal({
 
   if (!isOpen || !detail) return null
 
-  const { instance, currentTemplate, participants, reconciliation } = detail
+  const { instance, currentTemplate, participants, reconciliation, coinAccounting } = detail
+  const sandbox = instance.currency==='GEL' && instance.format==='HEAD_TO_HEAD'
 
   const isPending = instance.status === 'PENDING_ENTRANTS'
   const isVoidable = ['LOCKED', 'ACTIVE', 'VERIFYING'].includes(instance.status)
@@ -526,9 +528,9 @@ export function InstanceDetailModal({
               <div style={{ fontSize: '12px', color: '#38bdf8', fontWeight: 600, marginBottom: '6px' }}>
                 📸 INSTANCE SNAPSHOT (Binding)
               </div>
-              <div style={{ fontSize: '13px' }}>Entry Fee: <strong>{formatGEL(instance.entryFeeMinor)}</strong></div>
+              <div style={{ fontSize: '13px' }}>Entry Fee: <strong>{tournamentAmount(instance.entryFeeMinor,instance.currency)}</strong></div>
               <div style={{ fontSize: '13px' }}>
-                Prize(s): <strong>{instance.prizes?.map((p) => `P${p.placement}: ${formatGEL(p.amountMinor)}`).join(', ') || 'None'}</strong>
+                Prize(s): <strong>{instance.prizes?.map((p) => `P${p.placement}: ${tournamentAmount(p.amountMinor,instance.currency)}`).join(', ') || 'None'}</strong>
               </div>
               <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>
                 Rules: {instance.rulesVersion} | Jurisdiction: {instance.jurisdiction}
@@ -540,9 +542,9 @@ export function InstanceDetailModal({
               </div>
               {currentTemplate ? (
                 <>
-                  <div style={{ fontSize: '13px' }}>Entry Fee: <strong>{formatGEL(currentTemplate.entryFeeMinor)}</strong></div>
+                  <div style={{ fontSize: '13px' }}>Entry Fee: <strong>{tournamentAmount(currentTemplate.entryFeeMinor,instance.currency)}</strong></div>
                   <div style={{ fontSize: '13px' }}>
-                    Prize(s): <strong>{currentTemplate.prizes?.map((p) => `P${p.placement}: ${formatGEL(p.amountMinor)}`).join(', ') || 'None'}</strong>
+                    Prize(s): <strong>{currentTemplate.prizes?.map((p) => `P${p.placement}: ${tournamentAmount(p.amountMinor,instance.currency)}`).join(', ') || 'None'}</strong>
                   </div>
                   <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>
                     Status: {currentTemplate.enabled ? 'Enabled' : 'Disabled'}
@@ -586,7 +588,7 @@ export function InstanceDetailModal({
                   </td>
                   <td style={{ padding: '8px', textAlign: 'right' }}>{p.rank ?? '—'}</td>
                   <td style={{ padding: '8px', textAlign: 'right', fontWeight: 600, color: p.prizeWonMinor > 0 ? '#10b981' : '#94a3b8' }}>
-                    {p.prizeWonMinor > 0 ? formatGEL(p.prizeWonMinor) : '—'}
+                    {p.prizeWonMinor > 0 ? tournamentAmount(p.prizeWonMinor,instance.currency) : '—'}
                   </td>
                 </tr>
               ))}
@@ -601,7 +603,13 @@ export function InstanceDetailModal({
           </table>
         </div>
 
+        {coinAccounting && <section className="cc-record"><h3>Coin accounting</h3>
+          <p>{coinAccounting.outcome || 'No settlement recorded'} · Reserved {tournamentAmount(coinAccounting.reserved,'COINS')}</p>
+          {coinAccounting.outcome && <p>{coinAccounting.outcome==='REFUNDED' ? 'Returned' : 'Captured'} {tournamentAmount(coinAccounting.captured,'COINS')} · Awarded {tournamentAmount(coinAccounting.awarded,'COINS')}</p>}
+          {coinAccounting.outcome==='SETTLED' && coinAccounting.captured!==coinAccounting.awarded && <p role="alert">Review pot discrepancy</p>}
+        </section>}
         {/* Reconciliation Panel */}
+        {reconciliation && (
         <div style={{ backgroundColor: '#0f172a', padding: '12px 16px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.08)', marginBottom: '20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
             <span style={{ fontSize: '12px', color: '#8b9bb4', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
@@ -641,10 +649,11 @@ export function InstanceDetailModal({
           </div>
         </div>
 
+        )}
         {/* Operational Actions */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
-            {isPending && (
+            {sandbox && isPending && (
               <button
                 type="button"
                 style={btnDanger}
@@ -656,7 +665,7 @@ export function InstanceDetailModal({
                 Cancel Competition (Release Reservations)
               </button>
             )}
-            {isVoidable && (
+            {sandbox && isVoidable && (
               <button
                 type="button"
                 style={btnDanger}

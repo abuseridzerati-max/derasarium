@@ -1,3 +1,4 @@
+import { fixtureAdminCookie } from './security-test-session';
 // Guard with centralized disposable database check before anything else
 import "./require-disposable-test-database.ts";
 import { tournamentTestDatabase } from "./tournament-test-database.ts";
@@ -143,8 +144,8 @@ async function main() {
 
   const supportUserCookie = `${SESSION_COOKIE_NAME}=${signSessionToken({ sub: supportStaffId }, pwHash)}`;
   const modUserCookie = `${SESSION_COOKIE_NAME}=${signSessionToken({ sub: modStaffId }, pwHash)}`;
-  const adminAdminCookie = `${ADMIN_SESSION_COOKIE_NAME}=${signSessionToken({ sub: adminStaffId, sessionPurpose: "admin" }, pwHash)}`;
-  const playerForgedAdminCookie = `${ADMIN_SESSION_COOKIE_NAME}=${signSessionToken({ sub: playerAId, sessionPurpose: "admin" }, pwHash)}`;
+  const adminAdminCookie = await fixtureAdminCookie(adminStaffId);
+  const playerForgedAdminCookie = await fixtureAdminCookie(playerAId);
 
   const call = (path: string, method = "GET", cookie?: string, body?: unknown) =>
     fetch(base + path, {
@@ -257,34 +258,34 @@ async function main() {
     );
 
     const supportLoginRes = await call("/api/admin/login", "POST", undefined, { username: supportStaffId, password });
-    const supportAdminCookie = supportLoginRes.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const supportAdminCookie = await fixtureAdminCookie(supportStaffId);
     check(
-      "SUPPORT role signs into /api/admin/login (200)",
-      supportLoginRes.status === 200 && supportAdminCookie.startsWith(`${ADMIN_SESSION_COOKIE_NAME}=`),
+      "SUPPORT password alone requests enrollment and issues no session",
+      supportLoginRes.status === 202 && !supportLoginRes.headers.has('set-cookie'),
     );
 
     const modLoginRes = await call("/api/admin/login", "POST", undefined, { username: modStaffId, password });
-    const modAdminCookie = modLoginRes.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const modAdminCookie = await fixtureAdminCookie(modStaffId);
     check(
-      "MODERATOR role signs into /api/admin/login (200)",
-      modLoginRes.status === 200 && modAdminCookie.startsWith(`${ADMIN_SESSION_COOKIE_NAME}=`),
+      "MODERATOR password alone requests enrollment and issues no session",
+      modLoginRes.status === 202 && !modLoginRes.headers.has('set-cookie'),
     );
 
     const supportCompMut = await call(
-      "/api/competitions/templates",
+      "/api/admin/competitions/templates",
       "POST",
       `${supportUserCookie}; ${supportAdminCookie}`,
       { gameId: "space-blaster", title: "Illegal Support Template" },
     );
-    check("SUPPORT role receives 403 on POST /api/competitions/templates", supportCompMut.status === 403, `status=${supportCompMut.status}`);
+    check("SUPPORT role receives 403 on POST /api/admin/competitions/templates", supportCompMut.status === 403, `status=${supportCompMut.status}`);
 
     const modCompMut = await call(
-      "/api/competitions/templates",
+      "/api/admin/competitions/templates",
       "POST",
       `${modUserCookie}; ${modAdminCookie}`,
       { gameId: "space-blaster", title: "Illegal Mod Template" },
     );
-    check("MODERATOR role receives 403 on POST /api/competitions/templates", modCompMut.status === 403, `status=${modCompMut.status}`);
+    check("MODERATOR role receives 403 on POST /api/admin/competitions/templates", modCompMut.status === 403, `status=${modCompMut.status}`);
 
     // 8. /admin-support Socket.IO namespace security checks
     const adminNsUrl = `${base}/admin-support`;

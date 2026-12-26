@@ -561,7 +561,12 @@ export class CompetitionInstanceService {
 
     // Reconciliation check
     const { sandboxAccountingAdapter } = await import("../accounting/sandboxAdapter");
-    const reconciliation = await sandboxAccountingAdapter.reconcileCompetitionInstance(id);
+    const reconciliation = inst.currency === 'GEL' ? await sandboxAccountingAdapter.reconcileCompetitionInstance(id) : null
+    const coinAccounting = inst.currency === 'COINS' ? (await pool.query(`
+      SELECT c.outcome,c.total_captured_coins AS captured,c.total_awarded_coins AS awarded,
+        (SELECT coalesce(sum(amount_coins),0)::int FROM coin_tournament_reservations
+          WHERE competition_instance_id=$1 AND status='RESERVED') AS reserved
+        FROM (SELECT $1::text AS id) i LEFT JOIN coin_tournament_settlements c ON c.competition_instance_id=i.id`,[id])).rows[0] : null
 
     return {
       instance: {
@@ -618,7 +623,7 @@ export class CompetitionInstanceService {
         registeredAt: p.registered_at,
         entryFeeMinor: Number(p.entry_fee_minor),
       })),
-      reconciliation,
+      reconciliation, coinAccounting,
     };
   }
 }

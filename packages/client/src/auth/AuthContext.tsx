@@ -5,7 +5,6 @@ import { clearSignupGameIntent, readSignupGameIntent } from '../lib/analyticsAtt
 import { clearCapturedReferralCode, readCapturedReferralCode } from '../lib/referralAttribution'
 
 const AUTH_STORAGE_KEY = 'derasarium_auth_user'
-const LEGACY_AUTH_STORAGE_KEY = 'arcadeclash_auth_user'
 
 export type SendRegistrationCodePrecheck = {
   username?: string
@@ -63,7 +62,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<PublicUser | null>(() => {
     try {
-      const stored = localStorage.getItem(AUTH_STORAGE_KEY) || localStorage.getItem(LEGACY_AUTH_STORAGE_KEY)
+      const stored = localStorage.getItem(AUTH_STORAGE_KEY)
       return stored ? JSON.parse(stored) : null
     } catch {
       return null
@@ -79,7 +78,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(u))
       } else {
         localStorage.removeItem(AUTH_STORAGE_KEY)
-        localStorage.removeItem(LEGACY_AUTH_STORAGE_KEY)
       }
     } catch {
       // Ignore storage errors

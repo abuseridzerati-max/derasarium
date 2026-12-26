@@ -1,3 +1,4 @@
+import { fixtureAdminCookie } from './security-test-session';
 // Disposable-DB behavioral verification for Match History storage optimization,
 // cursor pagination, N+1 elimination, zero input-log blob serialization, and 30-day TTL retention.
 // Run: npx tsx scripts/match-history-storage-db-check.ts
@@ -71,7 +72,7 @@ async function main() {
   );
 
   const cookieA = `${SESSION_COOKIE_NAME}=${signSessionToken({ sub: userA }, pwHash)}`;
-  const adminCookie = `${ADMIN_SESSION_COOKIE_NAME}=${signSessionToken({ sub: adminId, sessionPurpose: "admin" }, pwHash)}`;
+  const adminCookie = await fixtureAdminCookie(adminId);
 
   const call = (reqPath: string, cookie?: string) =>
     fetch(base + reqPath, {

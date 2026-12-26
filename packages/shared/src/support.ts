@@ -132,6 +132,7 @@ export type AdminSupportStaffOption = {
 };
 
 export type AdminSupportThreadSummary = {
+  priority?: 'Low' | 'Normal' | 'High' | 'Urgent';
   id: string;
   userId: string;
   playerUsername: string;
@@ -161,7 +162,7 @@ export type AdminSupportPlayerContext = {
   role: string;
   status: string;
   isEmailVerified: boolean;
-  coinsBalance: number;
+  coinsBalance: number | null;
   gamesPlayed: number;
   gamesWon: number;
   openThreadsCount: number;

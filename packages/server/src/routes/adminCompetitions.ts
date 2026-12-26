@@ -23,6 +23,10 @@ import { sandboxAccountingAdapter } from "../accounting/sandboxAdapter";
 
 export const competitionAdminRouter = Router();
 
+// These views include charges, prizes or reconciliation. Check before loading any of them.
+// The separate command/brackets route exposes progress without the underlying accounting.
+competitionAdminRouter.use(["/dashboard", "/overview", "/templates", "/instances"], requirePermission("WALLET_VIEW"));
+
 // ---------------------------------------------------------------------------
 // 1. Competition Overview Dashboard
 // ---------------------------------------------------------------------------
@@ -247,6 +251,11 @@ competitionAdminRouter.put("/templates/:id", requirePermission("COMPETITIONS_MAN
   try {
     const adminUserId = req.userId!;
     const templateId = String(req.params.id);
+    const existing = await templateService.getTemplate(templateId)
+    if (existing && (existing.currency !== 'GEL' || existing.format !== 'HEAD_TO_HEAD')) {
+      res.status(409).json({ error: 'The tournament catalogue owns this template.' })
+      return
+    }
     const { title, rulesVersion, skillAssessmentVersion, jurisdiction, enabled, prizes } = req.body ?? {};
 
     if (Array.isArray(prizes)) {
@@ -311,6 +320,11 @@ competitionAdminRouter.post("/templates/:id/enable", requirePermission("COMPETIT
   try {
     const adminUserId = req.userId!;
     const templateId = String(req.params.id);
+    const existing = await templateService.getTemplate(templateId)
+    if (existing && (existing.currency !== 'GEL' || existing.format !== 'HEAD_TO_HEAD')) {
+      res.status(409).json({ error: 'The tournament catalogue owns this template.' })
+      return
+    }
     const template = await templateService.enableTemplate(templateId);
 
     const auditLogId = `audit_${randomUUID()}`;
@@ -333,6 +347,11 @@ competitionAdminRouter.post("/templates/:id/disable", requirePermission("COMPETI
   try {
     const adminUserId = req.userId!;
     const templateId = String(req.params.id);
+    const existing = await templateService.getTemplate(templateId)
+    if (existing && (existing.currency !== 'GEL' || existing.format !== 'HEAD_TO_HEAD')) {
+      res.status(409).json({ error: 'The tournament catalogue owns this template.' })
+      return
+    }
     const template = await templateService.disableTemplate(templateId);
 
     const auditLogId = `audit_${randomUUID()}`;
@@ -402,12 +421,16 @@ competitionAdminRouter.post("/instances/:id/cancel", requirePermission("COMPETIT
       return;
     }
 
-    const instRows = await pool.query(`SELECT id, status FROM competition_instances WHERE id = $1`, [instanceId]);
+    const instRows = await pool.query(`SELECT id, status, currency, format FROM competition_instances WHERE id = $1`, [instanceId]);
     if (instRows.rows.length === 0) {
       res.status(404).json({ error: "Competition instance not found." });
       return;
     }
 
+    if (instRows.rows[0].currency !== 'GEL' || instRows.rows[0].format !== 'HEAD_TO_HEAD') {
+      res.status(409).json({ error: 'Bracket recovery belongs to the tournament service.' })
+      return
+    }
     const currentStatus = instRows.rows[0].status;
 
     // Idempotent handling if already cancelled
@@ -463,12 +486,16 @@ competitionAdminRouter.post("/instances/:id/void", requirePermission("COMPETITIO
       return;
     }
 
-    const instRows = await pool.query(`SELECT id, status FROM competition_instances WHERE id = $1`, [instanceId]);
+    const instRows = await pool.query(`SELECT id, status, currency, format FROM competition_instances WHERE id = $1`, [instanceId]);
     if (instRows.rows.length === 0) {
       res.status(404).json({ error: "Competition instance not found." });
       return;
     }
 
+    if (instRows.rows[0].currency !== 'GEL' || instRows.rows[0].format !== 'HEAD_TO_HEAD') {
+      res.status(409).json({ error: 'Bracket recovery belongs to the tournament service.' })
+      return
+    }
     const currentStatus = instRows.rows[0].status;
 
     // Idempotent handling if already voided
@@ -525,7 +552,7 @@ competitionAdminRouter.post("/instances/:id/void", requirePermission("COMPETITIO
 // 5. Sandbox Accounting & Ledger Inspection
 // ---------------------------------------------------------------------------
 
-competitionAdminRouter.get("/accounting/summary", requirePermission("COMPETITIONS_VIEW"), async (_req, res) => {
+competitionAdminRouter.get("/accounting/summary", requirePermission("WALLET_VIEW"), async (_req, res) => {
   try {
     const summary = await sandboxAccountingAdapter.getSandboxAccountingSummary();
     res.json({ summary, isSandbox: true, currency: "GEL" });
@@ -534,7 +561,7 @@ competitionAdminRouter.get("/accounting/summary", requirePermission("COMPETITION
   }
 });
 
-competitionAdminRouter.get("/accounting/ledger", requirePermission("COMPETITIONS_VIEW"), async (req, res) => {
+competitionAdminRouter.get("/accounting/ledger", requirePermission("WALLET_VIEW"), async (req, res) => {
   try {
     const result = await sandboxAccountingAdapter.listSandboxLedgerEntries({
       competitionInstanceId: typeof req.query.competitionInstanceId === "string" ? req.query.competitionInstanceId.trim() : undefined,

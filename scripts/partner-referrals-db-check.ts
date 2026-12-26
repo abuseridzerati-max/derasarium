@@ -1,3 +1,4 @@
+import { fixtureAdminCookie } from './security-test-session';
 // Guard with centralized disposable database check before anything else
 import "./require-disposable-test-database.ts";
 import { tournamentTestDatabase } from "./tournament-test-database.ts";
@@ -156,8 +157,7 @@ async function main() {
     await seedUser(plainUserId, `plain_${suffix}`, pwHash, "user");
     await seedUser(oldUserId, `old_${suffix}`, pwHash, "user", new Date(Date.now() - 26 * 60 * 60 * 1000));
 
-    const adminToken = signSessionToken({ sub: adminId, sessionPurpose: "admin" }, pwHash);
-    const adminCookie = `${ADMIN_SESSION_COOKIE_NAME}=${adminToken}`;
+    const adminCookie = await fixtureAdminCookie(adminId);
 
     // -----------------------------------------------------------------------
     // 1. Partner Profile CRUD & RBAC Isolation

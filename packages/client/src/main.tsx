@@ -11,15 +11,31 @@ import './game-loader/prism-drop.css'
 import './game-loader/memory-heist.css'
 import './i18n'
 import { API_URL } from './lib/api'
+import { staffRedirect } from './lib/staffRedirect'
 import { gameRegistryWarning } from './lib/localGameRegistry'
 import { CLIENT_GAME_PLUGINS } from './games/registry'
+import { lazy, Suspense } from 'react'
 import App from './App.tsx'
 import ErrorBoundary from './components/ErrorBoundary.tsx'
+
+const host = location.hostname
+const staffHost = ['admin-staging.derasarium.com', 'admin.derasarium.com'].includes(host)
+const staffPath = /^\/admin(?:\/|$)/i.test(location.pathname)
+const local = ['localhost', '127.0.0.1'].includes(host)
+const CommandCenter = lazy(() => import('./admin/AdminConsolePage'))
+const redirect = staffRedirect(location)
+if (redirect) location.replace(redirect)
+if (staffHost || staffPath) {
+  document.title = 'Derasarium Command Center'
+  document.querySelector('meta[name="robots"]')?.setAttribute('content','noindex, nofollow, noarchive')
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      {staffHost || (local && staffPath)
+        ? <Suspense fallback={<p role="status">Opening Command Center…</p>}><CommandCenter /></Suspense>
+        : staffPath ? <p>Use the dedicated Command Center address.</p> : <App />}
     </ErrorBoundary>
   </StrictMode>,
 )

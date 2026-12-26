@@ -21,7 +21,7 @@ import { walletRouter } from "./routes/wallet";
 import { stagingMockCommercialRouter } from './routes/stagingMockCommercial';
 import { attachSupportRealtime, detachSupportRealtime } from "./support/realtime";
 
-import { corsOptions } from "./config/cors";
+import { corsOptions, adminCorsOptions } from "./config/cors";
 import { enforceStartupConfig } from "./config/startup";
 import { getHealthPayload } from "./config/health";
 import { enforceMigrationIdentity, readMigrationIdentity } from './config/migrationIdentity';
@@ -43,7 +43,8 @@ app.use(httpSecurity);
 
 app.set('trust proxy', getTrustProxy());
 
-app.use(cors(corsOptions));
+app.use(cors((req: express.Request, done) =>
+  done(null, /^\/api\/admin(?:\/|$)/i.test(req.path) ? adminCorsOptions : corsOptions)));
 app.use(cookieParser());
 app.use(requestLoggerMiddleware);
 app.use('/api', createRateLimiterMiddleware({windowMs:60_000,maxRequests:500}));

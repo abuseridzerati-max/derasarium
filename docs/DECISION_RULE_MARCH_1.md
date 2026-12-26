@@ -1,3 +1,7 @@
+# Archived evaluation criteria
+
+Historical only. Command Center now uses selected periods. The deadline and freeze below no longer apply. See [Command Center](COMMAND_CENTER.md).
+
 # Derasarium Pre-Launch Decision Rule — March 1, 2027
 
 - **Committed Date:** December 16, 2026

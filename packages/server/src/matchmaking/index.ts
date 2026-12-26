@@ -55,7 +55,7 @@ import { rematchManager } from "./rematch";
 import { getUserGameRatingForQueue } from "../ratings/ratingService";
 
 import { checkSocketRateLimit } from "../utils/rateLimiter";
-import { socketIoCorsOptions, isOriginAllowed } from "../config/cors";
+import { socketIoCorsOptions, isOriginAllowed, isSocketOrigin } from "../config/cors";
 import { instanceService, lifecycleEngine } from "../competitions";
 import { accountingForTemplate } from '../accounting/stagingMockRouter';
 import { allowedMockUser, isMockTemplate, stagingMockAction, validMockAuthorization } from '../config/stagingMockCommercial';
@@ -79,7 +79,7 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
 
   const io: MatchmakingServer = new Server(httpServer, {
     cors: socketIoCorsOptions,
-    allowRequest: (request, done) => done(null, isOriginAllowed(request.headers.origin)),
+    allowRequest: (request, done) => done(null, isSocketOrigin(request.headers.origin)),
     maxHttpBufferSize: 1 * 1024 * 1024, // 1MB payload buffer limit protection
   });
 
@@ -117,6 +117,7 @@ export function attachMatchmaking(httpServer: HttpServer, _opts?: { clientOrigin
     penaltyClashPvpRuntime.close();
     clearAllActiveMatchTimers();
   });
+  io.use((socket, next) => isOriginAllowed(socket.handshake.headers.origin) ? next() : next(new Error("unauthorized")));
   io.use(socketAuthMiddleware);
 
   setOnQueueChange(() => {

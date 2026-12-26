@@ -140,3 +140,9 @@ export function hasPermission(role: string, permission: AdminPermission): boolea
   const canonicalPermission = PERMISSION_ALIAS_MAP[permission] ?? permission;
   return ROLE_PERMISSIONS[normalizedRole]?.includes(canonicalPermission) ?? false;
 }
+
+/** Staff may only change the role or account status of lower ranks. */
+export function canManageAdminAccount(actorRole: string, targetRole: string): boolean {
+  const order = ['user', 'partner', 'SUPPORT', 'MODERATOR', 'ADMIN', 'SUPER_ADMIN', 'OWNER']
+  return order.indexOf(actorRole) >= 2 && order.includes(targetRole) && order.indexOf(actorRole) > order.indexOf(targetRole)
+}

@@ -1,3 +1,4 @@
+import { isStaffOrigin } from "../config/cors";
 import { eq } from "drizzle-orm";
 import type { Namespace, Socket } from "socket.io";
 import {
@@ -116,6 +117,10 @@ export function attachSupportRealtime(io: MatchmakingServer): void {
 
   ns.use(async (socket: AdminSupportSocket, next) => {
     try {
+      if (!isStaffOrigin(socket.handshake.headers.origin)) {
+        next(new Error("unauthorized"));
+        return;
+      }
       const adminToken = extractCookieByName(socket.handshake.headers.cookie, ADMIN_SESSION_COOKIE_NAME);
       const payload = adminToken ? verifySessionToken(adminToken) : null;
       if (!payload || !payload.sub || payload.sessionPurpose !== "admin") {

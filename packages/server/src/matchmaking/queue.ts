@@ -1,3 +1,4 @@
+import { recordPairWait } from '../analytics/waits';
 import { logger } from '../utils/safeLogger';
 import { randomInt } from "node:crypto";
 import { GAME_MANIFESTS, type JoinQueuePayload, type LobbyCountsPayload, type QueueStateEntry, type RatingTierId } from "@derasarium/shared";
@@ -455,7 +456,9 @@ export async function handleJoinQueue(
 
     const [a, b] = pair;
     deps.clearPendingInvites?.(a.socket, b.socket);
+    const pairedAt = Date.now();
     const result = await deps.launchMatch(payload.gameId, a, b);
+    if (result.matchId) recordPairWait(payload.gameId, pairedAt, a.queuedAt, b.queuedAt);
 
     if (!result.matchId && result.insufficientUserIds && result.insufficientUserIds.length > 0) {
       const underfunded = new Set(result.insufficientUserIds);

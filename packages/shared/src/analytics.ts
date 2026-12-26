@@ -21,8 +21,6 @@ export const DECISION_RULE_THRESHOLDS = {
   d1RetentionPct: 25,
   d7RetentionPct: 10,
   rematchRatePct: 35,
-  experimentStartIso: "2027-01-10T00:00:00.000Z",
-  decisionDateIso: "2027-03-01T23:59:59.000Z",
 } as const;
 
 export const D1_WINDOW_START_MS = 24 * 3600_000;
@@ -217,13 +215,13 @@ export function evaluateDecisionRule(games: AnalyticsGameRow[]): DecisionRuleEva
 
   if (flags.d1Passed && flags.d7Passed && flags.rematchPassed) {
     status = "PASS";
-    summary = `${topGame.title} clears all three March 1 thresholds (D1 ${topGame.d1RetentionPct}%, D7 ${topGame.d7RetentionPct}%, Rematch ${topGame.rematchRatePct}%).`;
+    summary = `${topGame.title} clears all three report thresholds (D1 ${topGame.d1RetentionPct}%, D7 ${topGame.d7RetentionPct}%, Rematch ${topGame.rematchRatePct}%).`;
   } else if (!flags.fullyMature) {
     status = "IN_PROGRESS";
     summary = `${topGame.title} leads so far (${flags.passedCount}/3 criteria met), awaiting full D1/D7 cohort maturity.`;
   } else {
     status = "MISS";
-    summary = `${topGame.title} leads with ${flags.passedCount}/3 criteria met — below the March 1 bar (D1 > 25%, D7 > 10%, Rematch > 35%).`;
+    summary = `${topGame.title} leads with ${flags.passedCount}/3 criteria met — below the period benchmark (D1 > 25%, D7 > 10%, Rematch > 35%).`;
   }
 
   return {
@@ -611,10 +609,10 @@ export function formatMondayReviewMarkdown(
     `# Derasarium Monday Weekly Review — ${dateStr}`,
     "",
     `- **Range:** ${rangeLabel} (${report.spanDays}d) · **Cohort:** ${cohortLabel}`,
-    `- **March 1, 2027 Pass Bar:** D1 >${DECISION_RULE_THRESHOLDS.d1RetentionPct}% · D7 >${DECISION_RULE_THRESHOLDS.d7RetentionPct}% · Rematch Rate >${DECISION_RULE_THRESHOLDS.rematchRatePct}%`,
+    `- **Selected period targets:** D1 >${DECISION_RULE_THRESHOLDS.d1RetentionPct}% · D7 >${DECISION_RULE_THRESHOLDS.d7RetentionPct}% · Rematch Rate >${DECISION_RULE_THRESHOLDS.rematchRatePct}%`,
     `- **Decision Rule Status:** **${rule.status}**${rule.topGame ? ` — Top Game: **${rule.topGame.title}** (D1 ${fmtPct(rule.topGame.d1RetentionPct)}, D7 ${fmtPct(rule.topGame.d7RetentionPct)}, Rematch ${fmtPct(rule.topGame.rematchRatePct)})` : ""}`,
     `- **Cohort Windows:** ${report.cohortDefinitions.legend}`,
-    `- **Guardrails:** Zero new games (Jan 10 → Mar 1, 2027 catalog freeze) · \`REAL_MONEY_*\` = \`false\``,
+    `- **Guardrails:** Human review required for catalogue changes · \`REAL_MONEY_*\` = \`false\``,
     "",
     "## Platform Overview",
     `- Signups: **${report.overview.totalSignups}** · OTP Verified: **${fmtPct(report.overview.otpVerificationPct)}** (${report.overview.otpVerifiedUsers}) · 1st-Match Conv: **${fmtPct(report.overview.firstMatchConversionPct)}** (${report.overview.firstMatchUsers})`,
